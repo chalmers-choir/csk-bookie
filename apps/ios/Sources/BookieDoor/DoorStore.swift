@@ -64,8 +64,10 @@ public final class DoorStore {
 
     public private(set) var searchQuery = ""
     public private(set) var searchResults: [DoorBookingSummary] = []
-    public private(set) var nextSearchOffset: Int?
+    public private(set) var nextSearchCursor: String?
     public private(set) var searchMessage: String?
+    public private(set) var isLoadingSearch = false
+    public private(set) var searchFailed = false
     public private(set) var booking: DoorBooking?
 
     private let publicClient: Client
@@ -78,6 +80,7 @@ public final class DoorStore {
     private var scanGate = ScanGate()
     private var pending: PendingWrite?
     private var eventToRestore: String?
+    private var searchRequestID = UUID()
 
     public init(
         serverURL: URL,
@@ -312,20 +315,17 @@ public final class DoorStore {
     // MARK: - Find Booking
 
     public func search(_ query: String) async {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        searchQuery = query
+        guard !Task.isCancelled else { return }
+        searchRequestID = UUID()
+        searchQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         searchResults = []
-        nextSearchOffset = nil
-        guard query.count >= 2 else {
-            searchMessage = "Enter at least 2 characters of a reference or name."
-            return
-        }
-        await loadSearchPage(offset: 0)
+        nextSearchCursor = nil
+        await loadSearchPage(after: nil)
     }
 
     public func loadMoreSearchResults() async {
-        guard let offset = nextSearchOffset else { return }
-        await loadSearchPage(offset: offset)
+        guard !isLoadingSearch, let cursor = nextSearchCursor else { return }
+        await loadSearchPage(after: cursor)
     }
 
     public func openBooking(_ bookingId: String) async {
@@ -536,8 +536,11 @@ extension DoorStore {
         undoConfirmation = nil
         searchQuery = ""
         searchResults = []
-        nextSearchOffset = nil
+        nextSearchCursor = nil
         searchMessage = nil
+        isLoadingSearch = false
+        searchFailed = false
+        searchRequestID = UUID()
         booking = nil
         scanGate.reset()
     }
@@ -821,33 +824,57 @@ extension DoorStore {
         await refreshOpenBooking(target.bookingId)
     }
 
-    private func loadSearchPage(offset: Int) async {
-        guard let event = selectedEvent, let client = authorizedClient else { return }
+    private func loadSearchPage(after cursor: String?) async {
+        guard !Task.isCancelled, let event = selectedEvent, let client = authorizedClient else {
+            return
+        }
+        let requestID = searchRequestID
+        let query = searchQuery
+        isLoadingSearch = true
+        searchMessage = nil
+        searchFailed = false
+        defer {
+            if searchRequestID == requestID { isLoadingSearch = false }
+        }
+
         let output: Operations.searchDoorBookings.Output
         do {
             output = try await client.searchDoorBookings(
                 path: .init(eventId: event.id),
-                query: .init(query: searchQuery, limit: 20, offset: offset)
+                query: .init(query: query.isEmpty ? nil : query, limit: 20, after: cursor)
             )
         } catch {
-            interruptRead()
+            if searchRequestID == requestID && !Task.isCancelled { failBookingSearch() }
             return
         }
+        guard searchRequestID == requestID, !Task.isCancelled else { return }
         switch output {
         case .ok(let ok):
-            guard let page = try? ok.body.json else { return interruptRead() }
+            guard let page = try? ok.body.json else { return failBookingSearch() }
             searchResults += page.bookings
-            nextSearchOffset = page.nextOffset
-            searchMessage = searchResults.isEmpty ? "No Bookings match “\(searchQuery)”." : nil
+            nextSearchCursor = page.nextCursor
+            if searchResults.isEmpty {
+                searchMessage =
+                    query.isEmpty
+                    ? "No Bookings for this Event yet."
+                    : "No Bookings match “\(query)”."
+            }
         case .badRequest:
-            searchMessage = "Enter at least 2 characters of a reference or name."
+            searchMessage = "Bookie couldn't load Bookings."
+            searchFailed = true
         case .unauthorized:
             sessionExpired()
         case .forbidden, .notFound:
             await accessLost()
         case .internalServerError, .undocumented:
-            interruptRead()
+            failBookingSearch()
         }
+    }
+
+    private func failBookingSearch() {
+        interruptRead()
+        searchMessage = "Bookie couldn't load Bookings."
+        searchFailed = true
     }
 
     private func refreshOpenBooking(_ bookingId: String) async {

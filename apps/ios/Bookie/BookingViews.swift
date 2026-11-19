@@ -9,11 +9,11 @@ struct FindBookingView: View {
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var queryFocused: Bool
     @State private var query: String
-    @State private var isLoadingResults = false
 
     private var palette: BookiePalette { BookiePalette(isDark: colorScheme == .dark) }
-    private var canSearch: Bool {
-        !isLoadingResults && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var searchTerm: String {
+        String(decoding: query.utf16.prefix(100), as: UTF16.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     init(store: DoorStore, open: @escaping (String) -> Void) {
@@ -23,6 +23,7 @@ struct FindBookingView: View {
     }
 
     var body: some View {
+        let term = searchTerm
         BookingPage(store: store, palette: palette) {
             Text("Find Booking")
                 .font(.largeTitle.weight(.bold))
@@ -30,7 +31,17 @@ struct FindBookingView: View {
                 .accessibilityAddTraits(.isHeader)
 
             searchForm
-            results
+            results(for: term)
+        }
+        .task(id: term) {
+            if !term.isEmpty {
+                do {
+                    try await Task.sleep(for: .milliseconds(300))
+                } catch {
+                    return
+                }
+            }
+            await store.search(term)
         }
         .scrollDismissesKeyboard(.interactively)
         #if os(macOS)
@@ -46,7 +57,7 @@ struct FindBookingView: View {
                     .autocorrectionDisabled()
                     .focused($queryFocused)
                     .submitLabel(.search)
-                    .onSubmit(search)
+                    .onSubmit { queryFocused = false }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                     .frame(minHeight: 52)
@@ -60,19 +71,18 @@ struct FindBookingView: View {
                             .allowsHitTesting(false)
                     }
 
-                Button(action: search) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(canSearch ? .white : palette.muted)
-                        .frame(minWidth: 52, minHeight: 52)
-                        .background(
-                            canSearch ? palette.indigo : palette.accent.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 12)
-                        )
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(palette.muted)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Search")
-                .disabled(!canSearch)
             }
             Text("Verify the guest in person before checking in a Ticket.")
                 .font(.footnote)
@@ -81,54 +91,49 @@ struct FindBookingView: View {
     }
 
     @ViewBuilder
-    private var results: some View {
-        if isLoadingResults && store.searchResults.isEmpty {
-            ProgressView("Searching…")
+    private func results(for term: String) -> some View {
+        if term != store.searchQuery || (store.isLoadingSearch && store.searchResults.isEmpty) {
+            ProgressView(term.isEmpty ? "Loading Bookings…" : "Searching…")
                 .font(.subheadline)
         } else {
-            if let message = store.searchMessage {
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(palette.muted)
-            }
-
-            if !store.searchResults.isEmpty {
-                LazyVStack(spacing: 12) {
-                    ForEach(store.searchResults, id: \.id) { booking in
-                        Button {
-                            open(booking.id)
-                        } label: {
-                            BookingSummaryRow(booking: booking, palette: palette)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens the Booking and its Tickets")
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(store.searchResults, id: \.id) { booking in
+                    Button {
+                        open(booking.id)
+                    } label: {
+                        BookingSummaryRow(booking: booking, palette: palette)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the Booking and its Tickets")
+                }
 
-                    if store.nextSearchOffset != nil {
-                        Button("Show more") {
-                            loadResults { await store.loadMoreSearchResults() }
+                if let message = store.searchMessage {
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                }
+                if store.searchFailed {
+                    Button("Try again") {
+                        Task {
+                            if store.nextSearchCursor == nil {
+                                await store.search(term)
+                            } else {
+                                await store.loadMoreSearchResults()
+                            }
                         }
-                        .frame(minHeight: 44)
-                        .disabled(isLoadingResults)
+                    }
+                    .frame(minHeight: 44)
+                } else if let cursor = store.nextSearchCursor {
+                    Color.clear
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                        .task(id: cursor) { await store.loadMoreSearchResults() }
+                    if store.isLoadingSearch {
+                        ProgressView("Loading more Bookings…")
+                            .font(.subheadline)
                     }
                 }
             }
-        }
-    }
-
-    private func search() {
-        guard canSearch else { return }
-        queryFocused = false
-        let submittedQuery = query
-        loadResults { await store.search(submittedQuery) }
-    }
-
-    private func loadResults(_ load: @escaping () async -> Void) {
-        guard !isLoadingResults else { return }
-        isLoadingResults = true
-        Task {
-            defer { isLoadingResults = false }
-            await load()
         }
     }
 }
@@ -354,7 +359,7 @@ private struct BookingPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            LazyVStack(alignment: .leading, spacing: 24) {
                 if let event = store.selectedEvent {
                     StaffPassHeader(
                         palette: palette, title: Text(event.title),

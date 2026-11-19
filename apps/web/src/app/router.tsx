@@ -186,7 +186,7 @@ const staffBookings = createRoute({
 
 function FindBookingPage() {
   const { eventId } = staffBookings.useParams();
-  return <FindBookingScreen eventId={eventId} />;
+  return <FindBookingScreen key={eventId} eventId={eventId} />;
 }
 
 const staffBooking = createRoute({

@@ -1,6 +1,7 @@
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldLabel } from "~/shared/ui/field";
@@ -23,31 +24,45 @@ import { paymentSummary } from "./door-copy";
 export function FindBookingScreen({ eventId }: { eventId: string }) {
   const id = useId();
   const event = useDoorEvent(eventId);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
-  // The search term stays in memory only. Guest names never reach the URL.
-  const [search, setSearch] = useState("");
+  // Keep the search term out of the browser's address bar.
+  const term = draft.trim();
+  const [debouncedTerm] = useDebouncedValue(term, { wait: 300 });
+  const search = term ? debouncedTerm : "";
+  const isDebouncing = term !== search;
   const results = useInfiniteQuery({
     ...doorBookingSearchQuery(eventId, search),
-    enabled: search.length > 0,
+    enabled: event.data !== null && !isDebouncing,
   });
+  const listEnd = useRef<HTMLDivElement>(null);
+  const { fetchNextPage, hasNextPage, isFetching, isError } = results;
+  const accessLost = event.data === null || results.error instanceof DoorAccessLost;
 
-  if (event.data === null || results.error instanceof DoorAccessLost) {
+  useEffect(() => {
+    const sentinel = listEnd.current;
+    if (!sentinel || accessLost || isDebouncing || !hasNextPage || isFetching || isError) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+      },
+      { rootMargin: "0px 0px 160px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [accessLost, fetchNextPage, hasNextPage, isDebouncing, isError, isFetching, search]);
+
+  if (accessLost) {
     return <DoorAccessEnded eventId={eventId} />;
   }
 
-  const bookings = results.data?.pages.flatMap((page) => page.bookings);
+  const bookings = isDebouncing ? undefined : results.data?.pages.flatMap((page) => page.bookings);
 
   return (
     <section className="mx-auto grid max-w-2xl gap-5">
       {event.data && <DoorEventSummary event={event.data} />}
       <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
-      <form
-        role="search"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          setSearch(draft.trim());
-        }}
-      >
+      <div role="search">
         <Field>
           <FieldLabel htmlFor={`${id}-search`}>Booking reference or contact name</FieldLabel>
           <InputGroup className="h-11">
@@ -55,6 +70,7 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
               <SearchIcon aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              ref={searchInput}
               id={`${id}-search`}
               className="text-base"
               value={draft}
@@ -64,29 +80,28 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
               spellCheck={false}
               enterKeyHint="search"
             />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton type="submit" variant="default" size="sm" className="h-8 px-4">
-                Search
-              </InputGroupButton>
-            </InputGroupAddon>
+            {draft && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setDraft("");
+                    searchInput.current?.focus();
+                  }}
+                >
+                  Clear
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
           </InputGroup>
         </Field>
-      </form>
+      </div>
 
-      {results.isFetching && !results.isFetchingNextPage && (
+      {(isDebouncing || (results.isPending && isFetching)) && (
         <p className="text-sm text-muted-foreground" role="status">
-          Searching…
+          {term ? "Searching…" : "Loading Bookings…"}
         </p>
-      )}
-      {results.isError && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            Couldn’t search Bookings.{" "}
-            <Button variant="link" className="h-auto p-0" onClick={() => void results.refetch()}>
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
       )}
       {bookings?.length === 0 && (
         <Empty className="border border-dashed bg-card/60 p-8">
@@ -94,7 +109,9 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
             <EmptyMedia variant="icon">
               <SearchXIcon />
             </EmptyMedia>
-            <EmptyDescription>No Bookings match “{search}”.</EmptyDescription>
+            <EmptyDescription>
+              {search ? `No Bookings match “${search}”.` : "No Bookings for this Event yet."}
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -143,16 +160,29 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
           ))}
         </ul>
       )}
-      {results.hasNextPage && (
-        <Button
-          className="justify-self-center"
-          variant="outline"
-          disabled={results.isFetchingNextPage}
-          onClick={() => void results.fetchNextPage()}
-        >
-          Show more
-        </Button>
+      {!isDebouncing && isError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            Couldn’t load Bookings.{" "}
+            <Button
+              variant="link"
+              className="h-auto p-0"
+              disabled={isFetching}
+              onClick={() =>
+                void (results.isFetchNextPageError ? fetchNextPage() : results.refetch())
+              }
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
+      {!isDebouncing && results.isFetchingNextPage && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Loading more Bookings…
+        </p>
+      )}
+      {!isDebouncing && hasNextPage && <div ref={listEnd} className="h-px" aria-hidden="true" />}
     </section>
   );
 }

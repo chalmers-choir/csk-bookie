@@ -66,8 +66,8 @@ export function registerDoorRoutes(
 
   app.openapi({ ...searchDoorBookingsRoute, middleware: [eventAccess] }, async (c) => {
     const { eventId } = c.req.valid("param");
-    const { query, limit, offset } = c.req.valid("query");
-    return c.json(await door.lookup.search(eventId, query, limit, offset), 200);
+    const { query, limit, offset, after } = c.req.valid("query");
+    return c.json(await door.lookup.search(eventId, query, limit, offset, after), 200);
   });
 
   app.openapi({ ...getDoorBookingRoute, middleware: [eventAccess] }, async (c) => {

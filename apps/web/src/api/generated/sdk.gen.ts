@@ -254,7 +254,7 @@ export const listDoorEvents = <ThrowOnError extends boolean = false>(options?: O
 });
 
 /**
- * Find Bookings in the Event by exact Booking reference or by part of the Booking contact name. Both comparisons ignore case.
+ * List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.
  */
 export const searchDoorBookings = <ThrowOnError extends boolean = false>(options: Options<SearchDoorBookingsData, ThrowOnError>): RequestResult<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError> => (options.client ?? client).get<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

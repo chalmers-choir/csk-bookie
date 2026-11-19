@@ -71,6 +71,7 @@ export const doorBookingPage = z
   .strictObject({
     bookings: z.array(doorBookingSummary),
     nextOffset: z.number().int().nonnegative().nullable(),
+    nextCursor: z.uuid().optional(),
   })
   .openapi("DoorBookingPage");
 
@@ -237,13 +238,14 @@ export const searchDoorBookingsRoute = createRoute({
   path: `${eventPath}/bookings`,
   operationId: "searchDoorBookings",
   description:
-    "Find Bookings in the Event by exact Booking reference or by part of the Booking contact name. Both comparisons ignore case.",
+    "List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
   request: {
     params: z.object({ eventId: pathId("eventId") }),
     query: z.object({
-      query: z.string().trim().min(2).max(100),
+      query: z.string().trim().max(100).default(""),
       limit: z.coerce.number().int().min(1).max(50).default(20),
       offset: z.coerce.number().int().min(0).max(10_000).default(0),
+      after: z.uuid().optional().describe("The nextCursor from the previous page of this query."),
     }),
   },
   responses: {

@@ -37,18 +37,18 @@ export function doorBookingSearchQuery(eventId: string, search: string) {
   return infiniteQueryOptions({
     queryKey: [...doorEventKey(eventId), "search", search],
     retry: false,
-    initialPageParam: 0,
-    getNextPageParam: (page: DoorBookingPage) => page.nextOffset ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page: DoorBookingPage) => page.nextCursor,
     queryFn: async ({ signal, pageParam }): Promise<DoorBookingPage> => {
       const result = await searchDoorBookings({
         client,
         signal,
         path: { eventId },
-        query: { query: search, limit: searchPageSize, offset: pageParam },
+        query: { query: search || undefined, limit: searchPageSize, after: pageParam },
       });
       if (result.data) return result.data;
       if (lostAccess(result.response?.status, result.error?.code)) throw new DoorAccessLost();
-      throw new Error("Could not search Bookings");
+      throw new Error("Could not load Bookings");
     },
   });
 }

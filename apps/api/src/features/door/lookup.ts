@@ -128,28 +128,36 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       return count > 0;
     },
 
-    async search(eventId: string, query: string, limit: number, offset: number) {
+    async search(eventId: string, query: string, limit: number, offset: number, after?: string) {
       const reference = query.toUpperCase();
       const namePattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+      const referenceRank = sql`${bookings.reference} <> ${reference}`;
+      const contactName = sql`lower(${bookings.bookerName})`;
       const rows = await db
         .select(summarySelection)
         .from(bookings)
         .where(
           and(
             eq(bookings.eventId, eventId),
-            or(eq(bookings.reference, reference), ilike(bookings.bookerName, namePattern)),
+            query
+              ? or(eq(bookings.reference, reference), ilike(bookings.bookerName, namePattern))
+              : undefined,
+            after
+              ? sql`(${referenceRank}, ${contactName}, ${bookings.id}) > (
+                select anchor.reference <> ${reference}, lower(anchor.booker_name), anchor.id
+                from ${bookings} as anchor where anchor.event_id = ${eventId} and anchor.id = ${after}
+              )`
+              : undefined,
           ),
         )
-        .orderBy(
-          sql`${bookings.reference} = ${reference} desc`,
-          asc(bookings.bookerName),
-          asc(bookings.id),
-        )
+        .orderBy(asc(referenceRank), asc(contactName), asc(bookings.id))
         .limit(limit + 1)
-        .offset(offset);
+        .offset(after ? 0 : offset);
+      const nextCursor = rows.length > limit ? rows[limit - 1]!.booking.id : undefined;
       return {
         bookings: rows.slice(0, limit).map(toSummary),
-        nextOffset: rows.length > limit ? offset + limit : null,
+        nextOffset: nextCursor && !after ? offset + limit : null,
+        ...(nextCursor && { nextCursor }),
       };
     },
 

@@ -38,7 +38,6 @@ async function openBookings(page: Page, slug?: string) {
 
 async function findAndOpen(page: Page, search: string, reference: string) {
   await page.getByLabel("Booking reference or contact name").fill(search);
-  await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: new RegExp(reference) }).click();
   await expect(page.getByRole("heading", { name: `Booking ${reference}` })).toBeVisible();
 }
@@ -57,6 +56,35 @@ function checkInRequests(page: Page) {
   return requests;
 }
 
+test("Organizer browses pages and searches Bookings beyond the first page", async ({ page }) => {
+  const slug = "door-bookings-concert";
+  for (let index = 21; index >= 1; index--) {
+    const number = String(index).padStart(2, "0");
+    await book(page.request, slug, {
+      name: `Booking Contact ${number}`,
+      email: `door-bookings-${number}@example.com`,
+      quantity: 1,
+    });
+  }
+
+  await signInAsFixture(page, "Organizer");
+  await openBookings(page, slug);
+  const first = page.getByRole("link", { name: /Booking Contact 01/ });
+  const last = page.getByRole("link", { name: /Booking Contact 21/ });
+  await expect(first).toBeVisible();
+  await expect(last).toHaveCount(0);
+
+  await page.getByLabel("Booking reference or contact name").fill("Contact 21");
+  await expect(last).toBeVisible();
+  await expect(first).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(first).toBeVisible();
+  await expect(last).toHaveCount(0);
+  await page.getByRole("link", { name: /Booking Contact 20/ }).scrollIntoViewIfNeeded();
+  await expect(last).toBeVisible();
+});
+
 test("Door Staff find a Booking, record payment, admit one Ticket and undo it", async ({
   page,
 }) => {
@@ -71,9 +99,9 @@ test("Door Staff find a Booking, record payment, admit one Ticket and undo it", 
   await expect(page.getByRole("link", { name: "Check-in" })).toHaveCount(0);
   await openBookings(page);
   await expect(page.getByText("Test Concert Hall")).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(reference) })).toBeVisible();
 
   await page.getByLabel("Booking reference or contact name").fill("party lovelace");
-  await page.getByRole("button", { name: "Search" }).click();
   const result = page.getByRole("link", { name: new RegExp(reference) });
   await expect(result).toContainText("Door Party Lovelace");
   await expect(result).toContainText("0 of 3 checked in");

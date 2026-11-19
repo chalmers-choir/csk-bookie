@@ -201,6 +201,7 @@ export type DoorEvent = {
 export type DoorBookingPage = {
     bookings: Array<DoorBookingSummary>;
     nextOffset: number | null;
+    nextCursor?: string;
 };
 
 export type DoorBookingSummary = {
@@ -1560,10 +1561,14 @@ export type SearchDoorBookingsData = {
     path: {
         eventId: string;
     };
-    query: {
-        query: string;
+    query?: {
+        query?: string;
         limit?: number;
         offset?: number | null;
+        /**
+         * The nextCursor from the previous page of this query.
+         */
+        after?: string;
     };
     url: '/api/staff/events/{eventId}/bookings';
 };
