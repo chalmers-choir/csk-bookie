@@ -53,7 +53,7 @@ If the check can't reach the API, it shows the URL loading error.
 
 ## Swift package and OpenAPI
 
-[Package.swift](Package.swift) defines the `BookieAPI` library and the `BookieAPITests` target. It requires Swift tools 6.2 or newer. Xcode consumes the library as a local package alongside the app.
+[Package.swift](Package.swift) defines the `BookieAPI` and `BookieDoor` libraries and their `BookieAPITests` and `BookieDoorTests` targets. It requires Swift tools 6.2 or newer. Xcode consumes both libraries as a local package alongside the app.
 
 [The package's OpenAPI input](Sources/BookieAPI/openapi.json) is a symlink to the [root contract](../../contracts/openapi.json), so both clients use the same specification. The SwiftPM build plugin runs Swift OpenAPI Generator using [openapi-generator-config.yaml](Sources/BookieAPI/openapi-generator-config.yaml) and emits public client and model types at build time. Generated Swift files live in build output.
 

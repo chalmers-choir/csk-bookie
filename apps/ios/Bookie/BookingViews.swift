@@ -113,7 +113,6 @@ struct BookingDetailView: View {
         .safeAreaInset(edge: .bottom) { ConnectionBanner(store: store) }
         .navigationTitle("Booking")
         .task(id: bookingId) {
-            store.dismissResult()
             await store.openBooking(bookingId)
         }
         .onDisappear { store.closeBooking() }

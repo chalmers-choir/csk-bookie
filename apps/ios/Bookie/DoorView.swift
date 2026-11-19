@@ -81,7 +81,7 @@ struct DoorToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Change Event") { Task { await store.changeEvent() } }
-                .disabled(store.isWorking)
+                .disabled(!store.canChangeEvent)
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {

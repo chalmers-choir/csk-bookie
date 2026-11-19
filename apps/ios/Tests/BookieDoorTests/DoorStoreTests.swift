@@ -512,6 +512,22 @@ private func storeAtDoor(
         #expect(bookie.requests("checkInTicket").count == 1)
     }
 
+    @Test func changingEventWaitsUntilAnUncertainActionIsResolved() async throws {
+        let bookie = FakeBookie()
+        bookie.reply("checkInTicket", .offline, .json(200, Fixture.checkedIn(replayed: true)))
+        let store = try await storeAtDoor(bookie)
+        await store.codeInView("qr-1")
+        #expect(!store.canChangeEvent)
+
+        await store.changeEvent()
+
+        #expect(store.phase == .atDoor)
+        #expect(store.result == .uncertain(.checkIn))
+        await store.reconnect()
+        #expect(bookie.requests("checkInTicket").count == 2)
+        #expect(store.canChangeEvent)
+    }
+
     @Test func revokedEventAccessReturnsToThePicker() async throws {
         let bookie = FakeBookie()
         bookie.reply("checkInTicket", .json(403, #"{"code":"STAFF_ACCESS_DENIED"}"#))

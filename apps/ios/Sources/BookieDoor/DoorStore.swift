@@ -3,6 +3,7 @@ import Foundation
 import HTTPTypes
 import Observation
 import OpenAPIRuntime
+import OpenAPIURLSession
 
 public enum StaffRole: String, Hashable, Sendable {
     case organizer
@@ -69,7 +70,7 @@ public final class DoorStore {
 
     private let publicClient: Client
     private let serverURL: URL
-    private let transport: (any ClientTransport)?
+    private let transport: any ClientTransport
     private let credentials: any StaffCredentialStore
     private let makeKey: () -> String
 
@@ -80,7 +81,7 @@ public final class DoorStore {
 
     public init(
         serverURL: URL,
-        transport: (any ClientTransport)? = nil,
+        transport: any ClientTransport = URLSessionTransport(),
         credentials: any StaffCredentialStore,
         makeKey: @escaping () -> String = { UUID().uuidString.lowercased() }
     ) {
@@ -88,12 +89,7 @@ public final class DoorStore {
         self.transport = transport
         self.credentials = credentials
         self.makeKey = makeKey
-        publicClient =
-            if let transport {
-                BookieAPI.makeClient(serverURL: serverURL, transport: transport)
-            } else {
-                BookieAPI.makeClient(serverURL: serverURL)
-            }
+        publicClient = BookieAPI.makeClient(serverURL: serverURL, transport: transport)
     }
 
     /// Writes are allowed: an Event is open, the API is reachable and nothing else is in flight.
@@ -220,7 +216,13 @@ public final class DoorStore {
         enter(event)
     }
 
+    /// Staff can leave the Event once nothing is in flight or waiting to be confirmed.
+    public var canChangeEvent: Bool {
+        connection == .online && !isWorking
+    }
+
     public func changeEvent() async {
+        guard canChangeEvent else { return }
         pending = nil
         selectedEvent = nil
         hideBookingData()
@@ -429,12 +431,8 @@ extension DoorStore {
     private var authorizedClient: Client? {
         guard let token else { return nil }
         let session = BearerSession(token: token)
-        return if let transport {
-            BookieAPI.makeClient(
-                serverURL: serverURL, transport: transport, middlewares: [session])
-        } else {
-            BookieAPI.makeClient(serverURL: serverURL, middlewares: [session])
-        }
+        return BookieAPI.makeClient(
+            serverURL: serverURL, transport: transport, middlewares: [session])
     }
 
     private func signIn(_ attempt: (Client) async throws -> SignInAttempt) async {
