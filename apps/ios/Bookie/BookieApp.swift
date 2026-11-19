@@ -4,24 +4,22 @@ import SwiftUI
 
 @main
 struct BookieApp: App {
-    private let client: Client? = ProcessInfo.processInfo.environment["BOOKIE_API_BASE_URL"]
-        .flatMap { URL(string: $0) }
-        .flatMap { url in
-            guard let scheme = url.scheme, ["http", "https"].contains(scheme),
-                url.host != nil
-            else { return nil }
-
-            return BookieAPI.makeClient(serverURL: url)
-        }
+    private let origin = Bundle.main.object(forInfoDictionaryKey: "BookieAPIOrigin") as? String
 
     var body: some Scene {
         WindowGroup {
-            ContentView(client: client)
+            ContentView(
+                origin: origin,
+                client: BookieAPI.serverURL(origin: origin).map {
+                    BookieAPI.makeClient(serverURL: $0)
+                }
+            )
         }
     }
 }
 
 private struct ContentView: View {
+    let origin: String?
     let client: Client?
     @State private var status = "Ready to check the API."
     @State private var isChecking = false
@@ -31,6 +29,8 @@ private struct ContentView: View {
             Text("CSK Bookie")
                 .font(.largeTitle.bold())
             if let client {
+                Text(origin ?? "")
+                    .font(.footnote.monospaced())
                 Text(status)
                     .foregroundStyle(.secondary)
                 Button("Check API connection") {
@@ -39,7 +39,7 @@ private struct ContentView: View {
                 }
                 .disabled(isChecking)
             } else {
-                Text("Set BOOKIE_API_BASE_URL in the Xcode scheme to connect to the API.")
+                Text("Set BOOKIE_API_ORIGIN in Bookie/Local.xcconfig, then rebuild.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -53,10 +53,16 @@ private struct ContentView: View {
         defer { isChecking = false }
 
         do {
-            _ = try await client.getHealth().ok.body.json
-            status = "API is reachable."
+            let event = try await client.getPublicEvent(path: .init(slug: "winter-concert")).ok.body
+                .json
+            status = "API is reachable. Read \(event.title)."
         } catch {
-            status = "API check failed."
+            if let failure = BookieAPI.networkFailure(in: error) {
+                status =
+                    "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
+            } else {
+                status = "API check failed. Is the seeded winter-concert Event available?"
+            }
         }
     }
 }

@@ -15,6 +15,7 @@
 		BC0000000000000000000004 /* Bookie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bookie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC0000000000000000000016 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
 		BC0000000000000000000017 /* Bookie.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bookie.xcconfig; sourceTree = "<group>"; };
+		BC0000000000000000000018 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 
 /* End PBXFileReference section */
 
@@ -42,6 +43,7 @@
 				BC0000000000000000000003 /* BookieApp.swift */,
 				BC0000000000000000000016 /* Debug-Info.plist */,
 				BC0000000000000000000017 /* Bookie.xcconfig */,
+				BC0000000000000000000018 /* Debug.xcconfig */,
 
 			);
 			path = Bookie;
@@ -121,8 +123,8 @@
 		};
 		BC000000000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BC0000000000000000000017 /* Bookie.xcconfig */;
-			buildSettings = {INFOPLIST_FILE = "Bookie/Debug-Info.plist";};
+			baseConfigurationReference = BC0000000000000000000018 /* Debug.xcconfig */;
+			buildSettings = {};
 			name = Debug;
 		};
 		BC000000000000000000000F /* Release */ = {

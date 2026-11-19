@@ -18,9 +18,6 @@
             BlueprintIdentifier="BC0000000000000000000009" BuildableName="Bookie.app"
             BlueprintName="Bookie" ReferencedContainer="container:Bookie.xcodeproj"/>
       </BuildableProductRunnable>
-      <EnvironmentVariables>
-         <EnvironmentVariable key="BOOKIE_API_BASE_URL" value="http://localhost:3000" isEnabled="YES"/>
-      </EnvironmentVariables>
    </LaunchAction>
    <AnalyzeAction buildConfiguration="Debug"/>
    <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
