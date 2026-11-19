@@ -9,7 +9,8 @@ export const browserEvent = {
 
 export async function insertEvent(
   db: Database,
-  event: Pick<typeof events.$inferInsert, "slug" | "title" | "venue" | "status">,
+  event: Pick<typeof events.$inferInsert, "slug" | "title" | "venue" | "status"> &
+    Partial<typeof events.$inferInsert>,
 ) {
   await db.insert(events).values({
     description: "A choral performance.",
@@ -22,3 +23,20 @@ export async function insertEvent(
     ...event,
   });
 }
+
+/** Published Events that the browser suite books against, one per booking state under test. */
+export const browserBookingEvents: Omit<Parameters<typeof insertEvent>[1], "status">[] = [
+  { ...browserEvent, slug: "spring-concert" },
+  { ...browserEvent, slug: "lost-response-concert" },
+  { ...browserEvent, slug: "price-review-concert" },
+  { ...browserEvent, slug: "accessible-concert" },
+  { ...browserEvent, slug: "free-open-rehearsal", title: "Open rehearsal", doorPriceMinor: 0 },
+  { ...browserEvent, slug: "last-seats-concert", capacity: 3 },
+  { ...browserEvent, slug: "sold-out-concert", capacity: 0 },
+  { ...browserEvent, slug: "paused-concert", bookingsPaused: true },
+  {
+    ...browserEvent,
+    slug: "upcoming-concert",
+    bookingOpensAt: new Date("2027-01-15T09:00:00.000Z"),
+  },
+];

@@ -12,6 +12,7 @@ import { staffSessionQuery } from "~/auth/staff-session";
 import { BookingsScreen } from "~/features/bookings/BookingsScreen";
 import { CheckInScreen } from "~/features/check-in/CheckInScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
+import { guestLocaleFrom, parseGuestSearch } from "~/features/events/guest-locale";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 
@@ -44,12 +45,14 @@ const homeRoute = createRoute({
 const eventRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "events/$slug",
+  validateSearch: parseGuestSearch,
   component: EventPage,
 });
 
 function EventPage() {
   const { slug } = eventRoute.useParams();
-  return <PublicEventScreen slug={slug} />;
+  const search = eventRoute.useSearch();
+  return <PublicEventScreen slug={slug} locale={guestLocaleFrom(search)} />;
 }
 
 const staffRoute = createRoute({

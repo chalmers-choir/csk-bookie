@@ -177,3 +177,69 @@ h1 {
     min-height: 15rem;
   }
 }
+
+.language-switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 1.25rem;
+}
+
+.event + .guest-booking {
+  margin-block-start: calc(-1 * clamp(1rem, 5vw, 4rem));
+}
+
+.guest-booking {
+  margin-block-end: clamp(2rem, 8vw, 6rem);
+  max-width: 34rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.guest-booking h2 {
+  margin: 0 0 1.25rem;
+  font:
+    400 clamp(1.5rem, 4vw, 2.25rem) / 1.1 Georgia,
+    serif;
+}
+.guest-booking h2:focus {
+  outline: none;
+}
+.guest-booking h2:focus-visible {
+  outline: 3px solid var(--primary);
+}
+
+.booking-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.booking-total {
+  min-height: 1.5em;
+  font-weight: 650;
+}
+
+.booking-receipt dl {
+  margin: 0 0 1.25rem;
+}
+.booking-receipt dl div {
+  padding-block: 0.75rem;
+}
+.booking-receipt dl div + div {
+  border-block-start: 1px solid var(--border);
+}
+.booking-receipt dt {
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.booking-receipt dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+.booking-reference {
+  font:
+    650 1.25rem / 1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+}

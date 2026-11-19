@@ -15,7 +15,9 @@ test("renders the event returned by the seeded API through the web origin", asyn
 
 test("shows the missing event state for a real API 404", async ({ page }) => {
   await page.goto("/events/absent-event");
-  await expect(page.getByRole("heading", { name: "Event unavailable" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Evenemanget är inte tillgängligt" }),
+  ).toBeVisible();
 });
 
 test("shows loading and lets the guest retry after a failed request", async ({ page }) => {
@@ -33,12 +35,14 @@ test("shows loading and lets the guest retry after a failed request", async ({ p
   );
   await page.goto("/events/test-choral-evening");
   try {
-    await expect(page.getByRole("status")).toHaveText("Loading event…");
+    await expect(page.getByRole("status")).toHaveText("Laddar evenemang…");
   } finally {
     releaseRequest();
   }
-  await expect(page.getByRole("heading", { name: "Couldn’t load the event" })).toBeVisible();
-  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Det gick inte att ladda evenemanget" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Försök igen" }).click();
   await expect(
     page.getByRole("heading", { name: "Choral evening from the test database" }),
   ).toBeVisible();

@@ -1,12 +1,16 @@
-import { Alert, AlertDescription } from "~/shared/ui/alert";
-import { Button } from "~/shared/ui/button";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
-import type { GetPublicEventResponse } from "~/api/generated/types.gen";
+import { GuestBooking } from "~/features/bookings/GuestBooking";
+import { Alert, AlertDescription } from "~/shared/ui/alert";
+import { Button } from "~/shared/ui/button";
+import { formatEventDateTime, formatMoney, guestMessages, type GuestLocale } from "./guest-locale";
 
 interface EventScreenProps {
   slug: string;
+  locale: GuestLocale;
 }
 
 async function queryPublicEvent(slug: string, signal: AbortSignal) {
@@ -16,26 +20,39 @@ async function queryPublicEvent(slug: string, signal: AbortSignal) {
   return result.data;
 }
 
-function formatEventTime(event: GetPublicEventResponse) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "full",
-    timeStyle: "short",
-    timeZone: event.timeZone,
-  }).format(new Date(event.startsAt));
+/** Keeps the document language in step with the guest UI for screen readers and hyphenation. */
+function useDocumentLanguage(locale: GuestLocale) {
+  useEffect(() => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = locale;
+    return () => {
+      document.documentElement.lang = previous;
+    };
+  }, [locale]);
 }
 
-function formatDoorPrice(event: GetPublicEventResponse) {
-  if (event.doorPriceMinor === 0) return "Free admission";
-
-  const formatter = new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency: event.currency,
-  });
-  const minorUnits = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
-  return formatter.format(event.doorPriceMinor / minorUnits);
+function LanguageSwitch({ slug, locale }: EventScreenProps) {
+  const t = guestMessages[locale];
+  const target = locale === "sv" ? "en" : "sv";
+  return (
+    <nav className="language-switch" aria-label={t.languageNav}>
+      <Link
+        to="/events/$slug"
+        params={{ slug }}
+        search={target === "en" ? { lang: "en" } : {}}
+        replace
+        lang={target}
+        hrefLang={target}
+      >
+        {t.switchLanguage}
+      </Link>
+    </nav>
+  );
 }
 
-export function PublicEventScreen({ slug }: EventScreenProps) {
+export function PublicEventScreen({ slug, locale }: EventScreenProps) {
+  const t = guestMessages[locale];
+  useDocumentLanguage(locale);
   const eventQuery = useQuery({
     queryKey: ["public-event", slug],
     queryFn: ({ signal }) => queryPublicEvent(slug, signal),
@@ -45,16 +62,16 @@ export function PublicEventScreen({ slug }: EventScreenProps) {
   if (eventQuery.isPending)
     return (
       <p className="notice" role="status">
-        Loading event…
+        {t.loadingEvent}
       </p>
     );
 
   if (eventQuery.isError) {
     return (
       <section className="notice">
-        <h1>Couldn’t load the event</h1>
+        <h1>{t.loadFailedTitle}</h1>
         <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertDescription>Check your connection and try again.</AlertDescription>
+          <AlertDescription>{t.loadFailedBody}</AlertDescription>
         </Alert>
         <Button
           className="mt-4"
@@ -62,7 +79,7 @@ export function PublicEventScreen({ slug }: EventScreenProps) {
           disabled={eventQuery.isFetching}
           onClick={() => void eventQuery.refetch()}
         >
-          {eventQuery.isFetching ? "Retrying…" : "Try again"}
+          {eventQuery.isFetching ? t.retrying : t.retry}
         </Button>
       </section>
     );
@@ -72,34 +89,45 @@ export function PublicEventScreen({ slug }: EventScreenProps) {
   if (!event) {
     return (
       <section className="notice">
-        <h1>Event unavailable</h1>
-        <p>Check the event link you received from CSK.</p>
+        <h1>{t.unavailableTitle}</h1>
+        <p>{t.unavailableBody}</p>
       </section>
     );
   }
 
   return (
-    <article className="event">
-      <div className="event-programme">
-        <h1>{event.title}</h1>
-        <p>{event.description}</p>
-      </div>
-      <dl className="event-details">
-        <div>
-          <dt>When</dt>
-          <dd>
-            <time dateTime={event.startsAt}>{formatEventTime(event)}</time>
-          </dd>
+    <>
+      <LanguageSwitch slug={slug} locale={locale} />
+      <article className="event">
+        {/* Organizer-supplied copy is shown as entered in every UI language. */}
+        <div className="event-programme">
+          <h1>{event.title}</h1>
+          <p>{event.description}</p>
         </div>
-        <div>
-          <dt>Where</dt>
-          <dd>{event.venue}</dd>
-        </div>
-        <div>
-          <dt>Door price</dt>
-          <dd>{formatDoorPrice(event)}</dd>
-        </div>
-      </dl>
-    </article>
+        <dl className="event-details">
+          <div>
+            <dt>{t.when}</dt>
+            <dd>
+              <time dateTime={event.startsAt}>
+                {formatEventDateTime(locale, event.startsAt, event.timeZone)}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt>{t.where}</dt>
+            <dd>{event.venue}</dd>
+          </div>
+          <div>
+            <dt>{t.doorPrice}</dt>
+            <dd>
+              {event.doorPriceMinor === 0
+                ? t.freeAdmission
+                : formatMoney(locale, event.doorPriceMinor, event.currency)}
+            </dd>
+          </div>
+        </dl>
+      </article>
+      <GuestBooking event={event} locale={locale} t={t} />
+    </>
   );
 }
