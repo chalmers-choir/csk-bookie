@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { client } from "~/api/client";
-import { signInLocalStaff, signInVolunteer } from "~/api/generated/sdk.gen";
+import { getStaffSession, signInLocalStaff, signInVolunteer } from "~/api/generated/sdk.gen";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
@@ -51,7 +51,7 @@ async function sendSignIn(request: SignInRequest): Promise<SignInResult> {
       client,
       body: { role: request.role, transport: "cookie" },
     });
-    if (result.data) return { session: { role: result.data.role } };
+    if (result.data) return readNewSession();
     const status = result.response?.status;
     if (status === 503) return { problem: "fixtures_missing" };
     return { problem: status === 404 ? "dev_sign_in_off" : "failed" };
@@ -61,10 +61,16 @@ async function sendSignIn(request: SignInRequest): Promise<SignInResult> {
     client,
     body: { code: request.code, transport: "cookie" },
   });
-  if (result.data) return { session: { role: result.data.role } };
+  if (result.data) return readNewSession();
   if (result.error?.code === "SIGN_IN_CODE_INVALID") return { problem: "code_invalid" };
   if (result.error?.code === "SIGN_IN_RATE_LIMITED") return { problem: "rate_limited" };
   return { problem: "failed" };
+}
+
+/** Reads the session the sign-in just set, so the cache holds the signed-in Staff Actor. */
+async function readNewSession(): Promise<SignInResult> {
+  const result = await getStaffSession({ client });
+  return result.data ? { session: result.data } : { problem: "failed" };
 }
 
 export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
