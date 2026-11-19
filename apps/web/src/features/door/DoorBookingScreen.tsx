@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DoorBooking, DoorTicket } from "~/api/generated/types.gen";
 import { recheckStaffSession, staffSessionQuery } from "~/auth/staff-session";
 import { TicketDeliveryPanel } from "~/features/ticket-delivery/TicketDeliveryPanel";
@@ -43,17 +43,29 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
   const bookingQuery = doorBookingQuery(eventId, bookingId);
   const booking = useQuery(bookingQuery);
   const uncertain = useUncertainDoorWrite();
-  const blocking = uncertain?.eventId === eventId ? uncertain : null;
+  const signedInStaffId = session.data?.staffId;
+  // A write another Staff Actor left uncertain never blocks or resumes for this one.
+  const otherStaff =
+    uncertain !== null && signedInStaffId !== undefined && uncertain.staffId !== signedInStaffId;
+  const blocking = uncertain?.eventId === eventId && !otherStaff ? uncertain : null;
 
   const [message, setMessage] = useState<string | null>(null);
   const [retryFailed, setRetryFailed] = useState(false);
   const [accessLost, setAccessLost] = useState(false);
   const [undoTarget, setUndoTarget] = useState<CheckedInTicket | null>(null);
 
+  // Staff routes require a session, so a missing ID only means no one can resume the write.
   function markUncertain(write: DoorWrite) {
-    const staffId = session.data?.staffId;
-    if (staffId) setUncertainDoorWrite({ write, staffId, eventId, bookingId });
+    const staffId = session.data?.staffId ?? "";
+    setUncertainDoorWrite({ write, staffId, eventId, bookingId });
   }
+
+  // Another Staff Actor signed in: drop the earlier write and reload before they act.
+  useEffect(() => {
+    if (!otherStaff) return;
+    setUncertainDoorWrite(null);
+    void queryClient.invalidateQueries({ queryKey: bookingQuery.queryKey });
+  }, [otherStaff, queryClient, bookingQuery.queryKey]);
 
   /** Show what the server now holds for this Booking. */
   function applyOutcome(outcome: DoorOutcome) {
@@ -273,7 +285,9 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
         ))}
       </ul>
 
-      {session.data?.role === "organizer" && <TicketDeliveryPanel bookingId={bookingId} />}
+      {session.data?.role === "organizer" && (
+        <TicketDeliveryPanel bookingId={bookingId} timeZone={timeZone} />
+      )}
 
       <AlertDialog
         open={undoTarget !== null}

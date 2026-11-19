@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import type { DoorEvent } from "~/api/generated/types.gen";
+import { staffDataKey } from "~/auth/staff-session";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";
 import { doorEventKey } from "./door-api";
@@ -35,6 +36,8 @@ export function DoorAccessEnded({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   useEffect(() => {
     queryClient.removeQueries({ queryKey: doorEventKey(eventId) });
+    // Ticket delivery holds the Booking contact's address, so it goes too.
+    queryClient.removeQueries({ queryKey: [...staffDataKey, "ticket-delivery"] });
     setUncertainDoorWrite(null);
   }, [queryClient, eventId]);
 

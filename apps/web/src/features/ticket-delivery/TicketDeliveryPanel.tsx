@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import type { TicketDelivery } from "~/api/generated/types.gen";
+import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { resendOriginalTickets, ticketDeliveryQuery } from "./ticket-delivery";
@@ -18,10 +19,14 @@ const kindLabels: Record<TicketDelivery["kind"], string> = {
 
 const localeLabels = { sv: "Swedish", en: "English" } as const;
 
-const time = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
-
 /** Organizer view of where a Booking's Tickets were sent, with a resend to the saved address. */
-export function TicketDeliveryPanel({ bookingId }: { bookingId: string }) {
+export function TicketDeliveryPanel({
+  bookingId,
+  timeZone,
+}: {
+  bookingId: string;
+  timeZone: string;
+}) {
   const headingId = useId();
   const queryClient = useQueryClient();
   const query = ticketDeliveryQuery(bookingId);
@@ -86,8 +91,8 @@ export function TicketDeliveryPanel({ bookingId }: { bookingId: string }) {
             {delivery.data.deliveries.map((entry) => (
               <li key={entry.id}>
                 <span className="font-medium">{kindLabels[entry.kind]}</span> · requested{" "}
-                {time.format(new Date(entry.requestedAt))} · {statusLabels[entry.status]}
-                {entry.acceptedAt && ` ${time.format(new Date(entry.acceptedAt))}`}
+                {formatInEventTime(entry.requestedAt, timeZone)} · {statusLabels[entry.status]}
+                {entry.acceptedAt && ` ${formatInEventTime(entry.acceptedAt, timeZone)}`}
                 {entry.errorCategory &&
                   ` · last error: ${entry.errorCategory.replaceAll("_", " ")}`}
               </li>
