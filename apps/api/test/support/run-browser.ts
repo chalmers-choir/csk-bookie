@@ -5,7 +5,7 @@ import { createStaffResolver } from "~/auth/sessions";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublishedEvent } from "~/features/events/service";
-import { browserEvent, insertEvent } from "./fixtures";
+import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
 import { createTestDatabase } from "./test-db";
 
 const database = await createTestDatabase();
@@ -13,6 +13,9 @@ const database = await createTestDatabase();
 try {
   await insertEvent(database.db, { ...browserEvent, status: "published" });
   await insertEvent(database.db, { ...browserEvent, slug: "winter-concert", status: "published" });
+  for (const event of browserBookingEvents) {
+    await insertEvent(database.db, { ...event, status: "published" });
+  }
   await seedLocalStaff(database.db);
   const app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),

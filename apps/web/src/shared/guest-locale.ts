@@ -1,0 +1,147 @@
+/** Languages offered by the guest UI. Swedish is the default on the shared Event link. */
+export type GuestLocale = "sv" | "en";
+
+export interface GuestSearch {
+  lang?: "en";
+}
+
+/** Keeps the shared Event link Swedish and carries English as `?lang=en`. */
+export function parseGuestSearch(search: Record<string, unknown>): GuestSearch {
+  return search.lang === "en" ? { lang: "en" } : {};
+}
+
+export function guestLocaleFrom(search: GuestSearch): GuestLocale {
+  return search.lang ?? "sv";
+}
+
+const intlLocale: Record<GuestLocale, string> = { sv: "sv-SE", en: "en-GB" };
+
+export function formatEventDateTime(locale: GuestLocale, iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone,
+  }).format(new Date(iso));
+}
+
+/** Formats an amount in minor units, such as öre, using the currency's own fraction digits. */
+export function formatMoney(locale: GuestLocale, amountMinor: number, currency: string) {
+  const fractionDigits =
+    new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2;
+  const amount = amountMinor / 10 ** fractionDigits;
+  return new Intl.NumberFormat(intlLocale[locale], {
+    style: "currency",
+    currency,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : fractionDigits,
+  }).format(amount);
+}
+
+const sv = {
+  loadingEvent: "Laddar evenemang…",
+  loadFailedTitle: "Det gick inte att ladda evenemanget",
+  loadFailedBody: "Kontrollera din anslutning och försök igen.",
+  retry: "Försök igen",
+  retrying: "Försöker igen…",
+  unavailableTitle: "Evenemanget är inte tillgängligt",
+  unavailableBody: "Kontrollera evenemangslänken du fick från CSK.",
+  languageNav: "Språk",
+  switchLanguage: "In English",
+  when: "När",
+  where: "Var",
+  doorPrice: "Pris i dörren",
+  freeAdmission: "Fri entré",
+  bookTickets: "Boka biljetter",
+  bookingOpensSoon: "Bokningen öppnar snart",
+  bookingOpensAt: (when: string) => `Bokningen öppnar ${when}.`,
+  bookingClosed: "Bokningen är stängd",
+  bookingClosedBody: "Det går inte att boka biljetter till det här evenemanget just nu.",
+  soldOut: "Slutsålt",
+  soldOutBody: "Alla biljetter till det här evenemanget är bokade.",
+  name: "Namn",
+  email: "E-post",
+  emailHint: "Vi mejlar biljetterna hit.",
+  quantity: "Antal biljetter",
+  quantityHint: "1–10 biljetter per bokning.",
+  dueAtDoor: (total: string, quantity: number) =>
+    `${total} betalas i dörren för ${quantity} ${quantity === 1 ? "biljett" : "biljetter"}.`,
+  freeTotal: "Fri entré – inget att betala.",
+  submit: "Boka",
+  submitting: "Bokar…",
+  nameRequired: "Ange ditt namn.",
+  emailInvalid: "Ange en giltig e-postadress.",
+  quantityRange: "Välj mellan 1 och 10 biljetter.",
+  uncertainTitle: "Vi kunde inte bekräfta din bokning",
+  uncertainBody:
+    "Dina uppgifter är sparade. Försök igen så skickar vi exakt samma bokning – du blir inte bokad två gånger.",
+  priceChanged: (unit: string, total: string) =>
+    `Priset har ändrats till ${unit} per biljett (${total} totalt). Granska det nya priset och boka igen.`,
+  acceptPrice: "Använd det nya priset",
+  insufficientCapacity: (quantity: number) =>
+    `Det finns inte ${quantity} biljetter tillgängliga. Välj färre biljetter och boka igen.`,
+  invalidRequest: "Kontrollera dina uppgifter och försök igen.",
+  booked: "Bokningen är klar",
+  bookingReference: "Bokningsnummer",
+  event: "Evenemang",
+  tickets: "Biljetter",
+  total: "Att betala i dörren",
+  recipient: "Biljetterna skickas till",
+  mailQueued: (email: string) =>
+    `Dina QR-biljetter skickas med e-post till ${email}. Visa dem i dörren.`,
+};
+
+export type GuestMessages = typeof sv;
+
+const en: GuestMessages = {
+  loadingEvent: "Loading event…",
+  loadFailedTitle: "Couldn’t load the event",
+  loadFailedBody: "Check your connection and try again.",
+  retry: "Try again",
+  retrying: "Retrying…",
+  unavailableTitle: "Event unavailable",
+  unavailableBody: "Check the event link you received from CSK.",
+  languageNav: "Language",
+  switchLanguage: "På svenska",
+  when: "When",
+  where: "Where",
+  doorPrice: "Door price",
+  freeAdmission: "Free admission",
+  bookTickets: "Book tickets",
+  bookingOpensSoon: "Booking opens soon",
+  bookingOpensAt: (when) => `Booking opens ${when}.`,
+  bookingClosed: "Booking is closed",
+  bookingClosedBody: "Tickets for this event can’t be booked right now.",
+  soldOut: "Sold out",
+  soldOutBody: "Every ticket for this event has been booked.",
+  name: "Name",
+  email: "Email",
+  emailHint: "We’ll email the tickets here.",
+  quantity: "Number of tickets",
+  quantityHint: "1–10 tickets per booking.",
+  dueAtDoor: (total, quantity) =>
+    `${total} due at the door for ${quantity} ${quantity === 1 ? "ticket" : "tickets"}.`,
+  freeTotal: "Free admission – nothing to pay.",
+  submit: "Book",
+  submitting: "Booking…",
+  nameRequired: "Enter your name.",
+  emailInvalid: "Enter a valid email address.",
+  quantityRange: "Choose between 1 and 10 tickets.",
+  uncertainTitle: "We couldn’t confirm your booking",
+  uncertainBody:
+    "Your details are saved. Try again and we’ll resend exactly the same booking – you won’t be booked twice.",
+  priceChanged: (unit, total) =>
+    `The price has changed to ${unit} per ticket (${total} in total). Review the new price and book again.`,
+  acceptPrice: "Use the new price",
+  insufficientCapacity: (quantity) =>
+    `There aren’t ${quantity} tickets available. Choose fewer tickets and book again.`,
+  invalidRequest: "Check your details and try again.",
+  booked: "You’re booked",
+  bookingReference: "Booking reference",
+  event: "Event",
+  tickets: "Tickets",
+  total: "Due at the door",
+  recipient: "Tickets sent to",
+  mailQueued: (email) => `Your QR tickets are queued for email to ${email}. Show them at the door.`,
+};
+
+export const guestMessages: Record<GuestLocale, GuestMessages> = { sv, en };
