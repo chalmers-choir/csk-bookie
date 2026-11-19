@@ -7,6 +7,9 @@ CSK Bookie handles ticket reservations and admission for Chalmers Sångkör perf
 **Event**:
 One bookable performance with its own venue, start time, and ticket capacity. Repeat performances are separate Events.
 
+**Draft Event**:
+An Event that only Organizers can see and preview. Guests can view it once an Organizer publishes it.
+
 **Booking contact**:
 The person whose name and email are associated with a booking and who receives the tickets for everyone in it.
 
