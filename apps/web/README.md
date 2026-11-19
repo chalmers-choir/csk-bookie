@@ -8,7 +8,7 @@ The browser app uses React and Vite to build a static single-page app. TanStack 
 | -------------------------------- | ------------------------------------------------------------------------ |
 | [src/app](src/app/)              | Route tree, providers, public and staff layouts                          |
 | [src/features](src/features/)    | Event, booking and check-in screens with their queries and workflow code |
-| [src/auth](src/auth/)            | Staff session query and staff access screen                              |
+| [src/auth](src/auth/)            | Staff session, sign-in and sign-out, and the staff home screen           |
 | [src/api](src/api/)              | Same-origin client setup and committed generated SDK                     |
 | [src/shared/ui](src/shared/ui/)  | Reusable shadcn primitives                                               |
 | [src/styles.css](src/styles.css) | Tailwind setup, CSK theme tokens and app-wide styles                     |

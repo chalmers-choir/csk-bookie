@@ -51,5 +51,6 @@ test("shows loading and lets the guest retry after a failed request", async ({ p
 test("redirects unauthenticated staff navigation to staff access", async ({ page }) => {
   await page.goto("/staff/events/example/check-in");
   await expect(page).toHaveURL(/\/staff\/?$/);
-  await expect(page.getByText("CSK Hub sign-in is currently unavailable.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

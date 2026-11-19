@@ -1,0 +1,186 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+const eventTitle = "Choral evening from the test database";
+const codePattern = /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){3}$/;
+
+async function signInAsFixture(page: Page, role: "Organizer" | "Door Staff") {
+  await page.goto("/staff");
+  await page.getByRole("button", { name: `Sign in as ${role}` }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+}
+
+async function signInWithCode(page: Page, code: string) {
+  await page.getByLabel("Sign-in code").fill(code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+function eventRow(page: Page, slug: string) {
+  return page.getByRole("listitem").filter({ hasText: `/events/${slug}` });
+}
+
+/** Opens Volunteer access for the Event and returns its staff path. */
+async function openVolunteerAccess(page: Page, slug: string) {
+  await eventRow(page, slug).getByRole("link", { name: "Volunteer access" }).click();
+  await expect(page.getByRole("heading", { name: "Volunteer access" })).toBeVisible();
+  return new URL(page.url()).pathname.replace(/\/volunteers$/, "");
+}
+
+async function issueCode(page: Page, displayName: string) {
+  await page.getByLabel("Volunteer name").fill(displayName);
+  await page.getByRole("button", { name: "Issue sign-in code" }).click();
+  const issued = page.getByRole("region", { name: `Sign-in code for ${displayName}` });
+  await expect(issued).toBeVisible();
+  const code = (await issued.getByTestId("sign-in-code").textContent()) ?? "";
+  expect(code).toMatch(codePattern);
+  return { issued, code };
+}
+
+async function newPage(browser: Browser, baseURL: string | undefined) {
+  const context = await browser.newContext({ baseURL });
+  return context.newPage();
+}
+
+const sessionEnded = "Your staff session has ended";
+const codeRejected = "That code isn’t valid";
+
+test("Organizer issues a named code and the volunteer signs in to that Event only", async ({
+  page,
+}) => {
+  await signInAsFixture(page, "Organizer");
+  const otherEventPath = await eventRow(page, "lost-response-concert")
+    .getByRole("link", { name: "Volunteer access" })
+    .getAttribute("href");
+  const eventPath = await openVolunteerAccess(page, "spring-concert");
+  await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
+
+  const { issued, code } = await issueCode(page, "Alex Volunteer");
+  await expect(issued).toContainText(/13 Feb 2027, 01:00/);
+  await expect(issued).toContainText("Europe/Stockholm");
+  const grant = page.getByRole("row").filter({ hasText: "Alex Volunteer" });
+  await expect(grant).toContainText("Active");
+  await expect(grant).toContainText(/13 Feb 2027, 01:00/);
+
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "Alex Volunteer" })).toBeVisible();
+  await expect(page.getByText(code)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signInWithCode(page, code.toLowerCase().replaceAll("-", " "));
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toContainText(eventTitle);
+  await expect(page.getByRole("link", { name: "Volunteer access" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Bookings" })).toBeVisible();
+
+  await page.goto(`${eventPath}/volunteers`);
+  await expect(page.getByRole("heading", { name: "Organizer access required" })).toBeVisible();
+
+  await page.goto(`${otherEventPath?.replace(/\/volunteers$/, "")}/bookings`);
+  await expect(page.getByRole("heading", { name: "No access to this Event" })).toBeVisible();
+  await page.getByRole("link", { name: "Choose an Event" }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+});
+
+test("the seeded Door Staff identity reaches only its fixture Event", async ({ page }) => {
+  await signInAsFixture(page, "Door Staff");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Volunteer access" })).toHaveCount(0);
+  await expect(page.getByRole("banner")).toContainText("Door Staff");
+});
+
+test("rejects an unknown code with a recovery prompt", async ({ page }) => {
+  await page.goto("/staff");
+  await signInWithCode(page, "AAAA-BBBB-CCCC-DDDD");
+  await expect(page.getByRole("alert")).toContainText(codeRejected);
+  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+});
+
+test("a sign-in on another client ends the earlier session and clears its Events", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsFixture(page, "Organizer");
+  await openVolunteerAccess(page, "accessible-concert");
+  const { code } = await issueCode(page, "Robin Replaced");
+
+  const first = await newPage(browser, baseURL);
+  await first.goto("/staff");
+  await signInWithCode(first, code);
+  await expect(first.getByRole("listitem")).toContainText(eventTitle);
+
+  const second = await newPage(browser, baseURL);
+  await second.goto("/staff");
+  await signInWithCode(second, code);
+  await expect(second.getByRole("listitem")).toContainText(eventTitle);
+
+  await first.getByRole("link", { name: "Bookings" }).click();
+  await expect(first.getByRole("alert")).toContainText(sessionEnded);
+  await expect(first.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+  await expect(first.getByText(eventTitle)).toHaveCount(0);
+
+  await signInWithCode(first, code);
+  await expect(first.getByRole("listitem")).toContainText(eventTitle);
+  await expect(first.getByRole("alert")).toHaveCount(0);
+});
+
+test("rotating a code signs the volunteer out and only the new code works", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsFixture(page, "Organizer");
+  await openVolunteerAccess(page, "price-review-concert");
+  const { code: oldCode } = await issueCode(page, "Sam Rotated");
+
+  const volunteer = await newPage(browser, baseURL);
+  await volunteer.goto("/staff");
+  await signInWithCode(volunteer, oldCode);
+  await expect(volunteer.getByRole("listitem")).toContainText(eventTitle);
+
+  await page.getByRole("button", { name: "Rotate code for Sam Rotated" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("signed out");
+  await dialog.getByRole("button", { name: "Rotate code" }).click();
+  const rotated = page.getByRole("region", { name: "Sign-in code for Sam Rotated" });
+  await expect(rotated.getByTestId("sign-in-code")).not.toHaveText(oldCode);
+  const newCode = (await rotated.getByTestId("sign-in-code").textContent()) ?? "";
+  expect(newCode).toMatch(codePattern);
+  expect(newCode).not.toBe(oldCode);
+  await expect(rotated).toContainText(/13 Feb 2027, 01:00/);
+
+  await volunteer.getByRole("link", { name: "Check-in" }).click();
+  await expect(volunteer.getByRole("alert")).toContainText(sessionEnded);
+  await signInWithCode(volunteer, oldCode);
+  await expect(volunteer.getByRole("alert")).toContainText(codeRejected);
+  await signInWithCode(volunteer, newCode);
+  await expect(volunteer.getByRole("listitem")).toContainText(eventTitle);
+});
+
+test("revoking a grant ends the volunteer's open session and rejects the code", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsFixture(page, "Organizer");
+  await openVolunteerAccess(page, "upcoming-concert");
+  const { code } = await issueCode(page, "Kim Revoked");
+
+  const volunteer = await newPage(browser, baseURL);
+  await volunteer.goto("/staff");
+  await signInWithCode(volunteer, code);
+  await volunteer.getByRole("link", { name: "Bookings" }).click();
+  await expect(volunteer.getByRole("heading", { name: "Event bookings" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Revoke access for Kim Revoked" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Revoke access" }).click();
+  const grant = page.getByRole("row").filter({ hasText: "Kim Revoked" });
+  await expect(grant).toContainText("Revoked");
+  await expect(grant.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /Sign-in code for/ })).toHaveCount(0);
+
+  await volunteer.getByRole("link", { name: "CSK Staff" }).click();
+  await expect(volunteer.getByRole("alert")).toContainText(sessionEnded);
+  await signInWithCode(volunteer, code);
+  await expect(volunteer.getByRole("alert")).toContainText(codeRejected);
+});

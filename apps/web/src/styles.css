@@ -243,3 +243,48 @@ h1 {
     monospace;
   letter-spacing: 0.08em;
 }
+
+.staff-events {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 1.5rem;
+}
+.staff-events li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 1rem 1.25rem;
+}
+.staff-events h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.staff-events nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-start: 0.5rem;
+}
+
+.volunteer-access h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.signin-code {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+.grant-table {
+  width: 100%;
+  margin-block-start: 1rem;
+  border-collapse: collapse;
+}
+.grant-table th,
+.grant-table td {
+  border-block-end: 1px solid var(--border);
+  padding: 0.6rem 0.5rem;
+  text-align: start;
+  vertical-align: middle;
+}
