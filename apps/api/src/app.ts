@@ -3,6 +3,8 @@ import { HTTPException } from "hono/http-exception";
 import { registerStaffRoutes } from "./auth/routes";
 import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
+import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
+import type { createPublicBooking } from "./features/bookings/public-service";
 import type { PublicEvent } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
@@ -27,6 +29,7 @@ const healthRoute = createRoute({
 
 interface AppDependencies {
   getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
+  reserveBooking: ReturnType<typeof createPublicBooking>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
@@ -34,6 +37,7 @@ interface AppDependencies {
 
 export function createApp({
   getPublishedEvent,
+  reserveBooking,
   organizerEvents,
   resolveStaffActor,
   localSignIn,
@@ -54,6 +58,7 @@ export function createApp({
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, getPublishedEvent);
+  registerPublicBookingRoutes(app, reserveBooking);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   return app;

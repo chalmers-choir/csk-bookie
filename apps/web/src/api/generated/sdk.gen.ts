@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -21,6 +21,15 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
 
 export const getPublicEvent = <ThrowOnError extends boolean = false>(options: Options<GetPublicEventData, ThrowOnError>): RequestResult<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError>({ url: '/api/events/{slug}', ...options });
+
+export const createPublicBooking = <ThrowOnError extends boolean = false>(options: Options<CreatePublicBookingData, ThrowOnError>): RequestResult<CreatePublicBookingResponses, CreatePublicBookingErrors, ThrowOnError> => (options.client ?? client).post<CreatePublicBookingResponses, CreatePublicBookingErrors, ThrowOnError>({
+    url: '/api/events/{slug}/bookings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 export const getStaffSession = <ThrowOnError extends boolean = false>(options?: Options<GetStaffSessionData, ThrowOnError>): RequestResult<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

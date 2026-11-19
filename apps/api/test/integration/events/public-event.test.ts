@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createApp } from "~/app";
+import { createPublicBooking } from "~/features/bookings/public-service";
 import { publicEvent } from "~/features/events/contracts";
 import { findPublishedEvent } from "~/features/events/service";
 import { insertEvent } from "../../support/fixtures";
@@ -23,7 +24,11 @@ beforeAll(async () => {
     venue: "Private venue",
     status: "draft",
   });
-  app = createApp({ getPublishedEvent: (slug) => findPublishedEvent(testDatabase.db, slug) });
+  const clock = () => new Date("2027-02-01T12:00:00Z");
+  app = createApp({
+    getPublishedEvent: (slug) => findPublishedEvent(testDatabase.db, slug, clock),
+    reserveBooking: createPublicBooking(testDatabase.db, clock),
+  });
 }, 30_000);
 
 afterAll(async () => {
@@ -44,6 +49,7 @@ test("returns the documented public projection for a published performance", asy
     timeZone: "Europe/Stockholm",
     bookingOpensAt: null,
     bookingClosesAt: null,
+    bookingState: "open",
     doorPriceMinor: 12500,
     currency: "SEK",
   });

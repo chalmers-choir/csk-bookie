@@ -5,6 +5,7 @@ import { createLocalSignIn, localStaffEnabled, seedLocalStaff } from "~/auth/loc
 import { createStaffResolver, issueStaffSession, staffSessionCookie } from "~/auth/sessions";
 import { authorizeStaff, type StaffRole } from "~/auth/staff";
 import { staffActors, staffEventGrants, staffSessions } from "~/auth/tables";
+import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { events } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
@@ -40,6 +41,7 @@ beforeAll(async () => {
   const resolveStaffActor = createStaffResolver(db);
   app = createApp({
     getPublishedEvent: async () => null,
+    reserveBooking: createPublicBooking(db),
     resolveStaffActor,
     localSignIn: createLocalSignIn(db),
   });
@@ -98,7 +100,10 @@ test("local sign-in requires explicit development mode and the local database", 
 });
 
 test("the default app has no local route and rejects even a valid fixture session", async () => {
-  const defaultApp = createApp({ getPublishedEvent: async () => null });
+  const defaultApp = createApp({
+    getPublishedEvent: async () => null,
+    reserveBooking: createPublicBooking(database.db),
+  });
   const headers = await bearerSession("organizer");
 
   expect((await signIn("organizer", "bearer", defaultApp)).status).toBe(404);
@@ -212,6 +217,7 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
     .values({
       bookingId: booking!.id,
       scanCode: "test-scan-code",
+      number: 1,
       checkedInAt: now,
       checkedInByUserId: actorId,
     })

@@ -1,6 +1,5 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { eventBookingStates } from "./booking-state";
 import { eventNotFound, eventSlugPattern, publicEvent } from "./contracts";
 import { eventLocalTimePattern } from "./schedule";
 
@@ -34,7 +33,6 @@ export const organizerEvent = publicEvent
   .extend({
     id: z.uuid(),
     status: z.enum(["draft", "published"]),
-    bookingState: z.enum(eventBookingStates),
     bookingsPaused: z.boolean(),
     capacity: nonnegativeInt,
     reservedTicketCount: z.number().int().nonnegative(),

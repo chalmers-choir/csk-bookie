@@ -3,6 +3,7 @@ import { createApp, openApiConfig } from "./app";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { connectDatabase } from "./db/client";
+import { createPublicBooking } from "./features/bookings/public-service";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublishedEvent } from "./features/events/service";
 
@@ -13,6 +14,7 @@ const enableLocalStaff = localStaffEnabled(process.env, databaseUrl);
 const { db, close } = connectDatabase(databaseUrl);
 const app = createApp({
   getPublishedEvent: (slug) => findPublishedEvent(db, slug),
+  reserveBooking: createPublicBooking(db),
   organizerEvents: createOrganizerEvents(db),
   resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,

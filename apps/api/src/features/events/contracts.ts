@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { eventBookingStates } from "./booking-state";
 
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
@@ -8,6 +9,8 @@ const slug = z
   .string()
   .regex(eventSlugPattern)
   .openapi({ param: { name: "slug", in: "path" }, example: "winter-concert" });
+
+export const publicEventParams = z.object({ slug });
 
 export const publicEvent = z.strictObject({
   slug: z.string(),
@@ -18,6 +21,7 @@ export const publicEvent = z.strictObject({
   timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
   bookingOpensAt: z.iso.datetime().nullable(),
   bookingClosesAt: z.iso.datetime().nullable(),
+  bookingState: z.enum(eventBookingStates),
   doorPriceMinor: z.number().int().nonnegative(),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
@@ -28,7 +32,7 @@ export const getPublicEventRoute = createRoute({
   method: "get",
   path: "/api/events/{slug}",
   operationId: "getPublicEvent",
-  request: { params: z.object({ slug }) },
+  request: { params: publicEventParams },
   responses: {
     200: {
       description: "Published performance",

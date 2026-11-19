@@ -17,6 +17,264 @@
       }
     },
     "schemas": {
+      "PublicBookingConfirmation": {
+        "type": "object",
+        "properties": {
+          "bookingReference": {
+            "type": "string"
+          },
+          "ticketCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "totalDueMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timeZone": {
+                "type": "string"
+              },
+              "venue": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "startsAt",
+              "timeZone",
+              "venue"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "bookingReference",
+          "ticketCount",
+          "unitPriceMinor",
+          "currency",
+          "totalDueMinor",
+          "email",
+          "event"
+        ],
+        "additionalProperties": false
+      },
+      "PublicBookingConflict": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BookingIdempotencyConflict"
+          },
+          {
+            "$ref": "#/components/schemas/BookingNotYetOpen"
+          },
+          {
+            "$ref": "#/components/schemas/BookingClosed"
+          },
+          {
+            "$ref": "#/components/schemas/BookingSoldOut"
+          },
+          {
+            "$ref": "#/components/schemas/BookingInsufficientCapacity"
+          },
+          {
+            "$ref": "#/components/schemas/BookingPriceChanged"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "IDEMPOTENCY_CONFLICT": "#/components/schemas/BookingIdempotencyConflict",
+            "BOOKING_NOT_YET_OPEN": "#/components/schemas/BookingNotYetOpen",
+            "BOOKING_CLOSED": "#/components/schemas/BookingClosed",
+            "SOLD_OUT": "#/components/schemas/BookingSoldOut",
+            "INSUFFICIENT_CAPACITY": "#/components/schemas/BookingInsufficientCapacity",
+            "PRICE_CHANGED": "#/components/schemas/BookingPriceChanged"
+          }
+        }
+      },
+      "BookingIdempotencyConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "BookingNotYetOpen": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BOOKING_NOT_YET_OPEN"
+            ]
+          },
+          "bookingOpensAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "code",
+          "bookingOpensAt"
+        ],
+        "additionalProperties": false
+      },
+      "BookingClosed": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BOOKING_CLOSED"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "BookingSoldOut": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "SOLD_OUT"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "BookingInsufficientCapacity": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT_CAPACITY"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "BookingPriceChanged": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PRICE_CHANGED"
+            ]
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "totalDueMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "code",
+          "unitPriceMinor",
+          "currency",
+          "totalDueMinor"
+        ],
+        "additionalProperties": false
+      },
+      "PublicBookingInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "quote": {
+            "type": "object",
+            "properties": {
+              "unitPriceMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": [
+              "unitPriceMinor",
+              "currency"
+            ],
+            "additionalProperties": false
+          },
+          "deliveryLocale": {
+            "type": "string",
+            "enum": [
+              "sv",
+              "en"
+            ],
+            "default": "sv"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "quantity",
+          "quote"
+        ],
+        "additionalProperties": false
+      },
       "OrganizerEvent": {
         "type": "object",
         "properties": {
@@ -50,6 +308,15 @@
             "nullable": true,
             "format": "date-time"
           },
+          "bookingState": {
+            "type": "string",
+            "enum": [
+              "open",
+              "not_yet_open",
+              "closed",
+              "sold_out"
+            ]
+          },
           "doorPriceMinor": {
             "type": "integer",
             "minimum": 0
@@ -67,15 +334,6 @@
             "enum": [
               "draft",
               "published"
-            ]
-          },
-          "bookingState": {
-            "type": "string",
-            "enum": [
-              "open",
-              "not_yet_open",
-              "closed",
-              "sold_out"
             ]
           },
           "bookingsPaused": {
@@ -111,11 +369,11 @@
           "timeZone",
           "bookingOpensAt",
           "bookingClosesAt",
+          "bookingState",
           "doorPriceMinor",
           "currency",
           "id",
           "status",
-          "bookingState",
           "bookingsPaused",
           "capacity",
           "reservedTicketCount",
@@ -267,6 +525,15 @@
                       "nullable": true,
                       "format": "date-time"
                     },
+                    "bookingState": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "not_yet_open",
+                        "closed",
+                        "sold_out"
+                      ]
+                    },
                     "doorPriceMinor": {
                       "type": "integer",
                       "minimum": 0
@@ -285,6 +552,7 @@
                     "timeZone",
                     "bookingOpensAt",
                     "bookingClosesAt",
+                    "bookingState",
                     "doorPriceMinor",
                     "currency"
                   ],
@@ -337,6 +605,205 @@
           },
           "500": {
             "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{slug}/bookings": {
+      "post": {
+        "operationId": "createPublicBooking",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "example": "winter-concert"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID for the Booking attempt"
+            },
+            "required": true,
+            "description": "UUID for the Booking attempt",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicBookingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Original confirmation for a matching retry",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBookingConfirmation"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Booking confirmed",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBookingConfirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Booking rejected",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBookingConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed. Retry the identical request with the original key.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1130,6 +1597,15 @@
                       "nullable": true,
                       "format": "date-time"
                     },
+                    "bookingState": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "not_yet_open",
+                        "closed",
+                        "sold_out"
+                      ]
+                    },
                     "doorPriceMinor": {
                       "type": "integer",
                       "minimum": 0
@@ -1148,6 +1624,7 @@
                     "timeZone",
                     "bookingOpensAt",
                     "bookingClosesAt",
+                    "bookingState",
                     "doorPriceMinor",
                     "currency"
                   ],
