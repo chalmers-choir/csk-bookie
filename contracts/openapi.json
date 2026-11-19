@@ -730,6 +730,10 @@
             "type": "integer",
             "nullable": true,
             "minimum": 0
+          },
+          "nextCursor": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -4530,7 +4534,7 @@
           }
         ],
         "operationId": "searchDoorBookings",
-        "description": "Find Bookings in the Event by exact Booking reference or by part of the Booking contact name. Both comparisons ignore case.",
+        "description": "List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
         "parameters": [
           {
             "schema": {
@@ -4544,10 +4548,10 @@
           {
             "schema": {
               "type": "string",
-              "minLength": 2,
-              "maxLength": 100
+              "maxLength": 100,
+              "default": ""
             },
-            "required": true,
+            "required": false,
             "name": "query",
             "in": "query"
           },
@@ -4572,6 +4576,17 @@
             },
             "required": false,
             "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The nextCursor from the previous page of this query."
+            },
+            "required": false,
+            "description": "The nextCursor from the previous page of this query.",
+            "name": "after",
             "in": "query"
           }
         ],

@@ -307,6 +307,37 @@ private func storeAtDoor(
 
 @MainActor
 @Suite struct ManualAdmissionAndUndo {
+    @Test func browsesAndPaginatesBeforeStartingANewSearch() async throws {
+        let bookie = FakeBookie()
+        let secondID = "10000000-0000-4000-8000-000000000099"
+        let payment = Fixture.payment("not_required", due: 0)
+        let first =
+            #"{"id":"\#(bookingId)","reference":"CSK-7Q4M","contactName":"Ada Lindqvist","ticketCount":1,"checkedInCount":0,"payment":\#(payment)}"#
+        let second =
+            #"{"id":"\#(secondID)","reference":"CSK-7Q4N","contactName":"Bo Berg","ticketCount":1,"checkedInCount":0,"payment":\#(payment)}"#
+        bookie.reply(
+            "searchDoorBookings",
+            .json(200, #"{"bookings":[\#(first)],"nextOffset":1,"nextCursor":"\#(bookingId)"}"#),
+            .json(200, #"{"bookings":[\#(second)],"nextOffset":null}"#),
+            .json(200, #"{"bookings":[\#(second)],"nextOffset":null}"#)
+        )
+        let store = try await storeAtDoor(bookie)
+
+        await store.search("")
+        #expect(store.searchResults.map(\.id) == [bookingId])
+        await store.loadMoreSearchResults()
+        #expect(store.searchResults.map(\.id) == [bookingId, secondID])
+        await store.search("B")
+        #expect(store.searchResults.map(\.id) == [secondID])
+
+        let paths = bookie.requests("searchDoorBookings").map(\.path)
+        try #require(paths.count == 3)
+        #expect(!paths[0].contains("query="))
+        #expect(paths[1].contains("after=\(bookingId)"))
+        #expect(paths[2].contains("query=B"))
+        #expect(!paths[2].contains("after="))
+    }
+
     @Test func findsABookingAndChecksInOneSelectedTicket() async throws {
         let bookie = FakeBookie()
         bookie.reply(

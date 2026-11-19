@@ -36,6 +36,7 @@ export const browserBookingEvents: Omit<Parameters<typeof insertEvent>[1], "stat
   { ...browserEvent, slug: "paused-concert", bookingsPaused: true },
   { ...browserEvent, slug: "door-concert", title: "Door rehearsal concert" },
   { ...browserEvent, slug: "door-recovery-concert", title: "Door recovery concert" },
+  { ...browserEvent, slug: "door-bookings-concert", title: "Door bookings concert" },
   {
     ...browserEvent,
     slug: "upcoming-concert",

@@ -302,6 +302,29 @@ describe("Event selection and access", () => {
 });
 
 describe("Booking lookup", () => {
+  test("browses Bookings in contact order and continues after a new earlier Booking", async () => {
+    const eventId = await insertEvent({ slug: "browse-bookings" });
+    const path = `${eventPath(eventId)}/bookings`;
+    const { booking: first } = await book(eventId, 1, "bea Baker");
+    const { booking: last } = await book(eventId, 1, "Cleo Clark");
+    const headers = auth.organizer;
+
+    const firstPage = await call("GET", `${path}?limit=1`, { headers });
+    expect(firstPage).toMatchObject({
+      status: 200,
+      body: { bookings: [{ id: first.id }], nextCursor: first.id },
+    });
+
+    await book(eventId, 1, "Ada Adams");
+    const nextPage = await call("GET", `${path}?limit=1&after=${first.id}`, { headers });
+    expect(nextPage.body).toMatchObject({ bookings: [{ id: last.id }], nextOffset: null });
+    expect(nextPage.body.nextCursor).toBeUndefined();
+
+    const filtered = await call("GET", `${path}?query=c`, { headers });
+    expect(filtered.body.bookings).toMatchObject([{ id: last.id }]);
+    expect((await call("GET", path)).status).toBe(403);
+  });
+
   test("finds Bookings by exact reference or part of the contact name", async () => {
     const lind = await book(ids.concert, 2, "Ada Lindqvist");
     await book(ids.concert, 1, "Bo Lindgren");
