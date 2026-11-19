@@ -4,14 +4,18 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  type ErrorComponentProps,
+  Link,
   Outlet,
   redirect,
 } from "@tanstack/react-router";
 import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
-import { staffSessionQuery } from "~/auth/staff-session";
+import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { BookingsScreen } from "~/features/bookings/BookingsScreen";
 import { CheckInScreen } from "~/features/check-in/CheckInScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
+import { doorEventsQuery } from "~/features/events/staff-events";
+import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
@@ -55,33 +59,77 @@ function EventPage() {
   return <PublicEventScreen slug={slug} locale={guestLocaleFrom(search)} />;
 }
 
-const staffRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "staff",
-  component: StaffLayout,
-});
-
-const staffHome = createRoute({
-  getParentRoute: () => staffRoute,
-  path: "/",
-  component: StaffHomeScreen,
-});
-
-const staffEvent = createRoute({
-  getParentRoute: () => staffRoute,
-  path: "events/$eventId",
-  beforeLoad: async ({ context }) => {
-    const session = await context.queryClient.fetchQuery(staffSessionQuery);
-    if (!session) throw redirect({ to: "/staff", replace: true });
-  },
-  errorComponent: () => (
+function StaffAccessError({ error }: ErrorComponentProps) {
+  if (error instanceof StaffAccessDenied) {
+    return (
+      <section className="notice">
+        <h1>{error.message}</h1>
+        <p>
+          {error.scope === "event"
+            ? "Your sign-in doesn’t cover this Event. Ask the Organizer if you expected access."
+            : "Only Organizers can manage volunteer access."}
+        </p>
+        <p>
+          <Link to="/staff" search={{}}>
+            Choose an Event
+          </Link>
+        </p>
+      </section>
+    );
+  }
+  return (
     <section className="notice">
       <h1>Couldn’t check staff access</h1>
       <Alert className="mt-4 max-w-lg" variant="destructive">
         <AlertDescription>Try reloading this page.</AlertDescription>
       </Alert>
     </section>
-  ),
+  );
+}
+
+const staffRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "staff",
+  component: StaffLayout,
+  // Every staff navigation rechecks the session, so an expired, revoked or replaced
+  // session drops its staff data and returns to sign-in with a recovery prompt.
+  beforeLoad: async ({ context }) => {
+    const staffSession = await recheckStaffSession(context.queryClient);
+    if (staffSession === "ended") {
+      throw redirect({ to: "/staff", search: { session: "ended" }, replace: true });
+    }
+    return { staffSession };
+  },
+  errorComponent: StaffAccessError,
+});
+
+const staffHome = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "/",
+  validateSearch: (search: Record<string, unknown>): { session?: "ended" } =>
+    search.session === "ended" ? { session: "ended" } : {},
+  component: StaffHomePage,
+});
+
+function StaffHomePage() {
+  const { session } = staffHome.useSearch();
+  return <StaffHomeScreen sessionEnded={session === "ended"} />;
+}
+
+const staffEvent = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "events/$eventId",
+  beforeLoad: async ({ context, params }) => {
+    const session = context.staffSession;
+    if (!session) throw redirect({ to: "/staff", search: {}, replace: true });
+    if (session.role === "door") {
+      const events = await context.queryClient.fetchQuery(doorEventsQuery);
+      if (!events.some((event) => event.id === params.eventId)) {
+        throw new StaffAccessDenied("event");
+      }
+    }
+  },
+  errorComponent: StaffAccessError,
 });
 
 const staffBookings = createRoute({
@@ -96,9 +144,27 @@ const staffCheckIn = createRoute({
   component: CheckInScreen,
 });
 
+const staffVolunteers = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "volunteers",
+  beforeLoad: ({ context }) => {
+    if (context.staffSession?.role !== "organizer") throw new StaffAccessDenied("organizer");
+  },
+  errorComponent: StaffAccessError,
+  component: VolunteersPage,
+});
+
+function VolunteersPage() {
+  const { eventId } = staffVolunteers.useParams();
+  return <VolunteerAccessScreen eventId={eventId} />;
+}
+
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([homeRoute, eventRoute]),
-  staffRoute.addChildren([staffHome, staffEvent.addChildren([staffBookings, staffCheckIn])]),
+  staffRoute.addChildren([
+    staffHome,
+    staffEvent.addChildren([staffBookings, staffCheckIn, staffVolunteers]),
+  ]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient) {

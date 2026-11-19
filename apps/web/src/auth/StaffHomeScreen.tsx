@@ -1,21 +1,18 @@
-import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { useQuery } from "@tanstack/react-query";
+import { StaffEventList } from "~/features/events/StaffEventList";
+import { StaffSignIn } from "./StaffSignIn";
 import { staffSessionQuery } from "./staff-session";
 
-export function StaffHomeScreen() {
+export function StaffHomeScreen({ sessionEnded }: { sessionEnded: boolean }) {
   const session = useQuery(staffSessionQuery);
 
-  return (
-    <section className="notice">
-      <h1>Staff access</h1>
-      {session.isPending && <p role="status">Checking staff access…</p>}
-      {session.isError && (
-        <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertDescription>Couldn’t check staff access. Try reloading this page.</AlertDescription>
-        </Alert>
-      )}
-      {session.isSuccess && !session.data && <p>CSK Hub sign-in is currently unavailable.</p>}
-      {session.data && <p>Open an event’s staff link to view its bookings or check-in page.</p>}
-    </section>
-  );
+  if (session.isPending) {
+    return (
+      <section className="notice">
+        <p role="status">Checking staff access…</p>
+      </section>
+    );
+  }
+  if (!session.data) return <StaffSignIn sessionEnded={sessionEnded} />;
+  return <StaffEventList role={session.data.role} />;
 }

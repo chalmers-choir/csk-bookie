@@ -28,5 +28,6 @@ test("the generated staff client signs in through the same-origin API", async ({
   expect(result.data).toEqual({ role: "organizer" });
 
   await page.goto("/staff");
-  await expect(page.getByText("Open an event’s staff link", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText("Organizer");
 });

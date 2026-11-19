@@ -1,0 +1,167 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useId, useState } from "react";
+import { client } from "~/api/client";
+import { signInLocalStaff, signInVolunteer } from "~/api/generated/sdk.gen";
+import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
+import { Button } from "~/shared/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
+import { Input } from "~/shared/ui/input";
+import { replaceStaffSession, type StaffSession } from "./staff-session";
+
+type SignInProblem = "code_invalid" | "rate_limited" | "fixtures_missing" | "failed";
+
+const problems: Record<SignInProblem, { title: string; description: string }> = {
+  code_invalid: {
+    title: "That code isn’t valid",
+    description:
+      "It may have been replaced, revoked or passed its cutoff. Ask the Organizer for a current code.",
+  },
+  rate_limited: {
+    title: "Too many attempts",
+    description: "Wait a few minutes before trying another code.",
+  },
+  fixtures_missing: {
+    title: "Development identities aren’t set up",
+    description: "Run the database seed, then try again.",
+  },
+  failed: {
+    title: "Couldn’t sign in",
+    description: "Check your connection and try again.",
+  },
+};
+
+type SignInRequest =
+  | { kind: "code"; code: string }
+  | { kind: "fixture"; role: StaffSession["role"] };
+type SignInResult = { session: StaffSession } | { problem: SignInProblem };
+
+async function sendSignIn(request: SignInRequest): Promise<SignInResult> {
+  if (request.kind === "fixture") {
+    const result = await signInLocalStaff({
+      client,
+      body: { role: request.role, transport: "cookie" },
+    });
+    if (result.data) return { session: { role: result.data.role } };
+    return { problem: result.response?.status === 503 ? "fixtures_missing" : "failed" };
+  }
+
+  const result = await signInVolunteer({
+    client,
+    body: { code: request.code, transport: "cookie" },
+  });
+  if (result.data) return { session: { role: result.data.role } };
+  if (result.error?.code === "SIGN_IN_CODE_INVALID") return { problem: "code_invalid" };
+  if (result.error?.code === "SIGN_IN_RATE_LIMITED") return { problem: "rate_limited" };
+  return { problem: "failed" };
+}
+
+export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const [missingCode, setMissingCode] = useState(false);
+  const [problem, setProblem] = useState<SignInProblem | null>(null);
+
+  const signIn = useMutation({
+    mutationFn: sendSignIn,
+    retry: false,
+    onMutate: () => setProblem(null),
+    onSuccess: (result) => {
+      if ("problem" in result) {
+        setProblem(result.problem);
+        return;
+      }
+      replaceStaffSession(queryClient, result.session);
+      void navigate({ to: "/staff", search: {}, replace: true });
+    },
+    onError: () => setProblem("failed"),
+  });
+
+  const notice = problem
+    ? problems[problem]
+    : sessionEnded
+      ? {
+          title: "Your staff session has ended",
+          description:
+            "It expired, was revoked, or you signed in on another device. Sign in again to continue.",
+        }
+      : null;
+
+  return (
+    <section className="notice">
+      <h1>Staff sign-in</h1>
+      {notice && (
+        <Alert className="mt-4 max-w-lg" variant="destructive">
+          <AlertTitle>{notice.title}</AlertTitle>
+          <AlertDescription>{notice.description}</AlertDescription>
+        </Alert>
+      )}
+
+      <form
+        className="mt-6 grid max-w-sm gap-4"
+        noValidate
+        aria-busy={signIn.isPending}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const trimmed = code.trim();
+          setMissingCode(!trimmed);
+          if (trimmed) signIn.mutate({ kind: "code", code: trimmed });
+        }}
+      >
+        <Field data-invalid={missingCode}>
+          <FieldLabel htmlFor={`${id}-code`}>Sign-in code</FieldLabel>
+          <Input
+            id={`${id}-code`}
+            name="code"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={64}
+            aria-invalid={missingCode}
+            aria-describedby={`${id}-code-hint${missingCode ? ` ${id}-code-error` : ""}`}
+          />
+          <FieldDescription id={`${id}-code-hint`}>
+            Volunteers: enter the code your Organizer gave you.
+          </FieldDescription>
+          {missingCode && <FieldError id={`${id}-code-error`}>Enter your sign-in code.</FieldError>}
+        </Field>
+        <Button type="submit" disabled={signIn.isPending}>
+          Sign in
+        </Button>
+      </form>
+
+      <p className="mt-6 text-muted-foreground">
+        Organizers sign in through CSK Hub when it is available.
+      </p>
+
+      {import.meta.env.DEV && (
+        <section className="mt-6 max-w-sm" aria-labelledby={`${id}-dev`}>
+          <h2 id={`${id}-dev`} className="font-medium">
+            Development sign-in
+          </h2>
+          <p className="text-muted-foreground">Seeded identities for local development only.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={signIn.isPending}
+              onClick={() => signIn.mutate({ kind: "fixture", role: "organizer" })}
+            >
+              Sign in as Organizer
+            </Button>
+            <Button
+              variant="outline"
+              disabled={signIn.isPending}
+              onClick={() => signIn.mutate({ kind: "fixture", role: "door" })}
+            >
+              Sign in as Door Staff
+            </Button>
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}

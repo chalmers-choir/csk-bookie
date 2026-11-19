@@ -2,7 +2,10 @@ import { fileURLToPath } from "node:url";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
+import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { createPublicBooking } from "~/features/bookings/public-service";
+import { createDoorCommands } from "~/features/door/commands";
+import { createDoorLookup } from "~/features/door/lookup";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublishedEvent } from "~/features/events/service";
 import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
@@ -21,8 +24,10 @@ try {
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
     reserveBooking: createPublicBooking(database.db),
     organizerEvents: createOrganizerEvents(database.db),
+    door: { lookup: createDoorLookup(database.db), commands: createDoorCommands(database.db) },
     resolveStaffActor: createStaffResolver(database.db),
     localSignIn: createLocalSignIn(database.db),
+    volunteerAccess: createVolunteerAccess(database.db),
   });
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
 
