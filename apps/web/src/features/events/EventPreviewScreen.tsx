@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type GuestLocale, guestMessages } from "~/shared/guest-locale";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
-import { EventDetails } from "./PublicEventScreen";
+import { bookingStateHeading } from "~/features/bookings/GuestBooking";
+import { EventDetails } from "./EventDetails";
 import { organizerEventPreviewQuery } from "./staff-events";
 
 /** The guest layout for an Event in any state, visible only to signed-in Organizers. */
@@ -28,14 +29,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
   }
 
   const event = preview.data;
-  const bookingHeading =
-    event.bookingState === "open"
-      ? t.bookTickets
-      : event.bookingState === "not_yet_open"
-        ? t.bookingOpensSoon
-        : event.bookingState === "sold_out"
-          ? t.soldOut
-          : t.bookingClosed;
+  const bookingHeading = bookingStateHeading(event.bookingState, t);
   const target = locale === "sv" ? "en" : "sv";
 
   return (

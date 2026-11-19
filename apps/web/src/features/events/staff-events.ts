@@ -89,19 +89,20 @@ function eventChangeOutcome(result: EventChangeResult, failure: string): EventCh
   throw new Error(failure);
 }
 
-const conflictCodes: readonly string[] = [
-  "EVENT_SLUG_IN_USE",
-  "EVENT_COPY_REQUIRED",
-  "EVENT_NOT_PUBLISHED",
-  "EVENT_HAS_BOOKINGS",
-  "EVENT_SLUG_OR_CURRENCY_LOCKED",
-  "EVENT_PERFORMANCE_LOCKED",
-  "EVENT_ALREADY_STARTED",
-  "EVENT_CAPACITY_BELOW_RESERVED",
-] satisfies EventConflictCode[];
+// A Record makes the type checker flag a contract code this list misses.
+const conflictCodes: Record<EventConflictCode, true> = {
+  EVENT_SLUG_IN_USE: true,
+  EVENT_COPY_REQUIRED: true,
+  EVENT_NOT_PUBLISHED: true,
+  EVENT_HAS_BOOKINGS: true,
+  EVENT_SLUG_OR_CURRENCY_LOCKED: true,
+  EVENT_PERFORMANCE_LOCKED: true,
+  EVENT_ALREADY_STARTED: true,
+  EVENT_CAPACITY_BELOW_RESERVED: true,
+};
 
 function isConflictCode(code: string | undefined): code is EventConflictCode {
-  return code !== undefined && conflictCodes.includes(code);
+  return code !== undefined && Object.hasOwn(conflictCodes, code);
 }
 
 export async function createEventDraft(body: CreateOrganizerEventData["body"]) {

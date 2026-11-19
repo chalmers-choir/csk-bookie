@@ -155,11 +155,19 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
   });
 
   // A reload after publication or another Organizer's save refreshes untouched fields.
+  // Fields the reload locked go back to their saved values, so a rejected change can't stick.
   const savedKey = JSON.stringify(savedValues);
+  const lockedKey = [...locked].join();
   useEffect(() => {
-    if (form.state.isDirty) return;
-    form.reset(JSON.parse(savedKey) as EventDraftValues);
-  }, [form, savedKey]);
+    const saved = JSON.parse(savedKey) as EventDraftValues;
+    if (!form.state.isDirty) {
+      form.reset(saved);
+      return;
+    }
+    for (const field of lockedKey.split(",").filter(Boolean) as EventDraftField[]) {
+      form.setFieldValue(field, saved[field]);
+    }
+  }, [form, savedKey, lockedKey]);
 
   function fieldError(name: EventDraftField, errors: unknown[]) {
     const clientProblem = errors[0] as DraftProblem | undefined;

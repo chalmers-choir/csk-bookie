@@ -18,7 +18,7 @@ async function signInAsOrganizer(page: Page) {
 /** Picks a day in the Event-local calendar for the named date-time field. */
 async function pickDate(page: Page, label: string, month: number, day: number) {
   await page.getByRole("button", { name: new RegExp(`^${label} date`) }).click();
-  const calendar = page.locator("[data-slot=popover-content]");
+  const calendar = page.getByRole("dialog");
   await calendar.getByRole("combobox", { name: /year/i }).selectOption(String(performanceYear));
   await calendar
     .getByRole("combobox", { name: /month/i })
@@ -260,4 +260,31 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   await expect(status(page).filter({ hasText: "Booking open" })).toBeVisible();
   await guest.reload();
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
+});
+
+test("a venue edit rejected by a first Booking resets the locked field so other edits still save", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await createDraft(page, { slug: "org-relocated-concert", title: "Relocated concert" });
+  await publish(page);
+  await expect(page.getByLabel("Venue")).toBeEnabled();
+
+  const guest = await guestPage(browser, baseURL, "org-relocated-concert");
+  await book(guest, 1);
+
+  await page.getByLabel("Venue").fill("Another hall");
+  await page.getByLabel("Title").fill("Relocated concert, corrected");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("alert")).toContainText("venue are fixed");
+  await expect(page.getByLabel("Venue")).toBeDisabled();
+  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
+  await expect(page.getByLabel("Title")).toHaveValue("Relocated concert, corrected");
+
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved.").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Relocated concert, corrected" })).toBeVisible();
+  await expect(status(page).filter({ hasText: "1 of 40" })).toBeVisible();
 });
