@@ -3,13 +3,11 @@ import { and, eq, gt } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
-import type { Database } from "~/db/client";
+import type { Database, Transaction } from "~/db/client";
 import type { ResolveStaffActor } from "./staff";
 import { staffActors, staffEventGrants, staffSessions } from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Stored form of a staff credential. Raw tokens and codes are never persisted. */
 export function credentialDigest(credential: string) {

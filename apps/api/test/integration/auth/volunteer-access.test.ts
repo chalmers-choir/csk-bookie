@@ -302,6 +302,27 @@ test("revocation denies the next request and keeps past payment and check-in att
   expect(checkIn?.checkedInByUserId).toBe(actorId);
 });
 
+test("a sign-in racing revocation never leaves a usable session", async () => {
+  for (let round = 0; round < 5; round++) {
+    const { grant, code } = await issueGrant();
+    const [signInResponse] = await Promise.all([
+      signIn(code, "bearer"),
+      post(`/api/staff/door-staff-grants/${grant.id}/revoke`, organizer),
+    ]);
+    if (signInResponse.status === 200) {
+      const { token } = await signInResponse.json();
+      expect(await sessionStatus({ authorization: `Bearer ${token}` })).toBe(401);
+    } else {
+      expect(signInResponse.status).toBe(401);
+    }
+    const sessions = await database.db
+      .select()
+      .from(staffSessions)
+      .where(eq(staffSessions.grantId, grant.id));
+    expect(sessions).toHaveLength(0);
+  }
+});
+
 test("rotation is rejected once the grant has expired", async () => {
   const { grant } = await issueGrant();
   now = cutoff;

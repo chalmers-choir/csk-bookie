@@ -27,7 +27,7 @@ function clientAddress(c: Context) {
   return server?.requestIP?.(c.req.raw)?.address ?? "unknown";
 }
 
-function requireJson(c: Context) {
+function isJsonRequest(c: Context) {
   const contentType = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
   return contentType === "application/json";
 }
@@ -60,7 +60,7 @@ export function registerVolunteerRoutes(
     "/api/staff/sign-in",
     async (c, next) => {
       c.header("Cache-Control", "no-store");
-      if (!requireJson(c)) return c.json({ code: "INVALID_REQUEST" }, 400);
+      if (!isJsonRequest(c)) return c.json({ code: "INVALID_REQUEST" }, 400);
       await next();
     },
     rateLimiter({
@@ -97,7 +97,7 @@ export function registerVolunteerRoutes(
     if (
       c.req.method === "POST" &&
       c.req.path === "/api/staff/door-staff-grants" &&
-      !requireJson(c)
+      !isJsonRequest(c)
     ) {
       return c.json({ code: "INVALID_REQUEST" }, 400);
     }

@@ -1,11 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
-import type { Database } from "~/db/client";
+import type { Database, Transaction } from "~/db/client";
 import { events } from "~/features/events/tables";
 import { credentialDigest, endStaffSession, issueStaffSession } from "./sessions";
 import { staffActors, staffEventGrants, staffSessions } from "./tables";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const volunteerIssuer = "bookie:volunteer";
 /** A Door Staff grant ends this long after its Event's scheduled start, fixed at issuance. */
