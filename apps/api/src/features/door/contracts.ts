@@ -31,6 +31,7 @@ export const doorCheckIn = z
     id: z.uuid(),
     checkedInAt: z.iso.datetime(),
     checkedInByStaffId: z.uuid(),
+    checkedInByStaffName: z.string().optional(),
   })
   .openapi("DoorCheckIn");
 

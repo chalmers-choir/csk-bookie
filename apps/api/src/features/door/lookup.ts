@@ -1,5 +1,6 @@
 import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { StaffActor } from "~/auth/staff";
+import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
@@ -34,11 +35,12 @@ export function toDoorPayment(
   };
 }
 
-export function toDoorCheckIn(row: CheckInRow): DoorCheckIn {
+export function toDoorCheckIn(row: CheckInRow, displayName?: string | null): DoorCheckIn {
   return {
     id: row.id,
     checkedInAt: row.checkedInAt.toISOString(),
     checkedInByStaffId: row.checkedInByUserId,
+    ...(displayName && { checkedInByStaffName: displayName }),
   };
 }
 
@@ -71,15 +73,25 @@ function toSummary(row: {
 /** Read a Ticket's number and active check-in. */
 export async function readDoorTicket(db: Connection, ticketId: string): Promise<DoorTicket> {
   const [row] = await db
-    .select({ id: tickets.id, number: tickets.number, checkIn: ticketCheckIns })
+    .select({
+      id: tickets.id,
+      number: tickets.number,
+      checkIn: ticketCheckIns,
+      staffName: staffActors.displayName,
+    })
     .from(tickets)
     .leftJoin(
       ticketCheckIns,
       and(eq(ticketCheckIns.ticketId, tickets.id), isNull(ticketCheckIns.undoneAt)),
     )
+    .leftJoin(staffActors, eq(staffActors.id, ticketCheckIns.checkedInByUserId))
     .where(eq(tickets.id, ticketId));
   if (!row) throw new Error("Missing Ticket");
-  return { id: row.id, number: row.number, checkIn: row.checkIn && toDoorCheckIn(row.checkIn) };
+  return {
+    id: row.id,
+    number: row.number,
+    checkIn: row.checkIn && toDoorCheckIn(row.checkIn, row.staffName),
+  };
 }
 
 export function createDoorLookup(db: Database, clock: () => Date = () => new Date()) {
@@ -154,15 +166,20 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .where(eq(tickets.bookingId, bookingId))
         .orderBy(asc(tickets.number));
       const active = await db
-        .select()
+        .select({ checkIn: ticketCheckIns, staffName: staffActors.displayName })
         .from(ticketCheckIns)
+        .innerJoin(staffActors, eq(staffActors.id, ticketCheckIns.checkedInByUserId))
         .where(and(eq(ticketCheckIns.bookingId, bookingId), isNull(ticketCheckIns.undoneAt)));
-      const activeByTicket = new Map(active.map((checkIn) => [checkIn.ticketId, checkIn]));
+      const activeByTicket = new Map(active.map((row) => [row.checkIn.ticketId, row]));
       return {
         ...toSummary(row),
         tickets: ticketRows.map(({ id, number }) => {
-          const checkIn = activeByTicket.get(id);
-          return { id, number, checkIn: checkIn ? toDoorCheckIn(checkIn) : null };
+          const active = activeByTicket.get(id);
+          return {
+            id,
+            number,
+            checkIn: active ? toDoorCheckIn(active.checkIn, active.staffName) : null,
+          };
         }),
       };
     },

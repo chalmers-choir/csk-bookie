@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { events } from "~/features/events/tables";
 import { issueStaffSession } from "./sessions";
@@ -34,10 +34,23 @@ export async function seedLocalStaff(db: Database) {
     await tx
       .insert(staffActors)
       .values([
-        { providerIssuer: localIssuer, providerSubject: "organizer", role: "organizer" },
-        { providerIssuer: localIssuer, providerSubject: "door", role: "door" },
+        {
+          providerIssuer: localIssuer,
+          providerSubject: "organizer",
+          role: "organizer",
+          displayName: "Local Organizer",
+        },
+        {
+          providerIssuer: localIssuer,
+          providerSubject: "door",
+          role: "door",
+          displayName: "Local Door Staff",
+        },
       ])
-      .onConflictDoNothing({ target: [staffActors.providerIssuer, staffActors.providerSubject] });
+      .onConflictDoUpdate({
+        target: [staffActors.providerIssuer, staffActors.providerSubject],
+        set: { displayName: sql`coalesce(${staffActors.displayName}, excluded.display_name)` },
+      });
 
     const [assignment] = await tx
       .select({ actorId: staffActors.id, eventId: events.id })

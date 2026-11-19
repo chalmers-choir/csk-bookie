@@ -34,6 +34,7 @@ struct ScannerPane: View {
                                 .accessibilityHidden(true)
                         }
                     }
+                    .ignoresSafeArea()
                     .accessibilityLabel("QR scanner")
                     .accessibilityValue(store.acceptsScans ? "Ready to scan" : "Paused")
                 #endif
@@ -41,18 +42,18 @@ struct ScannerPane: View {
                 unavailable(
                     "Camera access is off",
                     detail:
-                        "Turn on camera access for CSK Bookie in Settings, or use Find Booking to admit guests.",
+                        "Turn on camera access for CSK Bookie in Settings, or use Search to admit guests.",
                     showsSettings: true
                 )
             case .unavailable:
                 unavailable(
                     "Camera scanning isn't available",
-                    detail: "Use Find Booking to look up guests and check in their Tickets.",
+                    detail: "Use Search to look up guests and check in their Tickets.",
                     showsSettings: false
                 )
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { camera = await CameraAccess.request() }
     }
 
@@ -150,6 +151,7 @@ enum CameraAccess {
                 _ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem],
                 allItems: [RecognizedItem]
             ) {
+                guard parent.isActive else { return }
                 codes(in: addedItems).forEach(parent.onCode)
             }
 
@@ -157,6 +159,7 @@ enum CameraAccess {
                 _ dataScanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem],
                 allItems: [RecognizedItem]
             ) {
+                guard parent.isActive else { return }
                 codes(in: updatedItems).forEach(parent.onCode)
             }
 

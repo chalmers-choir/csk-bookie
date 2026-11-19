@@ -694,21 +694,18 @@ extension DoorStore {
         guard let active = body.ticket.checkIn else {
             return .noLongerCheckedIn(ticket: body.ticket)
         }
-        guard active.id == body.checkIn.id else {
-            let current = DoorCheckIn(
-                id: active.id,
-                checkedInAt: active.checkedInAt,
-                checkedInByStaffId: active.checkedInByStaffId
-            )
-            return .alreadyCheckedIn(
-                ticket: body.ticket, checkIn: current, bookingId: body.bookingId)
+        let matchesOriginal = active.id == body.checkIn.id
+        let current = DoorCheckIn(
+            id: active.id,
+            checkedInAt: active.checkedInAt,
+            checkedInByStaffId: active.checkedInByStaffId,
+            checkedInByStaffName: active.checkedInByStaffName
+                ?? (matchesOriginal ? body.checkIn.checkedInByStaffName : nil)
+        )
+        if matchesOriginal, body.result == .CHECKED_IN {
+            return .checkedIn(ticket: body.ticket, checkIn: current, bookingId: body.bookingId)
         }
-        return switch body.result {
-        case .CHECKED_IN:
-            .checkedIn(ticket: body.ticket, checkIn: body.checkIn, bookingId: body.bookingId)
-        case .ALREADY_CHECKED_IN:
-            .alreadyCheckedIn(ticket: body.ticket, checkIn: body.checkIn, bookingId: body.bookingId)
-        }
+        return .alreadyCheckedIn(ticket: body.ticket, checkIn: current, bookingId: body.bookingId)
     }
 
     private func submitPayment(bookingId: String, prompt: PaymentPrompt?, retrying: Bool = false)

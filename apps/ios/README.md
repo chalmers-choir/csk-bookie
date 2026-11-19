@@ -37,6 +37,8 @@ Scanning uses VisionKit's `DataScannerViewController`. It needs an A12 or newer 
 
 - Camera prompt on first entry, then denial (**Settings → CSK Bookie → Camera** off) falling back to Find Booking.
 - Printed and on-screen QR in door lighting. A held QR checks in once. It scans again only after it leaves view.
+- Confirm that the viewfinder stays in place and the green edge and check-in toast clear after three seconds. Re-scan the Ticket and verify the red edge, original check-in time in the Event’s time zone, and staff display name or ID.
+- For an unpaid Booking, release the payment slider early and verify that it resets. Slide it across to record payment, then check in the selected Ticket.
 - A paid or free Ticket, an unpaid party arriving separately with one payment, a repeat scan, a wrong-Event scan and an unreadable or unknown code.
 - Manual admission from Find Booking and confirmed undo from a result and from Booking detail.
 - Stop the API or turn on Airplane Mode during a check-in or payment. The result shows **Not confirmed** and writes pause. Restore the connection. Bookie retries the same action after an authenticated read.

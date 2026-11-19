@@ -243,6 +243,7 @@ export type DoorTicket = {
         id: string;
         checkedInAt: string;
         checkedInByStaffId: string;
+        checkedInByStaffName?: string;
     } | null;
 };
 
@@ -286,6 +287,7 @@ export type DoorCheckIn = {
     id: string;
     checkedInAt: string;
     checkedInByStaffId: string;
+    checkedInByStaffName?: string;
 };
 
 export type CheckInNotFound = ({
@@ -365,6 +367,7 @@ export type DoorCheckInRecord = {
     id: string;
     checkedInAt: string;
     checkedInByStaffId: string;
+    checkedInByStaffName?: string;
     undoneAt: string | null;
     undoneByStaffId: string | null;
 };
