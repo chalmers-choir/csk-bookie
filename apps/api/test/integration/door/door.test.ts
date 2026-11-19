@@ -501,6 +501,11 @@ describe("Check-in", () => {
     for (const secret of [booking.id, booking.reference, ids.matinee, "Secret matinee"]) {
       expect(wrong.text).not.toContain(secret);
     }
+    const otherEventId = await checkIn(ids.concert, { ticketId: issued[0]!.id });
+    expect(otherEventId).toMatchObject({
+      status: 404,
+      body: { code: "TICKET_NOT_FOUND", replayed: false },
+    });
 
     for (const body of [{}, { scanCode: "a", ticketId: issued[0]!.id }, { ticketId: "nope" }]) {
       const response = await call("POST", `${eventPath(ids.concert)}/check-ins`, {

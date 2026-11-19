@@ -107,6 +107,14 @@ async function findActiveCheckIn(tx: Transaction, ticketId: string) {
   return active;
 }
 
+function receiptKey({ eventId, actorId, idempotencyKey }: CommandScope) {
+  return and(
+    eq(doorCommandReceipts.eventId, eventId),
+    eq(doorCommandReceipts.actorId, actorId),
+    eq(doorCommandReceipts.idempotencyKey, idempotencyKey),
+  );
+}
+
 export function createDoorCommands(db: Database, clock: () => Date = () => new Date()) {
   /**
    * Run a command once per Event, Staff Actor and key. The receipt row is claimed before any
@@ -138,24 +146,9 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
             responseBody: outcome.body,
             ticketId: outcome.ticketId,
           })
-          .where(
-            and(
-              eq(doorCommandReceipts.eventId, scope.eventId),
-              eq(doorCommandReceipts.actorId, scope.actorId),
-              eq(doorCommandReceipts.idempotencyKey, scope.idempotencyKey),
-            ),
-          );
+          .where(receiptKey(scope));
       } else {
-        const [receipt] = await tx
-          .select()
-          .from(doorCommandReceipts)
-          .where(
-            and(
-              eq(doorCommandReceipts.eventId, scope.eventId),
-              eq(doorCommandReceipts.actorId, scope.actorId),
-              eq(doorCommandReceipts.idempotencyKey, scope.idempotencyKey),
-            ),
-          );
+        const [receipt] = await tx.select().from(doorCommandReceipts).where(receiptKey(scope));
         if (!receipt?.responseStatus) throw new Error("Missing completed command receipt");
         if (receipt.kind !== kind || receipt.requestFingerprint !== requestFingerprint) {
           return idempotencyConflict;
@@ -227,7 +220,10 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
           );
         if (!found) return { status: 404, body: { code: "TICKET_NOT_FOUND" }, ticketId: null };
         if (found.eventId !== scope.eventId) {
-          return { status: 409, body: { code: "WRONG_EVENT" }, ticketId: null };
+          // A Ticket ID must belong to the selected Event. Only a scanned code reports WRONG_EVENT.
+          return "scanCode" in target
+            ? { status: 409, body: { code: "WRONG_EVENT" }, ticketId: null }
+            : { status: 404, body: { code: "TICKET_NOT_FOUND" }, ticketId: null };
         }
 
         const booking = await lockBooking(tx, found.bookingId);

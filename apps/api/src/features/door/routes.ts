@@ -15,7 +15,7 @@ import type { DoorLookup } from "./lookup";
 
 declare module "hono" {
   interface ContextVariableMap {
-    doorStaff: StaffActor;
+    staffActor: StaffActor;
   }
 }
 
@@ -40,7 +40,7 @@ export function registerDoorRoutes(
     c.header("Cache-Control", "no-store");
     const access = authorizeStaff((await resolveStaffActor?.(c.req.raw.headers)) ?? null, "staff");
     if ("status" in access) return c.json({ code: access.code }, access.status);
-    c.set("doorStaff", access.actor);
+    c.set("staffActor", access.actor);
     await next();
   });
 
@@ -56,12 +56,12 @@ export function registerDoorRoutes(
     if (!(await door.lookup.isDoorEvent(eventId.data))) {
       return c.json({ code: "EVENT_NOT_FOUND" }, 404);
     }
-    c.set("doorStaff", access.actor);
+    c.set("staffActor", access.actor);
     await next();
   });
 
   app.openapi({ ...listDoorEventsRoute, middleware: [anyStaff] }, async (c) =>
-    c.json(await door.lookup.listEvents(c.get("doorStaff")), 200),
+    c.json(await door.lookup.listEvents(c.get("staffActor")), 200),
   );
 
   app.openapi({ ...searchDoorBookingsRoute, middleware: [eventAccess] }, async (c) => {
@@ -79,7 +79,7 @@ export function registerDoorRoutes(
 
   app.openapi({ ...recordDoorPaymentRoute, middleware: [eventAccess] }, async (c) => {
     const { eventId, bookingId } = c.req.valid("param");
-    const result = await door.commands.recordPayment(eventId, bookingId, c.get("doorStaff").id);
+    const result = await door.commands.recordPayment(eventId, bookingId, c.get("staffActor").id);
     if (result.status === 404) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
     const { status, ...body } = result;
     if (status === 409) return c.json({ ...body, code: result.code }, 409);
@@ -89,7 +89,7 @@ export function registerDoorRoutes(
   app.openapi({ ...checkInTicketRoute, middleware: [eventAccess] }, async (c) => {
     const scope = {
       eventId: c.req.valid("param").eventId,
-      actorId: c.get("doorStaff").id,
+      actorId: c.get("staffActor").id,
       idempotencyKey: c.req.valid("header")["idempotency-key"],
     };
     const { status, body } = await door.commands.checkIn(scope, c.req.valid("json"));
@@ -107,7 +107,7 @@ export function registerDoorRoutes(
     const { eventId, checkInId } = c.req.valid("param");
     const scope = {
       eventId,
-      actorId: c.get("doorStaff").id,
+      actorId: c.get("staffActor").id,
       idempotencyKey: c.req.valid("header")["idempotency-key"],
     };
     const { status, body } = await door.commands.undo(scope, checkInId);

@@ -162,6 +162,10 @@ const bookingNotFound = z
   .strictObject({ code: z.literal("BOOKING_NOT_FOUND") })
   .openapi("DoorBookingNotFound");
 
+const bookingUnavailable = z
+  .discriminatedUnion("code", [doorEventNotFound, bookingNotFound])
+  .openapi("DoorBookingUnavailable");
+
 const paymentNotRequired = z
   .strictObject({
     code: z.literal("PAYMENT_NOT_REQUIRED"),
@@ -256,12 +260,7 @@ export const getDoorBookingRoute = createRoute({
   request: { params: z.object({ eventId: pathId("eventId"), bookingId: pathId("bookingId") }) },
   responses: {
     ...staffErrors,
-    404: jsonResponse(
-      "Event unavailable or Booking not in this Event",
-      z
-        .discriminatedUnion("code", [doorEventNotFound, bookingNotFound])
-        .openapi("DoorBookingUnavailable"),
-    ),
+    404: jsonResponse("Event unavailable or Booking not in this Event", bookingUnavailable),
     200: jsonResponse("Booking with its Tickets", doorBooking),
   },
 });
@@ -276,12 +275,7 @@ export const recordDoorPaymentRoute = createRoute({
   request: { params: z.object({ eventId: pathId("eventId"), bookingId: pathId("bookingId") }) },
   responses: {
     ...staffErrors,
-    404: jsonResponse(
-      "Event unavailable or Booking not in this Event",
-      z
-        .discriminatedUnion("code", [doorEventNotFound, bookingNotFound])
-        .openapi("DoorBookingUnavailable"),
-    ),
+    404: jsonResponse("Event unavailable or Booking not in this Event", bookingUnavailable),
     409: jsonResponse("The Booking is free and needs no payment", paymentNotRequired),
     200: jsonResponse("Payment recorded", doorPaymentResult),
   },
