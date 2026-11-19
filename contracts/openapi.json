@@ -874,6 +874,9 @@
               "checkedInByStaffId": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "checkedInByStaffName": {
+                "type": "string"
               }
             },
             "required": [
@@ -1023,6 +1026,9 @@
           "checkedInByStaffId": {
             "type": "string",
             "format": "uuid"
+          },
+          "checkedInByStaffName": {
+            "type": "string"
           }
         },
         "required": [
@@ -1227,6 +1233,9 @@
           "checkedInByStaffId": {
             "type": "string",
             "format": "uuid"
+          },
+          "checkedInByStaffName": {
+            "type": "string"
           },
           "undoneAt": {
             "type": "string",

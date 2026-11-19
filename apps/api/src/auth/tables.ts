@@ -11,7 +11,7 @@ export const staffActors = pgTable(
     providerIssuer: text().notNull(),
     providerSubject: text().notNull(),
     role: staffRole().notNull(),
-    /** Name an Organizer gave a volunteer. Null for provider-backed staff. */
+    /** Staff display name, when Bookie has one. */
     displayName: text(),
   },
   (table) => [

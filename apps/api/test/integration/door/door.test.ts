@@ -449,7 +449,11 @@ describe("Check-in", () => {
       result: "CHECKED_IN",
       replayed: false,
       bookingId: booking.id,
-      checkIn: { checkedInAt: "2027-12-04T17:40:00.000Z", checkedInByStaffId: ids.door },
+      checkIn: {
+        checkedInAt: "2027-12-04T17:40:00.000Z",
+        checkedInByStaffId: ids.door,
+        checkedInByStaffName: "Local Door Staff",
+      },
     });
     expect(first.body.ticket).toEqual({
       id: issued[0]!.id,

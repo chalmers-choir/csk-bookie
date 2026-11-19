@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
+import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { bookings, tickets } from "~/features/bookings/tables";
 import type {
@@ -162,9 +163,28 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
       }
 
       const ticket = outcome.ticketId ? await readDoorTicket(tx, outcome.ticketId) : undefined;
+      // Resolve the name on read so receipts written before names were exposed still replay.
+      const checkIn = outcome.body.checkIn as DoorCheckIn | undefined;
+      let staffName: string | null | undefined;
+      if (checkIn) {
+        if (ticket?.checkIn?.id === checkIn.id) {
+          staffName = ticket.checkIn.checkedInByStaffName;
+        } else {
+          const [actor] = await tx
+            .select({ displayName: staffActors.displayName })
+            .from(staffActors)
+            .where(eq(staffActors.id, checkIn.checkedInByStaffId));
+          staffName = actor?.displayName;
+        }
+      }
       return {
         status: outcome.status,
-        body: { ...outcome.body, replayed, ...(ticket && { ticket }) },
+        body: {
+          ...outcome.body,
+          ...(checkIn && staffName && { checkIn: { ...checkIn, checkedInByStaffName: staffName } }),
+          replayed,
+          ...(ticket && { ticket }),
+        },
       } as Replayable<Outcome>;
     });
   }

@@ -103,7 +103,12 @@ public enum DoorResult: Hashable, Sendable {
         case .checkedIn(let ticket, _, _):
             return "Ticket \(ticket.number) is checked in."
         case .alreadyCheckedIn(let ticket, let checkIn, _):
-            return "Ticket \(ticket.number) was already checked in at \(time(checkIn.checkedInAt))."
+            var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+            style.timeZone = timeZone
+            style.locale = locale
+            let originalTime = checkIn.checkedInAt.formatted(style)
+            let staff = checkIn.checkedInByStaffName ?? "staff ID \(checkIn.checkedInByStaffId)"
+            return "Ticket \(ticket.number) was checked in on \(originalTime) by \(staff)."
         case .noLongerCheckedIn(let ticket):
             return
                 "Ticket \(ticket.number) was checked in earlier, but that check-in was undone. It is not checked in now."

@@ -179,9 +179,17 @@ private func storeAtDoor(
         #expect(bookie.requests("checkInTicket").count == 2)
     }
 
-    @Test func repeatScanShowsTheRecordedCheckInTime() async throws {
+    @Test func repeatScanShowsTheRecordedCheckInTimeAndStaffName() async throws {
         let bookie = FakeBookie()
-        bookie.reply("checkInTicket", .json(200, Fixture.checkedIn(result: "ALREADY_CHECKED_IN")))
+        let active =
+            #"{"id":"\#(checkInId)","checkedInAt":"2027-12-04T17:40:00Z","checkedInByStaffId":"\#(volunteerId)","checkedInByStaffName":"Morgan Lind"}"#
+        bookie.reply(
+            "checkInTicket",
+            .json(
+                200,
+                Fixture.checkedIn(
+                    result: "ALREADY_CHECKED_IN", ticket: Fixture.ticket(checkIn: active)))
+        )
         let store = try await storeAtDoor(bookie)
 
         await store.codeInView("qr-1")
@@ -194,6 +202,7 @@ private func storeAtDoor(
             timeZone: TimeZone(identifier: "Europe/Stockholm")!, locale: Locale(identifier: "sv_SE")
         )
         #expect(message.contains("18:40"))
+        #expect(message.contains("Morgan Lind"))
     }
 
     @Test func retriedSuccessThatWasUndoneSinceIsNotReportedAsCheckedIn() async throws {
