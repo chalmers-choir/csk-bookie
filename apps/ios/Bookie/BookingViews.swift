@@ -5,71 +5,205 @@ import SwiftUI
 struct FindBookingView: View {
     let store: DoorStore
     let open: (String) -> Void
-    @State private var query = ""
+
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var queryFocused: Bool
+    @State private var query: String
+    @State private var isLoadingResults = false
+
+    private var palette: BookiePalette { BookiePalette(isDark: colorScheme == .dark) }
+    private var canSearch: Bool {
+        !isLoadingResults && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    init(store: DoorStore, open: @escaping (String) -> Void) {
+        self.store = store
+        self.open = open
+        _query = State(initialValue: store.searchQuery)
+    }
 
     var body: some View {
-        List {
-            Section {
-                TextField("Reference or name", text: $query)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let event = store.selectedEvent {
+                    StaffPassHeader(
+                        palette: palette, title: Text(event.title),
+                        subtitle: Text(DoorFormat.eventDate(event)))
+                }
+
+                Text("Find Booking")
+                    .font(.largeTitle.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+
+                searchForm
+                results
+            }
+            .frame(maxWidth: 420, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) { ConnectionBanner(store: store) }
+        .foregroundStyle(palette.ink)
+        .background(palette.paper.ignoresSafeArea())
+        .tint(palette.accent)
+        #if os(macOS)
+            .navigationTitle("Find Booking")
+        #endif
+    }
+
+    private var searchForm: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("Reference or guest name", text: $query)
                     .autocorrectionDisabled()
+                    .focused($queryFocused)
                     .submitLabel(.search)
-                    .onSubmit { Task { await store.search(query) } }
-            } footer: {
-                Text("Verify the guest in person before checking in a Ticket.")
-            }
+                    .onSubmit(search)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 52)
+                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(
+                                queryFocused ? palette.accent : palette.border,
+                                lineWidth: queryFocused ? 2 : 1
+                            )
+                            .allowsHitTesting(false)
+                    }
 
+                Button(action: search) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(canSearch ? .white : palette.muted)
+                        .frame(minWidth: 52, minHeight: 52)
+                        .background(
+                            canSearch ? palette.indigo : palette.accent.opacity(0.12),
+                            in: RoundedRectangle(cornerRadius: 12)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search")
+                .disabled(!canSearch)
+            }
+            Text("Verify the guest in person before checking in a Ticket.")
+                .font(.footnote)
+                .foregroundStyle(palette.muted)
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        if isLoadingResults && store.searchResults.isEmpty {
+            ProgressView("Searching…")
+                .font(.subheadline)
+        } else {
             if let message = store.searchMessage {
-                Text(message).foregroundStyle(.secondary)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
             }
 
-            ForEach(store.searchResults, id: \.id) { booking in
-                Button {
-                    open(booking.id)
-                } label: {
-                    BookingSummaryRow(booking: booking)
+            if !store.searchResults.isEmpty {
+                LazyVStack(spacing: 12) {
+                    ForEach(store.searchResults, id: \.id) { booking in
+                        Button {
+                            open(booking.id)
+                        } label: {
+                            BookingSummaryRow(booking: booking, palette: palette)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the Booking and its Tickets")
+                    }
+
+                    if store.nextSearchOffset != nil {
+                        Button("Show more") {
+                            loadResults { await store.loadMoreSearchResults() }
+                        }
+                        .frame(minHeight: 44)
+                        .disabled(isLoadingResults)
+                    }
                 }
             }
-
-            if store.nextSearchOffset != nil {
-                Button("Show more") { Task { await store.loadMoreSearchResults() } }
-            }
         }
-        .safeAreaInset(edge: .top) { EventHeader(store: store) }
-        .safeAreaInset(edge: .bottom) { ConnectionBanner(store: store) }
-        .navigationTitle("Find Booking")
+    }
+
+    private func search() {
+        guard canSearch else { return }
+        queryFocused = false
+        let submittedQuery = query
+        loadResults { await store.search(submittedQuery) }
+    }
+
+    private func loadResults(_ load: @escaping () async -> Void) {
+        guard !isLoadingResults else { return }
+        isLoadingResults = true
+        Task {
+            defer { isLoadingResults = false }
+            await load()
+        }
     }
 }
 
 private struct BookingSummaryRow: View {
     let booking: DoorBookingSummary
+    let palette: BookiePalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(booking.contactName).font(.headline)
-            Text(
-                "\(booking.reference) · \(booking.checkedInCount) of \(booking.ticketCount) checked in"
-            )
-            PaymentLine(payment: booking.payment)
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(booking.contactName)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(palette.ink)
+                Text(booking.reference)
+                    .font(.subheadline.monospaced().weight(.medium))
+                    .foregroundStyle(palette.accent)
+                Text("\(booking.checkedInCount) of \(booking.ticketCount) checked in")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+                PaymentLine(payment: booking.payment)
+                    .font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
         }
+        .padding(16)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(palette.border.opacity(0.65))
+                .allowsHitTesting(false)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 }
 
 private struct PaymentLine: View {
     let payment: DoorPayment
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         switch payment.state {
         case .not_required:
             Text("No payment due").foregroundStyle(.secondary)
         case .paid:
-            Label("Paid", systemImage: "checkmark.circle").foregroundStyle(.green)
+            Label("Paid", systemImage: "checkmark.circle").foregroundStyle(
+                colorScheme == .dark ? .green : Color(red: 0.13, green: 0.41, blue: 0.28))
         case .due:
             Label(
                 "\(DoorFormat.amount(payment.amountDueMinor, currency: payment.currency)) due",
                 systemImage: "creditcard"
             )
-            .foregroundStyle(.orange)
+            .foregroundStyle(
+                colorScheme == .dark ? .orange : Color(red: 0.55, green: 0.29, blue: 0.05))
         }
     }
 }

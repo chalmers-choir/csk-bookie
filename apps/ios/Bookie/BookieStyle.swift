@@ -28,14 +28,26 @@ struct BookiePalette {
 
 struct StaffPassHeader: View {
     let palette: BookiePalette
+    let title: Text
+    let subtitle: Text
+
+    init(
+        palette: BookiePalette,
+        title: Text = Text("CSK Bookie"),
+        subtitle: Text = Text("Chalmers Sångkör")
+    ) {
+        self.palette = palette
+        self.title = title
+        self.subtitle = subtitle
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("CSK Bookie")
+                title
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.white)
-                Text("Chalmers Sångkör")
+                subtitle
                     .font(.subheadline)
                     .foregroundStyle(palette.lavender)
             }
