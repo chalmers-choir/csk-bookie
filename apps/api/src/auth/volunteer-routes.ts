@@ -1,0 +1,133 @@
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { rateLimiter } from "hono-rate-limiter";
+import { authorizeStaff, type ResolveStaffActor } from "./staff";
+import { clearStaffSessionCookie, setStaffSessionCookie } from "./sessions";
+import type { VolunteerAccess } from "./volunteer-access";
+import {
+  issueDoorStaffGrantRoute,
+  listDoorStaffGrantsRoute,
+  revokeDoorStaffGrantRoute,
+  rotateDoorStaffGrantRoute,
+  staffSignOutRoute,
+  volunteerSignInRoute,
+} from "./volunteer-contracts";
+
+export interface SignInLimit {
+  /** Failed attempts allowed per client within the window. */
+  limit: number;
+  windowMs: number;
+}
+
+const defaultSignInLimit: SignInLimit = { limit: 10, windowMs: 10 * 60 * 1000 };
+
+/** Bun passes its server as the Hono env; requests without one share a bucket. */
+function clientAddress(c: Context) {
+  const server = c.env as { requestIP?: (request: Request) => { address: string } | null };
+  return server?.requestIP?.(c.req.raw)?.address ?? "unknown";
+}
+
+function requireJson(c: Context) {
+  const contentType = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  return contentType === "application/json";
+}
+
+interface VolunteerDependencies {
+  volunteerAccess?: VolunteerAccess;
+  resolveStaffActor?: ResolveStaffActor;
+  signInLimit?: SignInLimit;
+}
+
+export function registerVolunteerRoutes(
+  app: OpenAPIHono,
+  { volunteerAccess, resolveStaffActor, signInLimit = defaultSignInLimit }: VolunteerDependencies,
+) {
+  if (!volunteerAccess) {
+    for (const route of [
+      volunteerSignInRoute,
+      staffSignOutRoute,
+      listDoorStaffGrantsRoute,
+      issueDoorStaffGrantRoute,
+      rotateDoorStaffGrantRoute,
+      revokeDoorStaffGrantRoute,
+    ]) {
+      app.openAPIRegistry.registerPath(route);
+    }
+    return;
+  }
+
+  app.use(
+    "/api/staff/sign-in",
+    async (c, next) => {
+      c.header("Cache-Control", "no-store");
+      if (!requireJson(c)) return c.json({ code: "INVALID_REQUEST" }, 400);
+      await next();
+    },
+    rateLimiter({
+      ...signInLimit,
+      keyGenerator: clientAddress,
+      skipSuccessfulRequests: true,
+      standardHeaders: "draft-7",
+      message: { code: "SIGN_IN_RATE_LIMITED" },
+    }),
+  );
+
+  app.openapi(volunteerSignInRoute, async (c) => {
+    const { code, transport } = c.req.valid("json");
+    const session = await volunteerAccess.signIn(code);
+    if (!session) return c.json({ code: "SIGN_IN_CODE_INVALID" as const }, 401);
+
+    if (transport === "bearer") return c.json({ role: "door" as const, token: session.token }, 200);
+    setStaffSessionCookie(c, session.token, session.expiresAt);
+    return c.json({ role: "door" as const }, 200);
+  });
+
+  app.openapi(staffSignOutRoute, async (c) => {
+    c.header("Cache-Control", "no-store");
+    await volunteerAccess.signOut(c.req.raw.headers);
+    clearStaffSessionCookie(c);
+    return c.body(null, 204);
+  });
+
+  app.use("/api/staff/door-staff-grants/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    const staff = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
+    const access = authorizeStaff(staff, "organizer");
+    if ("status" in access) return c.json({ code: access.code }, access.status);
+    if (
+      c.req.method === "POST" &&
+      c.req.path === "/api/staff/door-staff-grants" &&
+      !requireJson(c)
+    ) {
+      return c.json({ code: "INVALID_REQUEST" }, 400);
+    }
+    await next();
+  });
+
+  app.openapi(listDoorStaffGrantsRoute, async (c) => {
+    const grants = await volunteerAccess.list(c.req.valid("query").eventId);
+    if (!grants) return c.json({ code: "EVENT_NOT_FOUND" as const }, 404);
+    return c.json(grants, 200);
+  });
+
+  app.openapi(issueDoorStaffGrantRoute, async (c) => {
+    const { eventId, displayName } = c.req.valid("json");
+    const result = await volunteerAccess.issue(eventId, displayName);
+    if (result.status === 201) return c.json({ grant: result.grant, code: result.code }, 201);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+
+  app.openapi(rotateDoorStaffGrantRoute, async (c) => {
+    const result = await volunteerAccess.rotate(c.req.valid("param").grantId);
+    if (result.status === 200) return c.json({ grant: result.grant, code: result.code }, 200);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+
+  app.openapi(revokeDoorStaffGrantRoute, async (c) => {
+    const result = await volunteerAccess.revoke(c.req.valid("param").grantId);
+    if (result.status === 200) return c.json(result.grant, 200);
+    return c.json({ code: result.code }, 404);
+  });
+}

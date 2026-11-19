@@ -3,6 +3,8 @@ import { HTTPException } from "hono/http-exception";
 import { registerStaffRoutes } from "./auth/routes";
 import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
+import type { VolunteerAccess } from "./auth/volunteer-access";
+import { registerVolunteerRoutes, type SignInLimit } from "./auth/volunteer-routes";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
 import type { createPublicBooking } from "./features/bookings/public-service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
@@ -38,6 +40,8 @@ interface AppDependencies {
   door?: DoorServices;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
+  volunteerAccess?: VolunteerAccess;
+  signInLimit?: SignInLimit;
 }
 
 export function createApp({
@@ -48,6 +52,8 @@ export function createApp({
   door,
   resolveStaffActor,
   localSignIn,
+  volunteerAccess,
+  signInLimit,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -67,6 +73,7 @@ export function createApp({
   registerEventRoutes(app, getPublishedEvent);
   registerPublicBookingRoutes(app, reserveBooking);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
+  registerVolunteerRoutes(app, { volunteerAccess, resolveStaffActor, signInLimit });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

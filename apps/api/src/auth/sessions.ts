@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
+import type { Context } from "hono";
+import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
 import type { Database } from "~/db/client";
 import type { ResolveStaffActor } from "./staff";
@@ -7,28 +9,67 @@ import { staffActors, staffEventGrants, staffSessions } from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
 
-function tokenDigest(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Stored form of a staff credential. Raw tokens and codes are never persisted. */
+export function credentialDigest(credential: string) {
+  return createHash("sha256").update(credential).digest("hex");
 }
 
 export async function issueStaffSession(
-  db: Database,
+  db: Database | Transaction,
   assignment: Pick<typeof staffSessions.$inferInsert, "actorId" | "grantId" | "expiresAt">,
 ) {
   const token = randomBytes(32).toString("base64url");
-  await db.insert(staffSessions).values({ ...assignment, tokenDigest: tokenDigest(token) });
+  await db.insert(staffSessions).values({ ...assignment, tokenDigest: credentialDigest(token) });
   return token;
 }
 
-export function createStaffResolver(db: Database): ResolveStaffActor {
-  return async (headers) => {
-    const authorization = headers.get("authorization");
-    const token = authorization
-      ? /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization)?.[1]
-      : parse(headers.get("cookie") ?? "", staffSessionCookie)[staffSessionCookie];
-    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+function presentedToken(headers: Headers) {
+  const authorization = headers.get("authorization");
+  const token = authorization
+    ? /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization)?.[1]
+    : parse(headers.get("cookie") ?? "", staffSessionCookie)[staffSessionCookie];
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+}
 
-    const now = new Date();
+/** End the session presented in the request, if any. Credentials behind it stay usable. */
+export async function endStaffSession(db: Database, headers: Headers) {
+  const token = presentedToken(headers);
+  if (token) {
+    await db.delete(staffSessions).where(eq(staffSessions.tokenDigest, credentialDigest(token)));
+  }
+}
+
+const cookieOptions = { path: "/api/staff", httpOnly: true, sameSite: "Strict" } as const;
+const maxCookieAgeSeconds = 400 * 24 * 60 * 60;
+
+/** The server-side session expiry stays authoritative; the cookie only tracks it. */
+export function setStaffSessionCookie(c: Context, token: string, expiresAt: Date) {
+  const secondsLeft = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
+  setCookie(c, staffSessionCookie, token, {
+    ...cookieOptions,
+    secure: new URL(c.req.url).protocol === "https:",
+    maxAge: Math.min(maxCookieAgeSeconds, Math.max(0, secondsLeft)),
+  });
+}
+
+export function clearStaffSessionCookie(c: Context) {
+  deleteCookie(c, staffSessionCookie, {
+    ...cookieOptions,
+    secure: new URL(c.req.url).protocol === "https:",
+  });
+}
+
+export function createStaffResolver(
+  db: Database,
+  { now: clock = () => new Date() }: { now?: () => Date } = {},
+): ResolveStaffActor {
+  return async (headers) => {
+    const token = presentedToken(headers);
+    if (!token) return null;
+
+    const now = clock();
     const [session] = await db
       .select({
         id: staffActors.id,
@@ -50,7 +91,10 @@ export function createStaffResolver(db: Database): ResolveStaffActor {
         ),
       )
       .where(
-        and(eq(staffSessions.tokenDigest, tokenDigest(token)), gt(staffSessions.expiresAt, now)),
+        and(
+          eq(staffSessions.tokenDigest, credentialDigest(token)),
+          gt(staffSessions.expiresAt, now),
+        ),
       );
 
     if (!session) return null;
