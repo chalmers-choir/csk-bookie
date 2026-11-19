@@ -8,6 +8,23 @@ import {
 } from "~/shared/guest-locale";
 import { GuestBookingForm } from "./GuestBookingForm";
 
+/** The guest-facing heading for an Event's booking state. */
+export function bookingStateHeading(
+  state: GetPublicEventResponse["bookingState"],
+  t: GuestMessages,
+) {
+  switch (state) {
+    case "open":
+      return t.bookTickets;
+    case "not_yet_open":
+      return t.bookingOpensSoon;
+    case "sold_out":
+      return t.soldOut;
+    case "closed":
+      return t.bookingClosed;
+  }
+}
+
 interface GuestBookingProps {
   event: GetPublicEventResponse;
   locale: GuestLocale;
@@ -32,13 +49,7 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
     return <BookingReceipt confirmation={confirmation} title={event.title} locale={locale} t={t} />;
   }
 
-  const heading = showForm
-    ? t.bookTickets
-    : event.bookingState === "not_yet_open"
-      ? t.bookingOpensSoon
-      : event.bookingState === "sold_out"
-        ? t.soldOut
-        : t.bookingClosed;
+  const heading = showForm ? t.bookTickets : bookingStateHeading(event.bookingState, t);
 
   return (
     <section className="guest-booking" aria-labelledby={headingId}>

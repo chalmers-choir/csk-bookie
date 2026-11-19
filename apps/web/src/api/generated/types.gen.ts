@@ -113,6 +113,17 @@ export type OrganizerEvent = {
     hasBookings: boolean;
     hasBeenPublished: boolean;
     publicPath: string | null;
+    schedule: OrganizerEventSchedule;
+};
+
+/**
+ * The schedule as minute-precision wall times in the Event zone, as Organizers enter it.
+ */
+export type OrganizerEventSchedule = {
+    timeZone: string;
+    startsAtLocal: string;
+    bookingOpensAtLocal: string | null;
+    bookingClosesAtLocal: string | null;
 };
 
 export type OrganizerEventConflict = {

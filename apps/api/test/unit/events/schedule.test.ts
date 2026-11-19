@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseEventSchedule } from "~/features/events/schedule";
+import { formatEventSchedule, parseEventSchedule } from "~/features/events/schedule";
 
 const schedule = {
   timeZone: "Europe/Stockholm",
@@ -28,4 +28,15 @@ test.each([
   { bookingOpensAtLocal: "2027-04-02T19:00", bookingClosesAtLocal: null },
 ])("rejects an invalid Event schedule with %j", (change) => {
   expect(parseEventSchedule({ ...schedule, ...change })).toBeNull();
+});
+
+test("shows each stored instant as wall time in the Event zone, round-tripping the input", () => {
+  const times = parseEventSchedule(schedule);
+  if (!times) throw new Error("Expected a valid schedule");
+  expect(formatEventSchedule(times)).toEqual(schedule);
+  expect(formatEventSchedule({ ...times, bookingOpensAt: null, bookingClosesAt: null })).toEqual({
+    ...schedule,
+    bookingOpensAtLocal: null,
+    bookingClosesAtLocal: null,
+  });
 });

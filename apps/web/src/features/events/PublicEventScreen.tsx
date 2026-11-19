@@ -4,14 +4,10 @@ import { useEffect } from "react";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
+import { EventDetails } from "./EventDetails";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import {
-  formatEventDateTime,
-  formatMoney,
-  guestMessages,
-  type GuestLocale,
-} from "~/shared/guest-locale";
+import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
 
 interface EventScreenProps {
   slug: string;
@@ -109,35 +105,7 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   return (
     <>
       <LanguageSwitch slug={slug} locale={locale} />
-      <article className="event">
-        {/* Organizer-supplied copy is shown as entered in every UI language. */}
-        <div className="event-programme">
-          <h1>{event.title}</h1>
-          <p>{event.description}</p>
-        </div>
-        <dl className="event-details">
-          <div>
-            <dt>{t.when}</dt>
-            <dd>
-              <time dateTime={event.startsAt}>
-                {formatEventDateTime(locale, event.startsAt, event.timeZone)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt>{t.where}</dt>
-            <dd>{event.venue}</dd>
-          </div>
-          <div>
-            <dt>{t.doorPrice}</dt>
-            <dd>
-              {event.doorPriceMinor === 0
-                ? t.freeAdmission
-                : formatMoney(locale, event.doorPriceMinor, event.currency)}
-            </dd>
-          </div>
-        </dl>
-      </article>
+      <EventDetails event={event} locale={locale} />
       <GuestBooking
         event={event}
         locale={locale}

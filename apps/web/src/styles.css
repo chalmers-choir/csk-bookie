@@ -355,3 +355,28 @@ h1 {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.organizer-event h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.event-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  margin-block: 1.5rem 0;
+}
+.event-status dt {
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.event-status dd {
+  margin: 0.25rem 0 0;
+}
+.event-draft-form {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 40rem;
+  margin-block-start: 1.5rem;
+}
