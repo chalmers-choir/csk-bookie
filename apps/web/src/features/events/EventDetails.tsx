@@ -1,3 +1,5 @@
+import { CalendarDaysIcon, MapPinIcon, TicketIcon } from "lucide-react";
+import { motion } from "motion/react";
 import type { GetPublicEventResponse as PublicEvent } from "~/api/generated/types.gen";
 import {
   formatEventDateTime,
@@ -5,39 +7,103 @@ import {
   guestMessages,
   type GuestLocale,
 } from "~/shared/guest-locale";
+import { easeOut } from "~/shared/motion";
+
+/** The page-load sequence for a guest Event: programme first, then the facts, then the ticket. */
+export const programmeEntrance = {
+  hidden: { opacity: 0, y: 18 },
+  show: (step: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.7, ease: easeOut, delay: 0.08 + step * 0.09 },
+  }),
+};
 
 /** The guest-facing Event article, shared by the public page and the Organizer preview. */
 export function EventDetails({ event, locale }: { event: PublicEvent; locale: GuestLocale }) {
   const t = guestMessages[locale];
+  const facts = [
+    {
+      icon: CalendarDaysIcon,
+      label: t.when,
+      value: (
+        <time dateTime={event.startsAt}>
+          {formatEventDateTime(locale, event.startsAt, event.timeZone)}
+        </time>
+      ),
+    },
+    { icon: MapPinIcon, label: t.where, value: event.venue },
+    {
+      icon: TicketIcon,
+      label: t.doorPrice,
+      value:
+        event.doorPriceMinor === 0
+          ? t.freeAdmission
+          : formatMoney(locale, event.doorPriceMinor, event.currency),
+    },
+  ];
+
   return (
-    <article className="event">
+    <article className="grid min-w-0 content-start gap-8">
       {/* Organizer-supplied copy is shown as entered in every UI language. */}
-      <div className="event-programme">
-        <h1>{event.title}</h1>
-        <p>{event.description}</p>
+      <div className="grid gap-5">
+        <motion.h1
+          className="display-title text-[clamp(2.6rem,8vw,5.25rem)] [font-variation-settings:'opsz'_72]"
+          variants={programmeEntrance}
+          custom={0}
+        >
+          {event.title}
+        </motion.h1>
+        <motion.p
+          className="max-w-[60ch] text-base leading-relaxed whitespace-pre-line text-muted-foreground sm:text-lg"
+          variants={programmeEntrance}
+          custom={1}
+        >
+          {event.description}
+        </motion.p>
       </div>
-      <dl className="event-details">
-        <div>
-          <dt>{t.when}</dt>
-          <dd>
-            <time dateTime={event.startsAt}>
-              {formatEventDateTime(locale, event.startsAt, event.timeZone)}
-            </time>
-          </dd>
-        </div>
-        <div>
-          <dt>{t.where}</dt>
-          <dd>{event.venue}</dd>
-        </div>
-        <div>
-          <dt>{t.doorPrice}</dt>
-          <dd>
-            {event.doorPriceMinor === 0
-              ? t.freeAdmission
-              : formatMoney(locale, event.doorPriceMinor, event.currency)}
-          </dd>
-        </div>
-      </dl>
+      <motion.dl
+        className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3"
+        variants={programmeEntrance}
+        custom={2}
+      >
+        {facts.map(({ icon: Icon, label, value }) => (
+          <div key={label} className="flex gap-3 bg-card px-4 py-3.5">
+            <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+              <dd className="text-sm font-medium [overflow-wrap:anywhere]">{value}</dd>
+            </div>
+          </div>
+        ))}
+      </motion.dl>
     </article>
+  );
+}
+
+/** The two-column guest page: the programme beside a ticket that stays in view on wide screens. */
+export function GuestEventLayout({
+  toolbar,
+  programme,
+  ticket,
+}: {
+  toolbar: React.ReactNode;
+  programme: React.ReactNode;
+  ticket: React.ReactNode;
+}) {
+  return (
+    <motion.div initial="hidden" animate="show" className="pt-5 sm:pt-8">
+      <div className="mb-6 flex justify-end sm:mb-10">{toolbar}</div>
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+        {programme}
+        <motion.div
+          className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]"
+          variants={programmeEntrance}
+          custom={3.5}
+        >
+          {ticket}
+        </motion.div>
+      </div>
+    </motion.div>
   );
 }

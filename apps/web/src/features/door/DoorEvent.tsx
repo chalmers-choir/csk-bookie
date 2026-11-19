@@ -5,6 +5,9 @@ import type { DoorEvent } from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";
+import { ScreenMessage } from "~/shared/page";
+import { buttonVariants } from "~/shared/ui/button";
+import { ArrowLeftRightIcon, DoorClosedIcon } from "lucide-react";
 import { doorEventKey } from "./door-api";
 import { setUncertainDoorWrite } from "./uncertain-write";
 
@@ -19,12 +22,16 @@ export function useDoorEvent(eventId: string) {
 /** The Event name, time and venue shown throughout door work, with a way to change it. */
 export function DoorEventSummary({ event }: { event: DoorEvent }) {
   return (
-    <div className="door-event">
-      <p className="door-event-title">{event.title}</p>
-      <p className="text-muted-foreground">
-        {formatInEventTime(event.startsAt, event.timeZone)} · {event.venue}
-      </p>
-      <Link to="/staff" search={{}}>
+    <div className="mt-4 flex items-center gap-3 rounded-xl border bg-card py-2 pr-2 pl-3.5 sm:mt-6">
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+      <div className="grid min-w-0 flex-1 leading-tight">
+        <p className="truncate text-sm font-semibold">{event.title}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {formatInEventTime(event.startsAt, event.timeZone)} · {event.venue}
+        </p>
+      </div>
+      <Link className={buttonVariants({ variant: "ghost", size: "sm" })} to="/staff" search={{}}>
+        <ArrowLeftRightIcon aria-hidden="true" />
         Change Event
       </Link>
     </div>
@@ -42,14 +49,16 @@ export function DoorAccessEnded({ eventId }: { eventId: string }) {
   }, [queryClient, eventId]);
 
   return (
-    <section className="notice">
-      <h1>No access to this Event</h1>
-      <p>Your sign-in no longer covers this Event. Ask the Organizer if you expected access.</p>
-      <p>
-        <Link to="/staff" search={{}}>
+    <ScreenMessage
+      icon={<DoorClosedIcon />}
+      title="No access to this Event"
+      actions={
+        <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
           Choose an Event
         </Link>
-      </p>
-    </section>
+      }
+    >
+      Your sign-in no longer covers this Event. Ask the Organizer if you expected access.
+    </ScreenMessage>
   );
 }

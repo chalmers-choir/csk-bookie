@@ -8,6 +8,16 @@ import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "~/shared/ui/input-group";
+import { Spinner } from "~/shared/ui/spinner";
+import { Reveal } from "~/shared/motion";
+import { MinusIcon, PlusIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import {
   newBookingAttempt,
   sendBookingAttempt,
   type BookingAttempt,
@@ -129,30 +139,62 @@ export function GuestBookingForm({
           const describedBy = [hint && `${inputId}-hint`, error && `${inputId}-error`]
             .filter(Boolean)
             .join(" ");
+          const change = (value: string) => {
+            field.handleChange(value);
+            if (name === "quantity") {
+              setNotice((current) => (current?.kind === "insufficient_capacity" ? null : current));
+            }
+          };
+          const control = {
+            ...inputProps,
+            ref: (element: HTMLInputElement | null) => {
+              inputs.current[name] = element;
+            },
+            id: inputId,
+            name,
+            value: field.state.value,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => change(event.target.value),
+            onBlur: field.handleBlur,
+            readOnly: locked,
+            "aria-invalid": Boolean(error),
+            "aria-describedby": describedBy || undefined,
+          };
+          const current = parseQuantity(field.state.value);
+          const step = (by: number) =>
+            change(String(Math.min(10, Math.max(1, (current ?? (by > 0 ? 0 : 2)) + by))));
           return (
             <Field data-invalid={Boolean(error)}>
               <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-              <Input
-                {...inputProps}
-                ref={(element) => {
-                  inputs.current[name] = element;
-                }}
-                id={inputId}
-                name={name}
-                value={field.state.value}
-                onChange={(event) => {
-                  field.handleChange(event.target.value);
-                  if (name === "quantity") {
-                    setNotice((current) =>
-                      current?.kind === "insufficient_capacity" ? null : current,
-                    );
-                  }
-                }}
-                onBlur={field.handleBlur}
-                readOnly={locked}
-                aria-invalid={Boolean(error)}
-                aria-describedby={describedBy || undefined}
-              />
+              {name === "quantity" ? (
+                <InputGroup className="w-36">
+                  <InputGroupAddon>
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={t.fewerTickets}
+                      disabled={locked || (current ?? 1) <= 1}
+                      onClick={() => step(-1)}
+                    >
+                      <MinusIcon aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    {...control}
+                    className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={t.moreTickets}
+                      disabled={locked || (current ?? 0) >= 10}
+                      onClick={() => step(1)}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+              ) : (
+                <Input {...control} />
+              )}
               {hint && <FieldDescription id={`${inputId}-hint`}>{hint}</FieldDescription>}
               {error && <FieldError id={`${inputId}-error`}>{t[error]}</FieldError>}
             </Field>
@@ -164,7 +206,7 @@ export function GuestBookingForm({
 
   return (
     <form
-      className="booking-form"
+      className="grid gap-5"
       noValidate
       aria-busy={booking.isPending}
       onSubmit={(event) => {
@@ -172,7 +214,7 @@ export function GuestBookingForm({
         void form.handleSubmit();
       }}
     >
-      <FieldGroup>
+      <FieldGroup className="gap-5">
         {renderInput("name", { label: t.name, autoComplete: "name", type: "text" })}
         {renderInput("email", {
           label: t.email,
@@ -194,15 +236,29 @@ export function GuestBookingForm({
 
       <form.Subscribe selector={(state) => parseQuantity(state.values.quantity)}>
         {(quantity) => (
-          <p className="booking-total" role="status">
-            {quantity === null
-              ? ""
-              : quote.unitPriceMinor === 0
-                ? t.freeTotal
-                : t.dueAtDoor(
-                    formatMoney(locale, quote.unitPriceMinor * quantity, quote.currency),
-                    quantity,
-                  )}
+          <p
+            className="min-h-[1.5em] rounded-lg bg-accent/60 px-3 py-2 text-sm font-medium text-accent-foreground tabular empty:hidden"
+            role="status"
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              {quantity !== null && (
+                <motion.span
+                  key={`${quantity}-${quote.unitPriceMinor}`}
+                  className="block"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  {quote.unitPriceMinor === 0
+                    ? t.freeTotal
+                    : t.dueAtDoor(
+                        formatMoney(locale, quote.unitPriceMinor * quantity, quote.currency),
+                        quantity,
+                      )}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </p>
         )}
       </form.Subscribe>
@@ -211,11 +267,22 @@ export function GuestBookingForm({
         {booking.isPending ? t.submitting : ""}
       </p>
 
-      {notice && (
-        <BookingNotice notice={notice} locale={locale} t={t} onAccept={acceptReviewedPrice} />
-      )}
+      <Reveal show={notice !== null}>
+        {notice && (
+          <BookingNotice notice={notice} locale={locale} t={t} onAccept={acceptReviewedPrice} />
+        )}
+      </Reveal>
 
-      <Button ref={submitButton} type="submit" size="lg" disabled={booking.isPending}>
+      <Button
+        ref={submitButton}
+        type="submit"
+        size="lg"
+        className="h-11 w-full text-[0.9375rem]"
+        disabled={booking.isPending}
+      >
+        {booking.isPending && (
+          <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+        )}
         {booking.isPending ? t.submitting : uncertainAttempt ? t.retry : t.submit}
       </Button>
     </form>

@@ -1,9 +1,13 @@
 @import "tailwindcss" source("./");
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+@import "@fontsource-variable/newsreader/opsz.css";
 @source not "./api/generated";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Newsreader Variable", Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -19,6 +23,9 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-brass: var(--brass);
+  --color-brass-foreground: var(--brass-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -31,26 +38,34 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Paper, ink and the choir's indigo. Brass belongs to tickets only: the stub, the reference,
+ * the moment a Booking is confirmed.
+ */
 :root {
-  --background: #eceafb;
-  --foreground: #202344;
-  --card: #faf9ff;
+  --background: #f4f4f8;
+  --foreground: #18192f;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --primary: #3b3294;
-  --primary-foreground: #fff;
-  --secondary: #e5e1f8;
+  --primary: #4232b5;
+  --primary-foreground: #ffffff;
+  --secondary: #ebeaf4;
   --secondary-foreground: var(--foreground);
-  --muted: var(--secondary);
-  --muted-foreground: #585678;
-  --accent: #d8d2fc;
-  --accent-foreground: var(--foreground);
+  --muted: #ebeaf4;
+  --muted-foreground: #5f5e78;
+  --accent: #e7e4fb;
+  --accent-foreground: #2c2280;
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --destructive: #a32038;
-  --border: #a49cc8;
-  --input: var(--border);
+  --destructive: #b0243f;
+  --success: #1f7a52;
+  --brass: #a1721b;
+  --brass-foreground: #6e4e12;
+  --border: #e1e0ec;
+  --input: #dddcea;
   --ring: var(--primary);
-  --radius: 0.625rem;
+  --radius: 0.55rem;
+  --header-height: 3.25rem;
 }
 
 @layer base {
@@ -58,325 +73,105 @@
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+  }
+
   body {
-    @apply bg-background text-foreground;
-    font-family: system-ui, sans-serif;
+    @apply min-h-dvh bg-background font-sans text-[0.9375rem] leading-normal text-foreground antialiased;
     font-synthesis: none;
+    font-feature-settings:
+      "ss01",
+      "tnum" 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  a {
+    color: var(--primary);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  [data-slot="button"]:focus-visible,
+  [data-slot="input"]:focus-visible,
+  [data-slot="input-group-control"]:focus-visible,
+  [data-slot="native-select"]:focus-visible,
+  [data-slot="textarea"]:focus-visible {
+    outline: none;
   }
 }
 
-a {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 0.24em;
-}
-:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 5px;
-}
-
-.site-width {
-  width: min(68rem, calc(100% - 2rem));
+@utility site-width {
+  width: min(70rem, calc(100% - 2rem));
   margin-inline: auto;
 }
 
-.site-header {
-  border-block-end: 1px solid var(--border);
-  background: var(--card);
-}
-
-.site-header nav {
-  min-height: 4.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.wordmark {
-  color: var(--foreground);
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.wordmark span {
-  margin-inline-start: 0.5rem;
+/* A screen title, set like a programme heading. */
+@utility display-title {
+  font-family: var(--font-display);
   font-weight: 450;
-}
-
-.event {
-  display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(14rem, 1fr);
-  margin-block: clamp(2rem, 8vw, 6rem);
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-
-.event-programme {
-  background: var(--accent);
-  min-height: 23rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(1.5rem, 5vw, 4rem);
-}
-
-h1 {
-  margin: 0;
-  font:
-    400 clamp(2.25rem, 6vw, 5rem) / 0.98 Georgia,
-    serif;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
   overflow-wrap: anywhere;
 }
 
-.event-programme p {
-  margin-block: 2rem 0;
-  max-width: 34ch;
-  font-size: 1.125rem;
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-.event-details {
-  margin: 0;
-  align-self: center;
-  padding: 1.375rem clamp(1.5rem, 3vw, 2.5rem);
+/*
+ * The ticket: punched notches where the stub tears off and a perforated rule between them.
+ * `--ticket-notch` positions the tear line from the top of the ticket.
+ */
+@utility ticket {
+  --ticket-notch: 4.5rem;
+  --ticket-hole: 0.7rem;
+  position: relative;
+  background: var(--card);
+  border-radius: var(--radius-2xl);
+  mask:
+    radial-gradient(
+        circle at 0 var(--ticket-notch),
+        #0000 var(--ticket-hole),
+        #000 calc(var(--ticket-hole) + 0.5px)
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle at 100% var(--ticket-notch),
+        #0000 var(--ticket-hole),
+        #000 calc(var(--ticket-hole) + 0.5px)
+      )
+      right / 51% 100% no-repeat;
 }
 
-.event-details div {
-  padding-block: 1rem;
-}
-.event-details div + div {
-  border-block-start: 1px solid var(--border);
-}
-.event-details dt {
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-.event-details dd {
-  margin: 0.25rem 0 0;
+/* Shadows go on a wrapper, because the ticket's mask would cut them off. */
+@utility ticket-shadow {
+  filter: drop-shadow(0 1px 1px rgb(24 25 47 / 0.08)) drop-shadow(0 14px 30px rgb(66 50 181 / 0.12));
 }
 
-.notice {
-  padding-block: clamp(2rem, 8vw, 6rem);
-}
-.notice h1 {
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-}
-.notice > p:not(:first-child) {
-  margin-block-start: 1rem;
-  max-width: 55ch;
+@utility ticket-tear {
+  height: 0;
+  margin-inline: calc(var(--ticket-hole, 0.7rem) + 0.5rem);
+  border-top: 2px dashed var(--border);
 }
 
-@media (max-width: 42rem) {
-  .event {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
   }
-  .event-programme {
-    min-height: 15rem;
-  }
-}
-
-.language-switch {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: 1.25rem;
-}
-
-.event + .guest-booking {
-  margin-block-start: calc(-1 * clamp(1rem, 5vw, 4rem));
-}
-
-.guest-booking {
-  margin-block-end: clamp(2rem, 8vw, 6rem);
-  max-width: 34rem;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-
-.guest-booking h2 {
-  margin: 0 0 1.25rem;
-  font:
-    400 clamp(1.5rem, 4vw, 2.25rem) / 1.1 Georgia,
-    serif;
-}
-.guest-booking h2:focus {
-  outline: none;
-}
-.guest-booking h2:focus-visible {
-  outline: 3px solid var(--primary);
-}
-
-.booking-form {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.booking-total {
-  min-height: 1.5em;
-  font-weight: 650;
-}
-
-.booking-receipt dl {
-  margin: 0 0 1.25rem;
-}
-.booking-receipt dl div {
-  padding-block: 0.75rem;
-}
-.booking-receipt dl div + div {
-  border-block-start: 1px solid var(--border);
-}
-.booking-receipt dt {
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-.booking-receipt dd {
-  margin: 0.25rem 0 0;
-  overflow-wrap: anywhere;
-}
-.booking-reference {
-  font:
-    650 1.25rem / 1.2 ui-monospace,
-    monospace;
-  letter-spacing: 0.08em;
-}
-
-.staff-events {
-  display: grid;
-  gap: 1rem;
-  margin-block-start: 1.5rem;
-}
-.staff-events li {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  padding: 1rem 1.25rem;
-}
-.staff-events h2 {
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.staff-events nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-block-start: 0.5rem;
-}
-
-.volunteer-access h2 {
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.signin-code {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  user-select: all;
-}
-.grant-table {
-  width: 100%;
-  margin-block-start: 1rem;
-  border-collapse: collapse;
-}
-.grant-table th,
-.grant-table td {
-  border-block-end: 1px solid var(--border);
-  padding: 0.6rem 0.5rem;
-  text-align: start;
-  vertical-align: middle;
-}
-
-.door h2 {
-  margin-block-start: 2rem;
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.door-event {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin-block-end: 1.5rem;
-}
-.door-event-title {
-  font-weight: 650;
-}
-.door-result:empty {
-  display: none;
-}
-.door-result {
-  margin-block-start: 1rem;
-  font-weight: 650;
-}
-.door-due {
-  font-weight: 650;
-}
-.door-results,
-.door-tickets,
-.door-delivery-history {
-  display: grid;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
-  max-width: 40rem;
-}
-.door-results a {
-  display: grid;
-  gap: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  padding: 0.75rem 1rem;
-}
-.door-tickets li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  border-block-end: 1px solid var(--border);
-  padding-block: 0.6rem;
-}
-.door-tickets li > :last-child {
-  margin-inline-start: auto;
-}
-.door-delivery-facts {
-  display: grid;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
-}
-.door-delivery-facts dt {
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-.door-delivery-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.organizer-event h2 {
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.event-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2.5rem;
-  margin-block: 1.5rem 0;
-}
-.event-status dt {
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 650;
-}
-.event-status dd {
-  margin: 0.25rem 0 0;
-}
-.event-draft-form {
-  display: grid;
-  gap: 1.5rem;
-  max-width: 40rem;
-  margin-block-start: 1.5rem;
 }

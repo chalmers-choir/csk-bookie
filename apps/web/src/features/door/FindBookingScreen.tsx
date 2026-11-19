@@ -4,7 +4,17 @@ import { useId, useState } from "react";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldLabel } from "~/shared/ui/field";
-import { Input } from "~/shared/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "~/shared/ui/input-group";
+import { Badge } from "~/shared/ui/badge";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "~/shared/ui/item";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "~/shared/ui/empty";
+import { ChevronRightIcon, SearchIcon, SearchXIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { DoorAccessEnded, DoorEventSummary, useDoorEvent } from "./DoorEvent";
 import { DoorAccessLost, doorBookingSearchQuery } from "./door-api";
 import { paymentSummary } from "./door-copy";
@@ -28,38 +38,48 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
   const bookings = results.data?.pages.flatMap((page) => page.bookings);
 
   return (
-    <section className="notice door">
+    <section className="mx-auto grid max-w-2xl gap-5">
       {event.data && <DoorEventSummary event={event.data} />}
-      <h1>Find Booking</h1>
+      <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
       <form
-        className="mt-6 flex max-w-lg flex-wrap items-end gap-3"
         role="search"
         onSubmit={(submitEvent) => {
           submitEvent.preventDefault();
           setSearch(draft.trim());
         }}
       >
-        <Field className="min-w-60 flex-1">
+        <Field>
           <FieldLabel htmlFor={`${id}-search`}>Booking reference or contact name</FieldLabel>
-          <Input
-            id={`${id}-search`}
-            value={draft}
-            onChange={(changeEvent) => setDraft(changeEvent.target.value)}
-            maxLength={100}
-            autoComplete="off"
-            spellCheck={false}
-          />
+          <InputGroup className="h-11">
+            <InputGroupAddon>
+              <SearchIcon aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
+              id={`${id}-search`}
+              className="text-base"
+              value={draft}
+              onChange={(changeEvent) => setDraft(changeEvent.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="search"
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton type="submit" variant="default" size="sm" className="h-8 px-4">
+                Search
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
         </Field>
-        <Button type="submit">Search</Button>
       </form>
 
       {results.isFetching && !results.isFetchingNextPage && (
-        <p className="mt-4" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           Searching…
         </p>
       )}
       {results.isError && (
-        <Alert className="mt-4 max-w-lg" variant="destructive">
+        <Alert variant="destructive">
           <AlertDescription>
             Couldn’t search Bookings.{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void results.refetch()}>
@@ -68,29 +88,64 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
           </AlertDescription>
         </Alert>
       )}
-      {bookings?.length === 0 && <p>No Bookings match “{search}”.</p>}
+      {bookings?.length === 0 && (
+        <Empty className="border border-dashed bg-card/60 p-8">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchXIcon />
+            </EmptyMedia>
+            <EmptyDescription>No Bookings match “{search}”.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
       {bookings && bookings.length > 0 && (
-        <ul className="door-results">
-          {bookings.map((booking) => (
-            <li key={booking.id}>
-              <Link
-                to="/staff/events/$eventId/bookings/$bookingId"
-                params={{ eventId, bookingId: booking.id }}
+        <ul className="grid gap-2">
+          {bookings.map((booking, index) => (
+            <motion.li
+              key={booking.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(index, 8) * 0.03 }}
+            >
+              <Item
+                variant="outline"
+                className="bg-card px-4 py-3 text-foreground no-underline"
+                render={
+                  <Link
+                    to="/staff/events/$eventId/bookings/$bookingId"
+                    params={{ eventId, bookingId: booking.id }}
+                  />
+                }
               >
-                <span className="booking-reference">{booking.reference}</span>
-                <span>{booking.contactName}</span>
-                <span className="text-muted-foreground">
-                  {booking.checkedInCount} of {booking.ticketCount} checked in ·{" "}
-                  {paymentSummary(booking.payment)}
-                </span>
-              </Link>
-            </li>
+                <ItemContent className="min-w-0 gap-0.5">
+                  <ItemTitle className="gap-3">
+                    <span className="font-semibold tracking-[0.08em] text-brass-foreground tabular">
+                      {booking.reference}
+                    </span>
+                    <span className="truncate font-medium">{booking.contactName}</span>
+                  </ItemTitle>
+                  <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="tabular">
+                      {booking.checkedInCount} of {booking.ticketCount} checked in
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="sr-only"> </span>
+                    <Badge variant={booking.payment.state === "due" ? "destructive" : "secondary"}>
+                      {paymentSummary(booking.payment)}
+                    </Badge>
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                </ItemActions>
+              </Item>
+            </motion.li>
           ))}
         </ul>
       )}
       {results.hasNextPage && (
         <Button
-          className="mt-4"
+          className="justify-self-center"
           variant="outline"
           disabled={results.isFetchingNextPage}
           onClick={() => void results.fetchNextPage()}

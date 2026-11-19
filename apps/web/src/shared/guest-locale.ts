@@ -63,6 +63,9 @@ const sv = {
   emailHint: "Vi mejlar biljetterna hit.",
   quantity: "Antal biljetter",
   quantityHint: "1–10 biljetter per bokning.",
+  fewerTickets: "Färre biljetter",
+  moreTickets: "Fler biljetter",
+  perTicket: "per biljett",
   dueAtDoor: (total: string, quantity: number) =>
     `${total} betalas i dörren för ${quantity} ${quantity === 1 ? "biljett" : "biljetter"}.`,
   freeTotal: "Fri entré – inget att betala.",
@@ -118,6 +121,9 @@ const en: GuestMessages = {
   emailHint: "We’ll email the tickets here.",
   quantity: "Number of tickets",
   quantityHint: "1–10 tickets per booking.",
+  fewerTickets: "Fewer tickets",
+  moreTickets: "More tickets",
+  perTicket: "per ticket",
   dueAtDoor: (total, quantity) =>
     `${total} due at the door for ${quantity} ${quantity === 1 ? "ticket" : "tickets"}.`,
   freeTotal: "Free admission – nothing to pay.",

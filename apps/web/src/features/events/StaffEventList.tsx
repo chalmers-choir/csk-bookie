@@ -2,10 +2,22 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import type { OrganizerEvent } from "~/api/generated/types.gen";
 import { Link } from "@tanstack/react-router";
 import type { StaffSession } from "~/auth/staff-session";
-import { formatInEventTime } from "~/shared/event-time";
+import { CalendarPlusIcon, PlusIcon, SettingsIcon, TicketIcon, UsersIcon } from "lucide-react";
+import { eventDayParts, formatInEventTime } from "~/shared/event-time";
+import { LoadingRows, PageHeader } from "~/shared/page";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
+import { Badge } from "~/shared/ui/badge";
 import { Button, buttonVariants } from "~/shared/ui/button";
-import { cn } from "~/shared/utils";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "~/shared/ui/item";
 import { bookingStateLabel, publicationLabel } from "./event-status";
 import { doorEventsQuery, organizerEventsQuery } from "./staff-events";
 
@@ -18,7 +30,7 @@ interface StaffEventRow {
   slug?: string;
   draft?: boolean;
   /** Publication and booking states, shown to Organizers. */
-  status?: string;
+  status?: [publication: string, booking: string];
 }
 
 /** Lists the Events a staff role can use, with links to the actions that role is allowed. */
@@ -31,23 +43,31 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
       rows.map((event) => ({
         ...event,
         draft: event.status === "draft",
-        status: `${publicationLabel(event)} · ${bookingStateLabel(event)}`,
+        status: [publicationLabel(event), bookingStateLabel(event)] as [string, string],
       })),
   });
   const doorEvents = useQuery({ ...doorEventsQuery, enabled: !organizer });
   const events: UseQueryResult<StaffEventRow[]> = organizer ? organizerEvents : doorEvents;
 
   return (
-    <section className="notice">
-      <h1>Events</h1>
-      {organizer && (
-        <Link className={cn(buttonVariants(), "mt-4 no-underline")} to="/staff/events/new">
-          New Event
-        </Link>
-      )}
-      {events.isPending && <p role="status">Loading Events…</p>}
+    <section>
+      <PageHeader
+        title="Events"
+        meta={
+          organizer ? "Create, publish and run your Events." : "Events you can work at the door."
+        }
+        actions={
+          organizer && (
+            <Link className={buttonVariants()} to="/staff/events/new">
+              <PlusIcon aria-hidden="true" />
+              New Event
+            </Link>
+          )
+        }
+      />
+      {events.isPending && <LoadingRows label="Loading Events…" rows={3} />}
       {events.isError && (
-        <Alert className="mt-4 max-w-lg" variant="destructive">
+        <Alert className="max-w-lg" variant="destructive">
           <AlertDescription>
             Couldn’t load Events.{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void events.refetch()}>
@@ -57,48 +77,109 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
         </Alert>
       )}
       {events.data?.length === 0 && (
-        <p>
-          {organizer
-            ? "No Events yet."
-            : "No Events are open for door work. Ask your Organizer if you expected one."}
-        </p>
+        <Empty className="border border-dashed bg-card/60">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CalendarPlusIcon />
+            </EmptyMedia>
+            <EmptyTitle>{organizer ? "No Events yet." : "No Events open for door work"}</EmptyTitle>
+            {!organizer && (
+              <EmptyDescription>
+                No Events are open for door work. Ask your Organizer if you expected one.
+              </EmptyDescription>
+            )}
+          </EmptyHeader>
+        </Empty>
       )}
       {events.data && events.data.length > 0 && (
-        <ul className="staff-events">
+        <ItemGroup className="gap-2">
           {events.data.map((event) => {
             const eventId = event.id;
+            const title = event.title || "Untitled Event";
+            const { day, month } = eventDayParts(event.startsAt, event.timeZone);
             return (
-              <li key={eventId}>
-                <h2>{event.title || "Untitled Event"}</h2>
-                <p>
-                  {formatInEventTime(event.startsAt, event.timeZone)} · {event.venue}
-                </p>
-                {event.slug && (
-                  <p className="text-muted-foreground">
-                    {event.status} · /events/{event.slug}
-                  </p>
-                )}
-                <nav aria-label={`Actions for ${event.title || "Untitled Event"}`}>
-                  {organizer && (
-                    <Link to="/staff/events/$eventId" params={{ eventId }}>
-                      Manage
-                    </Link>
+              <Item
+                key={eventId}
+                role="listitem"
+                variant="outline"
+                className="bg-card px-3 py-3 sm:px-4"
+              >
+                <ItemMedia
+                  aria-hidden="true"
+                  className="h-12 w-11 flex-col gap-0 rounded-lg bg-accent text-accent-foreground"
+                >
+                  <span className="text-[0.7rem] leading-none font-semibold">{month}</span>
+                  <span className="font-display text-xl leading-none font-medium tabular">
+                    {day}
+                  </span>
+                </ItemMedia>
+                <ItemContent className="min-w-0 gap-1">
+                  <ItemTitle className="line-clamp-none">
+                    <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
+                  </ItemTitle>
+                  <ItemDescription className="line-clamp-none">
+                    {formatInEventTime(event.startsAt, event.timeZone)} · {event.venue}
+                  </ItemDescription>
+                  {event.slug && (
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {event.status && (
+                        <>
+                          <Badge variant={event.draft ? "outline" : "default"}>
+                            {event.status[0]}
+                          </Badge>
+                          <span className="sr-only"> · </span>
+                          <Badge variant="secondary">{event.status[1]}</Badge>
+                          <span className="sr-only"> · </span>
+                        </>
+                      )}
+                      <span className="truncate">/events/{event.slug}</span>
+                    </div>
                   )}
-                  {!event.draft && (
-                    <Link to="/staff/events/$eventId/bookings" params={{ eventId }}>
-                      Bookings
-                    </Link>
-                  )}
-                  {organizer && (
-                    <Link to="/staff/events/$eventId/volunteers" params={{ eventId }}>
-                      Volunteer access
-                    </Link>
-                  )}
-                </nav>
-              </li>
+                </ItemContent>
+                <ItemActions className="basis-full flex-wrap gap-1.5 pl-14 sm:basis-auto sm:pl-0">
+                  <nav
+                    aria-label={`Actions for ${title}`}
+                    className="flex flex-wrap gap-1.5 sm:justify-end"
+                  >
+                    {!event.draft && (
+                      <Link
+                        className={buttonVariants({
+                          variant: organizer ? "outline" : "default",
+                          size: "sm",
+                        })}
+                        to="/staff/events/$eventId/bookings"
+                        params={{ eventId }}
+                      >
+                        <TicketIcon aria-hidden="true" className="max-sm:hidden" />
+                        Bookings
+                      </Link>
+                    )}
+                    {organizer && (
+                      <Link
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                        to="/staff/events/$eventId/volunteers"
+                        params={{ eventId }}
+                      >
+                        <UsersIcon aria-hidden="true" className="max-sm:hidden" />
+                        Volunteer access
+                      </Link>
+                    )}
+                    {organizer && (
+                      <Link
+                        className={buttonVariants({ variant: "default", size: "sm" })}
+                        to="/staff/events/$eventId"
+                        params={{ eventId }}
+                      >
+                        <SettingsIcon aria-hidden="true" className="max-sm:hidden" />
+                        Manage
+                      </Link>
+                    )}
+                  </nav>
+                </ItemActions>
+              </Item>
             );
           })}
-        </ul>
+        </ItemGroup>
       )}
     </section>
   );

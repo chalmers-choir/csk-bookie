@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { LogOutIcon } from "lucide-react";
 import { client } from "~/api/client";
 import { signOutStaff } from "~/api/generated/sdk.gen";
+import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { replaceStaffSession, type StaffSession } from "./staff-session";
 
@@ -24,21 +26,25 @@ export function StaffSessionControls({ session }: { session: StaffSession }) {
   });
 
   return (
-    <div className="flex items-center gap-3">
-      <span>{roleLabels[session.role]}</span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={signOut.isPending}
-        onClick={() => signOut.mutate()}
-      >
-        Sign out
-      </Button>
+    <div className="flex items-center gap-2">
       {signOut.isError && (
-        <span role="alert" className="text-destructive">
+        <span role="alert" className="text-xs text-destructive sm:text-sm">
           Couldn’t sign out. Try again.
         </span>
       )}
+      <Badge variant={session.role === "organizer" ? "secondary" : "outline"}>
+        {roleLabels[session.role]}
+      </Badge>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Sign out"
+        disabled={signOut.isPending}
+        onClick={() => signOut.mutate()}
+      >
+        <LogOutIcon aria-hidden="true" />
+        <span className="hidden sm:inline">Sign out</span>
+      </Button>
     </div>
   );
 }

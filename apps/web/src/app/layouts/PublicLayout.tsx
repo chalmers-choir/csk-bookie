@@ -1,17 +1,18 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { SiteHeader } from "./SiteHeader";
 
 export function PublicLayout() {
   return (
     <>
-      <header className="site-header">
-        <nav className="site-width" aria-label="Main navigation">
-          <Link className="wordmark" to="/" aria-label="CSK Tickets">
-            CSK<span>Tickets</span>
-          </Link>
-          <Link to="/staff">Staff</Link>
-        </nav>
-      </header>
-      <main className="site-width">
+      <SiteHeader label="Tickets" home={{ to: "/" }} navLabel="Main navigation">
+        <Link
+          to="/staff"
+          className="text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
+        >
+          Staff
+        </Link>
+      </SiteHeader>
+      <main className="site-width pb-16">
         <Outlet />
       </main>
     </>
