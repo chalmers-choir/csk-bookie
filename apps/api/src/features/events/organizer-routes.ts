@@ -1,0 +1,90 @@
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { authorizeStaff, type ResolveStaffActor } from "~/auth/staff";
+import {
+  createOrganizerEventRoute,
+  getOrganizerEventRoute,
+  listOrganizerEventsRoute,
+  organizerEventActionRoutes,
+  previewOrganizerEventRoute,
+  updateOrganizerEventRoute,
+} from "./organizer-contracts";
+import type { createOrganizerEvents } from "./organizer-service";
+
+type OrganizerEvents = ReturnType<typeof createOrganizerEvents>;
+type EventUpdate = Awaited<ReturnType<OrganizerEvents["update"]>>;
+
+function eventUpdateResponse(c: Context, result: EventUpdate) {
+  if ("event" in result) return c.json(result.event, 200);
+  if (result.status === 400) return c.json({ code: result.code }, 400);
+  if (result.status === 404) return c.json({ code: result.code }, 404);
+  return c.json({ code: result.code }, 409);
+}
+
+export function registerOrganizerEventRoutes(
+  app: OpenAPIHono,
+  organizerEvents?: OrganizerEvents,
+  resolveStaffActor?: ResolveStaffActor,
+) {
+  if (!organizerEvents) {
+    for (const route of [
+      listOrganizerEventsRoute,
+      getOrganizerEventRoute,
+      previewOrganizerEventRoute,
+      createOrganizerEventRoute,
+      updateOrganizerEventRoute,
+      ...Object.values(organizerEventActionRoutes),
+    ]) {
+      app.openAPIRegistry.registerPath(route);
+    }
+    return;
+  }
+
+  app.use("/api/staff/events/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    const staff = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
+    const access = authorizeStaff(staff, "organizer");
+    if ("status" in access) return c.json({ code: access.code }, access.status);
+    if (
+      c.req.method === "PATCH" ||
+      (c.req.method === "POST" && c.req.path === "/api/staff/events")
+    ) {
+      const contentType = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+      if (contentType !== "application/json") return c.json({ code: "INVALID_REQUEST" }, 400);
+    }
+    await next();
+  });
+
+  app.openapi(listOrganizerEventsRoute, async (c) => c.json(await organizerEvents.list(), 200));
+
+  app.openapi(getOrganizerEventRoute, async (c) => {
+    const event = await organizerEvents.get(c.req.valid("param").eventId);
+    if (!event) return c.json({ code: "EVENT_NOT_FOUND" }, 404);
+    return c.json(event, 200);
+  });
+
+  app.openapi(previewOrganizerEventRoute, async (c) => {
+    const event = await organizerEvents.preview(c.req.valid("param").eventId);
+    if (!event) return c.json({ code: "EVENT_NOT_FOUND" }, 404);
+    return c.json(event, 200);
+  });
+
+  app.openapi(createOrganizerEventRoute, async (c) => {
+    const result = await organizerEvents.create(c.req.valid("json"));
+    if ("event" in result) return c.json(result.event, 201);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
+    return c.json({ code: result.code }, 409);
+  });
+
+  app.openapi(updateOrganizerEventRoute, async (c) => {
+    const { eventId } = c.req.valid("param");
+    return eventUpdateResponse(c, await organizerEvents.update(eventId, c.req.valid("json")));
+  });
+
+  for (const action of ["publish", "unpublish", "pause", "resume"] as const) {
+    app.openapi(organizerEventActionRoutes[action], async (c) => {
+      const { eventId } = c.req.valid("param");
+      return eventUpdateResponse(c, await organizerEvents.transition(eventId, action));
+    });
+  }
+}

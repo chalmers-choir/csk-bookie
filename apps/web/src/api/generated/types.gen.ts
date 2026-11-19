@@ -4,6 +4,45 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type OrganizerEvent = {
+    slug: string;
+    title: string;
+    description: string;
+    venue: string;
+    startsAt: string;
+    timeZone: string;
+    bookingOpensAt: string | null;
+    bookingClosesAt: string | null;
+    doorPriceMinor: number;
+    currency: string;
+    id: string;
+    status: 'draft' | 'published';
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    bookingsPaused: boolean;
+    capacity: number;
+    reservedTicketCount: number;
+    hasBookings: boolean;
+    hasBeenPublished: boolean;
+    publicPath: string | null;
+};
+
+export type OrganizerEventConflict = {
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_NOT_PUBLISHED' | 'EVENT_HAS_BOOKINGS' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_PERFORMANCE_LOCKED' | 'EVENT_ALREADY_STARTED' | 'EVENT_CAPACITY_BELOW_RESERVED';
+};
+
+export type OrganizerEventScheduleInput = {
+    timeZone: string;
+    startsAtLocal: string;
+    /**
+     * Null allows bookings from publication.
+     */
+    bookingOpensAtLocal: string | null;
+    /**
+     * Null closes booking at performance start.
+     */
+    bookingClosesAtLocal: string | null;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -108,6 +147,520 @@ export type GetStaffSessionResponses = {
 };
 
 export type GetStaffSessionResponse = GetStaffSessionResponses[keyof GetStaffSessionResponses];
+
+export type ListOrganizerEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staff/events';
+};
+
+export type ListOrganizerEventsErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListOrganizerEventsError = ListOrganizerEventsErrors[keyof ListOrganizerEventsErrors];
+
+export type ListOrganizerEventsResponses = {
+    /**
+     * Organizer Events
+     */
+    200: Array<OrganizerEvent>;
+};
+
+export type ListOrganizerEventsResponse = ListOrganizerEventsResponses[keyof ListOrganizerEventsResponses];
+
+export type CreateOrganizerEventData = {
+    body: {
+        slug: string;
+        title: string;
+        description: string;
+        venue: string;
+        schedule: OrganizerEventScheduleInput;
+        capacity: number;
+        doorPriceMinor: number;
+        currency: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/events';
+};
+
+export type CreateOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CreateOrganizerEventError = CreateOrganizerEventErrors[keyof CreateOrganizerEventErrors];
+
+export type CreateOrganizerEventResponses = {
+    /**
+     * Created draft
+     */
+    201: OrganizerEvent;
+};
+
+export type CreateOrganizerEventResponse = CreateOrganizerEventResponses[keyof CreateOrganizerEventResponses];
+
+export type GetOrganizerEventData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}';
+};
+
+export type GetOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetOrganizerEventError = GetOrganizerEventErrors[keyof GetOrganizerEventErrors];
+
+export type GetOrganizerEventResponses = {
+    /**
+     * Organizer Event
+     */
+    200: OrganizerEvent;
+};
+
+export type GetOrganizerEventResponse = GetOrganizerEventResponses[keyof GetOrganizerEventResponses];
+
+export type UpdateOrganizerEventData = {
+    body: {
+        slug?: string;
+        title?: string;
+        description?: string;
+        venue?: string;
+        schedule?: OrganizerEventScheduleInput;
+        capacity?: number;
+        doorPriceMinor?: number;
+        currency?: string;
+    };
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}';
+};
+
+export type UpdateOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UpdateOrganizerEventError = UpdateOrganizerEventErrors[keyof UpdateOrganizerEventErrors];
+
+export type UpdateOrganizerEventResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type UpdateOrganizerEventResponse = UpdateOrganizerEventResponses[keyof UpdateOrganizerEventResponses];
+
+export type PreviewOrganizerEventData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/preview';
+};
+
+export type PreviewOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type PreviewOrganizerEventError = PreviewOrganizerEventErrors[keyof PreviewOrganizerEventErrors];
+
+export type PreviewOrganizerEventResponses = {
+    /**
+     * Private guest-layout Event data
+     */
+    200: {
+        slug: string;
+        title: string;
+        description: string;
+        venue: string;
+        startsAt: string;
+        timeZone: string;
+        bookingOpensAt: string | null;
+        bookingClosesAt: string | null;
+        doorPriceMinor: number;
+        currency: string;
+    };
+};
+
+export type PreviewOrganizerEventResponse = PreviewOrganizerEventResponses[keyof PreviewOrganizerEventResponses];
+
+export type PublishOrganizerEventData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/publish';
+};
+
+export type PublishOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type PublishOrganizerEventError = PublishOrganizerEventErrors[keyof PublishOrganizerEventErrors];
+
+export type PublishOrganizerEventResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type PublishOrganizerEventResponse = PublishOrganizerEventResponses[keyof PublishOrganizerEventResponses];
+
+export type UnpublishOrganizerEventData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/unpublish';
+};
+
+export type UnpublishOrganizerEventErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UnpublishOrganizerEventError = UnpublishOrganizerEventErrors[keyof UnpublishOrganizerEventErrors];
+
+export type UnpublishOrganizerEventResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type UnpublishOrganizerEventResponse = UnpublishOrganizerEventResponses[keyof UnpublishOrganizerEventResponses];
+
+export type PauseOrganizerEventBookingsData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/pause';
+};
+
+export type PauseOrganizerEventBookingsErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type PauseOrganizerEventBookingsError = PauseOrganizerEventBookingsErrors[keyof PauseOrganizerEventBookingsErrors];
+
+export type PauseOrganizerEventBookingsResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type PauseOrganizerEventBookingsResponse = PauseOrganizerEventBookingsResponses[keyof PauseOrganizerEventBookingsResponses];
+
+export type ResumeOrganizerEventBookingsData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/resume';
+};
+
+export type ResumeOrganizerEventBookingsErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ResumeOrganizerEventBookingsError = ResumeOrganizerEventBookingsErrors[keyof ResumeOrganizerEventBookingsErrors];
+
+export type ResumeOrganizerEventBookingsResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type ResumeOrganizerEventBookingsResponse = ResumeOrganizerEventBookingsResponses[keyof ResumeOrganizerEventBookingsResponses];
 
 export type SignInLocalStaffData = {
     body: {

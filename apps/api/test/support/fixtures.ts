@@ -18,6 +18,7 @@ export async function insertEvent(
     capacity: 25,
     doorPriceMinor: 12500,
     currency: "SEK",
+    firstPublishedAt: event.status === "published" ? new Date("2026-01-01T00:00Z") : null,
     ...event,
   });
 }

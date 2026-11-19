@@ -3,6 +3,23 @@ import type { Database } from "~/db/client";
 import type { PublicEvent } from "./contracts";
 import { events } from "./tables";
 
+type PublicEventRow = Pick<typeof events.$inferSelect, keyof PublicEvent>;
+
+export function toPublicEvent(event: PublicEventRow): PublicEvent {
+  return {
+    slug: event.slug,
+    title: event.title,
+    description: event.description,
+    venue: event.venue,
+    startsAt: event.startsAt.toISOString(),
+    timeZone: event.timeZone,
+    bookingOpensAt: event.bookingOpensAt?.toISOString() ?? null,
+    bookingClosesAt: event.bookingClosesAt?.toISOString() ?? null,
+    doorPriceMinor: event.doorPriceMinor,
+    currency: event.currency,
+  };
+}
+
 export async function findPublishedEvent(db: Database, slug: string): Promise<PublicEvent | null> {
   const [event] = await db
     .select({
@@ -21,12 +38,5 @@ export async function findPublishedEvent(db: Database, slug: string): Promise<Pu
     .where(and(eq(events.slug, slug), eq(events.status, "published")))
     .limit(1);
 
-  if (!event) return null;
-
-  return {
-    ...event,
-    startsAt: event.startsAt.toISOString(),
-    bookingOpensAt: event.bookingOpensAt?.toISOString() ?? null,
-    bookingClosesAt: event.bookingClosesAt?.toISOString() ?? null,
-  };
+  return event ? toPublicEvent(event) : null;
 }
