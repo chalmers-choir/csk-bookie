@@ -19,6 +19,6 @@ Keep one shared capacity pool. Snapshot the selected online or door price and cu
 
 Introduce payment attempts at the booking level with amount, currency, method, status, provider reference and staff attribution for manual payments. Apply at most one settlement per booking and handle duplicate confirmations idempotently. Send confirmations that arrive after capacity has been released to refund or reconciliation without issuing tickets. Backfill settled payments from existing door marks and keep the old schema readable during rollout.
 
-## Native app later
+## Native app
 
-Create an independently buildable SwiftUI project under `apps/ios`. Generate its client from the shared OpenAPI contract using Swift OpenAPI Generator. Keep native generation and `.swift-format` in that project and use the selected Xcode toolchain's formatter. Add macOS format, build and test checks for changes under `apps/ios` or to the contract. Design native CSK Hub sign-in and session transport when the client is planned.
+The [SwiftUI scaffold](../apps/ios/README.md) runs on iOS and macOS. The shared `BookieAPI` package generates its client from the OpenAPI contract during the build. The first screen checks API liveness. Native CSK Hub sign-in and session transport remain product work.

@@ -1,0 +1,173 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BC0000000000000000000001 /* BookieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000003 /* BookieApp.swift */; };
+		BC0000000000000000000002 /* BookieAPI in Frameworks */ = {isa = PBXBuildFile; productRef = BC0000000000000000000015 /* BookieAPI */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		BC0000000000000000000003 /* BookieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookieApp.swift; sourceTree = "<group>"; };
+		BC0000000000000000000004 /* Bookie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bookie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC0000000000000000000016 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
+		BC0000000000000000000017 /* Bookie.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bookie.xcconfig; sourceTree = "<group>"; };
+
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BC0000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (BC0000000000000000000002 /* BookieAPI in Frameworks */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		BC0000000000000000000006 = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000007 /* Bookie */,
+				BC0000000000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BC0000000000000000000007 /* Bookie */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000003 /* BookieApp.swift */,
+				BC0000000000000000000016 /* Debug-Info.plist */,
+				BC0000000000000000000017 /* Bookie.xcconfig */,
+
+			);
+			path = Bookie;
+			sourceTree = "<group>";
+		};
+		BC0000000000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (BC0000000000000000000004 /* Bookie.app */,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BC0000000000000000000009 /* Bookie */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BC0000000000000000000011 /* Build configuration list for PBXNativeTarget "Bookie" */;
+			buildPhases = (
+				BC000000000000000000000B /* Sources */,
+				BC0000000000000000000005 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = Bookie;
+			packageProductDependencies = (BC0000000000000000000015 /* BookieAPI */,);
+			productName = Bookie;
+			productReference = BC0000000000000000000004 /* Bookie.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BC000000000000000000000A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = YES;};
+			buildConfigurationList = BC0000000000000000000010 /* Build configuration list for PBXProject "Bookie" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base,);
+			mainGroup = BC0000000000000000000006;
+			packageReferences = (BC0000000000000000000014 /* XCLocalSwiftPackageReference "." */,);
+			productRefGroup = BC0000000000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (BC0000000000000000000009 /* Bookie */,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BC000000000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (BC0000000000000000000001 /* BookieApp.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		BC000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		BC000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		BC000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BC0000000000000000000017 /* Bookie.xcconfig */;
+			buildSettings = {INFOPLIST_FILE = "Bookie/Debug-Info.plist";};
+			name = Debug;
+		};
+		BC000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BC0000000000000000000017 /* Bookie.xcconfig */;
+			buildSettings = {};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BC0000000000000000000010 /* Build configuration list for PBXProject "Bookie" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC000000000000000000000C /* Debug */,
+				BC000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BC0000000000000000000011 /* Build configuration list for PBXNativeTarget "Bookie" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC000000000000000000000E /* Debug */,
+				BC000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		BC0000000000000000000014 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BC0000000000000000000015 /* BookieAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BC0000000000000000000014 /* XCLocalSwiftPackageReference "." */;
+			productName = BookieAPI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = BC000000000000000000000A /* Project object */;
+}

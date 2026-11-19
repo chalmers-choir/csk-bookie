@@ -1,6 +1,6 @@
 # Codebase architecture
 
-CSK Bookie is a Bun workspace with two independently buildable TypeScript apps. The API owns data and business rules. The web app is a React single-page app that calls it over HTTP.
+CSK Bookie's Bun workspace contains the API and React web app. The independently buildable SwiftUI app targets iOS and macOS. The API owns data and business rules, and both clients call it over HTTP.
 
 ```mermaid
 flowchart LR
@@ -10,6 +10,9 @@ flowchart LR
     API -->|"Export route schemas"| Spec["OpenAPI 3.0.3 spec"]
     Spec -->|"Hey API codegen"| SDK["TypeScript fetch SDK"]
     SDK --> Browser
+    Spec -->|"Swift OpenAPI Generator"| SwiftSDK["BookieAPI package"]
+    SwiftSDK --> Native["SwiftUI app"]
+    Native -->|"URLSession · /api/*"| API
 ```
 
 ## Repository map
@@ -18,7 +21,8 @@ flowchart LR
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | [apps/api](../apps/api/README.md)                   | Hono app, feature services, staff identity boundary, Drizzle tables and migrations            |
 | [apps/web](../apps/web/README.md)                   | Vite app, code-based routing, feature screens, browser data fetching and shared UI primitives |
-| [contracts/openapi.json](../contracts/openapi.json) | Committed HTTP contract and input to browser client generation                                |
+| [apps/ios](../apps/ios/README.md)                   | SwiftUI app for iOS and macOS and the generated Swift API client                              |
+| [contracts/openapi.json](../contracts/openapi.json) | Committed HTTP contract and input to browser and native client generation                     |
 | [deploy](../deploy/README.md)                       | Local database services, production images, Caddy routing and migration-first rollout         |
 | [.github/workflows](../.github/workflows/)          | CI checks and the manual deployment workflow                                                  |
 
@@ -27,7 +31,8 @@ flowchart LR
 - The API process entry point opens the database connection and starts Bun's HTTP listener. App assembly accepts dependencies and can be used by integration tests and the contract exporter.
 - API feature modules own their routes, input and response schemas, queries and tables. Handlers read validated inputs and translate outcomes into HTTP responses. Feature services own database access and transaction boundaries. Auth owns staff identity and role lookup. Cross-feature write workflows should have an explicit transaction owner.
 - The web app owns navigation, presentation, local interaction state and the server-data cache. App composition owns layouts and providers. Feature modules own their screens, API queries and mutations. Shared UI supplies reusable primitives such as buttons and alerts.
-- App source crosses the API/web boundary through the HTTP contract. A browser feature imports the generated SDK and response types from the web workspace. The Playwright launcher is test infrastructure and starts the Hono app against a disposable database.
+- The browser and native app both cross the API boundary through the shared OpenAPI contract. The [Swift package](../apps/ios/README.md#swift-package-and-openapi) reads that contract through a symlink and generates the native client during the build.
+- A browser feature imports the generated SDK and response types from the web workspace. The Playwright launcher is test infrastructure and starts the Hono app against a disposable database.
 
 ## Trace the public event read
 

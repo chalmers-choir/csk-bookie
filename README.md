@@ -32,6 +32,8 @@ bun run build
 
 After changing an HTTP contract, run `bun run generate:api` and commit both [the spec](contracts/openapi.json) and [the browser SDK](apps/web/src/api/generated/). The exporter reads route metadata from the assembled app without listening on a port or connecting to PostgreSQL. OpenAPI 3.0.3 is supported by the pinned Hono exporter and Hey API generator. CI uses `bun run check:generated` on a clean checkout to detect changes, including added and deleted files. The web type check covers the generated SDK and its callers.
 
+The Swift package reads the same contract through a symlink and regenerates its client at build time. See the [native OpenAPI workflow](apps/ios/README.md#swift-package-and-openapi).
+
 Generate a named migration using `bun run db:generate --name=describe-the-change`. Review and commit the SQL and metadata. Append migrations after they reach any shared environment.
 
 Start the separate local PostgreSQL server before running the database-backed suites.
@@ -53,5 +55,6 @@ The harness reads `TEST_DATABASE_URL` and requires a loopback server with the de
 | [Code style](docs/code-style.md)                       | Naming, imports, module placement, UI and tests                 |
 | [API guide](apps/api/README.md)                        | Hono, Zod and OpenAPI, Drizzle migrations and staff access      |
 | [Web guide](apps/web/README.md)                        | Vite, TanStack Router and Query, generated client and shadcn/ui |
+| [Native guide](apps/ios/README.md)                     | SwiftUI on iOS and macOS, plus the generated Swift client       |
 | [Booking design](docs/booking-design.md)               | Planned booking, payments, check-in and native app              |
 | [Deployment](deploy/README.md)                         | Production topology, release preparation and migration          |
