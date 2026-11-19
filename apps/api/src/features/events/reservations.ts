@@ -1,0 +1,26 @@
+import { eq, sql } from "drizzle-orm";
+import type { Database } from "~/db/client";
+import { bookings, tickets } from "~/features/bookings/tables";
+import { events } from "./tables";
+
+type EventTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Organizer mutations and Booking creation serialize on the same Event row. */
+export async function lockEvent(tx: EventTransaction, key: { id: string } | { slug: string }) {
+  const [event] = await tx
+    .select()
+    .from(events)
+    .where("id" in key ? eq(events.id, key.id) : eq(events.slug, key.slug))
+    .for("update");
+  return event ?? null;
+}
+
+export const eventHasBookings = sql<boolean>`exists (
+  select 1 from ${bookings} where bookings.event_id = events.id
+)`;
+
+export const eventReservedTicketCount = sql<number>`(
+  select count(*) from ${tickets}
+  inner join ${bookings} on bookings.id = tickets.booking_id
+  where bookings.event_id = events.id
+)`.mapWith(Number);

@@ -4,6 +4,8 @@ import { registerStaffRoutes } from "./auth/routes";
 import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { PublicEvent } from "./features/events/contracts";
+import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
+import type { createOrganizerEvents } from "./features/events/organizer-service";
 import { registerEventRoutes } from "./features/events/routes";
 
 export const openApiConfig = {
@@ -25,11 +27,17 @@ const healthRoute = createRoute({
 
 interface AppDependencies {
   getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
+  organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
 }
 
-export function createApp({ getPublishedEvent, resolveStaffActor, localSignIn }: AppDependencies) {
+export function createApp({
+  getPublishedEvent,
+  organizerEvents,
+  resolveStaffActor,
+  localSignIn,
+}: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ code: "INVALID_REQUEST" }, 400);
@@ -47,5 +55,6 @@ export function createApp({ getPublishedEvent, resolveStaffActor, localSignIn }:
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, getPublishedEvent);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
+  registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   return app;
 }

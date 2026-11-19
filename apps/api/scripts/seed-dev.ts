@@ -21,6 +21,7 @@ try {
       timeZone: "Europe/Stockholm",
       capacity: 120,
       status: "published",
+      firstPublishedAt: new Date(),
       bookingOpensAt: new Date("2027-11-01T08:00:00Z"),
       bookingClosesAt: new Date("2027-12-04T16:00:00Z"),
       doorPriceMinor: 15000,

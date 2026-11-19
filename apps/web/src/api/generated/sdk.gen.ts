@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses } from './types.gen';
+import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -29,6 +29,104 @@ export const getStaffSession = <ThrowOnError extends boolean = false>(options?: 
             type: 'apiKey'
         }],
     url: '/api/staff/session',
+    ...options
+});
+
+export const listOrganizerEvents = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizerEventsData, ThrowOnError>): RequestResult<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events',
+    ...options
+});
+
+export const createOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizerEventData, ThrowOnError>): RequestResult<CreateOrganizerEventResponses, CreateOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizerEventResponses, CreateOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<GetOrganizerEventData, ThrowOnError>): RequestResult<GetOrganizerEventResponses, GetOrganizerEventErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizerEventResponses, GetOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}',
+    ...options
+});
+
+export const updateOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizerEventData, ThrowOnError>): RequestResult<UpdateOrganizerEventResponses, UpdateOrganizerEventErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizerEventResponses, UpdateOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const previewOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<PreviewOrganizerEventData, ThrowOnError>): RequestResult<PreviewOrganizerEventResponses, PreviewOrganizerEventErrors, ThrowOnError> => (options.client ?? client).get<PreviewOrganizerEventResponses, PreviewOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/preview',
+    ...options
+});
+
+export const publishOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<PublishOrganizerEventData, ThrowOnError>): RequestResult<PublishOrganizerEventResponses, PublishOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<PublishOrganizerEventResponses, PublishOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/publish',
+    ...options
+});
+
+export const unpublishOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<UnpublishOrganizerEventData, ThrowOnError>): RequestResult<UnpublishOrganizerEventResponses, UnpublishOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<UnpublishOrganizerEventResponses, UnpublishOrganizerEventErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/unpublish',
+    ...options
+});
+
+export const pauseOrganizerEventBookings = <ThrowOnError extends boolean = false>(options: Options<PauseOrganizerEventBookingsData, ThrowOnError>): RequestResult<PauseOrganizerEventBookingsResponses, PauseOrganizerEventBookingsErrors, ThrowOnError> => (options.client ?? client).post<PauseOrganizerEventBookingsResponses, PauseOrganizerEventBookingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/pause',
+    ...options
+});
+
+export const resumeOrganizerEventBookings = <ThrowOnError extends boolean = false>(options: Options<ResumeOrganizerEventBookingsData, ThrowOnError>): RequestResult<ResumeOrganizerEventBookingsResponses, ResumeOrganizerEventBookingsErrors, ThrowOnError> => (options.client ?? client).post<ResumeOrganizerEventBookingsResponses, ResumeOrganizerEventBookingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/resume',
     ...options
 });
 

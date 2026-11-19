@@ -1,9 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 
+export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
+
 const slug = z
   .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .regex(eventSlugPattern)
   .openapi({ param: { name: "slug", in: "path" }, example: "winter-concert" });
 
 export const publicEvent = z.strictObject({
@@ -37,7 +40,7 @@ export const getPublicEventRoute = createRoute({
     },
     404: {
       description: "Event unavailable",
-      content: { "application/json": { schema: z.object({ code: z.literal("EVENT_NOT_FOUND") }) } },
+      content: { "application/json": { schema: eventNotFound } },
     },
     500: {
       description: "The request failed",
