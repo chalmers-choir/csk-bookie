@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,6 +38,84 @@ export const getStaffSession = <ThrowOnError extends boolean = false>(options?: 
             type: 'apiKey'
         }],
     url: '/api/staff/session',
+    ...options
+});
+
+/**
+ * Start a session for a Door Staff grant. A new sign-in ends the grant's previous session on any client. Failed attempts are rate limited per client.
+ */
+export const signInVolunteer = <ThrowOnError extends boolean = false>(options: Options<SignInVolunteerData, ThrowOnError>): RequestResult<SignInVolunteerResponses, SignInVolunteerErrors, ThrowOnError> => (options.client ?? client).post<SignInVolunteerResponses, SignInVolunteerErrors, ThrowOnError>({
+    url: '/api/staff/sign-in',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * End the current staff session. A Volunteer sign-in code stays usable.
+ */
+export const signOutStaff = <ThrowOnError extends boolean = false>(options?: Options<SignOutStaffData, ThrowOnError>): RequestResult<SignOutStaffResponses, SignOutStaffErrors, ThrowOnError> => (options?.client ?? client).post<SignOutStaffResponses, SignOutStaffErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/sign-out',
+    ...options
+});
+
+export const listDoorStaffGrants = <ThrowOnError extends boolean = false>(options: Options<ListDoorStaffGrantsData, ThrowOnError>): RequestResult<ListDoorStaffGrantsResponses, ListDoorStaffGrantsErrors, ThrowOnError> => (options.client ?? client).get<ListDoorStaffGrantsResponses, ListDoorStaffGrantsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/door-staff-grants',
+    ...options
+});
+
+/**
+ * Issue a named Door Staff grant and its Volunteer sign-in code for one Event.
+ */
+export const issueDoorStaffGrant = <ThrowOnError extends boolean = false>(options: Options<IssueDoorStaffGrantData, ThrowOnError>): RequestResult<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError> => (options.client ?? client).post<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/door-staff-grants',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace the sign-in code and end the active session. The grant, cutoff and Staff Actor stay the same.
+ */
+export const rotateDoorStaffGrantCode = <ThrowOnError extends boolean = false>(options: Options<RotateDoorStaffGrantCodeData, ThrowOnError>): RequestResult<RotateDoorStaffGrantCodeResponses, RotateDoorStaffGrantCodeErrors, ThrowOnError> => (options.client ?? client).post<RotateDoorStaffGrantCodeResponses, RotateDoorStaffGrantCodeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/door-staff-grants/{grantId}/rotate',
+    ...options
+});
+
+/**
+ * Revoke the grant and end its session. Payments and check-ins keep their Staff Actor.
+ */
+export const revokeDoorStaffGrant = <ThrowOnError extends boolean = false>(options: Options<RevokeDoorStaffGrantData, ThrowOnError>): RequestResult<RevokeDoorStaffGrantResponses, RevokeDoorStaffGrantErrors, ThrowOnError> => (options.client ?? client).post<RevokeDoorStaffGrantResponses, RevokeDoorStaffGrantErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/door-staff-grants/{grantId}/revoke',
     ...options
 });
 

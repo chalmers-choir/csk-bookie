@@ -7,3 +7,4 @@ export function connectDatabase(url: string) {
 }
 
 export type Database = ReturnType<typeof connectDatabase>["db"];
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

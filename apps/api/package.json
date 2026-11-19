@@ -20,6 +20,7 @@
     "@scalar/hono-api-reference": "0.12.22",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.19",
+    "hono-rate-limiter": "0.5.4",
     "nodemailer": "10.3.1",
     "pdf-lib": "1.17.1",
     "postgres": "3.4.7",

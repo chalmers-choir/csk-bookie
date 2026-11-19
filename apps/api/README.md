@@ -37,6 +37,15 @@ NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run dev
 
 With this opt-in, `POST /api/staff/dev/sign-in` accepts a JSON body with role `organizer` or `door` and transport `cookie` or `bearer`. Seeded sessions last 24 hours. The Door Staff grant is for the `winter-concert` Event. Keep this mode on loopback or the trusted rehearsal network. The server omits the route and resolver by default. PostgreSQL integration and Playwright use disposable databases to exercise the same session path.
 
+### Volunteer sign-in codes
+
+The same opt-in enables named Door Staff grants for volunteers without a Hub account.
+
+- **Issue** An Organizer calls `POST /api/staff/door-staff-grants` with an Event and a display name. Bookie creates a Staff Actor and a grant for that Event and returns a 16-character Volunteer sign-in code such as `K7QM-2XRP-9DTW-HC4N`. The code appears only in this response and in a rotation response. PostgreSQL stores its SHA-256 digest. The grant's cutoff is fixed at the Event's scheduled start plus six hours. Issuance after the cutoff returns 409.
+- **Sign in** `POST /api/staff/sign-in` takes the code, with any case and separators, and a `cookie` or `bearer` transport. Each grant has one session. A new sign-in on web or iPhone ends the previous one. `POST /api/staff/sign-out` ends the current session, and the code stays usable. The code and session stop working at the cutoff.
+- **Rotate and revoke** `POST /api/staff/door-staff-grants/{grantId}/rotate` replaces the code and ends the session. The grant, cutoff and Staff Actor stay the same. Rotation is rejected for revoked or expired grants. `.../revoke` ends the session and rejects the next request. Payments and check-ins keep their Staff Actor. `GET /api/staff/door-staff-grants?eventId=` lists an Event's grants without codes.
+- **Limits** Sign-in, rotation and revocation lock the grant row, so concurrent requests leave at most one session. `hono-rate-limiter` allows 10 failed sign-ins per client address in 10 minutes and then returns 429 with `Retry-After`. Its counters live in memory, so they reset on restart and assume one API process. Requests through the Vite proxy share the proxy's address.
+
 ## Ticket delivery
 
 A Booking commits with a queued initial delivery. After the commit, a worker in the API process sends one email in the Booking's saved language to the Booking contact. The email attaches one printable PDF per Ticket. Each PDF shows the Ticket number, such as Ticket 2 of 4, the stored Event details and the Booking reference. Its QR code contains only the Ticket's scan code.

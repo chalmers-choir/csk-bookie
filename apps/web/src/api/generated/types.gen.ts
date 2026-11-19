@@ -72,6 +72,27 @@ export type PublicBookingInput = {
     deliveryLocale?: 'sv' | 'en';
 };
 
+export type DoorStaffGrant = {
+    id: string;
+    eventId: string;
+    displayName: string;
+    status: 'active' | 'expired' | 'revoked';
+    issuedAt: string;
+    /**
+     * Fixed cutoff: the Event's scheduled start at issuance plus six hours
+     */
+    expiresAt: string;
+    revokedAt: string | null;
+};
+
+export type IssuedDoorStaffGrant = {
+    grant: DoorStaffGrant;
+    /**
+     * Shown only in this response. Bookie stores a digest.
+     */
+    code: string;
+};
+
 export type OrganizerEvent = {
     slug: string;
     title: string;
@@ -540,6 +561,315 @@ export type GetStaffSessionResponses = {
 };
 
 export type GetStaffSessionResponse = GetStaffSessionResponses[keyof GetStaffSessionResponses];
+
+export type SignInVolunteerData = {
+    body: {
+        /**
+         * Volunteer sign-in code. Case, spaces and dashes are ignored.
+         */
+        code: string;
+        transport: 'cookie' | 'bearer';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/sign-in';
+};
+
+export type SignInVolunteerErrors = {
+    /**
+     * Invalid sign-in request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * The code is unknown, rotated, revoked or past its cutoff
+     */
+    401: {
+        code: 'SIGN_IN_CODE_INVALID';
+    };
+    /**
+     * Too many failed sign-in attempts
+     */
+    429: {
+        code: 'SIGN_IN_RATE_LIMITED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type SignInVolunteerError = SignInVolunteerErrors[keyof SignInVolunteerErrors];
+
+export type SignInVolunteerResponses = {
+    /**
+     * Sets an HTTP-only session cookie or returns an opaque bearer token
+     */
+    200: {
+        role: 'door';
+        /**
+         * Present for bearer sign-in only
+         */
+        token?: string;
+    };
+};
+
+export type SignInVolunteerResponse = SignInVolunteerResponses[keyof SignInVolunteerResponses];
+
+export type SignOutStaffData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staff/sign-out';
+};
+
+export type SignOutStaffErrors = {
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type SignOutStaffError = SignOutStaffErrors[keyof SignOutStaffErrors];
+
+export type SignOutStaffResponses = {
+    /**
+     * No session remains for the presented credential
+     */
+    204: void;
+};
+
+export type SignOutStaffResponse = SignOutStaffResponses[keyof SignOutStaffResponses];
+
+export type ListDoorStaffGrantsData = {
+    body?: never;
+    path?: never;
+    query: {
+        eventId: string;
+    };
+    url: '/api/staff/door-staff-grants';
+};
+
+export type ListDoorStaffGrantsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListDoorStaffGrantsError = ListDoorStaffGrantsErrors[keyof ListDoorStaffGrantsErrors];
+
+export type ListDoorStaffGrantsResponses = {
+    /**
+     * Volunteer grants for the Event, newest first
+     */
+    200: Array<DoorStaffGrant>;
+};
+
+export type ListDoorStaffGrantsResponse = ListDoorStaffGrantsResponses[keyof ListDoorStaffGrantsResponses];
+
+export type IssueDoorStaffGrantData = {
+    body: {
+        eventId: string;
+        displayName: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/door-staff-grants';
+};
+
+export type IssueDoorStaffGrantErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event's access cutoff has passed
+     */
+    409: {
+        code: 'EVENT_ACCESS_ENDED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type IssueDoorStaffGrantError = IssueDoorStaffGrantErrors[keyof IssueDoorStaffGrantErrors];
+
+export type IssueDoorStaffGrantResponses = {
+    /**
+     * Grant issued
+     */
+    201: IssuedDoorStaffGrant;
+};
+
+export type IssueDoorStaffGrantResponse = IssueDoorStaffGrantResponses[keyof IssueDoorStaffGrantResponses];
+
+export type RotateDoorStaffGrantCodeData = {
+    body?: never;
+    path: {
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/staff/door-staff-grants/{grantId}/rotate';
+};
+
+export type RotateDoorStaffGrantCodeErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Door Staff grant not found
+     */
+    404: {
+        code: 'DOOR_STAFF_GRANT_NOT_FOUND';
+    };
+    /**
+     * The grant is revoked or past its cutoff
+     */
+    409: {
+        code: 'DOOR_STAFF_GRANT_INACTIVE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RotateDoorStaffGrantCodeError = RotateDoorStaffGrantCodeErrors[keyof RotateDoorStaffGrantCodeErrors];
+
+export type RotateDoorStaffGrantCodeResponses = {
+    /**
+     * New code issued
+     */
+    200: IssuedDoorStaffGrant;
+};
+
+export type RotateDoorStaffGrantCodeResponse = RotateDoorStaffGrantCodeResponses[keyof RotateDoorStaffGrantCodeResponses];
+
+export type RevokeDoorStaffGrantData = {
+    body?: never;
+    path: {
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/staff/door-staff-grants/{grantId}/revoke';
+};
+
+export type RevokeDoorStaffGrantErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Door Staff grant not found
+     */
+    404: {
+        code: 'DOOR_STAFF_GRANT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RevokeDoorStaffGrantError = RevokeDoorStaffGrantErrors[keyof RevokeDoorStaffGrantErrors];
+
+export type RevokeDoorStaffGrantResponses = {
+    /**
+     * Grant revoked
+     */
+    200: DoorStaffGrant;
+};
+
+export type RevokeDoorStaffGrantResponse = RevokeDoorStaffGrantResponses[keyof RevokeDoorStaffGrantResponses];
 
 export type ListOrganizerEventsData = {
     body?: never;

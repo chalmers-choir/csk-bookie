@@ -1,8 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { setCookie } from "hono/cookie";
 import { localStaffSignInRoute, staffSessionRoute } from "./contracts";
 import { type createLocalSignIn, localSessionLifetimeSeconds } from "./local-staff";
-import { staffSessionCookie } from "./sessions";
+import { setStaffSessionCookie, staffSessionCookie } from "./sessions";
 import { authorizeStaff, type ResolveStaffActor } from "./staff";
 
 interface StaffDependencies {
@@ -40,13 +39,7 @@ export function registerStaffRoutes(
 
     if (transport === "bearer") return c.json({ role, token }, 200);
 
-    setCookie(c, staffSessionCookie, token, {
-      path: "/api/staff",
-      httpOnly: true,
-      sameSite: "Strict",
-      secure: new URL(c.req.url).protocol === "https:",
-      maxAge: localSessionLifetimeSeconds,
-    });
+    setStaffSessionCookie(c, token, new Date(Date.now() + localSessionLifetimeSeconds * 1000));
     return c.json({ role }, 200);
   });
 }

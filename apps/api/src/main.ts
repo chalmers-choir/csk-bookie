@@ -2,6 +2,7 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
+import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
 import { createPublicBooking } from "./features/bookings/public-service";
 import { createDoorCommands } from "./features/door/commands";
@@ -41,6 +42,7 @@ const app = createApp({
   door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
   resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
+  volunteerAccess: enableLocalStaff ? createVolunteerAccess(db) : undefined,
 });
 
 if (process.env.NODE_ENV !== "production") {

@@ -11,6 +11,8 @@ export const staffActors = pgTable(
     providerIssuer: text().notNull(),
     providerSubject: text().notNull(),
     role: staffRole().notNull(),
+    /** Name an Organizer gave a volunteer. Null for provider-backed staff. */
+    displayName: text(),
   },
   (table) => [
     unique("staff_provider_identity_unique").on(table.providerIssuer, table.providerSubject),
@@ -29,6 +31,9 @@ export const staffEventGrants = pgTable(
       .references(() => events.id),
     expiresAt: timestamp({ withTimezone: true }),
     revokedAt: timestamp({ withTimezone: true }),
+    /** SHA-256 of the current Volunteer sign-in code. Null for grants without a code. */
+    codeDigest: text().unique("staff_event_grant_code_digest_unique"),
+    issuedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique("staff_event_grant_actor_event_unique").on(table.actorId, table.eventId)],
 );
