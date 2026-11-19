@@ -23,32 +23,16 @@ struct FindBookingView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if let event = store.selectedEvent {
-                    StaffPassHeader(
-                        palette: palette, title: Text(event.title),
-                        subtitle: Text(DoorFormat.eventDate(event)))
-                }
+        BookingPage(store: store, palette: palette) {
+            Text("Find Booking")
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
 
-                Text("Find Booking")
-                    .font(.largeTitle.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-
-                searchForm
-                results
-            }
-            .frame(maxWidth: 420, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity)
+            searchForm
+            results
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) { ConnectionBanner(store: store) }
-        .foregroundStyle(palette.ink)
-        .background(palette.paper.ignoresSafeArea())
-        .tint(palette.accent)
         #if os(macOS)
             .navigationTitle("Find Booking")
         #endif
@@ -58,6 +42,7 @@ struct FindBookingView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 TextField("Reference or guest name", text: $query)
+                    .foregroundStyle(palette.ink)
                     .autocorrectionDisabled()
                     .focused($queryFocused)
                     .submitLabel(.search)
@@ -174,13 +159,7 @@ private struct BookingSummaryRow: View {
                 .foregroundStyle(palette.accent)
                 .accessibilityHidden(true)
         }
-        .padding(16)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(palette.border.opacity(0.65))
-                .allowsHitTesting(false)
-        }
+        .bookingCard(palette)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
@@ -212,40 +191,38 @@ private struct PaymentLine: View {
 struct BookingDetailView: View {
     let store: DoorStore
     let bookingId: String
+
+    @Environment(\.colorScheme) private var colorScheme
     @State private var confirmingPayment = false
 
+    private var palette: BookiePalette { BookiePalette(isDark: colorScheme == .dark) }
+
     var body: some View {
-        List {
-            if let result = store.result {
-                ResultCard(store: store, result: result)
-                    .listRowInsets(EdgeInsets())
-            }
-
+        BookingPage(store: store, palette: palette) {
             if let booking = store.booking, booking.id == bookingId {
-                Section {
-                    LabeledContent("Reference", value: booking.reference)
-                    LabeledContent("Contact", value: booking.contactName)
-                    LabeledContent(
-                        "Checked in", value: "\(booking.checkedInCount) of \(booking.ticketCount)")
-                    PaymentLine(payment: booking.payment)
-                    if booking.payment.state == .due {
-                        Button("Record payment") { confirmingPayment = true }
-                            .disabled(!store.canSubmit)
-                    }
+                bookingHeading(booking)
+
+                if let result = store.result {
+                    ResultCard(store: store, result: result)
                 }
 
-                Section("Tickets") {
-                    ForEach(booking.tickets, id: \.id) { ticket in
-                        TicketRow(store: store, ticket: ticket, payment: booking.payment)
-                    }
-                }
+                paymentSummary(booking)
+                tickets(booking)
             } else {
-                ProgressView()
+                Text("Booking")
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if let result = store.result {
+                    ResultCard(store: store, result: result)
+                }
+                ProgressView("Loading Booking…")
+                    .font(.subheadline)
             }
         }
-        .safeAreaInset(edge: .top) { EventHeader(store: store) }
-        .safeAreaInset(edge: .bottom) { ConnectionBanner(store: store) }
-        .navigationTitle("Booking")
+        #if os(macOS)
+            .navigationTitle("Booking")
+        #endif
         .task(id: bookingId) {
             await store.openBooking(bookingId)
         }
@@ -262,37 +239,160 @@ struct BookingDetailView: View {
             }
         }
     }
+
+    private func bookingHeading(_ booking: DoorBooking) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(booking.contactName)
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(booking.reference)
+                .font(.subheadline.monospaced().weight(.medium))
+                .foregroundStyle(palette.accent)
+                .accessibilityLabel("Booking reference \(booking.reference)")
+        }
+    }
+
+    private func paymentSummary(_ booking: DoorBooking) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(booking.checkedInCount) of \(booking.ticketCount) checked in")
+                .font(.headline)
+                .foregroundStyle(palette.ink)
+            PaymentLine(payment: booking.payment)
+                .font(.subheadline)
+
+            if booking.payment.state == .due {
+                PaymentConfirmationSlider(
+                    title: "Slide to record payment",
+                    onConfirm: { Task { await store.recordPaymentForBooking() } },
+                    onAccessibleConfirm: { confirmingPayment = true }
+                )
+                .disabled(!store.canSubmit)
+                .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bookingCard(palette)
+    }
+
+    private func tickets(_ booking: DoorBooking) -> some View {
+        LazyVStack(alignment: .leading, spacing: 12) {
+            Text("Tickets")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
+
+            ForEach(booking.tickets, id: \.id) { ticket in
+                TicketRow(store: store, ticket: ticket, palette: palette)
+            }
+        }
+    }
 }
 
 private struct TicketRow: View {
     let store: DoorStore
     let ticket: DoorTicket
-    let payment: DoorPayment
+    let palette: BookiePalette
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text("Ticket \(ticket.number)").font(.headline)
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Ticket \(ticket.number)")
+                    .font(.headline)
+                    .foregroundStyle(palette.ink)
                 if let checkIn = ticket.checkIn {
                     Text(
                         "Checked in at \(DoorFormat.time(checkIn.checkedInAt, timeZone: store.timeZone))"
                     )
-                    .foregroundStyle(.secondary)
                 } else {
-                    Text("Not checked in").foregroundStyle(.secondary)
+                    Text("Not checked in")
                 }
             }
-            Spacer()
-            if ticket.checkIn != nil {
-                Button("Undo") { store.requestUndo(ticket: ticket) }
-                    .accessibilityLabel("Undo check-in for Ticket \(ticket.number)")
-            } else {
-                Button("Check in") { Task { await store.checkIn(ticketId: ticket.id) } }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityLabel("Check in Ticket \(ticket.number)")
+            .font(.subheadline)
+            .foregroundStyle(palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            ticketAction
+                .controlSize(.large)
+                .disabled(!store.canSubmit)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bookingCard(palette)
+    }
+
+    @ViewBuilder
+    private var ticketAction: some View {
+        if ticket.checkIn != nil {
+            Button("Undo") { store.requestUndo(ticket: ticket) }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Undo check-in for Ticket \(ticket.number)")
+        } else {
+            Button {
+                Task { await store.checkIn(ticketId: ticket.id) }
+            } label: {
+                Text("Check in").foregroundStyle(.white)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(palette.indigo)
+            .accessibilityLabel("Check in Ticket \(ticket.number)")
+        }
+    }
+}
+
+private struct BookingPage<Content: View>: View {
+    let store: DoorStore
+    let palette: BookiePalette
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let event = store.selectedEvent {
+                    StaffPassHeader(
+                        palette: palette, title: Text(event.title),
+                        subtitle: Text(DoorFormat.eventDate(event)))
+                }
+                content()
+            }
+            .frame(maxWidth: 420, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.connection == .interrupted {
+                ConnectionBanner(store: store)
+                    .bookingCard(palette)
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(palette.paper.ignoresSafeArea(edges: .bottom))
             }
         }
-        .buttonStyle(.bordered)
-        .disabled(!store.canSubmit)
+        .background(palette.paper.ignoresSafeArea())
+        .tint(palette.accent)
+    }
+}
+
+extension View {
+    fileprivate func bookingCard(_ palette: BookiePalette) -> some View {
+        self
+            .padding(16)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(palette.border.opacity(0.65))
+                    .allowsHitTesting(false)
+            }
     }
 }

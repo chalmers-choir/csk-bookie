@@ -34,7 +34,7 @@ struct DoorView: View {
                     }
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: duplicate != nil)
-                .preferredColorScheme(path.last == .findBooking ? nil : .dark)
+                .preferredColorScheme(path.isEmpty ? .dark : nil)
                 #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
                 #endif
@@ -165,8 +165,8 @@ struct DoorView: View {
 
             if store.connection == .interrupted, !isUncertain {
                 ConnectionBanner(store: store)
+                    .padding(14)
                     .background(.thickMaterial, in: .rect(cornerRadius: 16))
-                    .clipShape(.rect(cornerRadius: 16))
             }
 
             HStack(spacing: 12) {
@@ -258,43 +258,43 @@ struct DoorEdgeGlow: View {
     }
 }
 
-/// Keeps the selected Event's name and date visible during door work.
-struct EventHeader: View {
-    let store: DoorStore
-
-    var body: some View {
-        if let event = store.selectedEvent {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.title).font(.headline)
-                Text(DoorFormat.eventDate(event)).font(.subheadline).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-        }
-    }
-}
-
 struct ConnectionBanner: View {
     let store: DoorStore
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        if store.connection == .interrupted {
-            HStack {
-                Label(
-                    "Bookie can't be reached. Scanning and payments are paused.",
-                    systemImage: "wifi.exclamationmark")
-                Spacer()
-                Button("Try now") { Task { await store.reconnect() } }
-                    .disabled(store.isWorking)
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
+            Label {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Bookie is unreachable")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Check-in and payments are paused.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "wifi.exclamationmark")
+                    .foregroundStyle(
+                        colorScheme == .dark ? .orange : Color(red: 0.55, green: 0.29, blue: 0.05)
+                    )
+                    .accessibilityHidden(true)
             }
-            .font(.callout)
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(.orange.opacity(0.2))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            Button("Try again") { Task { await store.reconnect() } }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(store.isWorking)
         }
     }
 }

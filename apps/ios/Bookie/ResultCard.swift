@@ -152,8 +152,19 @@ struct PaymentConfirmationSlider: View {
         0
     @ScaledMetric(relativeTo: .body) private var height = 62.0
 
+    let title: LocalizedStringKey
+
     let onConfirm: () -> Void
     let onAccessibleConfirm: () -> Void
+
+    init(
+        title: LocalizedStringKey = "Slide to confirm", onConfirm: @escaping () -> Void,
+        onAccessibleConfirm: @escaping () -> Void
+    ) {
+        self.title = title
+        self.onConfirm = onConfirm
+        self.onAccessibleConfirm = onAccessibleConfirm
+    }
 
     private let inset: CGFloat = 5
     private let glow = Color(red: 0.73, green: 0.66, blue: 1)
@@ -171,7 +182,7 @@ struct PaymentConfirmationSlider: View {
                     .fill(Color(red: 0.14, green: 0.11, blue: 0.27))
                     .overlay { Capsule().strokeBorder(glow.opacity(0.5)) }
 
-                Text("Slide to confirm")
+                Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.65)
