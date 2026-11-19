@@ -9,7 +9,7 @@ import type {
   organizerEventActionRoutes,
 } from "./organizer-contracts";
 import { eventHasBookings, eventReservedTicketCount, lockEvent } from "./reservations";
-import { parseEventSchedule } from "./schedule";
+import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { toPublicEvent } from "./service";
 import { events } from "./tables";
 
@@ -51,6 +51,7 @@ function toOrganizerEvent(
     hasBookings,
     hasBeenPublished: event.firstPublishedAt !== null,
     publicPath: event.status === "published" ? `/events/${event.slug}` : null,
+    schedule: formatEventSchedule(event),
   };
 }
 

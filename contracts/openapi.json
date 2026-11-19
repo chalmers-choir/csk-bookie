@@ -425,6 +425,9 @@
             "type": "string",
             "nullable": true,
             "example": "/events/winter-concert"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/OrganizerEventSchedule"
           }
         },
         "required": [
@@ -446,9 +449,37 @@
           "reservedTicketCount",
           "hasBookings",
           "hasBeenPublished",
-          "publicPath"
+          "publicPath",
+          "schedule"
         ],
         "additionalProperties": false
+      },
+      "OrganizerEventSchedule": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "startsAtLocal": {
+            "type": "string",
+            "example": "2027-04-02T19:00"
+          },
+          "bookingOpensAtLocal": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookingClosesAtLocal": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "timeZone",
+          "startsAtLocal",
+          "bookingOpensAtLocal",
+          "bookingClosesAtLocal"
+        ],
+        "description": "The schedule as minute-precision wall times in the Event zone, as Organizers enter it."
       },
       "OrganizerEventConflict": {
         "type": "object",

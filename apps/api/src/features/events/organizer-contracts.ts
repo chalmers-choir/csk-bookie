@@ -15,6 +15,16 @@ const eventScheduleInput = z
   })
   .openapi("OrganizerEventScheduleInput");
 
+const eventSchedule = z
+  .object({
+    timeZone: z.string(),
+    startsAtLocal: z.string().openapi({ example: "2027-04-02T19:00" }),
+    bookingOpensAtLocal: z.string().nullable(),
+    bookingClosesAtLocal: z.string().nullable(),
+  })
+  .describe("The schedule as minute-precision wall times in the Event zone, as Organizers enter it.")
+  .openapi("OrganizerEventSchedule");
+
 const nonnegativeInt = z.number().int().nonnegative().max(2_147_483_647);
 
 export const organizerEventInput = z.strictObject({
@@ -39,6 +49,7 @@ export const organizerEvent = publicEvent
     hasBookings: z.boolean(),
     hasBeenPublished: z.boolean(),
     publicPath: z.string().nullable().openapi({ example: "/events/winter-concert" }),
+    schedule: eventSchedule,
   })
   .openapi("OrganizerEvent");
 

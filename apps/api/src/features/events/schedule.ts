@@ -11,13 +11,20 @@ const { Temporal } = globalThis as typeof globalThis & {
         };
       };
     };
+    Instant: {
+      fromEpochMilliseconds(milliseconds: number): {
+        toZonedDateTimeISO(zone: string): {
+          toPlainDateTime(): { toString(options: { smallestUnit: "minute" }): string };
+        };
+      };
+    };
   };
 };
 
 export const eventLocalTimePattern =
   /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::[0-5]\d(?:\.\d{1,3})?)?$/;
 
-interface EventLocalSchedule {
+export interface EventLocalSchedule {
   timeZone: string;
   startsAtLocal: string;
   bookingOpensAtLocal: string | null;
@@ -53,4 +60,28 @@ export function parseEventSchedule(schedule: EventLocalSchedule) {
     if (error instanceof RangeError) return null;
     throw error;
   }
+}
+
+interface EventScheduleTimes {
+  timeZone: string;
+  startsAt: Date;
+  bookingOpensAt: Date | null;
+  bookingClosesAt: Date | null;
+}
+
+/** Shows stored instants as minute-precision wall times in the Event zone, the shape Organizers edit. */
+export function formatEventSchedule(times: EventScheduleTimes): EventLocalSchedule {
+  const { timeZone } = times;
+  function formatTime(date: Date) {
+    return Temporal.Instant.fromEpochMilliseconds(date.getTime())
+      .toZonedDateTimeISO(timeZone)
+      .toPlainDateTime()
+      .toString({ smallestUnit: "minute" });
+  }
+  return {
+    timeZone,
+    startsAtLocal: formatTime(times.startsAt),
+    bookingOpensAtLocal: times.bookingOpensAt && formatTime(times.bookingOpensAt),
+    bookingClosesAtLocal: times.bookingClosesAt && formatTime(times.bookingClosesAt),
+  };
 }

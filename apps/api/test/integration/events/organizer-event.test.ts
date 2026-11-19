@@ -164,6 +164,7 @@ test("previews private drafts and republishes the same link with slug and curren
     bookingState: "closed",
     publicPath: null,
     hasBeenPublished: false,
+    schedule: draftInput.schedule,
   });
   await expectError(await app.request("/api/events/spring-concert"), 404, "EVENT_NOT_FOUND");
   await expectError(await action(draft.id, "publish"), 409, "EVENT_COPY_REQUIRED");
