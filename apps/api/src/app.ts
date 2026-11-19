@@ -6,6 +6,11 @@ import type { ResolveStaffActor } from "./auth/staff";
 import type { PublicEvent } from "./features/events/contracts";
 import { registerEventRoutes } from "./features/events/routes";
 
+export const openApiConfig = {
+  openapi: "3.0.3",
+  info: { title: "CSK Booking API", version: "0.1.0" },
+};
+
 const healthRoute = createRoute({
   method: "get",
   path: "/api/health",

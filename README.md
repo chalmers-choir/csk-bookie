@@ -17,6 +17,8 @@ bun run dev
 
 Open [the example performance](http://127.0.0.1:5173/events/winter-concert). The web app goes through Vite's same-origin `/api/` proxy to Hono on port 3000. The API's liveness endpoint is `/api/health`. The seed is local-only and safe to rerun. Set `API_PORT` and `VITE_API_PROXY_TARGET` together when changing the API port.
 
+Open [Scalar API docs](http://127.0.0.1:5173/api/docs) to browse the OpenAPI contract and send requests to the local API.
+
 Use `bun run --cwd apps/api build` or `bun run --cwd apps/web build` to build either app independently. The API bundle starts with `bun apps/api/dist/main.js` and requires `DATABASE_URL`. The Vite build outputs static assets to `apps/web/dist`. Any static host serving the web build needs the reverse-proxy and SPA fallback rules in [deploy/Caddyfile](deploy/Caddyfile).
 
 ## Development checks

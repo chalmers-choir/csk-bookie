@@ -1,4 +1,5 @@
-import { createApp } from "./app";
+import { Scalar } from "@scalar/hono-api-reference";
+import { createApp, openApiConfig } from "./app";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { connectDatabase } from "./db/client";
@@ -14,6 +15,16 @@ const app = createApp({
   resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
 });
+
+if (process.env.NODE_ENV !== "production") {
+  app.route(
+    "/api/docs",
+    Scalar.serve({
+      document: () => app.getOpenAPIDocument(openApiConfig),
+      pageTitle: openApiConfig.info.title,
+    }),
+  );
+}
 const server = Bun.serve({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 3000),
