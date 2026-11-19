@@ -11,27 +11,7 @@ struct StaffPassSignIn<Footer: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var isDark: Bool { colorScheme == .dark }
-    private var paper: Color {
-        isDark
-            ? Color(red: 0.08, green: 0.08, blue: 0.15) : Color(red: 0.98, green: 0.98, blue: 1)
-    }
-    private var ink: Color {
-        isDark
-            ? Color(red: 0.95, green: 0.94, blue: 1) : Color(red: 0.13, green: 0.14, blue: 0.27)
-    }
-    private var muted: Color {
-        isDark
-            ? Color(red: 0.74, green: 0.72, blue: 0.83)
-            : Color(red: 0.35, green: 0.34, blue: 0.47)
-    }
-    private var indigo: Color { Color(red: 0.23, green: 0.20, blue: 0.58) }
-    private var lavender: Color { Color(red: 0.85, green: 0.82, blue: 0.99) }
-    private var accent: Color { isDark ? lavender : indigo }
-    private var errorInk: Color {
-        isDark
-            ? Color(red: 1, green: 0.66, blue: 0.71) : Color(red: 0.64, green: 0.13, blue: 0.22)
-    }
+    private var palette: BookiePalette { BookiePalette(isDark: colorScheme == .dark) }
     private var canSubmit: Bool {
         !isSigningIn && !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -39,7 +19,7 @@ struct StaffPassSignIn<Footer: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
-                staffPass
+                StaffPassHeader(palette: palette)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Sign in for door duty")
@@ -47,13 +27,13 @@ struct StaffPassSignIn<Footer: View>: View {
                         .accessibilityAddTraits(.isHeader)
                     Text("Use the code your Organizer gave you.")
                         .font(.body)
-                        .foregroundStyle(muted)
+                        .foregroundStyle(palette.muted)
                 }
 
                 if let notice {
                     Label(notice, systemImage: "exclamationmark.circle")
                         .font(.subheadline)
-                        .foregroundStyle(muted)
+                        .foregroundStyle(palette.muted)
                 }
 
                 VStack(alignment: .leading, spacing: 14) {
@@ -64,13 +44,13 @@ struct StaffPassSignIn<Footer: View>: View {
                             systemImage: "exclamationmark.circle"
                         )
                         .font(.subheadline)
-                        .foregroundStyle(errorInk)
+                        .foregroundStyle(palette.errorInk)
                         .accessibilityIdentifier("signInError")
                     }
                     signInButton
                     Text("Need a code? Ask your Organizer.")
                         .font(.footnote)
-                        .foregroundStyle(muted)
+                        .foregroundStyle(palette.muted)
                         .padding(.top, 4)
                 }
 
@@ -83,50 +63,9 @@ struct StaffPassSignIn<Footer: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .foregroundStyle(ink)
-        .background(paper.ignoresSafeArea())
-        .tint(accent)
-    }
-
-    private var staffPass: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("CSK Bookie")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
-                Text("Chalmers Sångkör")
-                    .font(.subheadline)
-                    .foregroundStyle(lavender)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 22)
-
-            Image(systemName: "ticket")
-                .font(.title2.weight(.medium))
-                .foregroundStyle(lavender)
-                .frame(width: 72)
-                .frame(maxHeight: .infinity)
-                .overlay(alignment: .leading) {
-                    UnevenRoundedRectangle()
-                        .strokeBorder(
-                            lavender.opacity(0.55),
-                            style: StrokeStyle(lineWidth: 1, dash: [3, 4])
-                        )
-                        .frame(width: 1)
-                }
-                .overlay(alignment: .topLeading) {
-                    Circle().fill(paper).frame(width: 13, height: 13).offset(x: -6, y: -7)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    Circle().fill(paper).frame(width: 13, height: 13).offset(x: -6, y: 7)
-                }
-                .accessibilityHidden(true)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .background(indigo, in: RoundedRectangle(cornerRadius: 20))
-        .clipShape(.rect(cornerRadius: 20))
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(palette.ink)
+        .background(palette.paper.ignoresSafeArea())
+        .tint(palette.accent)
     }
 
     private var codeEntry: some View {
@@ -137,7 +76,7 @@ struct StaffPassSignIn<Footer: View>: View {
             TextField(
                 "Volunteer sign-in code",
                 text: $code,
-                prompt: Text("XXXX-XXXX-XXXX-XXXX").foregroundStyle(muted)
+                prompt: Text("XXXX-XXXX-XXXX-XXXX").foregroundStyle(palette.muted)
             )
             .font(.body.monospaced())
             .textContentType(.oneTimeCode)
@@ -153,7 +92,7 @@ struct StaffPassSignIn<Footer: View>: View {
             .padding(.vertical, 12)
             .frame(minHeight: 52)
             .background(
-                isDark ? .white.opacity(0.06) : .white, in: RoundedRectangle(cornerRadius: 12)
+                palette.surface, in: RoundedRectangle(cornerRadius: 12)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
@@ -164,8 +103,8 @@ struct StaffPassSignIn<Footer: View>: View {
     }
 
     private var fieldBorder: Color {
-        if error != nil { return errorInk }
-        return codeFocused ? accent : muted.opacity(0.55)
+        if error != nil { return palette.errorInk }
+        return codeFocused ? palette.accent : palette.border
     }
 
     @ViewBuilder
@@ -189,11 +128,11 @@ struct StaffPassSignIn<Footer: View>: View {
             Text(isSigningIn ? "Signing in…" : "Sign in")
                 .font(.body.weight(.semibold))
         }
-        .foregroundStyle(canSubmit || isSigningIn ? .white : muted)
+        .foregroundStyle(canSubmit || isSigningIn ? .white : palette.muted)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 52)
         .background(
-            canSubmit || isSigningIn ? indigo : accent.opacity(0.12),
+            canSubmit || isSigningIn ? palette.indigo : palette.accent.opacity(0.12),
             in: RoundedRectangle(cornerRadius: 12)
         )
     }
