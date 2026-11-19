@@ -1,0 +1,37 @@
+# API
+
+The API runs on Bun and uses Hono with `@hono/zod-openapi` for routing, Zod input validation and OpenAPI generation. Drizzle with the postgres.js driver handles PostgreSQL access. Keeping route definitions in one place lets the server validate requests, type its handlers and export the browser contract from the same source.
+
+## Where code goes
+
+| Path                          | Responsibility                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| [src/main.ts](src/main.ts)    | Read server configuration, connect to PostgreSQL, assemble the app and start the listener |
+| [src/app.ts](src/app.ts)      | Build the `OpenAPIHono` app, register routes and configure common error handling          |
+| [src/features](src/features/) | Feature-owned route contracts, handlers, services and tables                              |
+| [src/auth](src/auth/)         | Staff actor and role types, session endpoint and staff identity schema                    |
+| [src/db](src/db/)             | Database connection and schema exports used by Drizzle Kit                                |
+| [drizzle](drizzle/)           | Committed migration SQL, snapshots and journal                                            |
+| [test](test/)                 | Bun unit tests, integration tests and disposable database support                         |
+
+## Add or change an endpoint
+
+1. Define the route in the feature's `contracts.ts` using `createRoute` and the `z` export from `@hono/zod-openapi`. Give it a stable `operationId`. Describe request inputs and status-specific response bodies, including expected errors. OpenAPI path parameters use braces, as in `/api/events/{slug}`.
+2. Register it in `routes.ts` with `app.openapi`. Read validated values with `c.req.valid("param")`, `c.req.valid("query")` or `c.req.valid("json")` as appropriate. Call the feature service and return the declared status and payload using `c.json`. App-level validation failures return HTTP 400 with `INVALID_REQUEST`. The common error handler returns HTTP 500 with `INTERNAL_ERROR`.
+3. Wire dependencies in `createApp` and the production entry point when needed. The [OpenAPI exporter](scripts/generate-openapi.ts) reads the assembled route metadata without listening or connecting to PostgreSQL. Keep database and server startup in the entry point.
+4. Check status codes and response bodies with `app.request()` tests. Follow the [public event route](src/features/events/routes.ts) and its [integration test](test/integration/events/public-event.test.ts) for an example.
+5. From the repo root, run `bun run generate:api` and `bun run typecheck`. Include the OpenAPI 3.0.3 spec and the regenerated web SDK in the same change. Keep operation IDs stable because they name exported SDK functions.
+
+## PostgreSQL and staff access
+
+Define tables in the owning feature or in auth, and re-export the tables and enums through [src/db/schema.ts](src/db/schema.ts) for Drizzle Kit. For a schema change, run `bun run db:generate --name=describe-the-change` from the root. Review the SQL and commit it with the migration metadata. Append a new migration once a migration has been applied to a shared environment. Apply migrations locally with `bun run db:migrate` and keep development data in the seed.
+
+`createApp` takes an optional `ResolveStaffActor` dependency. The current server leaves it unset, so `GET /api/staff/session` returns 401. The planned Better Auth integration will verify a same-origin HttpOnly session and map the CSK Hub issuer and subject to a local staff actor. Resolve the current role on the server and enforce authorization on each protected API operation. Use synthetic identities in test composition.
+
+## Develop and test
+
+Follow the [root setup](../../README.md#run-locally) for PostgreSQL, migration and seed. The API listens on `127.0.0.1:3000` by default. `DATABASE_URL` is required. Set `API_HOST` or `API_PORT` to change the listener. Use `GET /api/health` to check liveness and `GET /api/events/winter-concert` to check the seeded database read.
+
+From the repo root, run `bun run test:unit`, `bun run test:integration` or `bun run --cwd apps/api build`. Integration tests require the dedicated [test database server](../../README.md#development-checks).
+
+[Hono OpenAPI integration](https://github.com/honojs/middleware/tree/main/packages/zod-openapi) · [Drizzle migrations](https://orm.drizzle.team/docs/migrations)

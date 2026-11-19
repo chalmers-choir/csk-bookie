@@ -1,0 +1,45 @@
+# Codebase architecture
+
+CSK Bookie is a Bun workspace with two independently buildable TypeScript apps. The API owns data and business rules. The web app is a React single-page app that calls it over HTTP.
+
+```mermaid
+flowchart LR
+    Browser["Browser · React SPA"] -->|"Generated SDK · /api/*"| Proxy["Vite dev proxy / Caddy"]
+    Proxy --> API["API · Bun / Hono"]
+    API -->|"Drizzle · postgres.js"| PG["PostgreSQL 17"]
+    API -->|"Export route schemas"| Spec["OpenAPI 3.0.3 spec"]
+    Spec -->|"Hey API codegen"| SDK["TypeScript fetch SDK"]
+    SDK --> Browser
+```
+
+## Repository map
+
+| Path                                                | Responsibility                                                                                |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [apps/api](../apps/api/README.md)                   | Hono app, feature services, staff identity boundary, Drizzle tables and migrations            |
+| [apps/web](../apps/web/README.md)                   | Vite app, code-based routing, feature screens, browser data fetching and shared UI primitives |
+| [contracts/openapi.json](../contracts/openapi.json) | Committed HTTP contract and input to browser client generation                                |
+| [deploy](../deploy/README.md)                       | Local database services, production images, Caddy routing and migration-first rollout         |
+| [.github/workflows](../.github/workflows/)          | CI checks and the manual deployment workflow                                                  |
+
+## Boundaries and dependencies
+
+- The API process entry point opens the database connection and starts Bun's HTTP listener. App assembly accepts dependencies and can be used by integration tests and the contract exporter.
+- API feature modules own their routes, input and response schemas, queries and tables. Handlers read validated inputs and translate outcomes into HTTP responses. Feature services own database access and transaction boundaries. Auth owns staff identity and role lookup. Cross-feature write workflows should have an explicit transaction owner.
+- The web app owns navigation, presentation, local interaction state and the server-data cache. App composition owns layouts and providers. Feature modules own their screens, API queries and mutations. Shared UI supplies reusable primitives such as buttons and alerts.
+- App source crosses the API/web boundary through the HTTP contract. A browser feature imports the generated SDK and response types from the web workspace. The Playwright launcher is test infrastructure and starts the Hono app against a disposable database.
+
+## Trace the public event read
+
+1. The web [router](../apps/web/src/app/router.tsx) matches `/events/$slug` and passes the slug to [PublicEventScreen](../apps/web/src/features/events/PublicEventScreen.tsx).
+2. The screen runs a TanStack Query query using the generated `getPublicEvent` operation. The client targets the browser's origin.
+3. Vite proxies `/api/` requests in development. In production, Caddy routes `/api` and `/api/*` to Hono and serves the built web app with history fallback for client routes.
+4. The [event route](../apps/api/src/features/events/routes.ts) reads the validated slug. The [service](../apps/api/src/features/events/service.ts) fetches only published events and projects the fields declared in the public response. Draft and missing events return the same typed 404.
+
+PostgreSQL has its own internal network in production. Releases apply migrations using a schema-capable role before updating the API and web services. The running API uses a separate role with application data access. See the [deployment guide](../deploy/README.md) for the commands.
+
+## Current product scope
+
+An event represents one bookable performance with its own capacity, booking window and door list. Bookings snapshot the price per place and currency. Their ticket rows determine quantity, and each ticket has a stable scan code.
+
+The public event read works end to end. The staff session endpoint and navigation guard are in place. Production currently supplies no staff resolver, so staff access is closed. Booking and check-in pages are route shells. The [booking design](booking-design.md) describes future writes, payment, ticket issuance, admission and CSK Hub sign-in.
