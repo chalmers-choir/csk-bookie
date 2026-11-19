@@ -27,7 +27,9 @@ export function registerStaffRoutes(
     c.header("Cache-Control", "no-store");
     const staff = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
     const access = authorizeStaff(staff, "staff");
-    if ("actor" in access) return c.json({ role: access.actor.role }, 200);
+    if ("actor" in access) {
+      return c.json({ role: access.actor.role, staffId: access.actor.id }, 200);
+    }
     return c.json({ code: "STAFF_SESSION_REQUIRED" as const }, 401);
   });
 

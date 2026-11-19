@@ -4,6 +4,11 @@ import { internalError } from "~/errors";
 import { staffRoles } from "./staff";
 
 const staffAssignment = z.object({ role: z.enum(staffRoles) });
+const staffSession = staffAssignment.extend({
+  staffId: z
+    .uuid()
+    .describe("The signed-in Staff Actor, as recorded on payments, check-ins and undos"),
+});
 
 export const staffSessionRoute = createRoute({
   method: "get",
@@ -13,7 +18,7 @@ export const staffSessionRoute = createRoute({
   responses: {
     200: {
       description: "Current staff assignment",
-      content: { "application/json": { schema: staffAssignment } },
+      content: { "application/json": { schema: staffSession } },
     },
     401: {
       description: "No active staff session",
