@@ -8,6 +8,13 @@
       "when": 1795070797233,
       "tag": "0000_initial-booking-schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795090427267,
+      "tag": "0001_staff-sessions",
+      "breakpoints": true
     }
   ]
 }

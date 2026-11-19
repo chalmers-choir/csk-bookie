@@ -5,6 +5,17 @@
     "version": "0.1.0"
   },
   "components": {
+    "securitySchemes": {
+      "staffCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "bookie_staff_session"
+      },
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
     "schemas": {},
     "parameters": {}
   },
@@ -185,6 +196,14 @@
     "/api/staff/session": {
       "get": {
         "operationId": "getStaffSession",
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Current staff assignment",
@@ -240,6 +259,136 @@
                       "type": "string",
                       "enum": [
                         "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/dev/sign-in": {
+      "post": {
+        "operationId": "signInLocalStaff",
+        "description": "Available only when local staff sign-in is explicitly enabled.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "organizer",
+                      "door"
+                    ]
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "cookie",
+                      "bearer"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "transport"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sets an HTTP-only session cookie or returns an opaque bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "organizer",
+                        "door"
+                      ]
+                    },
+                    "token": {
+                      "type": "string",
+                      "description": "Present for bearer sign-in only"
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sign-in request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Local sign-in is disabled"
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Local staff fixtures have not been seeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "LOCAL_STAFF_NOT_SEEDED"
                       ]
                     }
                   },

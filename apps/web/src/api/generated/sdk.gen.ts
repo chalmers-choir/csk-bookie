@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses } from './types.gen';
+import type { GetHealthData, GetHealthResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,4 +22,24 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
 
 export const getPublicEvent = <ThrowOnError extends boolean = false>(options: Options<GetPublicEventData, ThrowOnError>): RequestResult<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError>({ url: '/api/events/{slug}', ...options });
 
-export const getStaffSession = <ThrowOnError extends boolean = false>(options?: Options<GetStaffSessionData, ThrowOnError>): RequestResult<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError>({ url: '/api/staff/session', ...options });
+export const getStaffSession = <ThrowOnError extends boolean = false>(options?: Options<GetStaffSessionData, ThrowOnError>): RequestResult<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/session',
+    ...options
+});
+
+/**
+ * Available only when local staff sign-in is explicitly enabled.
+ */
+export const signInLocalStaff = <ThrowOnError extends boolean = false>(options: Options<SignInLocalStaffData, ThrowOnError>): RequestResult<SignInLocalStaffResponses, SignInLocalStaffErrors, ThrowOnError> => (options.client ?? client).post<SignInLocalStaffResponses, SignInLocalStaffErrors, ThrowOnError>({
+    url: '/api/staff/dev/sign-in',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

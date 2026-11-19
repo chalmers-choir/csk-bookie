@@ -47,4 +47,4 @@ PostgreSQL has its own internal network in production. Releases apply migrations
 
 An event represents one bookable performance with its own capacity, booking window and door list. Bookings snapshot the price per place and currency. Their ticket rows determine quantity, and each ticket has a stable scan code.
 
-The public event read works end to end. The staff session endpoint and navigation guard are in place. Production currently supplies no staff resolver, so staff access is closed. Booking and check-in pages are route shells. The [booking design](booking-design.md) describes future writes, payment, ticket issuance, admission and CSK Hub sign-in.
+The public event read works end to end. The staff session endpoint and navigation guard support server-owned sessions for explicitly enabled local development. Staff operations can check the session and Event grant at the API boundary. Booking and check-in pages are route shells. The [booking design](booking-design.md) describes future writes, payment, ticket issuance, admission and CSK Hub sign-in.

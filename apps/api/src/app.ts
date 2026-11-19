@@ -1,5 +1,7 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { HTTPException } from "hono/http-exception";
 import { registerStaffRoutes } from "./auth/routes";
+import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { PublicEvent } from "./features/events/contracts";
 import { registerEventRoutes } from "./features/events/routes";
@@ -19,9 +21,10 @@ const healthRoute = createRoute({
 interface AppDependencies {
   getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
   resolveStaffActor?: ResolveStaffActor;
+  localSignIn?: ReturnType<typeof createLocalSignIn>;
 }
 
-export function createApp({ getPublishedEvent, resolveStaffActor }: AppDependencies) {
+export function createApp({ getPublishedEvent, resolveStaffActor, localSignIn }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ code: "INVALID_REQUEST" }, 400);
@@ -29,12 +32,15 @@ export function createApp({ getPublishedEvent, resolveStaffActor }: AppDependenc
   });
 
   app.onError((error, c) => {
+    if (error instanceof HTTPException && error.status === 400) {
+      return c.json({ code: "INVALID_REQUEST" }, 400);
+    }
     console.error("API request failed", error.name);
     return c.json({ code: "INTERNAL_ERROR" }, 500);
   });
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, getPublishedEvent);
-  registerStaffRoutes(app, resolveStaffActor);
+  registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   return app;
 }

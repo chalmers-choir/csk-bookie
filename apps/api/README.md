@@ -26,7 +26,16 @@ The API runs on Bun and uses Hono with `@hono/zod-openapi` for routing, Zod inpu
 
 Define tables in the owning feature or in auth, and re-export the tables and enums through [src/db/schema.ts](src/db/schema.ts) for Drizzle Kit. For a schema change, run `bun run db:generate --name=describe-the-change` from the root. Review the SQL and commit it with the migration metadata. Append a new migration once a migration has been applied to a shared environment. Apply migrations locally with `bun run db:migrate` and keep development data in the seed.
 
-`createApp` takes an optional `ResolveStaffActor` dependency. The current server leaves it unset, so `GET /api/staff/session` returns 401. The planned Better Auth integration will verify a same-origin HttpOnly session and map the CSK Hub issuer and subject to a local staff actor. Resolve the current role on the server and enforce authorization on each protected API operation. Use synthetic identities in test composition.
+The staff resolver reads an opaque session from the same-origin HTTP-only cookie or the Authorization bearer header. PostgreSQL stores the token digest and links the session to a stable Staff Actor and, for Door Staff, an Event grant. The resolver checks session expiry and the current grant on each request. Use `authorizeStaff` with the required role or Event for protected operations. `GET /api/staff/session` continues to return the effective role or a 401.
+
+Enable the seeded identities on the local development database by running both commands from the repo root.
+
+```sh
+NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run db:seed
+NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run dev
+```
+
+With this opt-in, `POST /api/staff/dev/sign-in` accepts a JSON body with role `organizer` or `door` and transport `cookie` or `bearer`. Seeded sessions last 24 hours. The Door Staff grant is for the `winter-concert` Event. Keep this mode on loopback or the trusted rehearsal network. The server omits the route and resolver by default. PostgreSQL integration and Playwright use disposable databases to exercise the same session path.
 
 ## Develop and test
 
