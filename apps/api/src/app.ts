@@ -9,6 +9,8 @@ import type { PublicEvent } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
 import { registerEventRoutes } from "./features/events/routes";
+import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
+import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
 
 export const openApiConfig = {
   openapi: "3.0.3",
@@ -31,6 +33,7 @@ interface AppDependencies {
   getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
   reserveBooking: ReturnType<typeof createPublicBooking>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
+  ticketDeliveries?: TicketDeliveries;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
 }
@@ -39,6 +42,7 @@ export function createApp({
   getPublishedEvent,
   reserveBooking,
   organizerEvents,
+  ticketDeliveries,
   resolveStaffActor,
   localSignIn,
 }: AppDependencies) {
@@ -61,5 +65,6 @@ export function createApp({
   registerPublicBookingRoutes(app, reserveBooking);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
+  registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   return app;
 }

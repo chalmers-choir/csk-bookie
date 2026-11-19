@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -136,6 +136,29 @@ export const resumeOrganizerEventBookings = <ThrowOnError extends boolean = fals
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/resume',
+    ...options
+});
+
+export const getTicketDelivery = <ThrowOnError extends boolean = false>(options: Options<GetTicketDeliveryData, ThrowOnError>): RequestResult<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError> => (options.client ?? client).get<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery',
+    ...options
+});
+
+/**
+ * Queue the original Tickets in the saved language to the saved address. While any delivery for the Booking is queued, the request queues nothing new and returns the current status.
+ */
+export const resendTickets = <ThrowOnError extends boolean = false>(options: Options<ResendTicketsData, ThrowOnError>): RequestResult<ResendTicketsResponses, ResendTicketsErrors, ThrowOnError> => (options.client ?? client).post<ResendTicketsResponses, ResendTicketsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery/resend',
     ...options
 });
 

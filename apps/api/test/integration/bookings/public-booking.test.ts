@@ -262,7 +262,7 @@ test("checks capacity before presenting a stale quote and requires the accepted 
   expect(storedTickets.map(({ number }) => number)).toEqual([1, 2]);
   expect(new Set(storedTickets.map(({ scanCode }) => scanCode)).size).toBe(2);
   expect(storedDeliveries).toEqual([
-    { bookingId: storedBooking.id, kind: "initial", status: "pending" },
+    { bookingId: storedBooking.id, kind: "initial", status: "queued" },
   ]);
 });
 

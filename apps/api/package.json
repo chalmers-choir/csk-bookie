@@ -20,10 +20,15 @@
     "@scalar/hono-api-reference": "0.12.22",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.19",
+    "nodemailer": "10.3.1",
+    "pdf-lib": "1.17.1",
     "postgres": "3.4.7",
+    "qrcode": "1.5.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "8.0.2",
+    "@types/qrcode": "1.5.6",
     "drizzle-kit": "0.31.11"
   }
 }
