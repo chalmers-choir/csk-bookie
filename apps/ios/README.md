@@ -6,7 +6,38 @@ The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` Swif
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
-Start the local API using the [repo setup](../../README.md#run-locally), then select **Check API connection** in the app. The scheme sets `BOOKIE_API_BASE_URL` to `http://localhost:3000`, which works for the simulator and the Mac app. For a hosted API or a physical device, set the variable to your HTTPS server origin under **Run → Arguments** in the scheme. Pass the origin without a path because generated operations already include `/api`.
+Start the local API using the [repo setup](../../README.md#run-locally), then select **Check API connection** in the app. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
+
+## Run on a physical iPhone
+
+The Debug build talks to the API on your Mac over the local network. Use synthetic data and local credentials only.
+
+1. **Configure the origin for your Mac.** Copy [Local.xcconfig.example](Bookie/Local.xcconfig.example) to `Bookie/Local.xcconfig`, which Git ignores. Set `BOOKIE_API_ORIGIN` to your Mac's `.local` hostname and the API port, without a path. Find the hostname with `scutil --get LocalHostName`. Write `//` as `/$()/`, because xcconfig treats `//` as a comment, for example `http:/$()/my-mac.local:3000`. Rebuild after any change. The value is embedded in the app, so Xcode and Home Screen launches use the same origin.
+2. **Expose the API to the local network.** Hono listens on Mac loopback by default. Set `API_HOST` in the root `.env` to the Mac's address on the trusted network, from `ipconfig getifaddr en0`. Also set `VITE_API_PROXY_TARGET` to `http://<that address>:3000`, so guest and staff web use the same listener. While set, the API no longer answers on loopback, so the simulator and Mac app can't reach it. PostgreSQL and Mailpit stay on loopback. Use a trusted network. Remove both settings after the rehearsal. `API_HOST=0.0.0.0` also works but listens on every interface.
+3. **Sign the app.** Select the **Bookie** target, then **Signing & Capabilities**. Keep **Automatically manage signing** on and choose your development team. To keep the team out of the shared project, set `DEVELOPMENT_TEAM` in `Local.xcconfig`. Set `PRODUCT_BUNDLE_IDENTIFIER` there too if your team can't use `se.csk.bookie`. [Run on a device](https://developer.apple.com/documentation/xcode/running-your-app-on-a-device)
+4. **Prepare the iPhone.** Use iOS 17 or later. Connect it to the Mac and trust the computer. Turn on **Settings → Privacy & Security → Developer Mode** and restart when prompted. [Enable Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device). Put the iPhone and the Mac on the same Wi-Fi network.
+5. **Install and verify.** Select the iPhone as the run destination and run the **Bookie** scheme. On first launch, trust the developer profile under **Settings → General → VPN & Device Management** if asked. Select **Check API connection** and allow local network access. The app should report the seeded Event's title. Stop the app in Xcode, disconnect the iPhone, relaunch from the Home Screen and check again.
+
+Debug builds allow plain HTTP only for local network hosts through `NSAllowsLocalNetworking` in [Debug-Info.plist](Bookie/Debug-Info.plist). They also provide the local network usage description. [ATS local networking](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking)
+
+Record the working setup in the tracking issue, without credentials:
+
+```text
+App and API commit:  <git rev-parse --short HEAD>
+Xcode version:       <xcodebuild -version>
+iPhone model, iOS:   <Settings → General → About>
+Debug origin:        http://<mac-hostname>.local:3000
+```
+
+Camera access and the volunteer sign-in and QR checks are added with the door flow.
+
+### Recover local network access
+
+If the check can't reach the API, it shows the URL loading error.
+
+- **Permission denied.** Open **Settings → Privacy & Security → Local Network** and turn on **CSK Bookie**. If the app isn't listed, delete it, reinstall from Xcode and allow access when prompted. [Local network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+- **Host not found or timeout.** Check that both devices share the Wi-Fi network. Open `http://<mac-hostname>.local:3000/api/health` in Safari on the iPhone. If it fails, check `API_HOST` and the macOS firewall.
+- **"Set BOOKIE_API_ORIGIN" message.** The embedded origin is missing or malformed, or it contains a path. Usually the `//` escape is missing. Fix `Local.xcconfig` and rebuild.
 
 ## Swift package and OpenAPI
 
@@ -14,7 +45,7 @@ Start the local API using the [repo setup](../../README.md#run-locally), then se
 
 [The package's OpenAPI input](Sources/BookieAPI/openapi.json) is a symlink to the [root contract](../../contracts/openapi.json), so both clients use the same specification. The SwiftPM build plugin runs Swift OpenAPI Generator using [openapi-generator-config.yaml](Sources/BookieAPI/openapi-generator-config.yaml) and emits public client and model types at build time. Generated Swift files live in build output.
 
-Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app uses the generated `getHealth()` operation. The package tests exercise generated operations, including `getPublicEvent` and the door check-in and undo operations, with an injected transport.
+Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app's connection check uses the generated `getPublicEvent` operation. The package tests exercise generated operations, including `getPublicEvent` and the door check-in and undo operations, with an injected transport.
 
 When an API route changes, run `bun run generate:api` from the repo root to update the shared contract and browser SDK. Then build the native app or run the package tests to regenerate and compile the Swift client. Include the updated root contract and browser SDK with the API change.
 

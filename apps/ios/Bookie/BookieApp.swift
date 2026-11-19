@@ -4,25 +4,21 @@ import SwiftUI
 
 @main
 struct BookieApp: App {
-    private let client: Client? = ProcessInfo.processInfo.environment["BOOKIE_API_BASE_URL"]
-        .flatMap { URL(string: $0) }
-        .flatMap { url in
-            guard let scheme = url.scheme, ["http", "https"].contains(scheme),
-                url.host != nil
-            else { return nil }
-
-            return BookieAPI.makeClient(serverURL: url)
-        }
+    private let serverURL = BookieAPI.serverURL(
+        origin: Bundle.main.object(forInfoDictionaryKey: "BookieAPIOrigin") as? String
+    )
 
     var body: some Scene {
         WindowGroup {
-            ContentView(client: client)
+            ContentView(serverURL: serverURL)
         }
     }
 }
 
+private let seededEventSlug = "winter-concert"
+
 private struct ContentView: View {
-    let client: Client?
+    let serverURL: URL?
     @State private var status = "Ready to check the API."
     @State private var isChecking = false
 
@@ -30,16 +26,20 @@ private struct ContentView: View {
         VStack(spacing: 16) {
             Text("CSK Bookie")
                 .font(.largeTitle.bold())
-            if let client {
+            if let serverURL {
+                Text(serverURL.absoluteString)
+                    .font(.footnote.monospaced())
                 Text(status)
                     .foregroundStyle(.secondary)
                 Button("Check API connection") {
                     isChecking = true
-                    Task { await checkConnection(using: client) }
+                    Task {
+                        await checkConnection(using: BookieAPI.makeClient(serverURL: serverURL))
+                    }
                 }
                 .disabled(isChecking)
             } else {
-                Text("Set BOOKIE_API_BASE_URL in the Xcode scheme to connect to the API.")
+                Text("Set BOOKIE_API_ORIGIN in Bookie/Local.xcconfig, then rebuild.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -53,10 +53,16 @@ private struct ContentView: View {
         defer { isChecking = false }
 
         do {
-            _ = try await client.getHealth().ok.body.json
-            status = "API is reachable."
+            let event = try await client.getPublicEvent(path: .init(slug: seededEventSlug)).ok.body
+                .json
+            status = "API is reachable. Read \(event.title)."
         } catch {
-            status = "API check failed."
+            if let failure = BookieAPI.networkFailure(in: error) {
+                status =
+                    "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
+            } else {
+                status = "API check failed. Is the seeded \(seededEventSlug) Event available?"
+            }
         }
     }
 }
