@@ -403,6 +403,31 @@ private func storeAtDoor(
         }
     }
 
+    @Test func confirmingUndoStillSubmitsAfterTheDialogDismisses() async throws {
+        let bookie = FakeBookie()
+        bookie.reply("checkInTicket", .json(200, Fixture.checkedIn()))
+        bookie.reply(
+            "undoCheckIn",
+            .json(
+                200,
+                #"{"result":"UNDONE","replayed":false,"bookingId":"\#(bookingId)","checkIn":{"id":"\#(checkInId)","checkedInAt":"2027-12-04T17:40:00Z","checkedInByStaffId":"\#(volunteerId)","undoneAt":"2027-12-04T17:41:00Z","undoneByStaffId":"\#(volunteerId)"},"ticket":\#(Fixture.ticket())}"#
+            ))
+        let store = try await storeAtDoor(bookie)
+        await store.codeInView("qr-1")
+        let target = try #require(store.result?.undoTarget)
+        store.requestUndo(target)
+
+        // SwiftUI clears the dialog's binding before the confirm button's task runs.
+        store.cancelUndo()
+        await store.confirmUndo(target)
+
+        #expect(bookie.requests("undoCheckIn").count == 1)
+        guard case .undone = store.result else {
+            Issue.record("Expected Check-in undone, got \(String(describing: store.result))")
+            return
+        }
+    }
+
     @Test func staleUndoLeavesTheNewerCheckInInPlace() async throws {
         let bookie = FakeBookie()
         bookie.reply("checkInTicket", .json(200, Fixture.checkedIn()))

@@ -75,6 +75,15 @@ struct DoorView: View {
         .task(id: store.result) {
             await showScanFeedback()
         }
+        #if os(iOS)
+            .sensoryFeedback(trigger: store.result) { _, result in
+                switch result {
+                case .alreadyCheckedIn: .error
+                case .paymentRequired: .warning
+                default: nil
+                }
+            }
+        #endif
         .onChange(of: path.isEmpty) { _, showingScanner in
             if !showingScanner { successToast = nil }
         }
@@ -88,7 +97,7 @@ struct DoorView: View {
     private func showScanFeedback() async {
         let animation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.22)
         let result = store.result
-        guard path.isEmpty, case .checkedIn = result else {
+        guard path.isEmpty, let result, result.showsToast else {
             withAnimation(animation) { successToast = nil }
             return
         }
@@ -98,6 +107,8 @@ struct DoorView: View {
             try await Task.sleep(for: .seconds(3))
             if successToast == result {
                 withAnimation(animation) { successToast = nil }
+                // A payment toast has nothing left to act on, so clear it for the next scan.
+                if case .paid = result, store.result == result { store.dismissResult() }
             }
         } catch {
             // A new result or navigation cancels this toast's timer.
@@ -115,31 +126,34 @@ struct DoorView: View {
             .disabled(!store.canChangeEvent)
 
             Spacer(minLength: 0)
+        }
+    }
 
-            if let event = store.selectedEvent {
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(event.title).font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(DoorFormat.eventDate(event))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.trailing)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.regularMaterial, in: .rect(cornerRadius: 16))
+    @ViewBuilder
+    private var eventCard: some View {
+        if let event = store.selectedEvent {
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(event.title).font(.headline)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                Text(DoorFormat.eventDate(event))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(.trailing)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
         }
     }
 
     private var dock: some View {
         VStack(spacing: 12) {
-            if let successToast, case .checkedIn(let ticket, _, _) = successToast {
+            if let successToast, let detail = successToast.toastDetail {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Checked in").font(.headline)
-                        Text("Ticket \(ticket.number)").font(.subheadline).foregroundStyle(
-                            .secondary)
+                        Text(successToast.title).font(.headline)
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
                     }
                 } icon: {
                     Image(systemName: "checkmark.circle.fill")
@@ -155,7 +169,7 @@ struct DoorView: View {
                 .transition(.opacity)
             } else if let result = store.result {
                 switch result {
-                case .checkedIn, .alreadyCheckedIn:
+                case .checkedIn, .alreadyCheckedIn, .paid:
                     EmptyView()
                 default:
                     ResultCard(
@@ -175,17 +189,9 @@ struct DoorView: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 12)
 
-                Menu {
-                    if let target = store.result?.undoTarget {
-                        Button("Undo check-in…") { store.requestUndo(target) }
-                            .disabled(!store.canSubmit)
-                    }
-                    Button("Sign out", role: .destructive) { Task { await store.signOut() } }
-                } label: {
-                    DoorFloatingLabel("Account", icon: "person.crop.circle")
-                }
+                eventCard
             }
         }
     }
@@ -195,6 +201,19 @@ struct DoorView: View {
     }
 
     private func openSearch() { path.append(.findBooking) }
+}
+
+extension DoorResult {
+    /// Successful scanner outcomes that show as a toast and clear themselves.
+    fileprivate var showsToast: Bool { toastDetail != nil }
+
+    fileprivate var toastDetail: String? {
+        switch self {
+        case .checkedIn(let ticket, _, _): "Ticket \(ticket.number)"
+        case .paid: "Go ahead and scan ticket"
+        default: nil
+        }
+    }
 }
 
 struct DoorCameraControls<Header: View, Dock: View>: View {
@@ -311,8 +330,10 @@ extension View {
             ),
             titleVisibility: .visible,
             presenting: target
-        ) { _ in
-            Button("Undo check-in", role: .destructive) { Task { await store.confirmUndo() } }
+        ) { target in
+            Button("Undo check-in", role: .destructive) {
+                Task { await store.confirmUndo(target) }
+            }
             Button("Keep check-in", role: .cancel) { store.cancelUndo() }
         } message: { target in
             Text(

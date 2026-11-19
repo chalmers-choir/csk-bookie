@@ -57,7 +57,7 @@ public enum DoorResult: Hashable, Sendable {
     /// Exceptions stay on screen and pause scanning until staff act or dismiss them.
     public var holdsScanning: Bool {
         switch self {
-        case .checkedIn, .undone: false
+        case .checkedIn, .undone, .paid: false
         default: true
         }
     }
@@ -124,7 +124,7 @@ public enum DoorResult: Hashable, Sendable {
             let lead =
                 prompt.payment.state == .not_required
                 ? "This Booking has no payment due." : "The Booking is paid."
-            return "\(lead) Check in Ticket \(prompt.ticket.number) when ready."
+            return "\(lead) Go ahead and scan Ticket \(prompt.ticket.number)."
         case .wrongEvent:
             return "This Ticket is for a different Event. Don't admit it here."
         case .ticketNotFound:

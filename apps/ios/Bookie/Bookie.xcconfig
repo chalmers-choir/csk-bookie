@@ -4,6 +4,9 @@ CURRENT_PROJECT_VERSION = 1
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_KEY_CFBundleDisplayName = CSK Bookie
 INFOPLIST_KEY_NSCameraUsageDescription = CSK Bookie scans Ticket QR codes at the door.
+INFOPLIST_KEY_UIRequiresFullScreen = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*] = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*] = YES
 IPHONEOS_DEPLOYMENT_TARGET = 17.0
