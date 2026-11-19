@@ -15,6 +15,8 @@
 		BC0000000000000000000028 /* ScannerPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000029 /* ScannerPane.swift */; };
 		BC000000000000000000002A /* BookingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC000000000000000000002B /* BookingViews.swift */; };
 		BC0000000000000000000040 /* BookieDoor in Frameworks */ = {isa = PBXBuildFile; productRef = BC0000000000000000000041 /* BookieDoor */; };
+		BC0000000000000000000030 /* StaffPassSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000031 /* StaffPassSignIn.swift */; };
+		BC0000000000000000000032 /* BookieStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000033 /* BookieStyle.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +31,8 @@
 		BC0000000000000000000027 /* ResultCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultCard.swift; sourceTree = "<group>"; };
 		BC0000000000000000000029 /* ScannerPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerPane.swift; sourceTree = "<group>"; };
 		BC000000000000000000002B /* BookingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookingViews.swift; sourceTree = "<group>"; };
+		BC0000000000000000000031 /* StaffPassSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffPassSignIn.swift; sourceTree = "<group>"; };
+		BC0000000000000000000033 /* BookieStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookieStyle.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +58,8 @@
 			children = (
 				BC0000000000000000000003 /* BookieApp.swift */,
 				BC0000000000000000000021 /* SignInView.swift */,
+				BC0000000000000000000031 /* StaffPassSignIn.swift */,
+				BC0000000000000000000033 /* BookieStyle.swift */,
 				BC0000000000000000000023 /* EventPickerView.swift */,
 				BC0000000000000000000025 /* DoorView.swift */,
 				BC0000000000000000000027 /* ResultCard.swift */,
@@ -115,7 +121,7 @@
 		BC000000000000000000000B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (BC0000000000000000000001 /* BookieApp.swift in Sources */,BC0000000000000000000020 /* SignInView.swift in Sources */,BC0000000000000000000022 /* EventPickerView.swift in Sources */,BC0000000000000000000024 /* DoorView.swift in Sources */,BC0000000000000000000026 /* ResultCard.swift in Sources */,BC0000000000000000000028 /* ScannerPane.swift in Sources */,BC000000000000000000002A /* BookingViews.swift in Sources */,);
+			files = (BC0000000000000000000001 /* BookieApp.swift in Sources */,BC0000000000000000000020 /* SignInView.swift in Sources */,BC0000000000000000000030 /* StaffPassSignIn.swift in Sources */,BC0000000000000000000032 /* BookieStyle.swift in Sources */,BC0000000000000000000022 /* EventPickerView.swift in Sources */,BC0000000000000000000024 /* DoorView.swift in Sources */,BC0000000000000000000026 /* ResultCard.swift in Sources */,BC0000000000000000000028 /* ScannerPane.swift in Sources */,BC000000000000000000002A /* BookingViews.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */

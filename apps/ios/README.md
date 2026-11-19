@@ -6,7 +6,7 @@ The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` and 
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
-Start the local API using the [repo setup](../../README.md#run-locally), then select **Check API connection** on the sign-in screen. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
+Start the local API using the [repo setup](../../README.md#run-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
 
 ## Run on a physical iPhone
 
@@ -16,7 +16,7 @@ The Debug build talks to the API on your Mac over the local network. Use synthet
 2. **Expose the API to the local network.** Hono listens on Mac loopback by default. Set `API_HOST` in the root `.env` to the Mac's address on the trusted network, from `ipconfig getifaddr en0`. Also set `VITE_API_PROXY_TARGET` to `http://<that address>:3000`, so guest and staff web use the same listener. While set, the API no longer answers on loopback, so the simulator and Mac app can't reach it. PostgreSQL and Mailpit stay on loopback. Use a trusted network. Remove both settings after the rehearsal. `API_HOST=0.0.0.0` also works but listens on every interface.
 3. **Sign the app.** Select the **Bookie** target, then **Signing & Capabilities**. Keep **Automatically manage signing** on and choose your development team. To keep the team out of the shared project, set `DEVELOPMENT_TEAM` in `Local.xcconfig`. Set `PRODUCT_BUNDLE_IDENTIFIER` there too if your team can't use `se.csk.bookie`. [Run on a device](https://developer.apple.com/documentation/xcode/running-your-app-on-a-device)
 4. **Prepare the iPhone.** Use iOS 17 or later. Connect it to the Mac and trust the computer. Turn on **Settings → Privacy & Security → Developer Mode** and restart when prompted. [Enable Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device). Put the iPhone and the Mac on the same Wi-Fi network.
-5. **Install and verify.** Select the iPhone as the run destination and run the **Bookie** scheme. On first launch, trust the developer profile under **Settings → General → VPN & Device Management** if asked. Select **Check API connection** and allow local network access. The app should report the seeded Event's title. Stop the app in Xcode, disconnect the iPhone, relaunch from the Home Screen and check again.
+5. **Install and verify.** Select the iPhone as the run destination and run the **Bookie** scheme. On first launch, trust the developer profile under **Settings → General → VPN & Device Management** if asked. Expand **Developer tools**, select **Check API connection**, and allow local network access. The app should report the seeded Event's title. Stop the app in Xcode, disconnect the iPhone, relaunch from the Home Screen and check again.
 
 Debug builds allow plain HTTP only for local network hosts through `NSAllowsLocalNetworking` in [Debug-Info.plist](Bookie/Debug-Info.plist). They also provide the local network usage description. [ATS local networking](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking)
 
@@ -31,7 +31,7 @@ Debug origin:        http://<mac-hostname>.local:3000
 
 ### Door rehearsal
 
-Debug builds offer **Sign in as seeded Door Staff** and **Sign in as seeded Organizer** when the API runs with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`. Use them for local checks, and use a real Volunteer sign-in code issued from staff web for the rehearsal. The bearer session lives in the Keychain on this device only.
+Under **Developer tools**, Debug builds offer **Sign in as seeded Door Staff** and **Sign in as seeded Organizer** when the API runs with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`. Use them for local checks, and use a real Volunteer sign-in code issued from staff web for the rehearsal. The bearer session lives in the Keychain on this device only.
 
 Scanning uses VisionKit's `DataScannerViewController`. It needs an A12 or newer iPhone. The simulator and the Mac app show Find Booking instead of a camera. On the iPhone, check each of these:
 

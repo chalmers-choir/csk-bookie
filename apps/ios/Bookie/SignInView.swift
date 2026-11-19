@@ -1,106 +1,104 @@
-import BookieAPI
 import BookieDoor
 import SwiftUI
+
+#if DEBUG
+    import BookieAPI
+#endif
 
 struct SignInView: View {
     let store: DoorStore
     let serverURL: URL
     @State private var code = ""
-    @State private var connectionStatus: String?
+    @FocusState private var codeFocused: Bool
+
+    #if DEBUG
+        @State private var developerToolsExpanded = false
+        @State private var isCheckingConnection = false
+        @State private var connectionStatus: String?
+        @State private var attemptedSeededSignIn = false
+    #endif
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let notice = store.notice {
-                    Section {
-                        Label(notice, systemImage: "exclamationmark.circle")
-                    }
-                }
+        StaffPassSignIn(
+            code: $code, codeFocused: $codeFocused, isSigningIn: store.isSigningIn,
+            notice: store.notice, error: volunteerError, onSignIn: signIn
+        ) {
+            #if DEBUG
+                developerTools
+            #endif
+        }
+    }
 
-                Section {
-                    TextField("Sign-in code", text: $code)
-                        .textContentType(.oneTimeCode)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                            .textInputAutocapitalization(.characters)
-                        #endif
-                        .font(.body.monospaced())
-                        .onSubmit(signIn)
-                    Button(action: signIn) {
-                        if store.isSigningIn {
-                            ProgressView()
-                        } else {
-                            Text("Sign in")
-                        }
-                    }
-                    .disabled(
-                        store.isSigningIn || code.trimmingCharacters(in: .whitespaces).isEmpty)
-                } header: {
-                    Text("Volunteer sign-in")
-                } footer: {
-                    Text("Enter or paste the code the Organizer gave you.")
-                }
+    private var volunteerError: String? {
+        #if DEBUG
+            if attemptedSeededSignIn { return nil }
+        #endif
+        return store.signInError
+    }
 
-                if let error = store.signInError {
-                    Section {
-                        Label(error, systemImage: "xmark.octagon")
+    private func signIn() {
+        #if DEBUG
+            attemptedSeededSignIn = false
+        #endif
+        let enteredCode = code
+        Task { await store.signIn(code: enteredCode) }
+    }
+
+    #if DEBUG
+        private var developerTools: some View {
+            DisclosureGroup("Developer tools", isExpanded: $developerToolsExpanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button("Sign in as seeded Door Staff") { signInSeeded(.door) }
+                    Button("Sign in as seeded Organizer") { signInSeeded(.organizer) }
+                    if attemptedSeededSignIn, let error = store.signInError {
+                        Label(error, systemImage: "exclamationmark.circle")
                             .foregroundStyle(.red)
                     }
-                }
-
-                #if DEBUG
-                    Section {
-                        Button("Sign in as seeded Door Staff") {
-                            Task { await store.signInSeeded(.door) }
-                        }
-                        Button("Sign in as seeded Organizer") {
-                            Task { await store.signInSeeded(.organizer) }
-                        }
-                    } header: {
-                        Text("Local development")
-                    } footer: {
-                        Text(
-                            "Uses the API's seeded staff. Available only when local sign-in is enabled."
-                        )
-                    }
-                #endif
-
-                Section {
+                    Divider()
                     Text(serverURL.absoluteString)
-                        .font(.footnote.monospaced())
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                     Button("Check API connection") {
                         Task { await checkConnection() }
                     }
+                    .disabled(isCheckingConnection)
                     if let connectionStatus {
                         Text(connectionStatus)
                             .foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("API")
+                }
+                .padding(.top, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .disabled(store.isSigningIn)
+            }
+            .font(.footnote)
+        }
+
+        private func signInSeeded(_ role: StaffRole) {
+            attemptedSeededSignIn = true
+            codeFocused = false
+            Task { await store.signInSeeded(role) }
+        }
+
+        private func checkConnection() async {
+            guard !isCheckingConnection else { return }
+            isCheckingConnection = true
+            connectionStatus = "Checking API connection…"
+            defer { isCheckingConnection = false }
+            do {
+                let event = try await BookieAPI.makeClient(serverURL: serverURL)
+                    .getPublicEvent(path: .init(slug: "winter-concert")).ok.body.json
+                connectionStatus = "API is reachable. Read \(event.title)."
+            } catch {
+                if let failure = BookieAPI.networkFailure(in: error) {
+                    connectionStatus =
+                        "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
+                } else {
+                    connectionStatus =
+                        "API check failed. Is the seeded winter-concert Event available?"
                 }
             }
-            .disabled(store.isSigningIn)
-            .navigationTitle("CSK Bookie")
         }
-    }
-
-    private func signIn() {
-        Task { await store.signIn(code: code) }
-    }
-
-    private func checkConnection() async {
-        connectionStatus = "Checking API connection…"
-        do {
-            let event = try await BookieAPI.makeClient(serverURL: serverURL)
-                .getPublicEvent(path: .init(slug: "winter-concert")).ok.body.json
-            connectionStatus = "API is reachable. Read \(event.title)."
-        } catch {
-            if let failure = BookieAPI.networkFailure(in: error) {
-                connectionStatus =
-                    "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
-            } else {
-                connectionStatus = "API check failed. Is the seeded winter-concert Event available?"
-            }
-        }
-    }
+    #endif
 }
