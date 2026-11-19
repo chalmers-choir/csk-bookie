@@ -1,4 +1,3 @@
-import { Alert, AlertDescription } from "~/shared/ui/alert";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
@@ -19,14 +18,27 @@ import { NewEventScreen, OrganizerEventScreen } from "~/features/events/Organize
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
+import { ScreenMessage } from "~/shared/page";
+import { buttonVariants } from "~/shared/ui/button";
+import { CompassIcon, LockKeyholeIcon, TicketIcon, TriangleAlertIcon } from "lucide-react";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Outlet,
   notFoundComponent: () => (
-    <main className="site-width notice">
-      <h1>Page not found</h1>
+    <main className="site-width">
+      <ScreenMessage
+        icon={<CompassIcon />}
+        title="Page not found"
+        actions={
+          <Link className={buttonVariants({ variant: "outline" })} to="/">
+            Go to CSK Tickets
+          </Link>
+        }
+      >
+        Check the link and try again.
+      </ScreenMessage>
     </main>
   ),
 });
@@ -41,10 +53,9 @@ const homeRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "/",
   component: () => (
-    <section className="notice">
-      <h1>CSK Tickets</h1>
-      <p>Use the event link shared by Chalmers Sångkör to view a performance.</p>
-    </section>
+    <ScreenMessage icon={<TicketIcon />} title="CSK Tickets">
+      Use the event link shared by Chalmers Sångkör to view a performance.
+    </ScreenMessage>
   ),
 });
 
@@ -64,28 +75,25 @@ function EventPage() {
 function StaffAccessError({ error }: ErrorComponentProps) {
   if (error instanceof StaffAccessDenied) {
     return (
-      <section className="notice">
-        <h1>{error.message}</h1>
-        <p>
-          {error.scope === "event"
-            ? "Your sign-in doesn’t cover this Event. Ask the Organizer if you expected access."
-            : "Only Organizers can manage Events and volunteer access."}
-        </p>
-        <p>
-          <Link to="/staff" search={{}}>
+      <ScreenMessage
+        icon={<LockKeyholeIcon />}
+        title={error.message}
+        actions={
+          <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
             Choose an Event
           </Link>
-        </p>
-      </section>
+        }
+      >
+        {error.scope === "event"
+          ? "Your sign-in doesn’t cover this Event. Ask the Organizer if you expected access."
+          : "Only Organizers can manage Events and volunteer access."}
+      </ScreenMessage>
     );
   }
   return (
-    <section className="notice">
-      <h1>Couldn’t check staff access</h1>
-      <Alert className="mt-4 max-w-lg" variant="destructive">
-        <AlertDescription>Try reloading this page.</AlertDescription>
-      </Alert>
-    </section>
+    <ScreenMessage icon={<TriangleAlertIcon />} title="Couldn’t check staff access">
+      <p role="alert">Try reloading this page.</p>
+    </ScreenMessage>
   );
 }
 

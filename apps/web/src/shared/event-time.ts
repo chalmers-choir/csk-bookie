@@ -10,3 +10,11 @@ export function formatInEventTime(iso: string, timeZone: string) {
     timeZoneName: "short",
   }).format(new Date(iso));
 }
+
+/** The day and short month of an instant at the venue, for a compact date chip. */
+export function eventDayParts(iso: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone })
+    .formatToParts(new Date(iso))
+    .reduce<Record<string, string>>((all, part) => ({ ...all, [part.type]: part.value }), {});
+  return { day: parts.day ?? "", month: parts.month ?? "" };
+}

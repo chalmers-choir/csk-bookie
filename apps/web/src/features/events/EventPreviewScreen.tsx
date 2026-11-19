@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ArrowLeftIcon, EyeIcon, LanguagesIcon, TriangleAlertIcon } from "lucide-react";
 import { type GuestLocale, guestMessages } from "~/shared/guest-locale";
-import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
+import { ScreenMessage } from "~/shared/page";
+import { Ticket, TicketTear } from "~/shared/ticket";
+import { buttonVariants } from "~/shared/ui/button";
 import { bookingStateHeading } from "~/features/bookings/GuestBooking";
-import { EventDetails } from "./EventDetails";
+import { EventDetails, GuestEventLayout } from "./EventDetails";
+import { GuestEventSkeleton } from "./PublicEventScreen";
 import { organizerEventPreviewQuery } from "./staff-events";
 
 /** The guest layout for an Event in any state, visible only to signed-in Organizers. */
@@ -11,20 +15,22 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
   const preview = useQuery(organizerEventPreviewQuery(eventId));
   const t = guestMessages[locale];
 
-  if (preview.isPending) return <p role="status">Loading preview…</p>;
+  if (preview.isPending) return <GuestEventSkeleton label="Loading preview…" />;
   if (preview.isError || preview.data === null) {
     return (
-      <section className="notice">
-        <h1>Preview</h1>
-        <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertDescription>
-            {preview.data === null ? "This Event no longer exists." : "Couldn’t load the preview."}{" "}
-            <Link to="/staff" search={{}}>
-              Choose an Event
-            </Link>
-          </AlertDescription>
-        </Alert>
-      </section>
+      <ScreenMessage
+        icon={<TriangleAlertIcon />}
+        title="Preview"
+        actions={
+          <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
+            Choose an Event
+          </Link>
+        }
+      >
+        <p role="alert">
+          {preview.data === null ? "This Event no longer exists." : "Couldn’t load the preview."}
+        </p>
+      </ScreenMessage>
     );
   }
 
@@ -34,33 +40,63 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
 
   return (
     <>
-      <Alert className="mt-6">
-        <AlertTitle>Private preview</AlertTitle>
-        <AlertDescription>
-          This is how guests see the Event page. Only Organizers can open this preview, and booking
-          is turned off here.{" "}
-          <Link to="/staff/events/$eventId" params={{ eventId }}>
-            Back to the Event
-          </Link>
-        </AlertDescription>
-      </Alert>
-      <nav className="language-switch" aria-label={t.languageNav}>
+      <div
+        role="alert"
+        className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primary/20 bg-accent px-4 py-3 text-sm text-accent-foreground"
+      >
+        <EyeIcon aria-hidden="true" className="size-4 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Private preview</p>
+          <p className="text-accent-foreground/80">
+            This is how guests see the Event page. Only Organizers can open this preview, and
+            booking is turned off here.
+          </p>
+        </div>
         <Link
-          to="/staff/events/$eventId/preview"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+          to="/staff/events/$eventId"
           params={{ eventId }}
-          search={target === "en" ? { lang: "en" } : {}}
-          replace
-          lang={target}
-          hrefLang={target}
         >
-          {t.switchLanguage}
+          <ArrowLeftIcon aria-hidden="true" />
+          Back to the Event
         </Link>
-      </nav>
+      </div>
       <div lang={locale}>
-        <EventDetails event={event} locale={locale} />
-        <section className="guest-booking" aria-label={bookingHeading}>
-          <h2>{bookingHeading}</h2>
-        </section>
+        <GuestEventLayout
+          toolbar={
+            <nav aria-label={t.languageNav}>
+              <Link
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+                to="/staff/events/$eventId/preview"
+                params={{ eventId }}
+                search={target === "en" ? { lang: "en" } : {}}
+                replace
+                lang={target}
+                hrefLang={target}
+              >
+                <LanguagesIcon aria-hidden="true" />
+                {t.switchLanguage}
+              </Link>
+            </nav>
+          }
+          programme={<EventDetails event={event} locale={locale} />}
+          ticket={
+            <section aria-label={bookingHeading}>
+              <Ticket notch="4.5rem" className="opacity-90">
+                <div className="flex h-18 items-center px-6">
+                  <h2 className="display-title text-[1.6rem] leading-tight">{bookingHeading}</h2>
+                </div>
+                <TicketTear />
+                <div className="grid gap-3 px-6 pt-5 pb-6" aria-hidden="true">
+                  <div className="h-9 rounded-3xl bg-input/50" />
+                  <div className="h-9 rounded-3xl bg-input/50" />
+                  <div className="h-9 w-36 rounded-3xl bg-input/50" />
+                  <div className="mt-2 h-11 rounded-4xl bg-primary/25" />
+                </div>
+              </Ticket>
+            </section>
+          }
+        />
       </div>
     </>
   );

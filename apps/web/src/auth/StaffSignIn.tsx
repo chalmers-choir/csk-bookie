@@ -7,6 +7,11 @@ import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
+import { Reveal } from "~/shared/motion";
+import { Separator } from "~/shared/ui/separator";
+import { Spinner } from "~/shared/ui/spinner";
+import { KeyRoundIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { replaceStaffSession, type StaffSession } from "./staff-session";
 
 type SignInProblem =
@@ -107,17 +112,36 @@ export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
       : null;
 
   return (
-    <section className="notice">
-      <h1>Staff sign-in</h1>
-      {notice && (
-        <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertTitle>{notice.title}</AlertTitle>
-          <AlertDescription>{notice.description}</AlertDescription>
-        </Alert>
-      )}
+    <section className="mx-auto grid w-full max-w-sm gap-6 pt-10 sm:pt-20">
+      <motion.div
+        className="grid gap-2"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <span
+          aria-hidden="true"
+          className="mb-2 grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground"
+        >
+          <KeyRoundIcon className="size-5" />
+        </span>
+        <h1 className="display-title text-4xl">Staff sign-in</h1>
+        <p className="text-sm text-muted-foreground">
+          Organizers sign in through CSK Hub when it is available.
+        </p>
+      </motion.div>
+
+      <Reveal show={notice !== null}>
+        {notice && (
+          <Alert variant="destructive">
+            <AlertTitle>{notice.title}</AlertTitle>
+            <AlertDescription>{notice.description}</AlertDescription>
+          </Alert>
+        )}
+      </Reveal>
 
       <form
-        className="mt-6 grid max-w-sm gap-4"
+        className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm"
         noValidate
         aria-busy={signIn.isPending}
         onSubmit={(event) => {
@@ -132,6 +156,7 @@ export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
           <Input
             id={`${id}-code`}
             name="code"
+            className="h-11 text-center text-lg font-semibold tracking-[0.2em] uppercase md:text-lg"
             value={code}
             onChange={(event) => setCode(event.target.value)}
             autoComplete="one-time-code"
@@ -146,22 +171,26 @@ export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
           </FieldDescription>
           {missingCode && <FieldError id={`${id}-code-error`}>Enter your sign-in code.</FieldError>}
         </Field>
-        <Button type="submit" disabled={signIn.isPending}>
+        <Button type="submit" size="lg" className="h-10" disabled={signIn.isPending}>
+          {signIn.isPending && (
+            <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+          )}
           Sign in
         </Button>
       </form>
 
-      <p className="mt-6 text-muted-foreground">
-        Organizers sign in through CSK Hub when it is available.
-      </p>
-
       {import.meta.env.DEV && (
-        <section className="mt-6 max-w-sm" aria-labelledby={`${id}-dev`}>
-          <h2 id={`${id}-dev`} className="font-medium">
-            Development sign-in
-          </h2>
-          <p className="text-muted-foreground">Seeded identities for local development only.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <section className="grid gap-3" aria-labelledby={`${id}-dev`}>
+          <Separator />
+          <div>
+            <h2 id={`${id}-dev`} className="text-sm font-medium">
+              Development sign-in
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Seeded identities for local development only.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
             <Button
               variant="outline"
               disabled={signIn.isPending}

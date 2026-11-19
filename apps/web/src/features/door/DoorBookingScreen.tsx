@@ -16,6 +16,11 @@ import {
   AlertDialogTitle,
 } from "~/shared/ui/alert-dialog";
 import { Button } from "~/shared/ui/button";
+import { cn } from "~/shared/utils";
+import { BackLink, LoadingRows, SectionHeading } from "~/shared/page";
+import { Reveal, easeOut } from "~/shared/motion";
+import { CheckIcon, CircleCheckIcon, Undo2Icon, WalletIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { DoorAccessEnded, DoorEventSummary, useDoorEvent } from "./DoorEvent";
 import {
   DoorAccessLost,
@@ -134,17 +139,13 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
     return <DoorAccessEnded eventId={eventId} />;
   }
   if (booking.isPending || event.isPending) {
-    return (
-      <section className="notice">
-        <p role="status">Loading Booking…</p>
-      </section>
-    );
+    return <LoadingRows label="Loading Booking…" rows={3} />;
   }
   if (booking.isError || event.isError) {
     return (
-      <section className="notice">
-        <h1>Booking</h1>
-        <Alert className="mt-4 max-w-lg" variant="destructive">
+      <section className="mx-auto max-w-2xl pt-8">
+        <h1 className="display-title text-3xl">Booking</h1>
+        <Alert className="mt-4" variant="destructive">
           <AlertDescription>
             Couldn’t load the Booking.{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void booking.refetch()}>
@@ -157,19 +158,15 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
   }
 
   const findBooking = (
-    <p>
-      <Link to="/staff/events/$eventId/bookings" params={{ eventId }}>
-        Find Booking
-      </Link>
-    </p>
+    <BackLink label="Find Booking" to="/staff/events/$eventId/bookings" params={{ eventId }} />
   );
   if (booking.data === null) {
     return (
-      <section className="notice door">
+      <section className="mx-auto grid max-w-2xl gap-4">
         <DoorEventSummary event={event.data} />
-        <h1>Booking not found</h1>
-        <p>This Booking isn’t part of the selected Event.</p>
         {findBooking}
+        <h1 className="display-title text-3xl">Booking not found</h1>
+        <p className="text-muted-foreground">This Booking isn’t part of the selected Event.</p>
       </section>
     );
   }
@@ -182,108 +179,202 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
   const checkedIn = current.tickets.filter((ticket) => ticket.checkIn).length;
 
   return (
-    <section className="notice door">
+    <section className="mx-auto grid max-w-2xl gap-5">
       <DoorEventSummary event={event.data} />
-      {findBooking}
-      <h1>Booking {current.reference}</h1>
-      <p>
-        {current.contactName} · {current.ticketCount}{" "}
-        {current.ticketCount === 1 ? "Ticket" : "Tickets"} · {checkedIn} of {current.ticketCount}{" "}
-        checked in
-      </p>
+      <header className="grid gap-2">
+        {findBooking}
+        <h1 className="display-title text-3xl sm:text-4xl">
+          Booking{" "}
+          <span className="font-sans text-[0.8em] font-semibold tracking-[0.08em] text-brass-foreground tabular">
+            {current.reference}
+          </span>
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{current.contactName}</span> ·{" "}
+          {current.ticketCount} {current.ticketCount === 1 ? "Ticket" : "Tickets"} · {checkedIn} of{" "}
+          {current.ticketCount} checked in
+        </p>
+      </header>
 
-      {blocking && (
-        <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertDescription>
-            <p>{uncertainMessage(blocking.write)}</p>
-            <p>
-              {retryFailed
-                ? "Still can’t reach Bookie. Check the connection, then try again."
-                : "Try again to confirm it before doing anything else."}
-            </p>
-            {blocking.bookingId === bookingId ? (
-              <Button
-                className="mt-2"
-                size="sm"
-                disabled={write.isPending}
-                onClick={() => write.mutate({ action: blocking.write, retrying: true })}
-              >
-                Try again
-              </Button>
-            ) : (
-              <Link
-                to="/staff/events/$eventId/bookings/$bookingId"
-                params={{ eventId, bookingId: blocking.bookingId }}
-              >
-                Open that Booking
-              </Link>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
-      <p className="door-result" role="status">
-        {message}
-      </p>
-
-      <h2>Payment</h2>
-      {current.payment.state === "not_required" && <p>Free admission. No payment due.</p>}
-      {current.payment.state === "paid" && (
-        <p>Paid{current.payment.paidAt ? ` ${at(current.payment.paidAt)}` : ""}</p>
-      )}
-      {paymentDue && (
-        <>
-          <p className="door-due">{formatDue(current.payment)} due for the whole Booking.</p>
-          <p className="text-muted-foreground">
-            Collect the payment outside Bookie, then record it.
-          </p>
-          <Button
-            className="mt-2"
-            disabled={busy}
-            onClick={() =>
-              write.mutate({ action: { kind: "payment", bookingId }, retrying: false })
-            }
+      <Reveal show={blocking !== null}>
+        {blocking && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              <p>{uncertainMessage(blocking.write)}</p>
+              <p>
+                {retryFailed
+                  ? "Still can’t reach Bookie. Check the connection, then try again."
+                  : "Try again to confirm it before doing anything else."}
+              </p>
+              {blocking.bookingId === bookingId ? (
+                <Button
+                  className="mt-2"
+                  size="sm"
+                  disabled={write.isPending}
+                  onClick={() => write.mutate({ action: blocking.write, retrying: true })}
+                >
+                  Try again
+                </Button>
+              ) : (
+                <Link
+                  to="/staff/events/$eventId/bookings/$bookingId"
+                  params={{ eventId, bookingId: blocking.bookingId }}
+                >
+                  Open that Booking
+                </Link>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+      </Reveal>
+      <p
+        className="flex items-center gap-2 rounded-xl bg-success/10 px-3.5 py-2.5 text-sm font-medium text-success empty:hidden"
+        role="status"
+      >
+        {message && (
+          <motion.span
+            key={message}
+            className="flex items-center gap-2"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.2 }}
           >
-            Record payment
-          </Button>
-        </>
-      )}
-
-      <h2>Tickets</h2>
-      <p className="text-muted-foreground">
-        Verify the guest in person before checking in a Ticket.
-        {paymentDue && " Record the payment first."}
+            <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+            {message}
+          </motion.span>
+        )}
       </p>
-      <ul className="door-tickets">
-        {current.tickets.map((ticket) => (
-          <li key={ticket.id}>
-            <span className="font-medium">
-              Ticket {ticket.number} of {current.ticketCount}
-            </span>
-            <span>
-              {ticket.checkIn ? `Checked in ${at(ticket.checkIn.checkedInAt)}` : "Not checked in"}
-            </span>
-            {ticket.checkIn ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                aria-label={`Undo check-in for Ticket ${ticket.number}`}
-                onClick={() => setUndoTarget(ticket as CheckedInTicket)}
+
+      <section
+        aria-labelledby="door-payment"
+        className={
+          paymentDue
+            ? "grid gap-3 rounded-2xl border border-brass/40 bg-card p-4 shadow-[inset_4px_0_0_var(--brass)]"
+            : "grid gap-3 rounded-2xl border bg-card p-4"
+        }
+      >
+        <SectionHeading id="door-payment">Payment</SectionHeading>
+        {current.payment.state === "not_required" && (
+          <p className="text-sm">Free admission. No payment due.</p>
+        )}
+        {current.payment.state === "paid" && (
+          <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+            Paid{current.payment.paidAt ? ` ${at(current.payment.paidAt)}` : ""}
+          </p>
+        )}
+        {paymentDue && (
+          <>
+            <div className="grid gap-0.5">
+              <p className="text-lg font-semibold tabular">
+                {formatDue(current.payment)} due for the whole Booking.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Collect the payment outside Bookie, then record it.
+              </p>
+            </div>
+            <Button
+              size="lg"
+              className="h-11 sm:justify-self-start"
+              disabled={busy}
+              onClick={() =>
+                write.mutate({ action: { kind: "payment", bookingId }, retrying: false })
+              }
+            >
+              <WalletIcon aria-hidden="true" />
+              Record payment
+            </Button>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="door-tickets" className="grid gap-3">
+        <SectionHeading
+          id="door-tickets"
+          description={
+            <>
+              Verify the guest in person before checking in a Ticket.
+              {paymentDue && " Record the payment first."}
+            </>
+          }
+        >
+          Tickets
+        </SectionHeading>
+        <ul className="grid gap-2">
+          {current.tickets.map((ticket) => {
+            const admitted = ticket.checkIn !== null && ticket.checkIn !== undefined;
+            return (
+              <motion.li
+                key={ticket.id}
+                layout
+                className={cn(
+                  "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3.5 py-3 transition-colors duration-300",
+                  admitted ? "border-success/35 bg-success/8" : "bg-card",
+                )}
+                transition={{ duration: 0.35, ease: easeOut }}
               >
-                Undo check-in
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                disabled={busy || paymentDue}
-                onClick={() => write.mutate({ action: newCheckIn(ticket), retrying: false })}
-              >
-                Check in Ticket {ticket.number}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+                <span
+                  aria-hidden="true"
+                  className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-xs font-semibold tabular"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {admitted ? (
+                      <motion.span
+                        key="in"
+                        className="grid size-full place-items-center bg-success text-white"
+                        initial={{ scale: 0.3, rotate: -60 }}
+                        animate={{ scale: 1, rotate: 0 }}
+                        exit={{ scale: 0.3, opacity: 0 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 20 }}
+                      >
+                        <CheckIcon className="size-4" strokeWidth={3} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="out"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                      >
+                        {ticket.number}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </span>
+                <div className="grid min-w-0 flex-1 leading-tight">
+                  <span className="text-sm font-medium">
+                    Ticket {ticket.number} of {current.ticketCount}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {ticket.checkIn
+                      ? `Checked in ${at(ticket.checkIn.checkedInAt)}`
+                      : "Not checked in"}
+                  </span>
+                </div>
+                {ticket.checkIn ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Undo check-in for Ticket ${ticket.number}`}
+                    onClick={() => setUndoTarget(ticket as CheckedInTicket)}
+                  >
+                    <Undo2Icon aria-hidden="true" />
+                    Undo check-in
+                  </Button>
+                ) : (
+                  <Button
+                    className="h-10 px-4"
+                    disabled={busy || paymentDue}
+                    onClick={() => write.mutate({ action: newCheckIn(ticket), retrying: false })}
+                  >
+                    Check in Ticket {ticket.number}
+                  </Button>
+                )}
+              </motion.li>
+            );
+          })}
+        </ul>
+      </section>
 
       {session.data?.role === "organizer" && (
         <TicketDeliveryPanel bookingId={bookingId} timeZone={timeZone} />

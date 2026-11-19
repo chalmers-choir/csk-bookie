@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
+import { MotionConfig } from "motion/react";
 import { endStaffSession, watchStaffSessionRejections } from "~/auth/staff-session";
 import { createAppRouter } from "./router";
 
@@ -15,7 +16,9 @@ watchStaffSessionRejections(() => {
 export function AppProviders() {
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <MotionConfig reducedMotion="user">
+        <RouterProvider router={router} />
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

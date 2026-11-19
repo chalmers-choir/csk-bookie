@@ -4,6 +4,10 @@ import type { TicketDelivery } from "~/api/generated/types.gen";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Badge } from "~/shared/ui/badge";
+import { SectionHeading } from "~/shared/page";
+import { Skeleton } from "~/shared/ui/skeleton";
+import { MailIcon, SendIcon } from "lucide-react";
 import { resendOriginalTickets, ticketDeliveryQuery } from "./ticket-delivery";
 
 const statusLabels: Record<TicketDelivery["status"], string> = {
@@ -53,11 +57,34 @@ export function TicketDeliveryPanel({
   });
 
   return (
-    <section className="door-delivery" aria-labelledby={headingId}>
-      <h2 id={headingId}>Ticket delivery</h2>
-      {delivery.isPending && <p>Loading Ticket delivery…</p>}
+    <section className="grid gap-4 rounded-2xl border bg-card p-4" aria-labelledby={headingId}>
+      <SectionHeading
+        id={headingId}
+        actions={
+          delivery.data && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={resend.isPending || delivery.data.status === "queued"}
+              onClick={() => resend.mutate()}
+            >
+              <SendIcon aria-hidden="true" />
+              Resend Tickets
+            </Button>
+          )
+        }
+      >
+        Ticket delivery
+      </SectionHeading>
+      {delivery.isPending && (
+        <div className="grid gap-2">
+          <p className="sr-only">Loading Ticket delivery…</p>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-6 w-2/3" />
+        </div>
+      )}
       {delivery.isError && (
-        <Alert className="mt-2 max-w-lg" variant="destructive">
+        <Alert variant="destructive">
           <AlertDescription>
             Couldn’t load Ticket delivery.{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void delivery.refetch()}>
@@ -68,51 +95,65 @@ export function TicketDeliveryPanel({
       )}
       {delivery.data && (
         <>
-          <dl className="door-delivery-facts">
-            <div>
-              <dt>Recipient</dt>
-              <dd>{delivery.data.recipientEmail}</dd>
+          <dl className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">Recipient</dt>
+              <dd className="flex items-center gap-1.5 text-sm font-medium [overflow-wrap:anywhere]">
+                <MailIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                {delivery.data.recipientEmail}
+              </dd>
             </div>
-            <div>
-              <dt>Language</dt>
-              <dd>{localeLabels[delivery.data.deliveryLocale]}</dd>
+            <div className="grid gap-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">Language</dt>
+              <dd className="text-sm font-medium">{localeLabels[delivery.data.deliveryLocale]}</dd>
             </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{statusLabels[delivery.data.status]}</dd>
+            <div className="grid gap-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">Status</dt>
+              <dd>
+                <Badge
+                  variant={
+                    delivery.data.status === "needs_attention"
+                      ? "destructive"
+                      : delivery.data.status === "accepted"
+                        ? "secondary"
+                        : "outline"
+                  }
+                >
+                  {statusLabels[delivery.data.status]}
+                </Badge>
+              </dd>
             </div>
           </dl>
           {delivery.data.status === "accepted" && (
-            <p className="text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Acceptance doesn’t prove the email arrived. Suggest the guest checks spam.
             </p>
           )}
-          <ol className="door-delivery-history" aria-label="Deliveries, newest first">
+          <ol className="grid gap-0 border-l pl-4 text-sm" aria-label="Deliveries, newest first">
             {delivery.data.deliveries.map((entry) => (
-              <li key={entry.id}>
-                <span className="font-medium">{kindLabels[entry.kind]}</span> · requested{" "}
-                {formatInEventTime(entry.requestedAt, timeZone)} · {statusLabels[entry.status]}
-                {entry.acceptedAt && ` ${formatInEventTime(entry.acceptedAt, timeZone)}`}
-                {entry.errorCategory &&
-                  ` · last error: ${entry.errorCategory.replaceAll("_", " ")}`}
+              <li
+                key={entry.id}
+                className="relative py-1.5 before:absolute before:top-3 before:-left-[1.3rem] before:size-2 before:rounded-full before:bg-border first:before:bg-primary"
+              >
+                <span className="font-medium">{kindLabels[entry.kind]}</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · requested {formatInEventTime(entry.requestedAt, timeZone)} ·{" "}
+                  {statusLabels[entry.status]}
+                  {entry.acceptedAt && ` ${formatInEventTime(entry.acceptedAt, timeZone)}`}
+                  {entry.errorCategory &&
+                    ` · last error: ${entry.errorCategory.replaceAll("_", " ")}`}
+                </span>
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Resend sends the original Tickets to the saved address. The address can’t be changed.
           </p>
-          <Button
-            className="mt-2"
-            variant="outline"
-            disabled={resend.isPending || delivery.data.status === "queued"}
-            onClick={() => resend.mutate()}
-          >
-            Resend Tickets
-          </Button>
         </>
       )}
       {notice && (
-        <p className="mt-2" role="status">
+        <p className="text-sm font-medium" role="status">
           {notice}
         </p>
       )}

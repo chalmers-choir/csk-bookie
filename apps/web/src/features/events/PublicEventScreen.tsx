@@ -4,10 +4,12 @@ import { useEffect } from "react";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
-import { EventDetails } from "./EventDetails";
-import { Alert, AlertDescription } from "~/shared/ui/alert";
-import { Button } from "~/shared/ui/button";
+import { LanguagesIcon, RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-react";
+import { EventDetails, GuestEventLayout } from "./EventDetails";
+import { Button, buttonVariants } from "~/shared/ui/button";
+import { Skeleton } from "~/shared/ui/skeleton";
 import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
+import { ScreenMessage } from "~/shared/page";
 
 interface EventScreenProps {
   slug: string;
@@ -40,8 +42,9 @@ function LanguageSwitch({ slug, locale }: EventScreenProps) {
   const t = guestMessages[locale];
   const target = locale === "sv" ? "en" : "sv";
   return (
-    <nav className="language-switch" aria-label={t.languageNav}>
+    <nav aria-label={t.languageNav}>
       <Link
+        className={buttonVariants({ variant: "ghost", size: "sm" })}
         to="/events/$slug"
         params={{ slug }}
         search={target === "en" ? { lang: "en" } : {}}
@@ -49,6 +52,7 @@ function LanguageSwitch({ slug, locale }: EventScreenProps) {
         lang={target}
         hrefLang={target}
       >
+        <LanguagesIcon aria-hidden="true" />
         {t.switchLanguage}
       </Link>
     </nav>
@@ -65,53 +69,74 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
     retry: false,
   });
 
-  if (eventQuery.isPending)
-    return (
-      <p className="notice" role="status">
-        {t.loadingEvent}
-      </p>
-    );
+  if (eventQuery.isPending) return <GuestEventSkeleton label={t.loadingEvent} />;
 
   // A failed background refetch keeps the last Event so an in-progress Booking or receipt survives.
   if (eventQuery.isError && eventQuery.data === undefined) {
     return (
-      <section className="notice">
-        <h1>{t.loadFailedTitle}</h1>
-        <Alert className="mt-4 max-w-lg" variant="destructive">
-          <AlertDescription>{t.loadFailedBody}</AlertDescription>
-        </Alert>
-        <Button
-          className="mt-4"
-          type="button"
-          disabled={eventQuery.isFetching}
-          onClick={() => void eventQuery.refetch()}
-        >
-          {eventQuery.isFetching ? t.retrying : t.retry}
-        </Button>
-      </section>
+      <ScreenMessage
+        icon={<WifiOffIcon />}
+        title={t.loadFailedTitle}
+        actions={
+          <Button
+            type="button"
+            disabled={eventQuery.isFetching}
+            onClick={() => void eventQuery.refetch()}
+          >
+            <RotateCwIcon
+              aria-hidden="true"
+              className={eventQuery.isFetching ? "animate-spin" : ""}
+            />
+            {eventQuery.isFetching ? t.retrying : t.retry}
+          </Button>
+        }
+      >
+        <p role="alert">{t.loadFailedBody}</p>
+      </ScreenMessage>
     );
   }
 
   const event = eventQuery.data;
   if (!event) {
     return (
-      <section className="notice">
-        <h1>{t.unavailableTitle}</h1>
-        <p>{t.unavailableBody}</p>
-      </section>
+      <ScreenMessage icon={<TicketXIcon />} title={t.unavailableTitle}>
+        {t.unavailableBody}
+      </ScreenMessage>
     );
   }
 
   return (
-    <>
-      <LanguageSwitch slug={slug} locale={locale} />
-      <EventDetails event={event} locale={locale} />
-      <GuestBooking
-        event={event}
-        locale={locale}
-        t={t}
-        onUnavailable={() => void queryClient.invalidateQueries({ queryKey: publicEventKey(slug) })}
-      />
-    </>
+    <GuestEventLayout
+      toolbar={<LanguageSwitch slug={slug} locale={locale} />}
+      programme={<EventDetails event={event} locale={locale} />}
+      ticket={
+        <GuestBooking
+          event={event}
+          locale={locale}
+          t={t}
+          onUnavailable={() =>
+            void queryClient.invalidateQueries({ queryKey: publicEventKey(slug) })
+          }
+        />
+      }
+    />
+  );
+}
+
+export function GuestEventSkeleton({ label }: { label: string }) {
+  return (
+    <div className="grid items-start gap-10 pt-16 sm:pt-26 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+      <p role="status" className="sr-only">
+        {label}
+      </p>
+      <div className="grid gap-4">
+        <Skeleton className="h-14 w-4/5" />
+        <Skeleton className="h-14 w-3/5" />
+        <Skeleton className="mt-2 h-5 w-full max-w-xl" />
+        <Skeleton className="h-5 w-2/3 max-w-md" />
+        <Skeleton className="mt-4 h-16 w-full" />
+      </div>
+      <Skeleton className="h-80 w-full rounded-2xl" />
+    </div>
   );
 }

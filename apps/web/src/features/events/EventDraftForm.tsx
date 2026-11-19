@@ -14,6 +14,12 @@ import {
   FieldSet,
 } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/shared/ui/input-group";
+import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
+import { Spinner } from "~/shared/ui/spinner";
+import { Reveal } from "~/shared/motion";
+import { CheckIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Textarea } from "~/shared/ui/textarea";
 import {
   type DraftProblem,
@@ -224,31 +230,30 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
                   }}
                 />
               ) : name === "timeZone" ? (
-                <select
+                <NativeSelect
                   {...shared}
-                  ref={(element) => {
+                  className="w-full"
+                  ref={(element: HTMLSelectElement | null) => {
                     inputs.current[name] = element;
                   }}
-                  className="h-9 w-full rounded-4xl border border-input bg-transparent px-3 text-sm disabled:opacity-50 aria-invalid:border-destructive"
                   onChange={(change) => {
                     field.handleChange(change.target.value);
                     clearFieldProblem(name);
                   }}
                 >
                   {timeZones.map((zone) => (
-                    <option key={zone}>{zone}</option>
+                    <NativeSelectOption key={zone}>{zone}</NativeSelectOption>
                   ))}
-                </select>
-              ) : (
-                <div className="flex items-center gap-2">
-                  {prefix && (
-                    <span className="text-sm text-muted-foreground" aria-hidden="true">
-                      {prefix}
-                    </span>
-                  )}
-                  <Input
+                </NativeSelect>
+              ) : prefix ? (
+                <InputGroup data-disabled={Boolean(lockReason)}>
+                  <InputGroupAddon aria-hidden="true" className="pr-0 font-normal">
+                    {prefix}
+                  </InputGroupAddon>
+                  <InputGroupInput
                     {...inputProps}
                     {...shared}
+                    className="pl-0.5"
                     ref={(element) => {
                       inputs.current[name] = element;
                     }}
@@ -257,7 +262,19 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
                       clearFieldProblem(name);
                     }}
                   />
-                </div>
+                </InputGroup>
+              ) : (
+                <Input
+                  {...inputProps}
+                  {...shared}
+                  ref={(element) => {
+                    inputs.current[name] = element;
+                  }}
+                  onChange={(change) => {
+                    field.handleChange(change.target.value);
+                    clearFieldProblem(name);
+                  }}
+                />
               )}
               {description && (
                 <FieldDescription id={`${inputId}-hint`}>{description}</FieldDescription>
@@ -303,7 +320,7 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
 
   return (
     <form
-      className="event-draft-form"
+      className="grid gap-4"
       noValidate
       aria-busy={save.isPending}
       onSubmit={(submitEvent) => {
@@ -315,81 +332,110 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
         {(dirty) => <DirtyReporter dirty={dirty} onDirtyChange={onDirtyChange} />}
       </form.Subscribe>
 
-      <FieldGroup>
-        <FieldSet>
-          <FieldLegend>Event copy</FieldLegend>
-          <FieldDescription>Guests see this text in both Swedish and English.</FieldDescription>
-          {renderText("title", "Title")}
-          {renderText("description", "Description", { multiline: true })}
-        </FieldSet>
+      <FieldGroup className="gap-4">
+        <FormPanel>
+          <FieldSet>
+            <FieldLegend>Event copy</FieldLegend>
+            <FieldDescription className="-mt-4">
+              Guests see this text in both Swedish and English.
+            </FieldDescription>
+            {renderText("title", "Title")}
+            {renderText("description", "Description", { multiline: true })}
+          </FieldSet>
+        </FormPanel>
 
-        <FieldSet>
-          <FieldLegend>Performance</FieldLegend>
-          {renderText("venue", "Venue", { autoComplete: "off" })}
-          {renderText("timeZone", "Time zone", {
-            hint: "Dates and times below are in this zone.",
-          })}
-          <form.Subscribe selector={(state) => state.values.timeZone}>
-            {(timeZone) => renderDateTime("startsAt", "Performance start", `In ${timeZone}.`)}
-          </form.Subscribe>
-        </FieldSet>
+        <FormPanel>
+          <FieldSet>
+            <FieldLegend>Performance</FieldLegend>
+            <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
+              {renderText("venue", "Venue", { autoComplete: "off" })}
+              {renderText("timeZone", "Time zone", {
+                hint: "Dates and times below are in this zone.",
+              })}
+            </div>
+            <form.Subscribe selector={(state) => state.values.timeZone}>
+              {(timeZone) => renderDateTime("startsAt", "Performance start", `In ${timeZone}.`)}
+            </form.Subscribe>
+          </FieldSet>
+        </FormPanel>
 
-        <FieldSet>
-          <FieldLegend>Booking</FieldLegend>
-          {renderText("capacity", "Capacity", {
-            hint: event
-              ? `${event.reservedTicketCount} Tickets reserved so far. Capacity can’t go below that.`
-              : "The number of Tickets guests can book.",
-            type: "number",
-            inputMode: "numeric",
-            min: event?.reservedTicketCount ?? 0,
-            step: 1,
-          })}
-          {renderDateTime(
-            "bookingOpensAt",
-            "Booking opens",
-            "Leave empty to open booking on publication.",
-            "Open on publication",
-          )}
-          {renderDateTime(
-            "bookingClosesAt",
-            "Booking closes",
-            "Leave empty to close booking at the performance start.",
-            "Close at start",
-          )}
-          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-            {renderText("price", "Door price", {
-              hint: "Per Ticket, paid at the door. Use 0 for free admission. Existing Bookings keep their price.",
-              inputMode: "decimal",
+        <FormPanel>
+          <FieldSet>
+            <FieldLegend>Booking</FieldLegend>
+            <div className="grid gap-6 sm:grid-cols-[1fr_1fr_7rem] sm:gap-4">
+              {renderText("capacity", "Capacity", {
+                hint: event
+                  ? `${event.reservedTicketCount} Tickets reserved so far. Capacity can’t go below that.`
+                  : "The number of Tickets guests can book.",
+                type: "number",
+                inputMode: "numeric",
+                min: event?.reservedTicketCount ?? 0,
+                step: 1,
+              })}
+              {renderText("price", "Door price", {
+                hint: "Per Ticket, paid at the door. Use 0 for free admission. Existing Bookings keep their price.",
+                inputMode: "decimal",
+                autoComplete: "off",
+              })}
+              {renderText("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
+            </div>
+            {renderDateTime(
+              "bookingOpensAt",
+              "Booking opens",
+              "Leave empty to open booking on publication.",
+              "Open on publication",
+            )}
+            {renderDateTime(
+              "bookingClosesAt",
+              "Booking closes",
+              "Leave empty to close booking at the performance start.",
+              "Close at start",
+            )}
+          </FieldSet>
+        </FormPanel>
+
+        <FormPanel>
+          <FieldSet>
+            <FieldLegend>Link</FieldLegend>
+            {renderText("slug", "Link name", {
+              prefix: "/events/",
+              hint: "Fixed at the first publication.",
               autoComplete: "off",
             })}
-            {renderText("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
-          </div>
-        </FieldSet>
-
-        <FieldSet>
-          <FieldLegend>Link</FieldLegend>
-          {renderText("slug", "Link name", {
-            prefix: "/events/",
-            hint: "Fixed at the first publication.",
-            autoComplete: "off",
-          })}
-        </FieldSet>
+          </FieldSet>
+        </FormPanel>
       </FieldGroup>
 
-      {problem && (
-        <Alert variant="destructive">
-          <AlertDescription>{saveProblemMessages[problem]}</AlertDescription>
-        </Alert>
-      )}
+      <Reveal show={problem !== null}>
+        {problem && (
+          <Alert variant="destructive">
+            <AlertDescription>{saveProblemMessages[problem]}</AlertDescription>
+          </Alert>
+        )}
+      </Reveal>
       <p className="sr-only" role="status">
         {save.isPending ? "Saving…" : savedNotice ? "Changes saved." : ""}
       </p>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/85 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:bg-card/90 sm:shadow-sm">
         <Button type="submit" disabled={save.isPending}>
+          {save.isPending && (
+            <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+          )}
           {event ? "Save changes" : "Create draft"}
         </Button>
-        {savedNotice && <span className="text-sm text-muted-foreground">Changes saved.</span>}
+        <AnimatePresence>
+          {savedNotice && (
+            <motion.span
+              className="flex items-center gap-1.5 text-sm font-medium text-success"
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <CheckIcon aria-hidden="true" className="size-4" />
+              Changes saved.
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
     </form>
   );
@@ -404,4 +450,8 @@ function DirtyReporter({
 }) {
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   return null;
+}
+
+function FormPanel({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-2xl border bg-card p-4 sm:p-6">{children}</div>;
 }
