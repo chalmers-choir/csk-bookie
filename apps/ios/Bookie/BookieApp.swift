@@ -4,23 +4,21 @@ import SwiftUI
 
 @main
 struct BookieApp: App {
-    private let origin = Bundle.main.object(forInfoDictionaryKey: "BookieAPIOrigin") as? String
+    private let serverURL = BookieAPI.serverURL(
+        origin: Bundle.main.object(forInfoDictionaryKey: "BookieAPIOrigin") as? String
+    )
 
     var body: some Scene {
         WindowGroup {
-            ContentView(
-                origin: origin,
-                client: BookieAPI.serverURL(origin: origin).map {
-                    BookieAPI.makeClient(serverURL: $0)
-                }
-            )
+            ContentView(serverURL: serverURL)
         }
     }
 }
 
+private let seededEventSlug = "winter-concert"
+
 private struct ContentView: View {
-    let origin: String?
-    let client: Client?
+    let serverURL: URL?
     @State private var status = "Ready to check the API."
     @State private var isChecking = false
 
@@ -28,14 +26,16 @@ private struct ContentView: View {
         VStack(spacing: 16) {
             Text("CSK Bookie")
                 .font(.largeTitle.bold())
-            if let client {
-                Text(origin ?? "")
+            if let serverURL {
+                Text(serverURL.absoluteString)
                     .font(.footnote.monospaced())
                 Text(status)
                     .foregroundStyle(.secondary)
                 Button("Check API connection") {
                     isChecking = true
-                    Task { await checkConnection(using: client) }
+                    Task {
+                        await checkConnection(using: BookieAPI.makeClient(serverURL: serverURL))
+                    }
                 }
                 .disabled(isChecking)
             } else {
@@ -53,7 +53,7 @@ private struct ContentView: View {
         defer { isChecking = false }
 
         do {
-            let event = try await client.getPublicEvent(path: .init(slug: "winter-concert")).ok.body
+            let event = try await client.getPublicEvent(path: .init(slug: seededEventSlug)).ok.body
                 .json
             status = "API is reachable. Read \(event.title)."
         } catch {
@@ -61,7 +61,7 @@ private struct ContentView: View {
                 status =
                     "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
             } else {
-                status = "API check failed. Is the seeded winter-concert Event available?"
+                status = "API check failed. Is the seeded \(seededEventSlug) Event available?"
             }
         }
     }

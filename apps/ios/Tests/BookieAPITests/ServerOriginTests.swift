@@ -14,7 +14,7 @@ func acceptsOriginWithoutPath(origin: String) throws {
     #expect(BookieAPI.serverURL(origin: origin) == URL(string: origin))
 }
 
-@Test func acceptsTrailingSlash() {
+@Test func dropsTrailingSlashFromOrigin() {
     #expect(
         BookieAPI.serverURL(origin: "http://bookie-mac.local:3000/")
             == URL(string: "http://bookie-mac.local:3000"))
