@@ -37,6 +37,19 @@ NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run dev
 
 With this opt-in, `POST /api/staff/dev/sign-in` accepts a JSON body with role `organizer` or `door` and transport `cookie` or `bearer`. Seeded sessions last 24 hours. The Door Staff grant is for the `winter-concert` Event. Keep this mode on loopback or the trusted rehearsal network. The server omits the route and resolver by default. PostgreSQL integration and Playwright use disposable databases to exercise the same session path.
 
+## Ticket delivery
+
+A Booking commits with a queued initial delivery. After the commit, a worker in the API process sends one email in the Booking's saved language to the Booking contact. The email attaches one printable PDF per Ticket. Each PDF shows the Ticket number, such as Ticket 2 of 4, the stored Event details and the Booking reference. Its QR code contains only the Ticket's scan code.
+
+- **Claims** A worker claims a due delivery with `FOR UPDATE SKIP LOCKED` and a two-minute lease, so concurrent workers never send it together. If a worker stops mid-send, the lease expires and the next pass retries it. The guest may then receive a duplicate email with the same Tickets.
+- **Retries** Network faults, timeouts and SMTP 4xx replies are retried after 30 s, 1, 2, 4 and 8 minutes. Authentication failures, SMTP 5xx replies and rendering failures are definitive. A definitive failure, or a sixth failed attempt, marks the delivery as needing attention. Only a sanitized error category is stored and returned.
+- **Status** `queued` waits for a send or a retry. `accepted` records the mail service's acknowledgement and does not prove the message reached the inbox. `needs_attention` asks an Organizer to check the address and resend.
+- **Resend** `POST /api/staff/bookings/{bookingId}/ticket-delivery/resend` queues the original Tickets and language for the saved address and records the Organizer. While any delivery for the Booking is queued, the request returns 200 and queues nothing new. `GET /api/staff/bookings/{bookingId}/ticket-delivery` returns the saved recipient and every delivery. Both operations are Organizer-only. A failed delivery never changes the Booking.
+
+The worker starts when `SMTP_URL` is set and also requires `TICKET_MAIL_FROM` and `TICKET_SUPPORT_EMAIL`. The support address is the Reply-To and appears in the email and on every Ticket. Without `SMTP_URL`, deliveries stay queued and are sent once mail is configured. Locally, [.env.example](../../.env.example) points SMTP at the Mailpit service in [compose.dev.yaml](../../deploy/compose.dev.yaml). Open [the Mailpit inbox](http://127.0.0.1:8025) to view each message and its PDFs. Production SMTP through CSK-managed Gmail is part of the [live rollout](https://github.com/liamcco/csk-bookie/issues/16).
+
+Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text. Characters it cannot encode, such as emoji, print as `?`.
+
 ## Develop and test
 
 Follow the [root setup](../../README.md#run-locally) for PostgreSQL, migration and seed. The API listens on `127.0.0.1:3000` by default. `DATABASE_URL` is required. Set `API_HOST` or `API_PORT` to change the listener. Use `GET /api/health` to check liveness and `GET /api/events/winter-concert` to check the seeded database read.

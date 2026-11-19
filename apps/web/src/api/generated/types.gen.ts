@@ -111,6 +111,53 @@ export type OrganizerEventScheduleInput = {
     bookingClosesAtLocal: string | null;
 };
 
+export type TicketDeliverySummary = {
+    bookingId: string;
+    bookingReference: string;
+    /**
+     * Saved Booking contact address. Resends use it unchanged.
+     */
+    recipientEmail: string;
+    deliveryLocale: 'sv' | 'en';
+    /**
+     * Status of the most recent delivery
+     */
+    status: 'queued' | 'accepted' | 'needs_attention';
+    /**
+     * Newest first
+     */
+    deliveries: Array<TicketDelivery>;
+};
+
+export type TicketDelivery = {
+    id: string;
+    kind: 'initial' | 'resend';
+    /**
+     * `queued` waits for a send or a retry. `accepted` means the mail service acknowledged the message, which does not prove it reached the inbox. `needs_attention` means a definitive failure or an exhausted retry budget.
+     */
+    status: 'queued' | 'accepted' | 'needs_attention';
+    requestedAt: string;
+    /**
+     * Organizer who requested a resend
+     */
+    requestedByStaffId: string | null;
+    attempts: number;
+    lastAttemptAt: string | null;
+    /**
+     * Next scheduled attempt while queued
+     */
+    nextAttemptAt: string | null;
+    acceptedAt: string | null;
+    /**
+     * Sanitized category of the latest failed attempt
+     */
+    errorCategory: 'connection' | 'timeout' | 'temporarily_rejected' | 'authentication' | 'recipient_rejected' | 'message_rejected' | 'rendering' | 'interrupted' | 'unknown' | null;
+};
+
+export type BookingNotFound = {
+    code: 'BOOKING_NOT_FOUND';
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -786,6 +833,112 @@ export type ResumeOrganizerEventBookingsResponses = {
 };
 
 export type ResumeOrganizerEventBookingsResponse = ResumeOrganizerEventBookingsResponses[keyof ResumeOrganizerEventBookingsResponses];
+
+export type GetTicketDeliveryData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery';
+};
+
+export type GetTicketDeliveryErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Booking not found
+     */
+    404: BookingNotFound;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetTicketDeliveryError = GetTicketDeliveryErrors[keyof GetTicketDeliveryErrors];
+
+export type GetTicketDeliveryResponses = {
+    /**
+     * Ticket delivery status
+     */
+    200: TicketDeliverySummary;
+};
+
+export type GetTicketDeliveryResponse = GetTicketDeliveryResponses[keyof GetTicketDeliveryResponses];
+
+export type ResendTicketsData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery/resend';
+};
+
+export type ResendTicketsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Booking not found
+     */
+    404: BookingNotFound;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ResendTicketsError = ResendTicketsErrors[keyof ResendTicketsErrors];
+
+export type ResendTicketsResponses = {
+    /**
+     * A delivery is already queued
+     */
+    200: TicketDeliverySummary;
+    /**
+     * Resend queued
+     */
+    202: TicketDeliverySummary;
+};
+
+export type ResendTicketsResponse = ResendTicketsResponses[keyof ResendTicketsResponses];
 
 export type SignInLocalStaffData = {
     body: {

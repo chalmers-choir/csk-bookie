@@ -6,16 +6,36 @@ import { connectDatabase } from "./db/client";
 import { createPublicBooking } from "./features/bookings/public-service";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublishedEvent } from "./features/events/service";
+import { readTicketMailConfig } from "./features/ticket-delivery/config";
+import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
+import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
+import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
 const enableLocalStaff = localStaffEnabled(process.env, databaseUrl);
+const mailConfig = readTicketMailConfig(process.env);
 const { db, close } = connectDatabase(databaseUrl);
+
+const deliveryWorker = mailConfig
+  ? createTicketDeliveryWorker(db, {
+      send: createSmtpTicketEmailSender(mailConfig.smtpUrl),
+      mail: mailConfig,
+    })
+  : null;
+const wakeDeliveryWorker = () => deliveryWorker?.wake();
+const reserveBooking = createPublicBooking(db);
+
 const app = createApp({
   getPublishedEvent: (slug) => findPublishedEvent(db, slug),
-  reserveBooking: createPublicBooking(db),
+  async reserveBooking(...request) {
+    const result = await reserveBooking(...request);
+    if (result.status === 201) wakeDeliveryWorker();
+    return result;
+  },
   organizerEvents: createOrganizerEvents(db),
+  ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
   resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
 });
@@ -36,9 +56,15 @@ const server = Bun.serve({
 });
 
 console.log(`API listening on ${server.url}`);
+if (deliveryWorker) {
+  deliveryWorker.start();
+} else {
+  console.warn("SMTP_URL is not set. Ticket deliveries stay queued until mail is configured.");
+}
 
 async function shutdown() {
   await server.stop();
+  await deliveryWorker?.stop();
   await close();
 }
 

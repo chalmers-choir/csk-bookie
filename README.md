@@ -9,13 +9,15 @@ Use Bun 1.4.3, Node 22.12 or later on the Node 22 line, and Docker Compose v2. B
 ```sh
 bun install --frozen-lockfile
 cp .env.example .env
-docker compose -f deploy/compose.dev.yaml up -d --wait postgres
+docker compose -f deploy/compose.dev.yaml up -d --wait postgres mailpit
 bun run db:migrate
 bun run db:seed
 bun run dev
 ```
 
 Open [the example performance](http://127.0.0.1:5173/events/winter-concert). The web app goes through Vite's same-origin `/api/` proxy to Hono on port 3000. The API's liveness endpoint is `/api/health`. The seed is local-only and safe to rerun. Set `API_PORT` and `VITE_API_PROXY_TARGET` together when changing the API port.
+
+Ticket emails go to the local [Mailpit inbox](http://127.0.0.1:8025), which shows each QR Ticket PDF. See [Ticket delivery](apps/api/README.md#ticket-delivery).
 
 Open [Scalar API docs](http://127.0.0.1:5173/api/docs) to browse the OpenAPI contract and send requests to the local API.
 
