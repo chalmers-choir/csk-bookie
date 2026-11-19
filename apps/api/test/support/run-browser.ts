@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { createApp } from "~/app";
+import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
+import { createStaffResolver } from "~/auth/sessions";
 import { findPublishedEvent } from "~/features/events/service";
 import { browserEvent, insertEvent } from "./fixtures";
 import { createTestDatabase } from "./test-db";
@@ -8,7 +10,13 @@ const database = await createTestDatabase();
 
 try {
   await insertEvent(database.db, { ...browserEvent, status: "published" });
-  const app = createApp({ getPublishedEvent: (slug) => findPublishedEvent(database.db, slug) });
+  await insertEvent(database.db, { ...browserEvent, slug: "winter-concert", status: "published" });
+  await seedLocalStaff(database.db);
+  const app = createApp({
+    getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
+    resolveStaffActor: createStaffResolver(database.db),
+    localSignIn: createLocalSignIn(database.db),
+  });
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
 
   try {

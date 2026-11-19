@@ -1,17 +1,11 @@
+import { localStaffEnabled, requireLocalDatabase, seedLocalStaff } from "~/auth/local-staff";
 import { connectDatabase } from "~/db/client";
 import { events } from "~/features/events/tables";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
-const target = new URL(databaseUrl);
-if (
-  !["127.0.0.1", "localhost"].includes(target.hostname) ||
-  target.username !== "csk_bookie" ||
-  target.pathname !== "/csk_bookie"
-) {
-  throw new Error("Development seed requires the local csk_bookie development database");
-}
+requireLocalDatabase(databaseUrl);
 
 const { db, close } = connectDatabase(databaseUrl);
 
@@ -33,6 +27,7 @@ try {
       currency: "SEK",
     })
     .onConflictDoNothing({ target: events.slug });
+  if (localStaffEnabled(process.env, databaseUrl)) await seedLocalStaff(db);
 } finally {
   await close();
 }

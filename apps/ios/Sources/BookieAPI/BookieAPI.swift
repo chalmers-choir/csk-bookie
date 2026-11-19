@@ -5,12 +5,14 @@ import OpenAPIURLSession
 public enum BookieAPI {
     public static func makeClient(
         serverURL: URL,
-        transport: any ClientTransport = URLSessionTransport()
+        transport: any ClientTransport = URLSessionTransport(),
+        middlewares: [any ClientMiddleware] = []
     ) -> Client {
         Client(
             serverURL: serverURL,
             configuration: .init(dateTranscoder: BookieDateTranscoder()),
-            transport: transport
+            transport: transport,
+            middlewares: middlewares
         )
     }
 }

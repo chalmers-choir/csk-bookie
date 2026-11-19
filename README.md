@@ -1,6 +1,6 @@
 # CSK Bookie
 
-A ticket booking scaffold for Chalmers Sångkör. The working slice reads a published performance from PostgreSQL through Hono and displays it in the React app. Staff navigation is wired to the session boundary and access stays closed until CSK Hub sign-in is configured.
+A ticket booking scaffold for Chalmers Sångkör. The working slice reads a published performance from PostgreSQL through Hono and displays it in the React app. The API supports [opt-in local staff sessions](apps/api/README.md#postgresql-and-staff-access) for development and rehearsal.
 
 ## Run locally
 

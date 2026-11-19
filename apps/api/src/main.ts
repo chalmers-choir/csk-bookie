@@ -1,12 +1,19 @@
 import { createApp } from "./app";
+import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
+import { createStaffResolver } from "./auth/sessions";
 import { connectDatabase } from "./db/client";
 import { findPublishedEvent } from "./features/events/service";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
+const enableLocalStaff = localStaffEnabled(process.env, databaseUrl);
 const { db, close } = connectDatabase(databaseUrl);
-const app = createApp({ getPublishedEvent: (slug) => findPublishedEvent(db, slug) });
+const app = createApp({
+  getPublishedEvent: (slug) => findPublishedEvent(db, slug),
+  resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
+  localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
+});
 const server = Bun.serve({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 3000),

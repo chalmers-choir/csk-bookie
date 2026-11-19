@@ -108,3 +108,55 @@ export type GetStaffSessionResponses = {
 };
 
 export type GetStaffSessionResponse = GetStaffSessionResponses[keyof GetStaffSessionResponses];
+
+export type SignInLocalStaffData = {
+    body: {
+        role: 'organizer' | 'door';
+        transport: 'cookie' | 'bearer';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/dev/sign-in';
+};
+
+export type SignInLocalStaffErrors = {
+    /**
+     * Invalid sign-in request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Local sign-in is disabled
+     */
+    404: unknown;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+    /**
+     * Local staff fixtures have not been seeded
+     */
+    503: {
+        code: 'LOCAL_STAFF_NOT_SEEDED';
+    };
+};
+
+export type SignInLocalStaffError = SignInLocalStaffErrors[keyof SignInLocalStaffErrors];
+
+export type SignInLocalStaffResponses = {
+    /**
+     * Sets an HTTP-only session cookie or returns an opaque bearer token
+     */
+    200: {
+        role: 'organizer' | 'door';
+        /**
+         * Present for bearer sign-in only
+         */
+        token?: string;
+    };
+};
+
+export type SignInLocalStaffResponse = SignInLocalStaffResponses[keyof SignInLocalStaffResponses];
