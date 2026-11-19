@@ -288,3 +288,70 @@ h1 {
   text-align: start;
   vertical-align: middle;
 }
+
+.door h2 {
+  margin-block-start: 2rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.door-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-block-end: 1.5rem;
+}
+.door-event-title {
+  font-weight: 650;
+}
+.door-result:empty {
+  display: none;
+}
+.door-result {
+  margin-block-start: 1rem;
+  font-weight: 650;
+}
+.door-due {
+  font-weight: 650;
+}
+.door-results,
+.door-tickets,
+.door-delivery-history {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+  max-width: 40rem;
+}
+.door-results a {
+  display: grid;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 0.75rem 1rem;
+}
+.door-tickets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  border-block-end: 1px solid var(--border);
+  padding-block: 0.6rem;
+}
+.door-tickets li > :last-child {
+  margin-inline-start: auto;
+}
+.door-delivery-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+.door-delivery-facts dt {
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.door-delivery-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

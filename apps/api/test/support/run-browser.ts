@@ -8,6 +8,8 @@ import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublishedEvent } from "~/features/events/service";
+import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
+import { createTicketDeliveryWorker } from "~/features/ticket-delivery/worker";
 import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
 import { createTestDatabase } from "./test-db";
 
@@ -20,16 +22,30 @@ try {
     await insertEvent(database.db, { ...event, status: "published" });
   }
   await seedLocalStaff(database.db);
+  // Mail goes nowhere: the mail service accepts every message at once, so Organizers see
+  // deliveries move from Queued to Accepted.
+  const deliveryWorker = createTicketDeliveryWorker(database.db, {
+    send: async () => {},
+    mail: { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" },
+    pollIntervalMs: 500,
+  });
+  const reserveBooking = createPublicBooking(database.db);
   const app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
-    reserveBooking: createPublicBooking(database.db),
+    async reserveBooking(...request) {
+      const result = await reserveBooking(...request);
+      if (result.status === 201) deliveryWorker.wake();
+      return result;
+    },
     organizerEvents: createOrganizerEvents(database.db),
+    ticketDeliveries: createTicketDeliveries(database.db, { onQueued: deliveryWorker.wake }),
     door: { lookup: createDoorLookup(database.db), commands: createDoorCommands(database.db) },
     resolveStaffActor: createStaffResolver(database.db),
     localSignIn: createLocalSignIn(database.db),
     volunteerAccess: createVolunteerAccess(database.db),
   });
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+  deliveryWorker.start();
 
   try {
     const runner = Bun.spawn(["bun", "run", "playwright", "test", ...process.argv.slice(2)], {
@@ -51,6 +67,7 @@ try {
     }
   } finally {
     await server.stop(true);
+    await deliveryWorker.stop();
   }
 } finally {
   await database.close();
