@@ -1,0 +1,172 @@
+import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import type { StaffActor } from "~/auth/staff";
+import type { Database } from "~/db/client";
+import { bookingTotalDue } from "~/features/bookings/price";
+import { bookings, tickets } from "~/features/bookings/tables";
+import { events } from "~/features/events/tables";
+import type {
+  DoorBooking,
+  DoorBookingSummary,
+  DoorCheckIn,
+  DoorPayment,
+  DoorTicket,
+} from "./contracts";
+import { orderDoorEvents } from "./event-order";
+import { ticketCheckIns } from "./tables";
+
+type Connection = Pick<Database, "select">;
+type BookingRow = typeof bookings.$inferSelect;
+type CheckInRow = typeof ticketCheckIns.$inferSelect;
+
+export function toDoorPayment(
+  booking: Pick<BookingRow, "unitPriceMinor" | "currency" | "paidAt" | "paidByUserId">,
+  ticketCount: number,
+): DoorPayment {
+  const totalDueMinor = bookingTotalDue(booking.unitPriceMinor, ticketCount);
+  const state = totalDueMinor === 0 ? "not_required" : booking.paidAt ? "paid" : "due";
+  return {
+    state,
+    totalDueMinor,
+    amountDueMinor: state === "due" ? totalDueMinor : 0,
+    currency: booking.currency,
+    paidAt: booking.paidAt?.toISOString() ?? null,
+    paidByStaffId: booking.paidByUserId,
+  };
+}
+
+export function toDoorCheckIn(row: CheckInRow): DoorCheckIn {
+  return {
+    id: row.id,
+    checkedInAt: row.checkedInAt.toISOString(),
+    checkedInByStaffId: row.checkedInByUserId,
+  };
+}
+
+const ticketCount = sql<number>`(
+  select count(*) from ${tickets} where tickets.booking_id = bookings.id
+)`.mapWith(Number);
+
+const checkedInCount = sql<number>`(
+  select count(*) from ${ticketCheckIns}
+  where ticket_check_ins.booking_id = bookings.id and ticket_check_ins.undone_at is null
+)`.mapWith(Number);
+
+const summarySelection = { booking: bookings, ticketCount, checkedInCount };
+
+function toSummary(row: {
+  booking: BookingRow;
+  ticketCount: number;
+  checkedInCount: number;
+}): DoorBookingSummary {
+  return {
+    id: row.booking.id,
+    reference: row.booking.reference,
+    contactName: row.booking.bookerName,
+    ticketCount: row.ticketCount,
+    checkedInCount: row.checkedInCount,
+    payment: toDoorPayment(row.booking, row.ticketCount),
+  };
+}
+
+/** Read a Ticket's number and active check-in. */
+export async function readDoorTicket(db: Connection, ticketId: string): Promise<DoorTicket> {
+  const [row] = await db
+    .select({ id: tickets.id, number: tickets.number, checkIn: ticketCheckIns })
+    .from(tickets)
+    .leftJoin(
+      ticketCheckIns,
+      and(eq(ticketCheckIns.ticketId, tickets.id), isNull(ticketCheckIns.undoneAt)),
+    )
+    .where(eq(tickets.id, ticketId));
+  if (!row) throw new Error("Missing Ticket");
+  return { id: row.id, number: row.number, checkIn: row.checkIn && toDoorCheckIn(row.checkIn) };
+}
+
+export function createDoorLookup(db: Database, clock: () => Date = () => new Date()) {
+  return {
+    /** Published Events the Staff Actor can operate. */
+    async listEvents(actor: StaffActor) {
+      const rows = await db
+        .select({
+          id: events.id,
+          title: events.title,
+          venue: events.venue,
+          startsAt: events.startsAt,
+          timeZone: events.timeZone,
+        })
+        .from(events)
+        .where(
+          and(
+            eq(events.status, "published"),
+            actor.role === "door" ? eq(events.id, actor.eventId) : undefined,
+          ),
+        );
+      return orderDoorEvents(rows, clock()).map((event) => ({
+        ...event,
+        startsAt: event.startsAt.toISOString(),
+      }));
+    },
+
+    /** Door operations are available for published Events only. */
+    async isDoorEvent(eventId: string) {
+      const count = await db.$count(
+        events,
+        and(eq(events.id, eventId), eq(events.status, "published")),
+      );
+      return count > 0;
+    },
+
+    async search(eventId: string, query: string, limit: number, offset: number) {
+      const reference = query.toUpperCase();
+      const namePattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+      const rows = await db
+        .select(summarySelection)
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.eventId, eventId),
+            or(eq(bookings.reference, reference), ilike(bookings.bookerName, namePattern)),
+          ),
+        )
+        .orderBy(
+          sql`${bookings.reference} = ${reference} desc`,
+          asc(bookings.bookerName),
+          asc(bookings.id),
+        )
+        .limit(limit + 1)
+        .offset(offset);
+      return {
+        bookings: rows.slice(0, limit).map(toSummary),
+        nextOffset: rows.length > limit ? offset + limit : null,
+      };
+    },
+
+    async getBooking(eventId: string, bookingId: string): Promise<DoorBooking | null> {
+      const [row] = await db
+        .select(summarySelection)
+        .from(bookings)
+        .where(and(eq(bookings.id, bookingId), eq(bookings.eventId, eventId)));
+      if (!row) return null;
+
+      const ticketRows = await db
+        .select({ id: tickets.id, number: tickets.number })
+        .from(tickets)
+        .where(eq(tickets.bookingId, bookingId))
+        .orderBy(asc(tickets.number));
+      const active = await db
+        .select()
+        .from(ticketCheckIns)
+        .where(and(eq(ticketCheckIns.bookingId, bookingId), isNull(ticketCheckIns.undoneAt)));
+      const activeByTicket = new Map(active.map((checkIn) => [checkIn.ticketId, checkIn]));
+      return {
+        ...toSummary(row),
+        tickets: ticketRows.map(({ id, number }) => {
+          const checkIn = activeByTicket.get(id);
+          return { id, number, checkIn: checkIn ? toDoorCheckIn(checkIn) : null };
+        }),
+      };
+    },
+  };
+}
+
+export type DoorLookup = ReturnType<typeof createDoorLookup>;

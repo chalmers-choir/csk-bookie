@@ -50,16 +50,10 @@ export const tickets = pgTable(
       .references(() => bookings.id),
     scanCode: text().notNull().unique("tickets_scan_code_unique"),
     number: integer().notNull(),
-    checkedInAt: timestamp({ withTimezone: true }),
-    checkedInByUserId: uuid().references(() => staffActors.id),
   },
   (table) => [
     index("tickets_booking_idx").on(table.bookingId),
     unique("tickets_booking_number_unique").on(table.bookingId, table.number),
     check("tickets_number_positive", sql`${table.number} > 0`),
-    check(
-      "tickets_check_in_attribution",
-      sql`(${table.checkedInAt} is null) = (${table.checkedInByUserId} is null)`,
-    ),
   ],
 );

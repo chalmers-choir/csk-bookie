@@ -7,6 +7,7 @@ import { authorizeStaff, type StaffRole } from "~/auth/staff";
 import { staffActors, staffEventGrants, staffSessions } from "~/auth/tables";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
+import { ticketCheckIns } from "~/features/door/tables";
 import { events } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
@@ -218,10 +219,15 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
       bookingId: booking!.id,
       scanCode: "test-scan-code",
       number: 1,
-      checkedInAt: now,
-      checkedInByUserId: actorId,
     })
     .returning();
+  await db.insert(ticketCheckIns).values({
+    eventId: assignedEventId,
+    bookingId: booking!.id,
+    ticketId: ticket!.id,
+    checkedInAt: now,
+    checkedInByUserId: actorId,
+  });
 
   await db
     .update(staffEventGrants)
@@ -231,9 +237,12 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
     expect((await app.request(path, { headers: firstHeaders })).status).toBe(401);
     expect((await app.request("/api/staff/session", { headers: secondHeaders })).status).toBe(401);
     const [recordedBooking] = await db.select().from(bookings).where(eq(bookings.id, booking!.id));
-    const [recordedTicket] = await db.select().from(tickets).where(eq(tickets.id, ticket!.id));
+    const [recordedCheckIn] = await db
+      .select()
+      .from(ticketCheckIns)
+      .where(eq(ticketCheckIns.ticketId, ticket!.id));
     expect(recordedBooking?.paidByUserId).toBe(actorId);
-    expect(recordedTicket?.checkedInByUserId).toBe(actorId);
+    expect(recordedCheckIn?.checkedInByUserId).toBe(actorId);
   } finally {
     await db
       .update(staffEventGrants)

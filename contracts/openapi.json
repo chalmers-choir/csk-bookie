@@ -587,6 +587,678 @@
         "required": [
           "code"
         ]
+      },
+      "DoorEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Stockholm"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "venue",
+          "startsAt",
+          "timeZone"
+        ],
+        "additionalProperties": false
+      },
+      "DoorBookingPage": {
+        "type": "object",
+        "properties": {
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoorBookingSummary"
+            }
+          },
+          "nextOffset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "bookings",
+          "nextOffset"
+        ],
+        "additionalProperties": false
+      },
+      "DoorBookingSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "ticketCount": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "checkedInCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DoorPayment"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "contactName",
+          "ticketCount",
+          "checkedInCount",
+          "payment"
+        ],
+        "additionalProperties": false
+      },
+      "DoorPayment": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "due",
+              "paid"
+            ]
+          },
+          "totalDueMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "amountDueMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero once paid or when free"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "paidAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "paidByStaffId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "state",
+          "totalDueMinor",
+          "amountDueMinor",
+          "currency",
+          "paidAt",
+          "paidByStaffId"
+        ],
+        "additionalProperties": false
+      },
+      "DoorEventNotFound": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVENT_NOT_FOUND"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "DoorBooking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "ticketCount": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "checkedInCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DoorPayment"
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoorTicket"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "contactName",
+          "ticketCount",
+          "checkedInCount",
+          "payment",
+          "tickets"
+        ],
+        "additionalProperties": false
+      },
+      "DoorTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Opaque Ticket ID for manual admission"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "checkIn": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "checkedInAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "checkedInByStaffId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "id",
+              "checkedInAt",
+              "checkedInByStaffId"
+            ],
+            "additionalProperties": false,
+            "description": "The active check-in"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "checkIn"
+        ],
+        "additionalProperties": false,
+        "description": "A Ticket with its active check-in, if any"
+      },
+      "DoorBookingUnavailable": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DoorEventNotFound"
+          },
+          {
+            "$ref": "#/components/schemas/DoorBookingNotFound"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "BOOKING_NOT_FOUND": "#/components/schemas/DoorBookingNotFound"
+          }
+        }
+      },
+      "DoorBookingNotFound": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BOOKING_NOT_FOUND"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "DoorPaymentResult": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_RECORDED",
+              "ALREADY_PAID"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DoorPayment"
+          }
+        },
+        "required": [
+          "result",
+          "bookingId",
+          "payment"
+        ],
+        "additionalProperties": false
+      },
+      "DoorPaymentNotRequired": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_NOT_REQUIRED"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DoorPayment"
+          }
+        },
+        "required": [
+          "code",
+          "bookingId",
+          "payment"
+        ],
+        "additionalProperties": false
+      },
+      "CheckInResult": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "CHECKED_IN",
+              "ALREADY_CHECKED_IN"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/DoorCheckIn"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DoorTicket"
+          }
+        },
+        "required": [
+          "result",
+          "replayed",
+          "bookingId",
+          "checkIn",
+          "ticket"
+        ],
+        "additionalProperties": false,
+        "description": "`checkIn` is the check-in this command recorded or found active. `ticket` is the Ticket's current state."
+      },
+      "DoorCheckIn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkedInByStaffId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "checkedInAt",
+          "checkedInByStaffId"
+        ],
+        "additionalProperties": false
+      },
+      "CheckInNotFound": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DoorEventNotFound"
+          },
+          {
+            "$ref": "#/components/schemas/CheckInTicketNotFound"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "TICKET_NOT_FOUND": "#/components/schemas/CheckInTicketNotFound"
+          }
+        }
+      },
+      "CheckInTicketNotFound": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TICKET_NOT_FOUND"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          }
+        },
+        "required": [
+          "code",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "CheckInConflict": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CheckInPaymentRequired"
+          },
+          {
+            "$ref": "#/components/schemas/CheckInWrongEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DoorIdempotencyConflict"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "PAYMENT_REQUIRED": "#/components/schemas/CheckInPaymentRequired",
+            "WRONG_EVENT": "#/components/schemas/CheckInWrongEvent",
+            "IDEMPOTENCY_CONFLICT": "#/components/schemas/DoorIdempotencyConflict"
+          }
+        }
+      },
+      "CheckInPaymentRequired": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_REQUIRED"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/DoorPayment"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DoorTicket"
+          }
+        },
+        "required": [
+          "code",
+          "replayed",
+          "bookingId",
+          "payment",
+          "ticket"
+        ],
+        "additionalProperties": false
+      },
+      "CheckInWrongEvent": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "WRONG_EVENT"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          }
+        },
+        "required": [
+          "code",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "DoorIdempotencyConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "CheckInInput": {
+        "type": "object",
+        "properties": {
+          "scanCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Opaque code from the Ticket's QR"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Ticket ID from the Booking detail"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Exactly one of `scanCode` and `ticketId`",
+        "minProperties": 1,
+        "maxProperties": 1
+      },
+      "UndoCheckInResult": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "UNDONE",
+              "ALREADY_UNDONE"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/DoorCheckInRecord"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DoorTicket"
+          }
+        },
+        "required": [
+          "result",
+          "replayed",
+          "bookingId",
+          "checkIn",
+          "ticket"
+        ],
+        "additionalProperties": false,
+        "description": "`ticket` is the Ticket's current state."
+      },
+      "DoorCheckInRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkedInByStaffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "undoneAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "undoneByStaffId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "checkedInAt",
+          "checkedInByStaffId",
+          "undoneAt",
+          "undoneByStaffId"
+        ],
+        "additionalProperties": false
+      },
+      "UndoNotFound": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DoorEventNotFound"
+          },
+          {
+            "$ref": "#/components/schemas/UndoCheckInNotFound"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "CHECK_IN_NOT_FOUND": "#/components/schemas/UndoCheckInNotFound"
+          }
+        }
+      },
+      "UndoCheckInNotFound": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN_NOT_FOUND"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          }
+        },
+        "required": [
+          "code",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "UndoCheckInConflict": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UndoStaleCheckIn"
+          },
+          {
+            "$ref": "#/components/schemas/DoorIdempotencyConflict"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "STALE_CHECK_IN": "#/components/schemas/UndoStaleCheckIn",
+            "IDEMPOTENCY_CONFLICT": "#/components/schemas/DoorIdempotencyConflict"
+          }
+        }
+      },
+      "UndoStaleCheckIn": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "STALE_CHECK_IN"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DoorTicket"
+          }
+        },
+        "required": [
+          "code",
+          "replayed",
+          "ticket"
+        ],
+        "additionalProperties": false,
+        "description": "`ticket` is the Ticket's current state with its newer active check-in."
       }
     },
     "parameters": {}
@@ -2754,6 +3426,913 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookingNotFound"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/door/events": {
+      "get": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "listDoorEvents",
+        "description": "Published Events the Staff Actor can operate, today's and upcoming Events first.",
+        "responses": {
+          "200": {
+            "description": "Events available for door operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DoorEvent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/bookings": {
+      "get": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "searchDoorBookings",
+        "description": "Find Bookings in the Event by exact Booking reference or by part of the Booking contact name. Both comparisons ignore case.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "query",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching Bookings, exact reference first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorBookingPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable for door operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorEventNotFound"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/bookings/{bookingId}": {
+      "get": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "getDoorBooking",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking with its Tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorBooking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable or Booking not in this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorBookingUnavailable"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/bookings/{bookingId}/door-payment": {
+      "put": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "recordDoorPayment",
+        "description": "Record the Door payment for the whole Booking. Repeating the request returns the original mark with its Staff Actor and time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorPaymentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable or Booking not in this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorBookingUnavailable"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Booking is free and needs no payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorPaymentNotRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/check-ins": {
+      "post": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "checkInTicket",
+        "description": "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID for this staff action. A deliberate new scan or undo uses a new key."
+            },
+            "required": true,
+            "description": "UUID for this staff action. A deliberate new scan or undo uses a new key.",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ticket admitted or already admitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable or unknown Ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInNotFound"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ticket not admitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/check-ins/{checkInId}/undo": {
+      "post": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "undoCheckIn",
+        "description": "Undo one recorded check-in. The original admission stays in the history. Only a new check-in can admit the Ticket again.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "checkInId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID for this staff action. A deliberate new scan or undo uses a new key."
+            },
+            "required": true,
+            "description": "UUID for this staff action. A deliberate new scan or undo uses a new key.",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check-in undone or already undone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoCheckInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable or check-in not in this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoNotFound"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check-in not undone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoCheckInConflict"
                 }
               }
             }

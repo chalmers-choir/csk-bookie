@@ -50,6 +50,15 @@ The worker starts when `SMTP_URL` is set and also requires `TICKET_MAIL_FROM` an
 
 Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text. Characters it cannot encode, such as emoji, print as `?`.
 
+## Door operations
+
+Door routes live under `/api/staff/door/events` and `/api/staff/events/{eventId}/…`. Every request resolves the Staff Actor and checks the Event: Organizers can operate any published Event, and Door Staff only the Event in their grant. Draft or unknown Events return `404 EVENT_NOT_FOUND`. Responses are `no-store` and never include the Booking contact's email or a Ticket's scan code.
+
+- **Lookup** Search by exact Booking reference or by part of the contact name, both case-insensitive. Results are capped at 50 per page with offset paging. The Booking detail lists opaque Ticket IDs with each Ticket's active check-in.
+- **Payment** `PUT …/door-payment` sets `bookings.paid_at` and `paid_by_user_id` once under the Booking lock. A repeat returns the original mark. A free Booking returns `409 PAYMENT_NOT_REQUIRED`. V1 has no payment reversal.
+- **Check-in and undo** `ticket_check_ins` holds one row per admission. Undo sets `undone_at` and `undone_by_user_id` once. A partial unique index allows one active check-in per Ticket. Commands lock the Booking and then the Ticket.
+- **Receipts** Check-in and undo require an `Idempotency-Key`. `door_command_receipts` stores each completed outcome per Event, Staff Actor and key, in the same transaction as the change. A retry replays the outcome with `replayed: true` and the Ticket's current state. Reusing a key for different input returns `409 IDEMPOTENCY_CONFLICT`. The receipt is claimed first, so a concurrent duplicate waits and then replays.
+
 ## Develop and test
 
 Follow the [root setup](../../README.md#run-locally) for PostgreSQL, migration and seed. The API listens on `127.0.0.1:3000` by default. `DATABASE_URL` is required. Set `API_HOST` or `API_PORT` to change the listener. Use `GET /api/health` to check liveness and `GET /api/events/winter-concert` to check the seeded database read.

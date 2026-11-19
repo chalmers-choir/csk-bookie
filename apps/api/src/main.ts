@@ -4,6 +4,8 @@ import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { connectDatabase } from "./db/client";
 import { createPublicBooking } from "./features/bookings/public-service";
+import { createDoorCommands } from "./features/door/commands";
+import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublishedEvent } from "./features/events/service";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
@@ -36,6 +38,7 @@ const app = createApp({
   },
   organizerEvents: createOrganizerEvents(db),
   ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
+  door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
   resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
 });
