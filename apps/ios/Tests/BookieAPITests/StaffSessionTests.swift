@@ -4,6 +4,8 @@ import HTTPTypes
 import OpenAPIRuntime
 import Testing
 
+private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
+
 @Test
 func generatedStaffClientUsesBearerSession() async throws {
     let origin = URL(string: "https://bookie.example")!
@@ -23,6 +25,7 @@ func generatedStaffClientUsesBearerSession() async throws {
     )
     let assignment = try await authenticatedClient.getStaffSession().ok.body.json
     #expect(assignment.role == .door)
+    #expect(assignment.staffId == staffId)
 }
 
 private struct BearerSession: ClientMiddleware {
@@ -61,7 +64,7 @@ private struct StaffSessionTransport: ClientTransport {
             #expect(request.method == .get)
             #expect(request.path == "/api/staff/session")
             #expect(request.headerFields[.authorization] == "Bearer test-token")
-            payload = HTTPBody(#"{"role":"door"}"#)
+            payload = HTTPBody(#"{"role":"door","staffId":"\#(staffId)"}"#)
         }
 
         return (

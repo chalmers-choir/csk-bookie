@@ -557,6 +557,10 @@ export type GetStaffSessionResponses = {
      */
     200: {
         role: 'organizer' | 'door';
+        /**
+         * The signed-in Staff Actor, as recorded on payments, check-ins and undos
+         */
+        staffId: string;
     };
 };
 

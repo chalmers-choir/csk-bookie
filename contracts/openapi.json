@@ -1738,10 +1738,16 @@
                         "organizer",
                         "door"
                       ]
+                    },
+                    "staffId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The signed-in Staff Actor, as recorded on payments, check-ins and undos"
                     }
                   },
                   "required": [
-                    "role"
+                    "role",
+                    "staffId"
                   ]
                 }
               }

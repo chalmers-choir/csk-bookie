@@ -1,4 +1,5 @@
 import BookieAPI
+import BookieDoor
 import Foundation
 import SwiftUI
 
@@ -10,59 +11,53 @@ struct BookieApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(serverURL: serverURL)
+            if let serverURL {
+                RootView(serverURL: serverURL)
+            } else {
+                ContentUnavailableView(
+                    "No API origin",
+                    systemImage: "network.slash",
+                    description: Text(
+                        "Set BOOKIE_API_ORIGIN in Bookie/Local.xcconfig, then rebuild.")
+                )
+            }
         }
     }
 }
 
-private let seededEventSlug = "winter-concert"
+private struct RootView: View {
+    let serverURL: URL
+    @State private var store: DoorStore
 
-private struct ContentView: View {
-    let serverURL: URL?
-    @State private var status = "Ready to check the API."
-    @State private var isChecking = false
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("CSK Bookie")
-                .font(.largeTitle.bold())
-            if let serverURL {
-                Text(serverURL.absoluteString)
-                    .font(.footnote.monospaced())
-                Text(status)
-                    .foregroundStyle(.secondary)
-                Button("Check API connection") {
-                    isChecking = true
-                    Task {
-                        await checkConnection(using: BookieAPI.makeClient(serverURL: serverURL))
-                    }
-                }
-                .disabled(isChecking)
-            } else {
-                Text("Set BOOKIE_API_ORIGIN in Bookie/Local.xcconfig, then rebuild.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    init(serverURL: URL) {
+        self.serverURL = serverURL
+        _store = State(
+            initialValue: DoorStore(serverURL: serverURL, credentials: KeychainCredentialStore()))
     }
 
-    private func checkConnection(using client: Client) async {
-        status = "Checking API connection…"
-        defer { isChecking = false }
-
-        do {
-            let event = try await client.getPublicEvent(path: .init(slug: seededEventSlug)).ok.body
-                .json
-            status = "API is reachable. Read \(event.title)."
-        } catch {
-            if let failure = BookieAPI.networkFailure(in: error) {
-                status =
-                    "Can't reach the API: \(failure.localizedDescription) Check that the Mac API listens on the local network and that Local Network access is on in Settings → Privacy & Security."
-            } else {
-                status = "API check failed. Is the seeded \(seededEventSlug) Event available?"
+    var body: some View {
+        Group {
+            switch store.phase {
+            case .starting:
+                ProgressView("Checking your session…")
+            case .unreachable:
+                ContentUnavailableView {
+                    Label("Can't reach Bookie", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text("Bookie couldn't check your session. Check the connection and try again.")
+                } actions: {
+                    Button("Try again") { Task { await store.retryStart() } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Sign out") { Task { await store.signOut() } }
+                }
+            case .signedOut:
+                SignInView(store: store, serverURL: serverURL)
+            case .choosingEvent:
+                EventPickerView(store: store)
+            case .atDoor:
+                DoorView(store: store)
             }
         }
+        .task { await store.start() }
     }
 }

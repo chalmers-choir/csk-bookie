@@ -1,12 +1,12 @@
 # CSK Bookie native workspace
 
-The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` Swift package, which can also be built and tested independently. The app's first screen checks API liveness.
+The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` and `BookieDoor` Swift package libraries, which can also be built and tested independently. The app runs the staff door: volunteer or seeded sign-in, Event selection, QR scanning, Find Booking, Door payment and undo.
 
 ## Run the app
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
-Start the local API using the [repo setup](../../README.md#run-locally), then select **Check API connection** in the app. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
+Start the local API using the [repo setup](../../README.md#run-locally), then select **Check API connection** on the sign-in screen. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
 
 ## Run on a physical iPhone
 
@@ -29,7 +29,19 @@ iPhone model, iOS:   <Settings → General → About>
 Debug origin:        http://<mac-hostname>.local:3000
 ```
 
-Camera access and the volunteer sign-in and QR checks are added with the door flow.
+### Door rehearsal
+
+Debug builds offer **Sign in as seeded Door Staff** and **Sign in as seeded Organizer** when the API runs with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`. Use them for local checks, and use a real Volunteer sign-in code issued from staff web for the rehearsal. The bearer session lives in the Keychain on this device only.
+
+Scanning uses VisionKit's `DataScannerViewController`. It needs an A12 or newer iPhone. The simulator and the Mac app show Find Booking instead of a camera. On the iPhone, check each of these:
+
+- Camera prompt on first entry, then denial (**Settings → CSK Bookie → Camera** off) falling back to Find Booking.
+- Printed and on-screen QR in door lighting. A held QR checks in once. It scans again only after it leaves view.
+- A paid or free Ticket, an unpaid party arriving separately with one payment, a repeat scan, a wrong-Event scan and an unreadable or unknown code.
+- Manual admission from Find Booking and confirmed undo from a result and from Booking detail.
+- Stop the API or turn on Airplane Mode during a check-in or payment. The result shows **Not confirmed** and writes pause. Restore the connection. Bookie retries the same action after an authenticated read.
+- Revoke or rotate the volunteer's grant during a shift. The app hides Booking data and returns to sign-in, then restores the Event only if the new session can still access it.
+- Turn on VoiceOver and confirm each result is announced.
 
 ### Recover local network access
 
@@ -41,11 +53,13 @@ If the check can't reach the API, it shows the URL loading error.
 
 ## Swift package and OpenAPI
 
-[Package.swift](Package.swift) defines the `BookieAPI` library and the `BookieAPITests` target. It requires Swift tools 6.2 or newer. Xcode consumes the library as a local package alongside the app.
+[Package.swift](Package.swift) defines the `BookieAPI` and `BookieDoor` libraries and their `BookieAPITests` and `BookieDoorTests` targets. It requires Swift tools 6.2 or newer. Xcode consumes both libraries as a local package alongside the app.
 
 [The package's OpenAPI input](Sources/BookieAPI/openapi.json) is a symlink to the [root contract](../../contracts/openapi.json), so both clients use the same specification. The SwiftPM build plugin runs Swift OpenAPI Generator using [openapi-generator-config.yaml](Sources/BookieAPI/openapi-generator-config.yaml) and emits public client and model types at build time. Generated Swift files live in build output.
 
 Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app's connection check uses the generated `getPublicEvent` operation. The package tests exercise generated operations, including `getPublicEvent` and the door check-in and undo operations, with an injected transport.
+
+`BookieDoor` holds the door client state in `DoorStore`, an `@Observable` model over the generated client. It owns the Keychain session, Event selection, scan de-duplication, payment, undo and recovery of uncertain writes. Its tests drive it through a scripted fake API, so they need no simulator. The app target keeps the SwiftUI screens and the VisionKit scanner.
 
 When an API route changes, run `bun run generate:api` from the repo root to update the shared contract and browser SDK. Then build the native app or run the package tests to regenerate and compile the Swift client. Include the updated root contract and browser SDK with the API change.
 
@@ -53,7 +67,7 @@ When an API route changes, run `bun run generate:api` from the repo root to upda
 
 ## Test and format
 
-Run the package tests from the repo root. The tests exercise the generated event request and response decoding using a test transport and need no running API.
+Run the package tests from the repo root. The tests exercise the generated client and the `DoorStore` workflow using test transports and need no running API.
 
 ```sh
 swift test --package-path apps/ios --only-use-versions-from-resolved-file

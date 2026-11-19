@@ -157,8 +157,10 @@ test("issues an HTTP-only Organizer session with access across Events", async ()
 
   const session = await app.request("/api/staff/session", { headers });
   expect(session.status).toBe(200);
-  expect(await session.json()).toEqual({ role: "organizer" });
-  expect((await app.request("/test/organizer", { headers })).status).toBe(200);
+  const organizer = await app.request("/test/organizer", { headers });
+  expect(organizer.status).toBe(200);
+  const { actorId } = await organizer.json();
+  expect(await session.json()).toEqual({ role: "organizer", staffId: actorId });
   expect((await app.request(`/test/events/${assignedEventId}`, { headers })).status).toBe(200);
   expect((await app.request(`/test/events/${otherEventId}`, { headers })).status).toBe(200);
 });
@@ -168,8 +170,10 @@ test("a Door Staff session is restricted to its Event even with a forged Organiz
 
   const session = await app.request("/api/staff/session", { headers });
   expect(session.status).toBe(200);
-  expect(await session.json()).toEqual({ role: "door" });
-  expect((await app.request(`/test/events/${assignedEventId}`, { headers })).status).toBe(200);
+  const assigned = await app.request(`/test/events/${assignedEventId}`, { headers });
+  expect(assigned.status).toBe(200);
+  const { actorId } = await assigned.json();
+  expect(await session.json()).toEqual({ role: "door", staffId: actorId });
   for (const path of ["/test/organizer", `/test/events/${otherEventId}`]) {
     const response = await app.request(path, { headers });
     expect(response.status).toBe(403);
