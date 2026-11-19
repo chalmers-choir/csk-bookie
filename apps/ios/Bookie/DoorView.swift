@@ -34,7 +34,7 @@ struct DoorView: View {
                     }
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: duplicate != nil)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(path.last == .findBooking ? nil : .dark)
                 #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
                 #endif
