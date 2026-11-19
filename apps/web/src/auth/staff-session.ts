@@ -50,6 +50,9 @@ export async function recheckStaffSession(queryClient: QueryClient) {
     endStaffSession(queryClient);
     return "ended" as const;
   }
+  // Another tab signed in as a different role: the shared cookie now belongs to it.
+  if (previous && session && previous.role !== session.role)
+    replaceStaffSession(queryClient, session);
   return session;
 }
 

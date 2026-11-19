@@ -9,7 +9,12 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/fie
 import { Input } from "~/shared/ui/input";
 import { replaceStaffSession, type StaffSession } from "./staff-session";
 
-type SignInProblem = "code_invalid" | "rate_limited" | "fixtures_missing" | "failed";
+type SignInProblem =
+  | "code_invalid"
+  | "rate_limited"
+  | "fixtures_missing"
+  | "dev_sign_in_off"
+  | "failed";
 
 const problems: Record<SignInProblem, { title: string; description: string }> = {
   code_invalid: {
@@ -24,6 +29,10 @@ const problems: Record<SignInProblem, { title: string; description: string }> = 
   fixtures_missing: {
     title: "Development identities aren’t set up",
     description: "Run the database seed, then try again.",
+  },
+  dev_sign_in_off: {
+    title: "Development sign-in is turned off",
+    description: "Set BOOKIE_LOCAL_STAFF_SIGN_IN=true for the local API and restart it.",
   },
   failed: {
     title: "Couldn’t sign in",
@@ -43,7 +52,9 @@ async function sendSignIn(request: SignInRequest): Promise<SignInResult> {
       body: { role: request.role, transport: "cookie" },
     });
     if (result.data) return { session: { role: result.data.role } };
-    return { problem: result.response?.status === 503 ? "fixtures_missing" : "failed" };
+    const status = result.response?.status;
+    if (status === 503) return { problem: "fixtures_missing" };
+    return { problem: status === 404 ? "dev_sign_in_off" : "failed" };
   }
 
   const result = await signInVolunteer({
