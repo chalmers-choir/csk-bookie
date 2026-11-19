@@ -87,7 +87,7 @@ const sv = {
   total: "Att betala i dörren",
   recipient: "Biljetterna skickas till",
   mailQueued: (email: string) =>
-    `Dina QR-biljetter skickas med e-post till ${email}. Visa dem i dörren. Hittar du inte mejlet? Titta i skräpposten.`,
+    `Dina QR-biljetter skickas med e-post till ${email}. Visa dem i dörren.`,
 };
 
 export type GuestMessages = typeof sv;
@@ -141,8 +141,7 @@ const en: GuestMessages = {
   tickets: "Tickets",
   total: "Due at the door",
   recipient: "Tickets sent to",
-  mailQueued: (email) =>
-    `Your QR tickets are queued for email to ${email}. Show them at the door. Can’t find the email? Check your spam folder.`,
+  mailQueued: (email) => `Your QR tickets are queued for email to ${email}. Show them at the door.`,
 };
 
 export const guestMessages: Record<GuestLocale, GuestMessages> = { sv, en };

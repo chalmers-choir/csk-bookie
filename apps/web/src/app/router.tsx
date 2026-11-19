@@ -12,7 +12,7 @@ import { staffSessionQuery } from "~/auth/staff-session";
 import { BookingsScreen } from "~/features/bookings/BookingsScreen";
 import { CheckInScreen } from "~/features/check-in/CheckInScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
-import { guestLocaleFrom, parseGuestSearch } from "~/features/events/guest-locale";
+import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 

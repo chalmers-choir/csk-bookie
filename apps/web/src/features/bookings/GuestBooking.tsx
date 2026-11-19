@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import type { GetPublicEventResponse, PublicBookingConfirmation } from "~/api/generated/types.gen";
 import {
@@ -6,57 +5,60 @@ import {
   formatMoney,
   type GuestLocale,
   type GuestMessages,
-} from "~/features/events/guest-locale";
+} from "~/shared/guest-locale";
 import { GuestBookingForm } from "./GuestBookingForm";
 
 interface GuestBookingProps {
   event: GetPublicEventResponse;
   locale: GuestLocale;
   t: GuestMessages;
+  /** Refreshes the Event read after the API reports it can no longer be booked. */
+  onUnavailable: () => void;
 }
 
 /**
  * The booking area of a shared Event page. A confirmed Booking stays on screen as the receipt
  * even if the Event later sells out or closes, so the receipt is held here above the state switch.
  */
-export function GuestBooking({ event, locale, t }: GuestBookingProps) {
-  const queryClient = useQueryClient();
+export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingProps) {
   const headingId = useId();
   const [confirmation, setConfirmation] = useState<PublicBookingConfirmation | null>(null);
+  // An unresolved attempt keeps the form even if a refetch reports sold out or closed,
+  // because a replay may still return this guest's Booking.
+  const [retryPending, setRetryPending] = useState(false);
+  const showForm = event.bookingState === "open" || retryPending;
 
   if (confirmation) {
     return <BookingReceipt confirmation={confirmation} title={event.title} locale={locale} t={t} />;
   }
 
-  const heading =
-    event.bookingState === "open"
-      ? t.bookTickets
-      : event.bookingState === "not_yet_open"
-        ? t.bookingOpensSoon
-        : event.bookingState === "sold_out"
-          ? t.soldOut
-          : t.bookingClosed;
+  const heading = showForm
+    ? t.bookTickets
+    : event.bookingState === "not_yet_open"
+      ? t.bookingOpensSoon
+      : event.bookingState === "sold_out"
+        ? t.soldOut
+        : t.bookingClosed;
 
   return (
     <section className="guest-booking" aria-labelledby={headingId}>
       <h2 id={headingId}>{heading}</h2>
-      {event.bookingState === "open" && (
+      {showForm && (
         <GuestBookingForm
           slug={event.slug}
           quote={{ unitPriceMinor: event.doorPriceMinor, currency: event.currency }}
           locale={locale}
           t={t}
           onConfirmed={setConfirmation}
-          onUnavailable={() =>
-            void queryClient.invalidateQueries({ queryKey: ["public-event", event.slug] })
-          }
+          onUnavailable={onUnavailable}
+          onRetryPendingChange={setRetryPending}
         />
       )}
-      {event.bookingState === "not_yet_open" && event.bookingOpensAt && (
+      {!showForm && event.bookingState === "not_yet_open" && event.bookingOpensAt && (
         <p>{t.bookingOpensAt(formatEventDateTime(locale, event.bookingOpensAt, event.timeZone))}</p>
       )}
-      {event.bookingState === "sold_out" && <p>{t.soldOutBody}</p>}
-      {event.bookingState === "closed" && <p>{t.bookingClosedBody}</p>}
+      {!showForm && event.bookingState === "sold_out" && <p>{t.soldOutBody}</p>}
+      {!showForm && event.bookingState === "closed" && <p>{t.bookingClosedBody}</p>}
     </section>
   );
 }

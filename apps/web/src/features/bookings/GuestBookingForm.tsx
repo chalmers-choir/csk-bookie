@@ -2,7 +2,7 @@ import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import type { PublicBookingConfirmation } from "~/api/generated/types.gen";
-import { formatMoney, type GuestLocale, type GuestMessages } from "~/features/events/guest-locale";
+import { formatMoney, type GuestLocale, type GuestMessages } from "~/shared/guest-locale";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
@@ -30,9 +30,11 @@ interface GuestBookingFormProps {
   t: GuestMessages;
   onConfirmed: (confirmation: PublicBookingConfirmation) => void;
   onUnavailable: () => void;
+  /** Reports whether an uncertain attempt is held, so the form stays mounted until it resolves. */
+  onRetryPendingChange: (pending: boolean) => void;
 }
 
-export function parseQuantity(value: string) {
+function parseQuantity(value: string) {
   const quantity = Number(value);
   return Number.isInteger(quantity) && quantity >= 1 && quantity <= 10 ? quantity : null;
 }
@@ -50,6 +52,7 @@ export function GuestBookingForm({
   t,
   onConfirmed,
   onUnavailable,
+  onRetryPendingChange,
 }: GuestBookingFormProps) {
   const id = useId();
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({});
@@ -59,7 +62,8 @@ export function GuestBookingForm({
   const [notice, setNotice] = useState<FormNotice | null>(null);
   // Held only while the outcome is unknown, so a retry resends the identical request.
   const [uncertainAttempt, setUncertainAttempt] = useState<BookingAttempt | null>(null);
-  const quote = reviewedQuote ?? eventQuote;
+  // While a retry is held, show exactly the quote that will be resent.
+  const quote = uncertainAttempt?.body.quote ?? reviewedQuote ?? eventQuote;
 
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
 
@@ -85,6 +89,7 @@ export function GuestBookingForm({
       const outcome = await booking.mutateAsync(attempt);
 
       setUncertainAttempt(outcome.kind === "uncertain" ? attempt : null);
+      onRetryPendingChange(outcome.kind === "uncertain");
       switch (outcome.kind) {
         case "confirmed":
           setNotice(null);
@@ -135,7 +140,14 @@ export function GuestBookingForm({
                 id={inputId}
                 name={name}
                 value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
+                onChange={(event) => {
+                  field.handleChange(event.target.value);
+                  if (name === "quantity") {
+                    setNotice((current) =>
+                      current?.kind === "insufficient_capacity" ? null : current,
+                    );
+                  }
+                }}
                 onBlur={field.handleBlur}
                 readOnly={locked}
                 aria-invalid={Boolean(error)}
@@ -194,6 +206,10 @@ export function GuestBookingForm({
           </p>
         )}
       </form.Subscribe>
+
+      <p className="sr-only" role="status">
+        {booking.isPending ? t.submitting : ""}
+      </p>
 
       {notice && (
         <BookingNotice notice={notice} locale={locale} t={t} onAccept={acceptReviewedPrice} />

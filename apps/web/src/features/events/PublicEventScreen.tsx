@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { client } from "~/api/client";
@@ -6,11 +6,20 @@ import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import { formatEventDateTime, formatMoney, guestMessages, type GuestLocale } from "./guest-locale";
+import {
+  formatEventDateTime,
+  formatMoney,
+  guestMessages,
+  type GuestLocale,
+} from "~/shared/guest-locale";
 
 interface EventScreenProps {
   slug: string;
   locale: GuestLocale;
+}
+
+function publicEventKey(slug: string) {
+  return ["public-event", slug] as const;
 }
 
 async function queryPublicEvent(slug: string, signal: AbortSignal) {
@@ -53,8 +62,9 @@ function LanguageSwitch({ slug, locale }: EventScreenProps) {
 export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   const t = guestMessages[locale];
   useDocumentLanguage(locale);
+  const queryClient = useQueryClient();
   const eventQuery = useQuery({
-    queryKey: ["public-event", slug],
+    queryKey: publicEventKey(slug),
     queryFn: ({ signal }) => queryPublicEvent(slug, signal),
     retry: false,
   });
@@ -66,7 +76,8 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
       </p>
     );
 
-  if (eventQuery.isError) {
+  // A failed background refetch keeps the last Event so an in-progress Booking or receipt survives.
+  if (eventQuery.isError && eventQuery.data === undefined) {
     return (
       <section className="notice">
         <h1>{t.loadFailedTitle}</h1>
@@ -127,7 +138,12 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
           </div>
         </dl>
       </article>
-      <GuestBooking event={event} locale={locale} t={t} />
+      <GuestBooking
+        event={event}
+        locale={locale}
+        t={t}
+        onUnavailable={() => void queryClient.invalidateQueries({ queryKey: publicEventKey(slug) })}
+      />
     </>
   );
 }
