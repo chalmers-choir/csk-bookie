@@ -58,7 +58,7 @@ export async function createTestDatabase() {
     await admin`create database ${admin(name)} template template0`;
     created = true;
     await migrate(connection.db, { migrationsFolder });
-    return { db: connection.db, close };
+    return { db: connection.db, connect: () => connectDatabase(databaseUrl.href), close };
   } catch (error) {
     try {
       await close();

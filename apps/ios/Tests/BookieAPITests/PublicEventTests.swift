@@ -17,6 +17,7 @@ func decodesPublicEventWithNullableBookingDates(fractionalSeconds: Double) async
     #expect(event.startsAt == Date(timeIntervalSince1970: 1_798_225_200 + fractionalSeconds))
     #expect(event.bookingOpensAt == nil)
     #expect(event.bookingClosesAt == nil)
+    #expect(event.bookingState == .open)
 }
 
 private struct PublicEventTransport: ClientTransport {
@@ -43,6 +44,7 @@ private struct PublicEventTransport: ClientTransport {
                     "timeZone": "Europe/Stockholm",
                     "bookingOpensAt": null,
                     "bookingClosesAt": null,
+                    "bookingState": "open",
                     "doorPriceMinor": 0,
                     "currency": "SEK"
                 }

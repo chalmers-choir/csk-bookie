@@ -1,0 +1,89 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { internalError, invalidRequest } from "~/errors";
+import { eventNotFound, publicEventParams } from "~/features/events/contracts";
+
+const unitPriceMinor = z.number().int().nonnegative();
+const currency = z.string().regex(/^[A-Z]{3}$/);
+const email = z.string().trim().pipe(z.email()).openapi({ format: "email" });
+const quote = z.strictObject({ unitPriceMinor, currency });
+const total = { ...quote.shape, totalDueMinor: z.number().int().nonnegative() };
+
+export const publicBookingInput = z
+  .strictObject({
+    name: z.string().trim().min(1),
+    email,
+    quantity: z.number().int().min(1).max(10),
+    quote,
+    deliveryLocale: z.enum(["sv", "en"]).default("sv"),
+  })
+  .openapi("PublicBookingInput");
+
+export const publicBookingConfirmation = z
+  .strictObject({
+    bookingReference: z.string(),
+    ticketCount: z.number().int().min(1).max(10),
+    ...total,
+    email: z.email(),
+    event: z.strictObject({
+      slug: z.string(),
+      startsAt: z.iso.datetime(),
+      timeZone: z.string(),
+      venue: z.string(),
+    }),
+  })
+  .openapi("PublicBookingConfirmation");
+
+export const publicBookingConflict = z
+  .discriminatedUnion("code", [
+    z
+      .strictObject({ code: z.literal("IDEMPOTENCY_CONFLICT") })
+      .openapi("BookingIdempotencyConflict"),
+    z
+      .strictObject({ code: z.literal("BOOKING_NOT_YET_OPEN"), bookingOpensAt: z.iso.datetime() })
+      .openapi("BookingNotYetOpen"),
+    z.strictObject({ code: z.literal("BOOKING_CLOSED") }).openapi("BookingClosed"),
+    z.strictObject({ code: z.literal("SOLD_OUT") }).openapi("BookingSoldOut"),
+    z
+      .strictObject({ code: z.literal("INSUFFICIENT_CAPACITY") })
+      .openapi("BookingInsufficientCapacity"),
+    z.strictObject({ code: z.literal("PRICE_CHANGED"), ...total }).openapi("BookingPriceChanged"),
+  ])
+  .openapi("PublicBookingConflict");
+
+export type PublicBookingInput = z.infer<typeof publicBookingInput>;
+export type PublicBookingConfirmation = z.infer<typeof publicBookingConfirmation>;
+export type PublicBookingConflict = z.infer<typeof publicBookingConflict>;
+
+function bookingResponse<Schema extends z.ZodType>(description: string, schema: Schema) {
+  return {
+    description,
+    headers: {
+      "Cache-Control": { required: true, schema: { type: "string" as const, enum: ["no-store"] } },
+    },
+    content: { "application/json": { schema } },
+  };
+}
+
+export const createPublicBookingRoute = createRoute({
+  method: "post",
+  path: "/api/events/{slug}/bookings",
+  operationId: "createPublicBooking",
+  request: {
+    params: publicEventParams,
+    headers: z.object({
+      "idempotency-key": z.uuid().describe("UUID for the Booking attempt"),
+    }),
+    body: { required: true, content: { "application/json": { schema: publicBookingInput } } },
+  },
+  responses: {
+    201: bookingResponse("Booking confirmed", publicBookingConfirmation),
+    200: bookingResponse("Original confirmation for a matching retry", publicBookingConfirmation),
+    400: bookingResponse("Invalid request", invalidRequest),
+    404: bookingResponse("Event unavailable", eventNotFound),
+    409: bookingResponse("Booking rejected", publicBookingConflict),
+    500: bookingResponse(
+      "The request failed. Retry the identical request with the original key.",
+      internalError,
+    ),
+  },
+});

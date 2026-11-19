@@ -4,6 +4,74 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type PublicBookingConfirmation = {
+    bookingReference: string;
+    ticketCount: number;
+    unitPriceMinor: number;
+    currency: string;
+    totalDueMinor: number;
+    email: string;
+    event: {
+        slug: string;
+        startsAt: string;
+        timeZone: string;
+        venue: string;
+    };
+};
+
+export type PublicBookingConflict = ({
+    code: 'IDEMPOTENCY_CONFLICT';
+} & BookingIdempotencyConflict) | ({
+    code: 'BOOKING_NOT_YET_OPEN';
+} & BookingNotYetOpen) | ({
+    code: 'BOOKING_CLOSED';
+} & BookingClosed) | ({
+    code: 'SOLD_OUT';
+} & BookingSoldOut) | ({
+    code: 'INSUFFICIENT_CAPACITY';
+} & BookingInsufficientCapacity) | ({
+    code: 'PRICE_CHANGED';
+} & BookingPriceChanged);
+
+export type BookingIdempotencyConflict = {
+    code: 'IDEMPOTENCY_CONFLICT';
+};
+
+export type BookingNotYetOpen = {
+    code: 'BOOKING_NOT_YET_OPEN';
+    bookingOpensAt: string;
+};
+
+export type BookingClosed = {
+    code: 'BOOKING_CLOSED';
+};
+
+export type BookingSoldOut = {
+    code: 'SOLD_OUT';
+};
+
+export type BookingInsufficientCapacity = {
+    code: 'INSUFFICIENT_CAPACITY';
+};
+
+export type BookingPriceChanged = {
+    code: 'PRICE_CHANGED';
+    unitPriceMinor: number;
+    currency: string;
+    totalDueMinor: number;
+};
+
+export type PublicBookingInput = {
+    name: string;
+    email: string;
+    quantity: number;
+    quote: {
+        unitPriceMinor: number;
+        currency: string;
+    };
+    deliveryLocale?: 'sv' | 'en';
+};
+
 export type OrganizerEvent = {
     slug: string;
     title: string;
@@ -13,11 +81,11 @@ export type OrganizerEvent = {
     timeZone: string;
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
     doorPriceMinor: number;
     currency: string;
     id: string;
     status: 'draft' | 'published';
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
     bookingsPaused: boolean;
     capacity: number;
     reservedTicketCount: number;
@@ -106,12 +174,68 @@ export type GetPublicEventResponses = {
         timeZone: string;
         bookingOpensAt: string | null;
         bookingClosesAt: string | null;
+        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
         doorPriceMinor: number;
         currency: string;
     };
 };
 
 export type GetPublicEventResponse = GetPublicEventResponses[keyof GetPublicEventResponses];
+
+export type CreatePublicBookingData = {
+    body: PublicBookingInput;
+    headers: {
+        /**
+         * UUID for the Booking attempt
+         */
+        'idempotency-key': string;
+    };
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/bookings';
+};
+
+export type CreatePublicBookingErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * Booking rejected
+     */
+    409: PublicBookingConflict;
+    /**
+     * The request failed. Retry the identical request with the original key.
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CreatePublicBookingError = CreatePublicBookingErrors[keyof CreatePublicBookingErrors];
+
+export type CreatePublicBookingResponses = {
+    /**
+     * Original confirmation for a matching retry
+     */
+    200: PublicBookingConfirmation;
+    /**
+     * Booking confirmed
+     */
+    201: PublicBookingConfirmation;
+};
+
+export type CreatePublicBookingResponse = CreatePublicBookingResponses[keyof CreatePublicBookingResponses];
 
 export type GetStaffSessionData = {
     body?: never;
@@ -427,6 +551,7 @@ export type PreviewOrganizerEventResponses = {
         timeZone: string;
         bookingOpensAt: string | null;
         bookingClosesAt: string | null;
+        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
         doorPriceMinor: number;
         currency: string;
     };

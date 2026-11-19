@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
+import { createPublicBooking } from "~/features/bookings/public-service";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublishedEvent } from "~/features/events/service";
 import { browserEvent, insertEvent } from "./fixtures";
@@ -15,6 +16,7 @@ try {
   await seedLocalStaff(database.db);
   const app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
+    reserveBooking: createPublicBooking(database.db),
     organizerEvents: createOrganizerEvents(database.db),
     resolveStaffActor: createStaffResolver(database.db),
     localSignIn: createLocalSignIn(database.db),

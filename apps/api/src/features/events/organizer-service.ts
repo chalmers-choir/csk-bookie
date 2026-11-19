@@ -1,7 +1,6 @@
 import { asc, DrizzleQueryError, eq } from "drizzle-orm";
 import postgres from "postgres";
 import type { Database } from "~/db/client";
-import { getEventBookingState } from "./booking-state";
 import type {
   EventConflictCode,
   OrganizerEvent,
@@ -43,10 +42,9 @@ function toOrganizerEvent(
   now: Date,
 ): OrganizerEvent {
   return {
-    ...toPublicEvent(event),
+    ...toPublicEvent(event, reservedTicketCount, now),
     id: event.id,
     status: event.status,
-    bookingState: getEventBookingState(event, reservedTicketCount, now),
     bookingsPaused: event.bookingsPaused,
     capacity: event.capacity,
     reservedTicketCount,
@@ -173,8 +171,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       return row ? toOrganizerEvent(row, clock()) : null;
     },
     async preview(id: string) {
-      const [event] = await db.select().from(events).where(eq(events.id, id));
-      return event ? toPublicEvent(event) : null;
+      const row = await find(id);
+      return row ? toPublicEvent(row.event, row.reservedTicketCount, clock()) : null;
     },
     async create({ schedule, ...input }: OrganizerEventInput) {
       const times = parseEventSchedule(schedule);

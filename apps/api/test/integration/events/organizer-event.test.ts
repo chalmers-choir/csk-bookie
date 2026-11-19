@@ -5,6 +5,7 @@ import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import type { StaffRole } from "~/auth/staff";
 import { bookingTotalDue } from "~/features/bookings/price";
+import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import {
   organizerEvent,
@@ -57,7 +58,8 @@ beforeAll(async () => {
   assignedEventId = assignedEvent.id;
   await seedLocalStaff(db);
   app = createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug),
+    getPublishedEvent: (slug) => findPublishedEvent(db, slug, () => now),
+    reserveBooking: createPublicBooking(db, () => now),
     organizerEvents: createOrganizerEvents(db, () => now),
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
@@ -192,7 +194,9 @@ test("previews private drafts and republishes the same link with slug and curren
     publicPath: "/events/varkonsert",
     hasBeenPublished: true,
   });
-  expect(await (await app.request(`/api${published.publicPath}`)).json()).toEqual(previewCopy);
+  expect(previewCopy.bookingState).toBe("closed");
+  const publicCopy = { ...previewCopy, bookingState: published.bookingState };
+  expect(await (await app.request(`/api${published.publicPath}`)).json()).toEqual(publicCopy);
   await expectError(await edit(draft.id, { description: "" }), 409, "EVENT_COPY_REQUIRED");
 
   const unpublished = await updated(await action(draft.id, "unpublish"));
@@ -210,7 +214,7 @@ test("previews private drafts and republishes the same link with slug and curren
   );
 
   expect(await updated(await action(draft.id, "publish"))).toEqual(published);
-  expect(await (await app.request("/api/events/varkonsert")).json()).toEqual(previewCopy);
+  expect(await (await app.request("/api/events/varkonsert")).json()).toEqual(publicCopy);
   await expectError(await app.request("/api/events/spring-concert"), 404, "EVENT_NOT_FOUND");
 });
 
@@ -275,8 +279,8 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
   const issuedTickets = await db
     .insert(tickets)
     .values([
-      { bookingId: booking.id, scanCode: "first-reserved-ticket" },
-      { bookingId: booking.id, scanCode: "second-reserved-ticket" },
+      { bookingId: booking.id, scanCode: "first-reserved-ticket", number: 1 },
+      { bookingId: booking.id, scanCode: "second-reserved-ticket", number: 2 },
     ])
     .returning();
 
@@ -414,7 +418,9 @@ test("a capacity edit waits for the Event lock and counts a newly committed Tick
       })
       .returning();
     if (!holder || !booking) throw new Error("Missing reservation fixture");
-    await tx.insert(tickets).values({ bookingId: booking.id, scanCode: "competing-ticket" });
+    await tx
+      .insert(tickets)
+      .values({ bookingId: booking.id, scanCode: "competing-ticket", number: 1 });
 
     editResponse = edit(draft.id, { capacity: 0 });
     const deadline = performance.now() + 2000;

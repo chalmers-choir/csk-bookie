@@ -1,11 +1,11 @@
 import { createApp, openApiConfig } from "~/app";
 import { localStaffSignInRoute } from "~/auth/contracts";
 
-const app = createApp({
-  getPublishedEvent: async () => {
-    throw new Error("The OpenAPI exporter only reads route metadata");
-  },
-});
+async function metadataOnly(): Promise<never> {
+  throw new Error("The OpenAPI exporter only reads route metadata");
+}
+
+const app = createApp({ getPublishedEvent: metadataOnly, reserveBooking: metadataOnly });
 app.openAPIRegistry.registerPath(localStaffSignInRoute);
 const document = app.getOpenAPIDocument(openApiConfig);
 await Bun.write(
