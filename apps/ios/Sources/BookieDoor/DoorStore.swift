@@ -1,0 +1,899 @@
+import BookieAPI
+import Foundation
+import HTTPTypes
+import Observation
+import OpenAPIRuntime
+
+public enum StaffRole: String, Hashable, Sendable {
+    case organizer
+    case door
+}
+
+/// The Staff Actor behind the current session.
+public struct StaffIdentity: Hashable, Sendable {
+    public let staffId: String
+    public let role: StaffRole
+
+    public init(staffId: String, role: StaffRole) {
+        self.staffId = staffId
+        self.role = role
+    }
+}
+
+public enum DoorPhase: Hashable, Sendable {
+    /// Checking a session stored in the Keychain.
+    case starting
+    /// A stored session exists, but Bookie couldn't be reached to check it.
+    case unreachable
+    case signedOut
+    case choosingEvent
+    case atDoor
+}
+
+public enum ConnectionState: Hashable, Sendable {
+    case online
+    /// Writes are paused until an authenticated read succeeds.
+    case interrupted
+}
+
+/// Door state for one staff device: session, Event selection, admission, payment and undo.
+///
+/// Every write carries the Staff Actor and request key it was first sent with. When its
+/// response is lost, the write stays pending and is retried with the same key after an
+/// authenticated read succeeds, but only for the same Staff Actor and Event.
+@MainActor
+@Observable
+public final class DoorStore {
+    public private(set) var phase: DoorPhase = .starting
+    public private(set) var identity: StaffIdentity?
+    public private(set) var notice: String?
+
+    public private(set) var isSigningIn = false
+    public private(set) var signInError: String?
+
+    public private(set) var events: [DoorEvent] = []
+    public private(set) var isLoadingEvents = false
+    public private(set) var eventsError: String?
+    public private(set) var selectedEvent: DoorEvent?
+
+    public private(set) var connection: ConnectionState = .online
+    public private(set) var isWorking = false
+    public private(set) var result: DoorResult?
+    public private(set) var undoConfirmation: UndoTarget?
+
+    public private(set) var searchQuery = ""
+    public private(set) var searchResults: [DoorBookingSummary] = []
+    public private(set) var nextSearchOffset: Int?
+    public private(set) var searchMessage: String?
+    public private(set) var booking: DoorBooking?
+
+    private let publicClient: Client
+    private let serverURL: URL
+    private let transport: (any ClientTransport)?
+    private let credentials: any StaffCredentialStore
+    private let makeKey: () -> String
+
+    private var token: String?
+    private var scanGate = ScanGate()
+    private var pending: PendingWrite?
+    private var eventToRestore: String?
+
+    public init(
+        serverURL: URL,
+        transport: (any ClientTransport)? = nil,
+        credentials: any StaffCredentialStore,
+        makeKey: @escaping () -> String = { UUID().uuidString.lowercased() }
+    ) {
+        self.serverURL = serverURL
+        self.transport = transport
+        self.credentials = credentials
+        self.makeKey = makeKey
+        publicClient =
+            if let transport {
+                BookieAPI.makeClient(serverURL: serverURL, transport: transport)
+            } else {
+                BookieAPI.makeClient(serverURL: serverURL)
+            }
+    }
+
+    /// Writes are allowed: an Event is open, the API is reachable and nothing else is in flight.
+    public var canSubmit: Bool {
+        phase == .atDoor && connection == .online && !isWorking && undoConfirmation == nil
+    }
+
+    /// The camera may submit a scan: writes are allowed and no exception is held on screen.
+    public var acceptsScans: Bool {
+        canSubmit && !(result?.holdsScanning ?? false)
+    }
+
+    /// The selected Event's time zone, used for check-in times.
+    public var timeZone: TimeZone {
+        selectedEvent.flatMap { TimeZone(identifier: $0.timeZone) } ?? .current
+    }
+
+    // MARK: - Session
+
+    /// Restores a stored session. Staff still choose the Event explicitly.
+    public func start() async {
+        guard let stored = credentials.loadToken() else {
+            phase = .signedOut
+            return
+        }
+        token = stored
+        await verifyStoredSession()
+    }
+
+    public func retryStart() async {
+        guard phase == .unreachable else { return }
+        phase = .starting
+        await verifyStoredSession()
+    }
+
+    public func signIn(code: String) async {
+        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty else {
+            signInError = "Enter your sign-in code."
+            return
+        }
+        await signIn {
+            switch try await $0.signInVolunteer(body: .json(.init(code: code, transport: .bearer)))
+            {
+            case .ok(let ok):
+                return .token(try ok.body.json.token)
+            case .unauthorized, .badRequest:
+                return .rejected(
+                    "That sign-in code isn't valid. It may have been rotated, revoked or expired. Check it with the Organizer."
+                )
+            case .tooManyRequests(let limited):
+                return .rejected(
+                    "Too many attempts. Try again in \(limited.headers.Retry_hyphen_After) seconds."
+                )
+            case .internalServerError, .undocumented:
+                return .rejected("Bookie couldn't sign you in. Try again.")
+            }
+        }
+    }
+
+    /// Signs in as a seeded local identity. The API offers this only in local development.
+    public func signInSeeded(_ role: StaffRole) async {
+        await signIn {
+            let body = Operations.signInLocalStaff.Input.Body.jsonPayload(
+                role: role == .organizer ? .organizer : .door, transport: .bearer)
+            switch try await $0.signInLocalStaff(body: .json(body)) {
+            case .ok(let ok):
+                return .token(try ok.body.json.token)
+            case .notFound:
+                return .rejected("Local staff sign-in is off. Enable it in the API's .env.")
+            case .serviceUnavailable:
+                return .rejected("Seed the local staff first with bun run db:seed.")
+            case .badRequest, .internalServerError, .undocumented:
+                return .rejected("Bookie couldn't sign you in. Try again.")
+            }
+        }
+    }
+
+    public func signOut() async {
+        if let client = authorizedClient {
+            _ = try? await client.signOutStaff()
+        }
+        pending = nil
+        eventToRestore = nil
+        endSession()
+        notice = nil
+    }
+
+    // MARK: - Events
+
+    public func loadEvents() async {
+        guard let client = authorizedClient, !isLoadingEvents else { return }
+        isLoadingEvents = true
+        eventsError = nil
+        defer { isLoadingEvents = false }
+
+        let output: Operations.listDoorEvents.Output
+        do {
+            output = try await client.listDoorEvents()
+        } catch {
+            eventsError = unreachableMessage(error)
+            return
+        }
+        switch output {
+        case .ok(let ok):
+            guard let list = try? ok.body.json else {
+                eventsError = "Bookie couldn't load Events. Try again."
+                return
+            }
+            events = list
+            if restoreEventIfAccessible() { await resumePending() }
+        case .unauthorized:
+            sessionExpired()
+        case .forbidden:
+            events = []
+            eventsError = "This sign-in has no Event access."
+        case .badRequest, .internalServerError, .undocumented:
+            eventsError = "Bookie couldn't load Events. Try again."
+        }
+    }
+
+    public func select(_ event: DoorEvent) {
+        guard phase == .choosingEvent else { return }
+        enter(event)
+    }
+
+    public func changeEvent() async {
+        pending = nil
+        selectedEvent = nil
+        hideBookingData()
+        connection = .online
+        phase = .choosingEvent
+        await loadEvents()
+    }
+
+    // MARK: - Scanning
+
+    /// Call for every camera frame that contains a code. Repeat frames are ignored.
+    public func codeInView(_ code: String) async {
+        guard acceptsScans, scanGate.admit(code) else { return }
+        await submitCheckIn(.scanCode(code), key: makeKey())
+    }
+
+    /// Call when a code is no longer in the camera's view, so it can be scanned again.
+    public func codeLeftView(_ code: String) {
+        scanGate.codeLeftView(code)
+    }
+
+    public func dismissResult() {
+        if case .uncertain = result { return }
+        result = nil
+    }
+
+    /// Clears the result and reads any code in view again.
+    public func scanAgain() {
+        dismissResult()
+        scanGate.reset()
+    }
+
+    // MARK: - Admission and payment
+
+    /// Manual admission of one unused Ticket selected in Booking detail.
+    public func checkIn(ticketId: String) async {
+        guard canSubmit else { return }
+        await submitCheckIn(.ticketId(ticketId), key: makeKey())
+    }
+
+    /// Checks in the Ticket from a paid result, as a new staff action with a new key.
+    public func checkInPaidTicket() async {
+        guard canSubmit, case .paid(let prompt) = result else { return }
+        await submitCheckIn(prompt.selector, key: makeKey())
+    }
+
+    /// Records the door payment for the unpaid Booking in the current result.
+    public func recordPayment() async {
+        guard canSubmit, case .paymentRequired(let prompt) = result else { return }
+        await submitPayment(bookingId: prompt.bookingId, prompt: prompt)
+    }
+
+    /// Records the door payment for the open Booking.
+    public func recordPaymentForBooking() async {
+        guard canSubmit, let booking else { return }
+        await submitPayment(bookingId: booking.id, prompt: nil)
+    }
+
+    // MARK: - Undo
+
+    public func requestUndo(_ target: UndoTarget) {
+        guard canSubmit else { return }
+        undoConfirmation = target
+    }
+
+    public func requestUndo(ticket: DoorTicket) {
+        guard let booking, let checkIn = ticket.checkIn else { return }
+        requestUndo(
+            UndoTarget(
+                checkInId: checkIn.id,
+                checkedInAt: checkIn.checkedInAt,
+                ticketNumber: ticket.number,
+                bookingId: booking.id
+            ))
+    }
+
+    public func cancelUndo() {
+        undoConfirmation = nil
+    }
+
+    public func confirmUndo() async {
+        guard let target = undoConfirmation, connection == .online, !isWorking else { return }
+        undoConfirmation = nil
+        await submitUndo(target, key: makeKey())
+    }
+
+    // MARK: - Find Booking
+
+    public func search(_ query: String) async {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        searchQuery = query
+        searchResults = []
+        nextSearchOffset = nil
+        guard query.count >= 2 else {
+            searchMessage = "Enter at least 2 characters of a reference or name."
+            return
+        }
+        await loadSearchPage(offset: 0)
+    }
+
+    public func loadMoreSearchResults() async {
+        guard let offset = nextSearchOffset else { return }
+        await loadSearchPage(offset: offset)
+    }
+
+    public func openBooking(_ bookingId: String) async {
+        guard let event = selectedEvent, let client = authorizedClient else { return }
+        let output: Operations.getDoorBooking.Output
+        do {
+            output = try await client.getDoorBooking(
+                path: .init(eventId: event.id, bookingId: bookingId))
+        } catch {
+            interruptRead()
+            return
+        }
+        switch output {
+        case .ok(let ok):
+            booking = try? ok.body.json
+        case .notFound(let missing):
+            if case .BOOKING_NOT_FOUND = try? missing.body.json {
+                searchMessage = "That Booking is no longer available."
+            } else {
+                await accessLost()
+            }
+        case .unauthorized:
+            sessionExpired()
+        case .forbidden:
+            await accessLost()
+        case .badRequest, .internalServerError, .undocumented:
+            interruptRead()
+        }
+    }
+
+    public func closeBooking() {
+        booking = nil
+    }
+
+    // MARK: - Recovery
+
+    /// Resumes after an authenticated read succeeds and retries an uncertain write.
+    public func reconnect() async {
+        guard connection == .interrupted, !isWorking, let client = authorizedClient,
+            let event = selectedEvent
+        else { return }
+        isWorking = true
+        let output = try? await client.listDoorEvents()
+        isWorking = false
+
+        switch output {
+        case .ok(let ok):
+            guard let list = try? ok.body.json else { return }
+            events = list
+            guard let current = list.first(where: { $0.id == event.id }) else {
+                await accessLost()
+                return
+            }
+            selectedEvent = current
+            connection = .online
+            await resumePending()
+        case .unauthorized:
+            sessionExpired()
+        case .forbidden:
+            await accessLost()
+        default:
+            return
+        }
+    }
+
+    /// Tries to recover every few seconds while writes are paused.
+    public func keepReconnecting(every interval: Duration = .seconds(3)) async {
+        while connection == .interrupted, !Task.isCancelled {
+            try? await Task.sleep(for: interval)
+            await reconnect()
+        }
+    }
+}
+
+// MARK: - Private
+
+extension DoorStore {
+    private struct PendingWrite {
+        enum Action {
+            case checkIn(TicketSelector, key: String)
+            case undo(UndoTarget, key: String)
+            case payment(bookingId: String, prompt: PaymentPrompt?)
+        }
+
+        let action: Action
+        let staffId: String
+        let eventId: String
+        /// The response was lost, so the outcome is unknown and the write must be retried.
+        var isUncertain: Bool
+    }
+
+    private enum SignInAttempt {
+        case token(String?)
+        case rejected(String)
+    }
+
+    private enum IdentityRead {
+        case identity(StaffIdentity)
+        case rejected
+        case unreachable
+    }
+
+    private var authorizedClient: Client? {
+        guard let token else { return nil }
+        let session = BearerSession(token: token)
+        return if let transport {
+            BookieAPI.makeClient(
+                serverURL: serverURL, transport: transport, middlewares: [session])
+        } else {
+            BookieAPI.makeClient(serverURL: serverURL, middlewares: [session])
+        }
+    }
+
+    private func signIn(_ attempt: (Client) async throws -> SignInAttempt) async {
+        guard !isSigningIn else { return }
+        isSigningIn = true
+        signInError = nil
+        defer { isSigningIn = false }
+
+        let outcome: SignInAttempt
+        do {
+            outcome = try await attempt(publicClient)
+        } catch {
+            signInError = unreachableMessage(error)
+            return
+        }
+        guard case .token(let newToken?) = outcome else {
+            if case .rejected(let message) = outcome { signInError = message }
+            return
+        }
+
+        token = newToken
+        try? credentials.saveToken(newToken)
+        switch await readIdentity() {
+        case .identity(let identity):
+            await beginSession(as: identity)
+        case .rejected:
+            endSession()
+            signInError = "Bookie rejected the new session. Try again."
+        case .unreachable:
+            endSession()
+            signInError = "Bookie couldn't confirm the sign-in. Try again."
+        }
+    }
+
+    private func verifyStoredSession() async {
+        switch await readIdentity() {
+        case .identity(let identity):
+            await beginSession(as: identity)
+        case .rejected:
+            endSession()
+        case .unreachable:
+            phase = .unreachable
+        }
+    }
+
+    private func readIdentity() async -> IdentityRead {
+        guard let client = authorizedClient else { return .rejected }
+        do {
+            switch try await client.getStaffSession() {
+            case .ok(let ok):
+                let session = try ok.body.json
+                return .identity(
+                    StaffIdentity(
+                        staffId: session.staffId,
+                        role: session.role == .organizer ? .organizer : .door
+                    ))
+            case .unauthorized:
+                return .rejected
+            case .internalServerError, .undocumented:
+                return .unreachable
+            }
+        } catch {
+            return .unreachable
+        }
+    }
+
+    private func beginSession(as newIdentity: StaffIdentity) async {
+        identity = newIdentity
+        signInError = nil
+        // A different Staff Actor reloads current state instead of resuming someone else's action.
+        if let pending, pending.staffId != newIdentity.staffId || eventToRestore == nil {
+            self.pending = nil
+        }
+        phase = .choosingEvent
+        await loadEvents()
+    }
+
+    /// Returns to the Event an expired session was working on, but only if it is still listed.
+    private func restoreEventIfAccessible() -> Bool {
+        guard let restoring = eventToRestore else { return false }
+        eventToRestore = nil
+        guard let event = events.first(where: { $0.id == restoring }) else {
+            pending = nil
+            notice = "You no longer have access to the Event you were working on. Choose an Event."
+            return false
+        }
+        enter(event)
+        return true
+    }
+
+    private func enter(_ event: DoorEvent) {
+        selectedEvent = event
+        hideBookingData()
+        connection = .online
+        notice = nil
+        phase = .atDoor
+    }
+
+    private func hideBookingData() {
+        result = nil
+        undoConfirmation = nil
+        searchQuery = ""
+        searchResults = []
+        nextSearchOffset = nil
+        searchMessage = nil
+        booking = nil
+        scanGate.reset()
+    }
+
+    private func endSession() {
+        credentials.clearToken()
+        token = nil
+        identity = nil
+        selectedEvent = nil
+        events = []
+        eventsError = nil
+        hideBookingData()
+        connection = .online
+        phase = .signedOut
+    }
+
+    /// Hides Booking data and asks staff to sign in again. An uncertain write stays pending.
+    private func sessionExpired() {
+        if let selectedEvent { eventToRestore = selectedEvent.id }
+        if pending?.isUncertain != true { pending = nil }
+        endSession()
+        notice = "Your session ended. Sign in again to continue."
+    }
+
+    private func accessLost() async {
+        let title = selectedEvent?.title
+        pending = nil
+        selectedEvent = nil
+        hideBookingData()
+        connection = .online
+        phase = .choosingEvent
+        notice = title.map { "You no longer have access to \($0). Choose an Event." }
+        await loadEvents()
+    }
+
+    private func show(_ newResult: DoorResult) {
+        result = newResult
+    }
+
+    private func interrupt(_ action: UncertainAction) {
+        pending?.isUncertain = true
+        connection = .interrupted
+        result = .uncertain(action)
+    }
+
+    private func interruptRead() {
+        connection = .interrupted
+        searchMessage = "Bookie can't be reached. Results will load again when it's back."
+    }
+
+    private func resumePending() async {
+        guard let pending else {
+            if case .uncertain = result { result = nil }
+            return
+        }
+        guard pending.isUncertain, pending.staffId == identity?.staffId,
+            pending.eventId == selectedEvent?.id
+        else {
+            self.pending = nil
+            if case .uncertain = result { result = nil }
+            return
+        }
+        switch pending.action {
+        case .checkIn(let selector, let key):
+            await submitCheckIn(selector, key: key, retrying: true)
+        case .undo(let target, let key):
+            await submitUndo(target, key: key, retrying: true)
+        case .payment(let bookingId, let prompt):
+            await submitPayment(bookingId: bookingId, prompt: prompt, retrying: true)
+        }
+    }
+
+    private func beginWrite(_ action: PendingWrite.Action, retrying: Bool) -> (Client, DoorEvent)? {
+        guard let event = selectedEvent, let identity, let client = authorizedClient else {
+            return nil
+        }
+        pending = PendingWrite(
+            action: action, staffId: identity.staffId, eventId: event.id, isUncertain: retrying)
+        isWorking = true
+        return (client, event)
+    }
+
+    private func submitCheckIn(_ selector: TicketSelector, key: String, retrying: Bool = false)
+        async
+    {
+        guard let (client, event) = beginWrite(.checkIn(selector, key: key), retrying: retrying)
+        else { return }
+        defer { isWorking = false }
+
+        let output: Operations.checkInTicket.Output
+        do {
+            output = try await client.checkInTicket(
+                path: .init(eventId: event.id),
+                headers: .init(idempotency_hyphen_key: key),
+                body: .json(selector.input)
+            )
+        } catch {
+            interrupt(.checkIn)
+            return
+        }
+
+        switch output {
+        case .ok(let ok):
+            guard let body = try? ok.body.json else { return interrupt(.checkIn) }
+            pending = nil
+            show(Self.admission(body))
+            await refreshOpenBooking(body.bookingId)
+        case .conflict(let conflict):
+            guard let body = try? conflict.body.json else { return interrupt(.checkIn) }
+            pending = nil
+            switch body {
+            case .PAYMENT_REQUIRED(let unpaid):
+                var prompt = PaymentPrompt(
+                    bookingId: unpaid.bookingId,
+                    payment: unpaid.payment,
+                    ticket: unpaid.ticket,
+                    selector: selector
+                )
+                if let booking = await quietlyReadBooking(unpaid.bookingId, client, event) {
+                    prompt.reference = booking.reference
+                    prompt.ticketCount = booking.ticketCount
+                }
+                show(.paymentRequired(prompt))
+            case .WRONG_EVENT:
+                show(.wrongEvent)
+            case .IDEMPOTENCY_CONFLICT:
+                show(
+                    .failed("Bookie rejected a repeated request. Scan or select the Ticket again."))
+            }
+        case .notFound(let missing):
+            pending = nil
+            if case .TICKET_NOT_FOUND = try? missing.body.json {
+                show(.ticketNotFound)
+            } else {
+                await accessLost()
+            }
+        case .badRequest:
+            pending = nil
+            if case .scanCode = selector {
+                show(.ticketNotFound)
+            } else {
+                show(.failed("Bookie couldn't check in that Ticket. Refresh the Booking."))
+            }
+        case .unauthorized:
+            sessionExpired()
+        case .forbidden:
+            await accessLost()
+        case .internalServerError, .undocumented:
+            interrupt(.checkIn)
+        }
+    }
+
+    private static func admission(_ body: Components.Schemas.CheckInResult) -> DoorResult {
+        guard let active = body.ticket.checkIn else {
+            return .noLongerCheckedIn(ticket: body.ticket)
+        }
+        guard active.id == body.checkIn.id else {
+            let current = DoorCheckIn(
+                id: active.id,
+                checkedInAt: active.checkedInAt,
+                checkedInByStaffId: active.checkedInByStaffId
+            )
+            return .alreadyCheckedIn(
+                ticket: body.ticket, checkIn: current, bookingId: body.bookingId)
+        }
+        return switch body.result {
+        case .CHECKED_IN:
+            .checkedIn(ticket: body.ticket, checkIn: body.checkIn, bookingId: body.bookingId)
+        case .ALREADY_CHECKED_IN:
+            .alreadyCheckedIn(ticket: body.ticket, checkIn: body.checkIn, bookingId: body.bookingId)
+        }
+    }
+
+    private func submitPayment(bookingId: String, prompt: PaymentPrompt?, retrying: Bool = false)
+        async
+    {
+        guard
+            let (client, event) = beginWrite(
+                .payment(bookingId: bookingId, prompt: prompt), retrying: retrying)
+        else { return }
+        defer { isWorking = false }
+
+        let output: Operations.recordDoorPayment.Output
+        do {
+            output = try await client.recordDoorPayment(
+                path: .init(eventId: event.id, bookingId: bookingId))
+        } catch {
+            interrupt(.payment)
+            return
+        }
+
+        let payment: DoorPayment
+        switch output {
+        case .ok(let ok):
+            guard let body = try? ok.body.json else { return interrupt(.payment) }
+            payment = body.payment
+        case .conflict(let conflict):
+            guard case .json(let body) = conflict.body else { return interrupt(.payment) }
+            payment = body.payment
+        case .notFound(let missing):
+            pending = nil
+            if case .BOOKING_NOT_FOUND = try? missing.body.json {
+                show(.failed("That Booking is no longer available."))
+            } else {
+                await accessLost()
+            }
+            return
+        case .unauthorized:
+            sessionExpired()
+            return
+        case .forbidden:
+            await accessLost()
+            return
+        case .badRequest:
+            pending = nil
+            show(.failed("Bookie couldn't record the payment. Refresh the Booking."))
+            return
+        case .internalServerError, .undocumented:
+            interrupt(.payment)
+            return
+        }
+
+        pending = nil
+        if var prompt {
+            prompt.payment = payment
+            show(.paid(prompt))
+        } else {
+            result = nil
+        }
+        await refreshOpenBooking(bookingId)
+    }
+
+    private func submitUndo(_ target: UndoTarget, key: String, retrying: Bool = false) async {
+        guard let (client, event) = beginWrite(.undo(target, key: key), retrying: retrying)
+        else { return }
+        defer { isWorking = false }
+
+        let output: Operations.undoCheckIn.Output
+        do {
+            output = try await client.undoCheckIn(
+                path: .init(eventId: event.id, checkInId: target.checkInId),
+                headers: .init(idempotency_hyphen_key: key)
+            )
+        } catch {
+            interrupt(.undo)
+            return
+        }
+
+        switch output {
+        case .ok(let ok):
+            guard let body = try? ok.body.json else { return interrupt(.undo) }
+            pending = nil
+            show(.undone(ticket: body.ticket))
+        case .conflict(let conflict):
+            guard let body = try? conflict.body.json else { return interrupt(.undo) }
+            pending = nil
+            switch body {
+            case .STALE_CHECK_IN(let stale):
+                show(.staleUndo(ticket: stale.ticket))
+            case .IDEMPOTENCY_CONFLICT:
+                show(.failed("Bookie rejected a repeated request. Refresh the Booking."))
+            }
+        case .notFound(let missing):
+            pending = nil
+            if case .CHECK_IN_NOT_FOUND = try? missing.body.json {
+                show(.failed("Bookie couldn't find that check-in. Refresh the Booking."))
+            } else {
+                await accessLost()
+            }
+            return
+        case .badRequest:
+            pending = nil
+            show(.failed("Bookie couldn't undo that check-in. Refresh the Booking."))
+        case .unauthorized:
+            sessionExpired()
+            return
+        case .forbidden:
+            await accessLost()
+            return
+        case .internalServerError, .undocumented:
+            interrupt(.undo)
+            return
+        }
+        await refreshOpenBooking(target.bookingId)
+    }
+
+    private func loadSearchPage(offset: Int) async {
+        guard let event = selectedEvent, let client = authorizedClient else { return }
+        let output: Operations.searchDoorBookings.Output
+        do {
+            output = try await client.searchDoorBookings(
+                path: .init(eventId: event.id),
+                query: .init(query: searchQuery, limit: 20, offset: offset)
+            )
+        } catch {
+            interruptRead()
+            return
+        }
+        switch output {
+        case .ok(let ok):
+            guard let page = try? ok.body.json else { return interruptRead() }
+            searchResults += page.bookings
+            nextSearchOffset = page.nextOffset
+            searchMessage = searchResults.isEmpty ? "No Bookings match “\(searchQuery)”." : nil
+        case .badRequest:
+            searchMessage = "Enter at least 2 characters of a reference or name."
+        case .unauthorized:
+            sessionExpired()
+        case .forbidden, .notFound:
+            await accessLost()
+        case .internalServerError, .undocumented:
+            interruptRead()
+        }
+    }
+
+    private func refreshOpenBooking(_ bookingId: String) async {
+        guard booking?.id == bookingId, let event = selectedEvent, let client = authorizedClient
+        else { return }
+        if let fresh = await quietlyReadBooking(bookingId, client, event) {
+            booking = fresh
+        }
+    }
+
+    /// Reads Booking detail to support a result. A failure leaves the result as it is.
+    private func quietlyReadBooking(_ bookingId: String, _ client: Client, _ event: DoorEvent)
+        async -> DoorBooking?
+    {
+        let output = try? await client.getDoorBooking(
+            path: .init(eventId: event.id, bookingId: bookingId))
+        guard case .ok(let ok) = output else { return nil }
+        return try? ok.body.json
+    }
+
+    private func unreachableMessage(_ error: any Error) -> String {
+        if let failure = BookieAPI.networkFailure(in: error) {
+            return
+                "Can't reach Bookie: \(failure.localizedDescription) Check the connection and try again."
+        }
+        return "Bookie returned an unexpected response. Try again."
+    }
+}
+
+private struct BearerSession: ClientMiddleware {
+    let token: String
+
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        request.headerFields[.authorization] = "Bearer \(token)"
+        return try await next(request, body, baseURL)
+    }
+}
