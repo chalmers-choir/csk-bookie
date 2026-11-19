@@ -1,0 +1,6 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["apps/web/src/api/generated/**"],
+  "overrides": [{ "files": ["apps/web/**/*.{ts,tsx}"], "plugins": ["react", "react-hooks"] }]
+}

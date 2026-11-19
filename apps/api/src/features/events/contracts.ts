@@ -1,0 +1,47 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import { internalError, invalidRequest } from "../../errors";
+
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .openapi({ param: { name: "slug", in: "path" }, example: "winter-concert" });
+
+export const publicEvent = z.strictObject({
+  slug: z.string(),
+  title: z.string(),
+  description: z.string(),
+  venue: z.string(),
+  startsAt: z.iso.datetime(),
+  timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
+  bookingOpensAt: z.iso.datetime().nullable(),
+  bookingClosesAt: z.iso.datetime().nullable(),
+  doorPriceMinor: z.number().int().nonnegative(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+
+export type PublicEvent = z.infer<typeof publicEvent>;
+
+export const getPublicEventRoute = createRoute({
+  method: "get",
+  path: "/api/events/{slug}",
+  operationId: "getPublicEvent",
+  request: { params: z.object({ slug }) },
+  responses: {
+    200: {
+      description: "Published performance",
+      content: { "application/json": { schema: publicEvent } },
+    },
+    400: {
+      description: "Invalid event slug",
+      content: { "application/json": { schema: invalidRequest } },
+    },
+    404: {
+      description: "Event unavailable",
+      content: { "application/json": { schema: z.object({ code: z.literal("EVENT_NOT_FOUND") }) } },
+    },
+    500: {
+      description: "The request failed",
+      content: { "application/json": { schema: internalError } },
+    },
+  },
+});

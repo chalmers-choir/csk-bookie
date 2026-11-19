@@ -1,0 +1,9 @@
+{
+  "printWidth": 100,
+  "ignorePatterns": [
+    "contracts/openapi.json",
+    "apps/web/src/api/generated/**",
+    "apps/api/drizzle/meta/**",
+    "bun.lock"
+  ]
+}

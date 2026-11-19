@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.3"
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run check:generated
+      - run: bun run typecheck
+      - run: bun run test:unit
+      - run: bun run db:check
+      - run: bun run build
+
+  database-and-browser:
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgres://csk_bookie_test_admin:test-only@127.0.0.1:5546/csk_bookie_test_control
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: csk_bookie_test_admin
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: csk_bookie_test_control
+        ports:
+          - 5546:5432
+        options: >-
+          --health-cmd "pg_isready -U csk_bookie_test_admin -d csk_bookie_test_control"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.3"
+      - run: bun install --frozen-lockfile
+      - run: bun run test:integration
+      - run: bun run --cwd apps/web playwright install --with-deps chromium
+      - run: bun run test:e2e

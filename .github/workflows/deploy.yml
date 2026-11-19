@@ -1,0 +1,40 @@
+name: Deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: csk-bookie-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish release images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image_prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for app in api web; do
+            image="$image_prefix-$app:$GITHUB_SHA"
+            docker build -f "deploy/$app.Dockerfile" -t "$image" .
+            docker push "$image"
+          done
+
+  deploy:
+    needs: publish
+    environment: production
+    runs-on: [self-hosted, csk-bookie-production]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrate and roll out
+        env:
+          DEPLOY_ENV_FILE: ${{ vars.CSK_BOOKIE_DEPLOY_ENV_FILE }}
+        run: bash deploy/deploy.sh "$DEPLOY_ENV_FILE" "$GITHUB_SHA"

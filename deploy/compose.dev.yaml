@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: csk_bookie
+      POSTGRES_PASSWORD: development-only
+      POSTGRES_DB: csk_bookie
+    ports:
+      - "127.0.0.1:5545:5432"
+    volumes:
+      - dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U csk_bookie -d csk_bookie"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  postgres-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: csk_bookie_test_admin
+      POSTGRES_PASSWORD: test-only
+      POSTGRES_DB: csk_bookie_test_control
+    ports:
+      - "127.0.0.1:5546:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U csk_bookie_test_admin -d csk_bookie_test_control"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  dev-data:

@@ -1,0 +1,74 @@
+name: csk-bookie
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [database]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: csk_bookie
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      CSK_MIGRATOR_PASSWORD: ${CSK_MIGRATOR_PASSWORD:?Set CSK_MIGRATOR_PASSWORD}
+      CSK_API_PASSWORD: ${CSK_API_PASSWORD:?Set CSK_API_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d csk_bookie"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${RELEASE_TAG:?Set RELEASE_TAG}
+    restart: unless-stopped
+    networks: [default, database]
+    environment:
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgres://csk_api:${CSK_API_PASSWORD:?Set CSK_API_PASSWORD}@postgres:5432/csk_bookie
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "const r = await fetch('http://127.0.0.1:3000/api/health'); if (!r.ok) process.exit(1)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${RELEASE_TAG:?Set RELEASE_TAG}
+    profiles: ["ops"]
+    networks: [database]
+    command: ["bun", "run", "db:migrate"]
+    environment:
+      DATABASE_URL: postgres://csk_migrator:${CSK_MIGRATOR_PASSWORD:?Set CSK_MIGRATOR_PASSWORD}@postgres:5432/csk_bookie
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX}-web:${RELEASE_TAG:?Set RELEASE_TAG}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  database:
+    internal: true

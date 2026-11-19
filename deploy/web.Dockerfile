@@ -1,0 +1,16 @@
+FROM oven/bun:1.4.3 AS dependencies
+WORKDIR /app
+COPY package.json bun.lock tsconfig.base.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+RUN bun install --frozen-lockfile --filter @csk-bookie/web
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY --from=dependencies /app ./
+COPY apps/web apps/web
+RUN npm run build --workspace @csk-bookie/web
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/web/dist /srv

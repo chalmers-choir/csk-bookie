@@ -1,0 +1,30 @@
+import { sql } from "drizzle-orm";
+import { check, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const eventStatus = pgEnum("event_status", ["draft", "published"]);
+
+export const events = pgTable(
+  "events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    slug: text().notNull().unique(),
+    title: text().notNull(),
+    description: text().notNull(),
+    venue: text().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    timeZone: text().notNull(),
+    capacity: integer().notNull(),
+    status: eventStatus().notNull().default("draft"),
+    bookingOpensAt: timestamp({ withTimezone: true }),
+    bookingClosesAt: timestamp({ withTimezone: true }),
+    doorPriceMinor: integer().notNull(),
+    currency: text().notNull(),
+  },
+  (table) => [
+    check("events_capacity_nonnegative", sql`${table.capacity} >= 0`),
+    check("events_door_price_nonnegative", sql`${table.doorPriceMinor} >= 0`),
+    check("events_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check("events_booking_window_order", sql`${table.bookingOpensAt} < ${table.bookingClosesAt}`),
+  ],
+);
