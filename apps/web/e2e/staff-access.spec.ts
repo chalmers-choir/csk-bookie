@@ -149,7 +149,7 @@ test("rotating a code signs the volunteer out and only the new code works", asyn
   expect(newCode).not.toBe(oldCode);
   await expect(rotated).toContainText(/13 Feb 2027, 01:00/);
 
-  await volunteer.getByRole("link", { name: "Check-in" }).click();
+  await volunteer.getByRole("link", { name: "Bookings" }).click();
   await expect(volunteer.getByRole("alert")).toContainText(sessionEnded);
   await signInWithCode(volunteer, oldCode);
   await expect(volunteer.getByRole("alert")).toContainText(codeRejected);
@@ -170,7 +170,7 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
   await volunteer.goto("/staff");
   await signInWithCode(volunteer, code);
   await volunteer.getByRole("link", { name: "Bookings" }).click();
-  await expect(volunteer.getByRole("heading", { name: "Event bookings" })).toBeVisible();
+  await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
 
   await page.getByRole("button", { name: "Revoke access for Kim Revoked" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke access" }).click();

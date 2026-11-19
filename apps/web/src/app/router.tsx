@@ -11,8 +11,8 @@ import {
 } from "@tanstack/react-router";
 import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
 import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
-import { BookingsScreen } from "~/features/bookings/BookingsScreen";
-import { CheckInScreen } from "~/features/check-in/CheckInScreen";
+import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
+import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
@@ -135,14 +135,24 @@ const staffEvent = createRoute({
 const staffBookings = createRoute({
   getParentRoute: () => staffEvent,
   path: "bookings",
-  component: BookingsScreen,
+  component: FindBookingPage,
 });
 
-const staffCheckIn = createRoute({
+function FindBookingPage() {
+  const { eventId } = staffBookings.useParams();
+  return <FindBookingScreen eventId={eventId} />;
+}
+
+const staffBooking = createRoute({
   getParentRoute: () => staffEvent,
-  path: "check-in",
-  component: CheckInScreen,
+  path: "bookings/$bookingId",
+  component: DoorBookingPage,
 });
+
+function DoorBookingPage() {
+  const { eventId, bookingId } = staffBooking.useParams();
+  return <DoorBookingScreen key={bookingId} eventId={eventId} bookingId={bookingId} />;
+}
 
 const staffVolunteers = createRoute({
   getParentRoute: () => staffEvent,
@@ -163,7 +173,7 @@ const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([homeRoute, eventRoute]),
   staffRoute.addChildren([
     staffHome,
-    staffEvent.addChildren([staffBookings, staffCheckIn, staffVolunteers]),
+    staffEvent.addChildren([staffBookings, staffBooking, staffVolunteers]),
   ]),
 ]);
 

@@ -67,14 +67,9 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
                 )}
                 <nav aria-label={`Actions for ${event.title}`}>
                   {!event.draft && (
-                    <>
-                      <Link to="/staff/events/$eventId/bookings" params={{ eventId }}>
-                        Bookings
-                      </Link>
-                      <Link to="/staff/events/$eventId/check-in" params={{ eventId }}>
-                        Check-in
-                      </Link>
-                    </>
+                    <Link to="/staff/events/$eventId/bookings" params={{ eventId }}>
+                      Bookings
+                    </Link>
                   )}
                   {organizer && (
                     <Link to="/staff/events/$eventId/volunteers" params={{ eventId }}>
