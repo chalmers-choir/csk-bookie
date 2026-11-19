@@ -14,6 +14,8 @@ import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
 import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
+import { EventPreviewScreen } from "~/features/events/EventPreviewScreen";
+import { NewEventScreen, OrganizerEventScreen } from "~/features/events/OrganizerEventScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
@@ -67,7 +69,7 @@ function StaffAccessError({ error }: ErrorComponentProps) {
         <p>
           {error.scope === "event"
             ? "Your sign-in doesn’t cover this Event. Ask the Organizer if you expected access."
-            : "Only Organizers can manage volunteer access."}
+            : "Only Organizers can manage Events and volunteer access."}
         </p>
         <p>
           <Link to="/staff" search={{}}>
@@ -116,6 +118,18 @@ function StaffHomePage() {
   return <StaffHomeScreen sessionEnded={session === "ended"} />;
 }
 
+function requireOrganizer({ context }: { context: { staffSession?: { role: string } | null } }) {
+  if (context.staffSession?.role !== "organizer") throw new StaffAccessDenied("organizer");
+}
+
+const staffNewEvent = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "events/new",
+  beforeLoad: requireOrganizer,
+  errorComponent: StaffAccessError,
+  component: NewEventScreen,
+});
+
 const staffEvent = createRoute({
   getParentRoute: () => staffRoute,
   path: "events/$eventId",
@@ -130,6 +144,30 @@ const staffEvent = createRoute({
     }
   },
   errorComponent: StaffAccessError,
+});
+
+const staffEventManage = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "/",
+  beforeLoad: requireOrganizer,
+  errorComponent: StaffAccessError,
+  component: function EventManagePage() {
+    const { eventId } = staffEventManage.useParams();
+    return <OrganizerEventScreen eventId={eventId} />;
+  },
+});
+
+const staffEventPreview = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "preview",
+  validateSearch: parseGuestSearch,
+  beforeLoad: requireOrganizer,
+  errorComponent: StaffAccessError,
+  component: function EventPreviewPage() {
+    const { eventId } = staffEventPreview.useParams();
+    const search = staffEventPreview.useSearch();
+    return <EventPreviewScreen eventId={eventId} locale={guestLocaleFrom(search)} />;
+  },
 });
 
 const staffBookings = createRoute({
@@ -157,9 +195,7 @@ function DoorBookingPage() {
 const staffVolunteers = createRoute({
   getParentRoute: () => staffEvent,
   path: "volunteers",
-  beforeLoad: ({ context }) => {
-    if (context.staffSession?.role !== "organizer") throw new StaffAccessDenied("organizer");
-  },
+  beforeLoad: requireOrganizer,
   errorComponent: StaffAccessError,
   component: VolunteersPage,
 });
@@ -173,7 +209,14 @@ const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([homeRoute, eventRoute]),
   staffRoute.addChildren([
     staffHome,
-    staffEvent.addChildren([staffBookings, staffBooking, staffVolunteers]),
+    staffNewEvent,
+    staffEvent.addChildren([
+      staffEventManage,
+      staffEventPreview,
+      staffBookings,
+      staffBooking,
+      staffVolunteers,
+    ]),
   ]),
 ]);
 

@@ -22,7 +22,9 @@ const eventSchedule = z
     bookingOpensAtLocal: z.string().nullable(),
     bookingClosesAtLocal: z.string().nullable(),
   })
-  .describe("The schedule as minute-precision wall times in the Event zone, as Organizers enter it.")
+  .describe(
+    "The schedule as minute-precision wall times in the Event zone, as Organizers enter it.",
+  )
   .openapi("OrganizerEventSchedule");
 
 const nonnegativeInt = z.number().int().nonnegative().max(2_147_483_647);

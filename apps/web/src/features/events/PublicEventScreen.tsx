@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
+import type { GetPublicEventResponse as PublicEvent } from "~/api/generated/types.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -38,6 +39,42 @@ function useDocumentLanguage(locale: GuestLocale) {
       document.documentElement.lang = previous;
     };
   }, [locale]);
+}
+
+/** The guest-facing Event article, shared by the public page and the Organizer preview. */
+export function EventDetails({ event, locale }: { event: PublicEvent; locale: GuestLocale }) {
+  const t = guestMessages[locale];
+  return (
+    <article className="event">
+      {/* Organizer-supplied copy is shown as entered in every UI language. */}
+      <div className="event-programme">
+        <h1>{event.title}</h1>
+        <p>{event.description}</p>
+      </div>
+      <dl className="event-details">
+        <div>
+          <dt>{t.when}</dt>
+          <dd>
+            <time dateTime={event.startsAt}>
+              {formatEventDateTime(locale, event.startsAt, event.timeZone)}
+            </time>
+          </dd>
+        </div>
+        <div>
+          <dt>{t.where}</dt>
+          <dd>{event.venue}</dd>
+        </div>
+        <div>
+          <dt>{t.doorPrice}</dt>
+          <dd>
+            {event.doorPriceMinor === 0
+              ? t.freeAdmission
+              : formatMoney(locale, event.doorPriceMinor, event.currency)}
+          </dd>
+        </div>
+      </dl>
+    </article>
+  );
 }
 
 function LanguageSwitch({ slug, locale }: EventScreenProps) {
@@ -109,35 +146,7 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   return (
     <>
       <LanguageSwitch slug={slug} locale={locale} />
-      <article className="event">
-        {/* Organizer-supplied copy is shown as entered in every UI language. */}
-        <div className="event-programme">
-          <h1>{event.title}</h1>
-          <p>{event.description}</p>
-        </div>
-        <dl className="event-details">
-          <div>
-            <dt>{t.when}</dt>
-            <dd>
-              <time dateTime={event.startsAt}>
-                {formatEventDateTime(locale, event.startsAt, event.timeZone)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt>{t.where}</dt>
-            <dd>{event.venue}</dd>
-          </div>
-          <div>
-            <dt>{t.doorPrice}</dt>
-            <dd>
-              {event.doorPriceMinor === 0
-                ? t.freeAdmission
-                : formatMoney(locale, event.doorPriceMinor, event.currency)}
-            </dd>
-          </div>
-        </dl>
-      </article>
+      <EventDetails event={event} locale={locale} />
       <GuestBooking
         event={event}
         locale={locale}

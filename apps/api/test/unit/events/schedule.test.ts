@@ -34,7 +34,9 @@ test("shows each stored instant as wall time in the Event zone, round-tripping t
   const times = parseEventSchedule(schedule);
   if (!times) throw new Error("Expected a valid schedule");
   expect(formatEventSchedule(times)).toEqual(schedule);
-  expect(
-    formatEventSchedule({ ...times, bookingOpensAt: null, bookingClosesAt: null }),
-  ).toEqual({ ...schedule, bookingOpensAtLocal: null, bookingClosesAtLocal: null });
+  expect(formatEventSchedule({ ...times, bookingOpensAt: null, bookingClosesAt: null })).toEqual({
+    ...schedule,
+    bookingOpensAtLocal: null,
+    bookingClosesAtLocal: null,
+  });
 });
