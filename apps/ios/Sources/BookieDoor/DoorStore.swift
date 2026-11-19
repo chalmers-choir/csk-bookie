@@ -307,7 +307,14 @@ public final class DoorStore {
     }
 
     public func confirmUndo() async {
-        guard let target = undoConfirmation, connection == .online, !isWorking else { return }
+        guard let target = undoConfirmation else { return }
+        await confirmUndo(target)
+    }
+
+    /// Submits the undo staff confirmed. Takes the target directly because dismissing the
+    /// confirmation clears `undoConfirmation` before this task runs.
+    public func confirmUndo(_ target: UndoTarget) async {
+        guard connection == .online, !isWorking else { return }
         undoConfirmation = nil
         await submitUndo(target, key: makeKey())
     }

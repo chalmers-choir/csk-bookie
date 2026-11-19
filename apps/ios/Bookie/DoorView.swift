@@ -9,6 +9,7 @@ private enum DoorRoute: Hashable {
 struct DoorView: View {
     let store: DoorStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var path: [DoorRoute] = []
     @State private var successToast: DoorResult?
 
@@ -51,30 +52,27 @@ struct DoorView: View {
                         .toolbar(.visible, for: .navigationBar)
                     #endif
                 }
-                .alert(
-                    "Already checked in",
-                    isPresented: Binding(
-                        get: { duplicate != nil },
-                        set: { if !$0, duplicate != nil { store.dismissResult() } }
-                    ),
-                    presenting: duplicate
-                ) { result in
-                    Button("Back to scanning", role: .cancel) {}
-                    if let target = result.undoTarget {
-                        Button("Undo check-in…", role: .destructive) { store.requestUndo(target) }
-                    }
-                } message: { result in
-                    Text(result.message(timeZone: store.timeZone))
-                }
         }
         .undoConfirmation(store: store)
-        .announcesResults(of: store, announceDuplicate: !path.isEmpty)
+        .announcesResults(of: store)
         .task(id: store.connection) {
             if store.connection == .interrupted { await store.keepReconnecting() }
         }
         .task(id: store.result) {
             await showScanFeedback()
         }
+        .task(id: DuplicateTimer(result: duplicate, confirming: store.undoConfirmation != nil)) {
+            await dismissDuplicateLater()
+        }
+        #if os(iOS)
+            .sensoryFeedback(trigger: store.result) { _, result in
+                switch result {
+                case .alreadyCheckedIn: .error
+                case .paymentRequired: .warning
+                default: nil
+                }
+            }
+        #endif
         .onChange(of: path.isEmpty) { _, showingScanner in
             if !showingScanner { successToast = nil }
         }
@@ -85,10 +83,26 @@ struct DoorView: View {
         return store.result
     }
 
+    /// Clears an Already-checked-in toast after a while, unless staff are confirming its undo.
+    private func dismissDuplicateLater() async {
+        // VoiceOver users may need longer to reach Undo, so the toast waits for them.
+        guard let result = duplicate, store.undoConfirmation == nil, !voiceOver else { return }
+        do {
+            try await Task.sleep(for: .seconds(6))
+        } catch {
+            return
+        }
+        if store.result == result {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                store.dismissResult()
+            }
+        }
+    }
+
     private func showScanFeedback() async {
         let animation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.22)
         let result = store.result
-        guard path.isEmpty, case .checkedIn = result else {
+        guard path.isEmpty, let result, result.showsToast else {
             withAnimation(animation) { successToast = nil }
             return
         }
@@ -98,6 +112,8 @@ struct DoorView: View {
             try await Task.sleep(for: .seconds(3))
             if successToast == result {
                 withAnimation(animation) { successToast = nil }
+                // A payment toast has nothing left to act on, so clear it for the next scan.
+                if case .paid = result, store.result == result { store.dismissResult() }
             }
         } catch {
             // A new result or navigation cancels this toast's timer.
@@ -115,31 +131,34 @@ struct DoorView: View {
             .disabled(!store.canChangeEvent)
 
             Spacer(minLength: 0)
+        }
+    }
 
-            if let event = store.selectedEvent {
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(event.title).font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(DoorFormat.eventDate(event))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.trailing)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.regularMaterial, in: .rect(cornerRadius: 16))
+    @ViewBuilder
+    private var eventCard: some View {
+        if let event = store.selectedEvent {
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(event.title).font(.headline)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                Text(DoorFormat.eventDate(event))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(.trailing)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
         }
     }
 
     private var dock: some View {
         VStack(spacing: 12) {
-            if let successToast, case .checkedIn(let ticket, _, _) = successToast {
+            if let successToast, let detail = successToast.toastDetail {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Checked in").font(.headline)
-                        Text("Ticket \(ticket.number)").font(.subheadline).foregroundStyle(
-                            .secondary)
+                        Text(successToast.title).font(.headline)
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
                     }
                 } icon: {
                     Image(systemName: "checkmark.circle.fill")
@@ -153,9 +172,12 @@ struct DoorView: View {
                 .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.green.opacity(0.4)) }
                 .accessibilityElement(children: .combine)
                 .transition(.opacity)
+            } else if let duplicate {
+                DuplicateToast(store: store, result: duplicate)
+                    .transition(.opacity)
             } else if let result = store.result {
                 switch result {
-                case .checkedIn, .alreadyCheckedIn:
+                case .checkedIn, .alreadyCheckedIn, .paid:
                     EmptyView()
                 default:
                     ResultCard(
@@ -175,17 +197,9 @@ struct DoorView: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 12)
 
-                Menu {
-                    if let target = store.result?.undoTarget {
-                        Button("Undo check-in…") { store.requestUndo(target) }
-                            .disabled(!store.canSubmit)
-                    }
-                    Button("Sign out", role: .destructive) { Task { await store.signOut() } }
-                } label: {
-                    DoorFloatingLabel("Account", icon: "person.crop.circle")
-                }
+                eventCard
             }
         }
     }
@@ -195,6 +209,85 @@ struct DoorView: View {
     }
 
     private func openSearch() { path.append(.findBooking) }
+}
+
+private struct DuplicateTimer: Hashable {
+    let result: DoorResult?
+    let confirming: Bool
+}
+
+/// An Already-checked-in scan: who admitted the Ticket, with Undo for that check-in.
+private struct DuplicateToast: View {
+    let store: DoorStore
+    let result: DoorResult
+
+    private let tint = Color(red: 1, green: 0.23, blue: 0.33)
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                summary
+                closeButton
+            }
+            if let target = result.undoTarget {
+                Button("Undo?") { store.requestUndo(target) }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .tint(tint)
+                    .disabled(!store.canSubmit)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: .rect(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(tint.opacity(0.5)) }
+    }
+
+    private var summary: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.title).font(.headline)
+                Text(result.message(timeZone: store.timeZone))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.title2)
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var closeButton: some View {
+        Button {
+            store.dismissResult()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 32, height: 32)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .accessibilityLabel("Back to scanning")
+    }
+}
+
+extension DoorResult {
+    /// Successful scanner outcomes that show as a toast and clear themselves.
+    fileprivate var showsToast: Bool { toastDetail != nil }
+
+    fileprivate var toastDetail: String? {
+        switch self {
+        case .checkedIn(let ticket, _, _): "Ticket \(ticket.number)"
+        case .paid: "Go ahead and scan ticket"
+        default: nil
+        }
+    }
 }
 
 struct DoorCameraControls<Header: View, Dock: View>: View {
@@ -304,28 +397,29 @@ extension View {
     func undoConfirmation(store: DoorStore) -> some View {
         let target = store.undoConfirmation
         return confirmationDialog(
-            "Undo check-in?",
+            "Are you sure?",
             isPresented: Binding(
                 get: { store.undoConfirmation != nil },
                 set: { if !$0 { store.cancelUndo() } }
             ),
             titleVisibility: .visible,
             presenting: target
-        ) { _ in
-            Button("Undo check-in", role: .destructive) { Task { await store.confirmUndo() } }
+        ) { target in
+            Button("Undo check-in", role: .destructive) {
+                Task { await store.confirmUndo(target) }
+            }
             Button("Keep check-in", role: .cancel) { store.cancelUndo() }
         } message: { target in
             Text(
-                "Ticket \(target.ticketNumber) was checked in at \(DoorFormat.time(target.checkedInAt, timeZone: store.timeZone))."
+                "This undoes Ticket \(target.ticketNumber)’s check-in from \(DoorFormat.time(target.checkedInAt, timeZone: store.timeZone))."
             )
         }
     }
 
     /// Announces each new door result to VoiceOver.
-    func announcesResults(of store: DoorStore, announceDuplicate: Bool) -> some View {
+    func announcesResults(of store: DoorStore) -> some View {
         onChange(of: store.result) { _, result in
             guard let result else { return }
-            if case .alreadyCheckedIn = result, !announceDuplicate { return }
             AccessibilityNotification.Announcement(
                 "\(result.title). \(result.message(timeZone: store.timeZone))"
             ).post()
