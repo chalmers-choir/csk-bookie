@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetHealthData, GetHealthResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -159,6 +159,85 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/ticket-delivery/resend',
+    ...options
+});
+
+/**
+ * Published Events the Staff Actor can operate, today's and upcoming Events first.
+ */
+export const listDoorEvents = <ThrowOnError extends boolean = false>(options?: Options<ListDoorEventsData, ThrowOnError>): RequestResult<ListDoorEventsResponses, ListDoorEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListDoorEventsResponses, ListDoorEventsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/door/events',
+    ...options
+});
+
+/**
+ * Find Bookings in the Event by exact Booking reference or by part of the Booking contact name. Both comparisons ignore case.
+ */
+export const searchDoorBookings = <ThrowOnError extends boolean = false>(options: Options<SearchDoorBookingsData, ThrowOnError>): RequestResult<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError> => (options.client ?? client).get<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/bookings',
+    ...options
+});
+
+export const getDoorBooking = <ThrowOnError extends boolean = false>(options: Options<GetDoorBookingData, ThrowOnError>): RequestResult<GetDoorBookingResponses, GetDoorBookingErrors, ThrowOnError> => (options.client ?? client).get<GetDoorBookingResponses, GetDoorBookingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/bookings/{bookingId}',
+    ...options
+});
+
+/**
+ * Record the Door payment for the whole Booking. Repeating the request returns the original mark with its Staff Actor and time.
+ */
+export const recordDoorPayment = <ThrowOnError extends boolean = false>(options: Options<RecordDoorPaymentData, ThrowOnError>): RequestResult<RecordDoorPaymentResponses, RecordDoorPaymentErrors, ThrowOnError> => (options.client ?? client).put<RecordDoorPaymentResponses, RecordDoorPaymentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/bookings/{bookingId}/door-payment',
+    ...options
+});
+
+/**
+ * Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.
+ */
+export const checkInTicket = <ThrowOnError extends boolean = false>(options: Options<CheckInTicketData, ThrowOnError>): RequestResult<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError> => (options.client ?? client).post<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/check-ins',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Undo one recorded check-in. The original admission stays in the history. Only a new check-in can admit the Ticket again.
+ */
+export const undoCheckIn = <ThrowOnError extends boolean = false>(options: Options<UndoCheckInData, ThrowOnError>): RequestResult<UndoCheckInResponses, UndoCheckInErrors, ThrowOnError> => (options.client ?? client).post<UndoCheckInResponses, UndoCheckInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/events/{eventId}/check-ins/{checkInId}/undo',
     ...options
 });
 

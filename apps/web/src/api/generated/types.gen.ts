@@ -158,6 +158,228 @@ export type BookingNotFound = {
     code: 'BOOKING_NOT_FOUND';
 };
 
+export type DoorEvent = {
+    id: string;
+    title: string;
+    venue: string;
+    startsAt: string;
+    timeZone: string;
+};
+
+export type DoorBookingPage = {
+    bookings: Array<DoorBookingSummary>;
+    nextOffset: number | null;
+};
+
+export type DoorBookingSummary = {
+    id: string;
+    reference: string;
+    contactName: string;
+    ticketCount: number;
+    checkedInCount: number;
+    payment: DoorPayment;
+};
+
+export type DoorPayment = {
+    state: 'not_required' | 'due' | 'paid';
+    totalDueMinor: number;
+    /**
+     * Zero once paid or when free
+     */
+    amountDueMinor: number;
+    currency: string;
+    paidAt: string | null;
+    paidByStaffId: string | null;
+};
+
+export type DoorEventNotFound = {
+    code: 'EVENT_NOT_FOUND';
+};
+
+export type DoorBooking = {
+    id: string;
+    reference: string;
+    contactName: string;
+    ticketCount: number;
+    checkedInCount: number;
+    payment: DoorPayment;
+    tickets: Array<DoorTicket>;
+};
+
+/**
+ * A Ticket with its active check-in, if any
+ */
+export type DoorTicket = {
+    /**
+     * Opaque Ticket ID for manual admission
+     */
+    id: string;
+    number: number;
+    /**
+     * The active check-in
+     */
+    checkIn: {
+        id: string;
+        checkedInAt: string;
+        checkedInByStaffId: string;
+    } | null;
+};
+
+export type DoorBookingUnavailable = ({
+    code: 'EVENT_NOT_FOUND';
+} & DoorEventNotFound) | ({
+    code: 'BOOKING_NOT_FOUND';
+} & DoorBookingNotFound);
+
+export type DoorBookingNotFound = {
+    code: 'BOOKING_NOT_FOUND';
+};
+
+export type DoorPaymentResult = {
+    result: 'PAYMENT_RECORDED' | 'ALREADY_PAID';
+    bookingId: string;
+    payment: DoorPayment;
+};
+
+export type DoorPaymentNotRequired = {
+    code: 'PAYMENT_NOT_REQUIRED';
+    bookingId: string;
+    payment: DoorPayment;
+};
+
+/**
+ * `checkIn` is the check-in this command recorded or found active. `ticket` is the Ticket's current state.
+ */
+export type CheckInResult = {
+    result: 'CHECKED_IN' | 'ALREADY_CHECKED_IN';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+    bookingId: string;
+    checkIn: DoorCheckIn;
+    ticket: DoorTicket;
+};
+
+export type DoorCheckIn = {
+    id: string;
+    checkedInAt: string;
+    checkedInByStaffId: string;
+};
+
+export type CheckInNotFound = ({
+    code: 'EVENT_NOT_FOUND';
+} & DoorEventNotFound) | ({
+    code: 'TICKET_NOT_FOUND';
+} & CheckInTicketNotFound);
+
+export type CheckInTicketNotFound = {
+    code: 'TICKET_NOT_FOUND';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+};
+
+export type CheckInConflict = ({
+    code: 'PAYMENT_REQUIRED';
+} & CheckInPaymentRequired) | ({
+    code: 'WRONG_EVENT';
+} & CheckInWrongEvent) | ({
+    code: 'IDEMPOTENCY_CONFLICT';
+} & DoorIdempotencyConflict);
+
+export type CheckInPaymentRequired = {
+    code: 'PAYMENT_REQUIRED';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+    bookingId: string;
+    payment: DoorPayment;
+    ticket: DoorTicket;
+};
+
+export type CheckInWrongEvent = {
+    code: 'WRONG_EVENT';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+};
+
+export type DoorIdempotencyConflict = {
+    code: 'IDEMPOTENCY_CONFLICT';
+};
+
+/**
+ * Exactly one of `scanCode` and `ticketId`
+ */
+export type CheckInInput = {
+    /**
+     * Opaque code from the Ticket's QR
+     */
+    scanCode?: string;
+    /**
+     * Ticket ID from the Booking detail
+     */
+    ticketId?: string;
+};
+
+/**
+ * `ticket` is the Ticket's current state.
+ */
+export type UndoCheckInResult = {
+    result: 'UNDONE' | 'ALREADY_UNDONE';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+    bookingId: string;
+    checkIn: DoorCheckInRecord;
+    ticket: DoorTicket;
+};
+
+export type DoorCheckInRecord = {
+    id: string;
+    checkedInAt: string;
+    checkedInByStaffId: string;
+    undoneAt: string | null;
+    undoneByStaffId: string | null;
+};
+
+export type UndoNotFound = ({
+    code: 'EVENT_NOT_FOUND';
+} & DoorEventNotFound) | ({
+    code: 'CHECK_IN_NOT_FOUND';
+} & UndoCheckInNotFound);
+
+export type UndoCheckInNotFound = {
+    code: 'CHECK_IN_NOT_FOUND';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+};
+
+export type UndoCheckInConflict = ({
+    code: 'STALE_CHECK_IN';
+} & UndoStaleCheckIn) | ({
+    code: 'IDEMPOTENCY_CONFLICT';
+} & DoorIdempotencyConflict);
+
+/**
+ * `ticket` is the Ticket's current state with its newer active check-in.
+ */
+export type UndoStaleCheckIn = {
+    code: 'STALE_CHECK_IN';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+    ticket: DoorTicket;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -939,6 +1161,337 @@ export type ResendTicketsResponses = {
 };
 
 export type ResendTicketsResponse = ResendTicketsResponses[keyof ResendTicketsResponses];
+
+export type ListDoorEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staff/door/events';
+};
+
+export type ListDoorEventsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListDoorEventsError = ListDoorEventsErrors[keyof ListDoorEventsErrors];
+
+export type ListDoorEventsResponses = {
+    /**
+     * Events available for door operations
+     */
+    200: Array<DoorEvent>;
+};
+
+export type ListDoorEventsResponse = ListDoorEventsResponses[keyof ListDoorEventsResponses];
+
+export type SearchDoorBookingsData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query: {
+        query: string;
+        limit?: number;
+        offset?: number | null;
+    };
+    url: '/api/staff/events/{eventId}/bookings';
+};
+
+export type SearchDoorBookingsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable for door operations
+     */
+    404: DoorEventNotFound;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type SearchDoorBookingsError = SearchDoorBookingsErrors[keyof SearchDoorBookingsErrors];
+
+export type SearchDoorBookingsResponses = {
+    /**
+     * Matching Bookings, exact reference first
+     */
+    200: DoorBookingPage;
+};
+
+export type SearchDoorBookingsResponse = SearchDoorBookingsResponses[keyof SearchDoorBookingsResponses];
+
+export type GetDoorBookingData = {
+    body?: never;
+    path: {
+        eventId: string;
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/bookings/{bookingId}';
+};
+
+export type GetDoorBookingErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable or Booking not in this Event
+     */
+    404: DoorBookingUnavailable;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetDoorBookingError = GetDoorBookingErrors[keyof GetDoorBookingErrors];
+
+export type GetDoorBookingResponses = {
+    /**
+     * Booking with its Tickets
+     */
+    200: DoorBooking;
+};
+
+export type GetDoorBookingResponse = GetDoorBookingResponses[keyof GetDoorBookingResponses];
+
+export type RecordDoorPaymentData = {
+    body?: never;
+    path: {
+        eventId: string;
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/bookings/{bookingId}/door-payment';
+};
+
+export type RecordDoorPaymentErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable or Booking not in this Event
+     */
+    404: DoorBookingUnavailable;
+    /**
+     * The Booking is free and needs no payment
+     */
+    409: DoorPaymentNotRequired;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RecordDoorPaymentError = RecordDoorPaymentErrors[keyof RecordDoorPaymentErrors];
+
+export type RecordDoorPaymentResponses = {
+    /**
+     * Payment recorded
+     */
+    200: DoorPaymentResult;
+};
+
+export type RecordDoorPaymentResponse = RecordDoorPaymentResponses[keyof RecordDoorPaymentResponses];
+
+export type CheckInTicketData = {
+    body: CheckInInput;
+    headers: {
+        /**
+         * UUID for this staff action. A deliberate new scan or undo uses a new key.
+         */
+        'idempotency-key': string;
+    };
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/check-ins';
+};
+
+export type CheckInTicketErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable or unknown Ticket
+     */
+    404: CheckInNotFound;
+    /**
+     * Ticket not admitted
+     */
+    409: CheckInConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CheckInTicketError = CheckInTicketErrors[keyof CheckInTicketErrors];
+
+export type CheckInTicketResponses = {
+    /**
+     * Ticket admitted or already admitted
+     */
+    200: CheckInResult;
+};
+
+export type CheckInTicketResponse = CheckInTicketResponses[keyof CheckInTicketResponses];
+
+export type UndoCheckInData = {
+    body?: never;
+    headers: {
+        /**
+         * UUID for this staff action. A deliberate new scan or undo uses a new key.
+         */
+        'idempotency-key': string;
+    };
+    path: {
+        eventId: string;
+        checkInId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/check-ins/{checkInId}/undo';
+};
+
+export type UndoCheckInErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable or check-in not in this Event
+     */
+    404: UndoNotFound;
+    /**
+     * Check-in not undone
+     */
+    409: UndoCheckInConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UndoCheckInError = UndoCheckInErrors[keyof UndoCheckInErrors];
+
+export type UndoCheckInResponses = {
+    /**
+     * Check-in undone or already undone
+     */
+    200: UndoCheckInResult;
+};
+
+export type UndoCheckInResponse = UndoCheckInResponses[keyof UndoCheckInResponses];
 
 export type SignInLocalStaffData = {
     body: {

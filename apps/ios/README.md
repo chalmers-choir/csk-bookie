@@ -14,7 +14,7 @@ Start the local API using the [repo setup](../../README.md#run-locally), then se
 
 [The package's OpenAPI input](Sources/BookieAPI/openapi.json) is a symlink to the [root contract](../../contracts/openapi.json), so both clients use the same specification. The SwiftPM build plugin runs Swift OpenAPI Generator using [openapi-generator-config.yaml](Sources/BookieAPI/openapi-generator-config.yaml) and emits public client and model types at build time. Generated Swift files live in build output.
 
-Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app uses the generated `getHealth()` operation. The package tests use `getPublicEvent` with an injected transport.
+Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app uses the generated `getHealth()` operation. The package tests exercise generated operations, including `getPublicEvent` and the door check-in and undo operations, with an injected transport.
 
 When an API route changes, run `bun run generate:api` from the repo root to update the shared contract and browser SDK. Then build the native app or run the package tests to regenerate and compile the Swift client. Include the updated root contract and browser SDK with the API change.
 

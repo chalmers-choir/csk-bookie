@@ -5,6 +5,7 @@ import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
 import type { createPublicBooking } from "./features/bookings/public-service";
+import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
 import type { PublicEvent } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
@@ -34,6 +35,7 @@ interface AppDependencies {
   reserveBooking: ReturnType<typeof createPublicBooking>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   ticketDeliveries?: TicketDeliveries;
+  door?: DoorServices;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
 }
@@ -43,6 +45,7 @@ export function createApp({
   reserveBooking,
   organizerEvents,
   ticketDeliveries,
+  door,
   resolveStaffActor,
   localSignIn,
 }: AppDependencies) {
@@ -66,5 +69,6 @@ export function createApp({
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
+  registerDoorRoutes(app, door, resolveStaffActor);
   return app;
 }
