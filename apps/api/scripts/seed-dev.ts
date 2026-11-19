@@ -1,5 +1,5 @@
-import { connectDatabase } from "../src/db/client";
-import { events } from "../src/features/events/tables";
+import { connectDatabase } from "~/db/client";
+import { events } from "~/features/events/tables";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");

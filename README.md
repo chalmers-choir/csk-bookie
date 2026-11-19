@@ -47,9 +47,22 @@ The harness reads `TEST_DATABASE_URL` and requires a loopback server with the de
 
 ## Architecture
 
+Both apps use `~/` to import from their own `src` directory. Use relative imports for sibling files.
+
 - The API owns validation, public projections, staff actor resolution, authorization and database transactions. Hono routes validate inputs and delegate to feature services. Drizzle tables live with their owning feature and are re-exported for migrations.
 - The web app uses code-based TanStack Router routes and keeps TanStack Query calls near each feature screen. It imports the generated fetch SDK for HTTP.
 - Each event is one bookable performance with its own capacity, booking window and door list. Each guest booking snapshots the currency and per-place price. Its ticket rows determine quantity and each ticket carries a stable, opaque scan code. Event reads project only public performance fields.
 - The API's `ResolveStaffActor` boundary is where Better Auth will read and verify a same-origin HttpOnly session. Map the verified CSK Hub issuer and subject to a local staff actor and resolve the current role server-side for each protected operation. Hub provider configuration and role provisioning await integration. The web route guard controls navigation. Hono must enforce the role policy on every protected operation.
 
 See [the booking design notes](docs/booking-design.md) for planned transactions, staff permissions, online payment and iOS. See [the deployment guide](deploy/README.md) for release preparation and migration.
+
+## Web UI
+
+The web app uses shadcn/ui with the Base UI Luma style and the CSK palette in `apps/web/src/styles.css`. Keep reusable primitives in `apps/web/src/shared/ui` and import them through `~/shared/ui`. Keep event, booking and check-in screens and their workflow logic in their feature folders.
+
+Run the shadcn CLI from the web workspace to add a primitive. Its `components.json` points to the shared UI folder.
+
+```sh
+cd apps/web
+bunx shadcn@4.23.0 add input
+```

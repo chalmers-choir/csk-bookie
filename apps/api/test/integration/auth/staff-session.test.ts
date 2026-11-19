@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createApp } from "../../../src/app";
+import { createApp } from "~/app";
 
 test("staff access is closed without a trusted session resolver", async () => {
   const app = createApp({ getPublishedEvent: async () => null });

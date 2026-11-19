@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "../../db/client";
+import type { Database } from "~/db/client";
 import type { PublicEvent } from "./contracts";
 import { events } from "./tables";
 

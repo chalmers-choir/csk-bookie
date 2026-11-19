@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "~/shared/ui/alert";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
@@ -6,11 +7,11 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
-import { StaffHomeScreen } from "../auth/StaffHomeScreen";
-import { staffSessionQuery } from "../auth/staff-session";
-import { BookingsScreen } from "../features/bookings/BookingsScreen";
-import { CheckInScreen } from "../features/check-in/CheckInScreen";
-import { PublicEventScreen } from "../features/events/PublicEventScreen";
+import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
+import { staffSessionQuery } from "~/auth/staff-session";
+import { BookingsScreen } from "~/features/bookings/BookingsScreen";
+import { CheckInScreen } from "~/features/check-in/CheckInScreen";
+import { PublicEventScreen } from "~/features/events/PublicEventScreen";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 
@@ -73,7 +74,9 @@ const staffEvent = createRoute({
   errorComponent: () => (
     <section className="notice">
       <h1>Couldn’t check staff access</h1>
-      <p>Try reloading this page.</p>
+      <Alert className="mt-4 max-w-lg" variant="destructive">
+        <AlertDescription>Try reloading this page.</AlertDescription>
+      </Alert>
     </section>
   ),
 });

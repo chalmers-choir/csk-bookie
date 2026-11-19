@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { staffActors } from "../../auth/tables";
-import { events } from "../events/tables";
+import { staffActors } from "~/auth/tables";
+import { events } from "~/features/events/tables";
 
 export const bookings = pgTable(
   "bookings",

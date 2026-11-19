@@ -1,5 +1,5 @@
-import type { Database } from "../../src/db/client";
-import { events } from "../../src/features/events/tables";
+import type { Database } from "~/db/client";
+import { events } from "~/features/events/tables";
 
 export const browserEvent = {
   slug: "test-choral-evening",

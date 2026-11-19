@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { internalError } from "../errors";
+import { internalError } from "~/errors";
 import { staffRoles } from "./staff";
 
 export const staffSessionRoute = createRoute({

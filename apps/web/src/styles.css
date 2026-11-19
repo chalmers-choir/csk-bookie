@@ -1,28 +1,77 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #202344;
-  background: #eceafb;
-  line-height: 1.5;
-  font-synthesis: none;
-  --ink: #202344;
-  --paper: #faf9ff;
-  --lavender: #d8d2fc;
-  --iris: #3b3294;
-  --rule: #a49cc8;
+@import "tailwindcss" source("./");
+@source not "./api/generated";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-* {
-  box-sizing: border-box;
+:root {
+  --background: #eceafb;
+  --foreground: #202344;
+  --card: #faf9ff;
+  --card-foreground: var(--foreground);
+  --primary: #3b3294;
+  --primary-foreground: #fff;
+  --secondary: #e5e1f8;
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: #585678;
+  --accent: #d8d2fc;
+  --accent-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--card-foreground);
+  --destructive: #a32038;
+  --border: #a49cc8;
+  --input: var(--border);
+  --ring: var(--primary);
+  --radius: 0.625rem;
 }
-body {
-  margin: 0;
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: system-ui, sans-serif;
+    font-synthesis: none;
+  }
 }
+
 a {
-  color: var(--iris);
+  color: var(--primary);
+  text-decoration: underline;
   text-underline-offset: 0.24em;
 }
 :focus-visible {
-  outline: 3px solid var(--iris);
+  outline: 3px solid var(--primary);
   outline-offset: 5px;
 }
 
@@ -32,8 +81,8 @@ a {
 }
 
 .site-header {
-  border-block-end: 1px solid var(--rule);
-  background: var(--paper);
+  border-block-end: 1px solid var(--border);
+  background: var(--card);
 }
 
 .site-header nav {
@@ -45,7 +94,7 @@ a {
 }
 
 .wordmark {
-  color: var(--ink);
+  color: var(--foreground);
   font-weight: 800;
   text-decoration: none;
 }
@@ -59,12 +108,12 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(14rem, 1fr);
   margin-block: clamp(2rem, 8vw, 6rem);
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  border: 1px solid var(--border);
+  background: var(--card);
 }
 
 .event-programme {
-  background: var(--lavender);
+  background: var(--accent);
   min-height: 23rem;
   display: flex;
   flex-direction: column;
@@ -98,10 +147,10 @@ h1 {
   padding-block: 1rem;
 }
 .event-details div + div {
-  border-block-start: 1px solid var(--rule);
+  border-block-start: 1px solid var(--border);
 }
 .event-details dt {
-  color: var(--iris);
+  color: var(--primary);
   font-size: 0.85rem;
   font-weight: 650;
 }
@@ -115,23 +164,9 @@ h1 {
 .notice h1 {
   font-size: clamp(2.25rem, 5vw, 3.5rem);
 }
-.notice p {
+.notice > p:not(:first-child) {
+  margin-block-start: 1rem;
   max-width: 55ch;
-}
-
-button {
-  background: var(--iris);
-  color: white;
-  border: 0;
-  border-radius: 0.25rem;
-  padding: 0.6rem 1rem;
-  font: inherit;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.7;
-  cursor: wait;
 }
 
 @media (max-width: 42rem) {

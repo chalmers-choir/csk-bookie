@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { internalError, invalidRequest } from "../../errors";
+import { internalError, invalidRequest } from "~/errors";
 
 const slug = z
   .string()

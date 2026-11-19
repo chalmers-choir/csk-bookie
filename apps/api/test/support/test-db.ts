@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { connectDatabase } from "../../src/db/client";
+import { connectDatabase } from "~/db/client";
 
 const controlDatabase = "csk_bookie_test_control";
 const adminRole = "csk_bookie_test_admin";

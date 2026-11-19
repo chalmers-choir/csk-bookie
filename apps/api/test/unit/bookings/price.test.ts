@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bookingTotalDue } from "../../../src/features/bookings/price";
+import { bookingTotalDue } from "~/features/bookings/price";
 
 test("door payment covers all tickets in the booking", () => {
   expect(bookingTotalDue(12_500, 4)).toBe(50_000);

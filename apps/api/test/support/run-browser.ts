@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { createApp } from "../../src/app";
-import { findPublishedEvent } from "../../src/features/events/service";
+import { createApp } from "~/app";
+import { findPublishedEvent } from "~/features/events/service";
 import { browserEvent, insertEvent } from "./fixtures";
 import { createTestDatabase } from "./test-db";
 

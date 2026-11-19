@@ -1,7 +1,9 @@
+import { Alert, AlertDescription } from "~/shared/ui/alert";
+import { Button } from "~/shared/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import { client } from "../../api/client";
-import { getPublicEvent } from "../../api/generated/sdk.gen";
-import type { GetPublicEventResponse } from "../../api/generated/types.gen";
+import { client } from "~/api/client";
+import { getPublicEvent } from "~/api/generated/sdk.gen";
+import type { GetPublicEventResponse } from "~/api/generated/types.gen";
 
 interface EventScreenProps {
   slug: string;
@@ -51,14 +53,17 @@ export function PublicEventScreen({ slug }: EventScreenProps) {
     return (
       <section className="notice">
         <h1>Couldn’t load the event</h1>
-        <p role="alert">Check your connection and try again.</p>
-        <button
+        <Alert className="mt-4 max-w-lg" variant="destructive">
+          <AlertDescription>Check your connection and try again.</AlertDescription>
+        </Alert>
+        <Button
+          className="mt-4"
           type="button"
           disabled={eventQuery.isFetching}
           onClick={() => void eventQuery.refetch()}
         >
           {eventQuery.isFetching ? "Retrying…" : "Try again"}
-        </button>
+        </Button>
       </section>
     );
   }

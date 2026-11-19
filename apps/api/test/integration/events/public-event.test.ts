@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createApp } from "../../../src/app";
-import { publicEvent } from "../../../src/features/events/contracts";
-import { findPublishedEvent } from "../../../src/features/events/service";
+import { createApp } from "~/app";
+import { publicEvent } from "~/features/events/contracts";
+import { findPublishedEvent } from "~/features/events/service";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 

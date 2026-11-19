@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { client } from "../api/client";
-import { getStaffSession } from "../api/generated/sdk.gen";
+import { client } from "~/api/client";
+import { getStaffSession } from "~/api/generated/sdk.gen";
 
 export const staffSessionQuery = queryOptions({
   queryKey: ["staff-session"],
