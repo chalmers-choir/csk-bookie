@@ -3,6 +3,7 @@
 // Simulator and Mac default. Escape `//` as `/$()/` because xcconfig treats it as a comment.
 BOOKIE_API_ORIGIN = http:/$()/localhost:3000
 INFOPLIST_FILE = Bookie/Debug-Info.plist
+INFOPLIST_FILE[sdk=iphone*] = Bookie/Debug-Info.plist
 INFOPLIST_KEY_NSLocalNetworkUsageDescription = CSK Bookie connects to the rehearsal API on your local network.
 
 // Per-machine overrides for a physical iPhone. See Local.xcconfig.example.

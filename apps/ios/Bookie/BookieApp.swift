@@ -28,15 +28,21 @@ struct BookieApp: App {
 private struct RootView: View {
     let serverURL: URL
     @State private var store: DoorStore
+    @State private var isRestoring = true
+    #if os(iOS)
+        @Environment(\.scenePhase) private var scenePhase
+        @State private var doorActivity: DoorActivityController
+    #endif
 
     init(serverURL: URL) {
         self.serverURL = serverURL
         #if os(iOS)
             let scanHaptics = ScanHaptics()
-            _store = State(
-                initialValue: DoorStore(
-                    serverURL: serverURL, credentials: KeychainCredentialStore(),
-                    onScanFeedback: scanHaptics.play))
+            let store = DoorStore(
+                serverURL: serverURL, credentials: KeychainCredentialStore(),
+                onScanFeedback: scanHaptics.play)
+            _store = State(initialValue: store)
+            _doorActivity = State(initialValue: DoorActivityController(store: store))
         #else
             _store = State(
                 initialValue: DoorStore(
@@ -45,6 +51,34 @@ private struct RootView: View {
     }
 
     var body: some View {
+        ZStack {
+            if isRestoring {
+                ProgressView("Checking your session…")
+            } else {
+                doorContent
+            }
+        }
+        .task {
+            guard isRestoring else { return }
+            await store.start()
+            #if os(iOS)
+                await doorActivity.restore()
+            #endif
+            isRestoring = false
+        }
+        #if os(iOS)
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                doorActivity.setForeground(phase == .active)
+            }
+            .onChange(of: store.doorVisitID) { _, _ in doorActivity.refresh() }
+            .onChange(of: store.doorStatusRevision) { _, _ in doorActivity.refresh() }
+            .onOpenURL { url in
+                if url == DoorActivityAttributes.link { doorActivity.refresh() }
+            }
+        #endif
+    }
+
+    private var doorContent: some View {
         Group {
             switch store.phase {
             case .starting:
@@ -67,6 +101,5 @@ private struct RootView: View {
                 DoorView(store: store)
             }
         }
-        .task { await store.start() }
     }
 }

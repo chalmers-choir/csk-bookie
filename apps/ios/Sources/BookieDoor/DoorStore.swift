@@ -37,6 +37,13 @@ public enum ConnectionState: Hashable, Sendable {
     case interrupted
 }
 
+public typealias DoorEventStatus = Components.Schemas.DoorEventStatus
+
+public enum DoorEventStatusError: Error {
+    case accessEnded
+    case unavailable
+}
+
 /// Door state for one staff device: session, Event selection, admission, payment and undo.
 ///
 /// Every write carries the Staff Actor and request key it was first sent with. When its
@@ -56,6 +63,9 @@ public final class DoorStore {
     public private(set) var isLoadingEvents = false
     public private(set) var eventsError: String?
     public private(set) var selectedEvent: DoorEvent?
+    public private(set) var doorVisitID: UUID?
+    public private(set) var doorStatusRevision = 0
+    public private(set) var didConfirmCheckIn = false
 
     public private(set) var connection: ConnectionState = .online
     public private(set) var isWorking = false
@@ -117,6 +127,14 @@ public final class DoorStore {
     /// The selected Event's time zone, used for check-in times.
     public var timeZone: TimeZone {
         selectedEvent.flatMap { TimeZone(identifier: $0.timeZone) } ?? .current
+    }
+
+    public var hasUncertainCheckIn: Bool {
+        guard let pending, pending.isUncertain else { return false }
+        switch pending.action {
+        case .checkIn, .undo: return true
+        case .payment: return false
+        }
     }
 
     // MARK: - Session
@@ -181,13 +199,12 @@ public final class DoorStore {
     }
 
     public func signOut() async {
-        if let client = authorizedClient {
-            _ = try? await client.signOutStaff()
-        }
+        let client = authorizedClient
         pending = nil
         eventToRestore = nil
         endSession()
         notice = nil
+        _ = try? await client?.signOutStaff()
     }
 
     // MARK: - Events
@@ -228,6 +245,31 @@ public final class DoorStore {
         enter(event)
     }
 
+    /// Read independently of the admission commands, using the current staff session.
+    public func readDoorStatus(eventID: String) async throws -> DoorEventStatus {
+        guard let client = authorizedClient else { throw DoorEventStatusError.accessEnded }
+        switch try await client.getDoorEventStatus(path: .init(eventId: eventID)) {
+        case .ok(let response): return try response.body.json
+        case .unauthorized, .forbidden, .notFound: throw DoorEventStatusError.accessEnded
+        case .badRequest, .internalServerError, .undocumented:
+            throw DoorEventStatusError.unavailable
+        }
+    }
+
+    /// Restore only for the Staff Actor who started the activity, after a fresh authorized read.
+    public func restoreDoorVisit(eventID: String, staffID: String) async throws -> DoorEventStatus {
+        guard phase == .choosingEvent, identity?.staffId == staffID,
+            let event = events.first(where: { $0.id == eventID })
+        else { throw DoorEventStatusError.accessEnded }
+        let session = token
+        let status = try await readDoorStatus(eventID: eventID)
+        guard !Task.isCancelled, phase == .choosingEvent, token == session else {
+            throw CancellationError()
+        }
+        enter(event)
+        return status
+    }
+
     /// Staff can leave the Event once nothing is in flight or waiting to be confirmed.
     public var canChangeEvent: Bool {
         connection == .online && !isWorking
@@ -237,6 +279,7 @@ public final class DoorStore {
         guard canChangeEvent else { return }
         pending = nil
         selectedEvent = nil
+        doorVisitID = nil
         hideBookingData()
         connection = .online
         phase = .choosingEvent
@@ -398,6 +441,7 @@ public final class DoorStore {
             selectedEvent = current
             connection = .online
             await resumePending()
+            doorStatusRevision += 1
         case .unauthorized:
             sessionExpired()
         case .forbidden:
@@ -541,6 +585,8 @@ extension DoorStore {
 
     private func enter(_ event: DoorEvent) {
         selectedEvent = event
+        doorVisitID = UUID()
+        didConfirmCheckIn = false
         hideBookingData()
         connection = .online
         notice = nil
@@ -566,6 +612,7 @@ extension DoorStore {
         token = nil
         identity = nil
         selectedEvent = nil
+        doorVisitID = nil
         events = []
         eventsError = nil
         hideBookingData()
@@ -585,6 +632,7 @@ extension DoorStore {
         let title = selectedEvent?.title
         pending = nil
         selectedEvent = nil
+        doorVisitID = nil
         hideBookingData()
         connection = .online
         phase = .choosingEvent
@@ -604,6 +652,7 @@ extension DoorStore {
         pending?.isUncertain = true
         connection = .interrupted
         show(.uncertain(action))
+        if hasUncertainCheckIn { doorStatusRevision += 1 }
     }
 
     private func interruptRead() {
@@ -669,6 +718,8 @@ extension DoorStore {
             guard let body = try? ok.body.json else { return interrupt(.checkIn) }
             pending = nil
             show(Self.admission(body), fromScan: fromScan)
+            if body.result == .CHECKED_IN { didConfirmCheckIn = true }
+            doorStatusRevision += 1
             await refreshOpenBooking(body.bookingId)
         case .conflict(let conflict):
             guard let body = try? conflict.body.json else { return interrupt(.checkIn) }
@@ -814,6 +865,7 @@ extension DoorStore {
             guard let body = try? ok.body.json else { return interrupt(.undo) }
             pending = nil
             show(.undone(ticket: body.ticket))
+            doorStatusRevision += 1
         case .conflict(let conflict):
             guard let body = try? conflict.body.json else { return interrupt(.undo) }
             pending = nil

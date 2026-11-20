@@ -50,6 +50,38 @@ private func storeAtDoor(
         #expect(bookie.requests("listDoorEvents").first?.authorization == "Bearer stored-token")
     }
 
+    @Test func restoresADoorVisitOnlyAfterVerifyingTheActivityOwnerAndEvent() async throws {
+        let bookie = FakeBookie()
+        bookie.reply(
+            "getDoorEventStatus",
+            .json(403, #"{"code":"STAFF_ACCESS_DENIED"}"#),
+            .json(
+                200,
+                """
+                {"title":"Winter Concert","startsAt":"2027-12-04T18:00:00.000Z",\
+                "checkedInCount":17,"verifiedAt":"2027-12-04T17:30:00.000Z"}
+                """)
+        )
+        let store = makeStore(bookie)
+        await store.start()
+
+        await #expect(throws: DoorEventStatusError.accessEnded) {
+            try await store.restoreDoorVisit(eventID: eventId, staffID: otherStaffId)
+        }
+        #expect(bookie.requests("getDoorEventStatus").isEmpty)
+        await #expect(throws: DoorEventStatusError.accessEnded) {
+            try await store.restoreDoorVisit(eventID: eventId, staffID: volunteerId)
+        }
+        #expect(store.doorVisitID == nil)
+
+        let status = try await store.restoreDoorVisit(eventID: eventId, staffID: volunteerId)
+        #expect(status.checkedInCount == 17)
+        #expect(store.phase == .atDoor)
+        #expect(store.selectedEvent?.id == eventId)
+        #expect(store.doorVisitID != nil)
+        #expect(bookie.requests("getDoorEventStatus").last?.authorization == "Bearer stored-token")
+    }
+
     @Test func volunteerCodeSignInKeepsTheBearerSessionInTheCredentialStore() async throws {
         let bookie = FakeBookie()
         bookie.reply("signInVolunteer", .json(200, #"{"role":"door","token":"fresh-token"}"#))

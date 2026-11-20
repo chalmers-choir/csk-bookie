@@ -15,6 +15,15 @@ export const doorEvent = z
   })
   .openapi("DoorEvent");
 
+export const doorEventStatus = z
+  .strictObject({
+    title: z.string(),
+    startsAt: z.iso.datetime(),
+    checkedInCount: z.number().int().nonnegative(),
+    verifiedAt: z.iso.datetime(),
+  })
+  .openapi("DoorEventStatus");
+
 export const doorPayment = z
   .strictObject({
     state: z.enum(["not_required", "due", "paid"]),
@@ -232,6 +241,20 @@ export const listDoorEventsRoute = createRoute({
   },
 });
 
+export const getDoorEventStatusRoute = createRoute({
+  ...staffRoute,
+  method: "get",
+  path: `${eventPath}/door-status`,
+  operationId: "getDoorEventStatus",
+  description: "Get an Event snapshot with the number of active Check-ins.",
+  request: { params: z.object({ eventId: pathId("eventId") }) },
+  responses: {
+    ...staffErrors,
+    404: eventUnavailable,
+    200: jsonResponse("Event door status", doorEventStatus),
+  },
+});
+
 export const searchDoorBookingsRoute = createRoute({
   ...staffRoute,
   method: "get",
@@ -341,6 +364,7 @@ export const undoCheckInRoute = createRoute({
 
 export const doorRoutes = [
   listDoorEventsRoute,
+  getDoorEventStatusRoute,
   searchDoorBookingsRoute,
   getDoorBookingRoute,
   recordDoorPaymentRoute,

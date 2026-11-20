@@ -806,3 +806,34 @@ describe("Concurrent door operations on independent connections", () => {
     }
   });
 });
+
+describe("Event door status", () => {
+  test("returns only authorized Event data and counts active Check-ins across stations", async () => {
+    const path = `${eventPath(ids.concert)}/door-status`;
+    expect((await call("GET", path, { headers: {} })).status).toBe(401);
+    expect((await call("GET", path, { headers: auth.matineeDoor })).status).toBe(403);
+    expect(
+      (await call("GET", `${eventPath(ids.draft)}/door-status`, { headers: auth.organizer }))
+        .status,
+    ).toBe(404);
+
+    const initial = await call("GET", path);
+    expect(initial.status).toBe(200);
+    expect(initial.cacheControl).toBe("no-store");
+    const initialCount = initial.body.checkedInCount;
+    expect(initial.body).toEqual({
+      title: "Vinterkonsert",
+      startsAt: "2027-12-04T18:00:00.000Z",
+      checkedInCount: expect.any(Number),
+      verifiedAt: now.toISOString(),
+    });
+
+    const { booking, tickets: issued } = await book(ids.concert, 1);
+    await pay(ids.concert, booking.id);
+    const admitted = await checkIn(ids.concert, { ticketId: issued[0]!.id }, { target: otherApp });
+    expect(admitted.status).toBe(200);
+    expect((await call("GET", path)).body.checkedInCount).toBe(initialCount + 1);
+    expect((await undo(ids.concert, admitted.body.checkIn.id)).status).toBe(200);
+    expect((await call("GET", path)).body.checkedInCount).toBe(initialCount);
+  });
+});
