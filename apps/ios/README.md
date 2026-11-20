@@ -29,21 +29,13 @@ iPhone model, iOS:   <Settings → General → About>
 Debug origin:        http://<mac-hostname>.local:3000
 ```
 
-### Door rehearsal
+### Try the door flow
 
-Under **Developer tools**, Debug builds offer **Sign in as seeded Door Staff** and **Sign in as seeded Organizer** when the API runs with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`. Use them for local checks, and use a real Volunteer sign-in code issued from staff web for the rehearsal. The bearer session lives in the Keychain on this device only.
+With `BOOKIE_LOCAL_STAFF_SIGN_IN=true` on the API, use **Developer tools** in the Debug app to sign in as seeded Door Staff or Organizer. To try volunteer sign-in, issue a Volunteer sign-in code from staff web. The app stores the session in the device’s Keychain.
 
-Scanning uses VisionKit's `DataScannerViewController`. It needs an A12 or newer iPhone. The simulator and the Mac app show Find Booking instead of a camera. On the iPhone, check each of these:
+On an iPhone with an A12 chip or newer, try scanning a Ticket, scanning it again, and recording Door payment for an unpaid Booking before checking in a Ticket. Use Find Booking for manual Check-in and undo. Find Booking is also available in the simulator, on Mac, and when camera access is off.
 
-- Camera prompt on first entry, then denial (**Settings → CSK Bookie → Camera** off) falling back to Find Booking.
-- Printed and on-screen QR in door lighting. A held QR checks in once. It scans again only after it leaves view.
-- Confirm that the viewfinder stays in place and the green edge and check-in toast clear after three seconds. Re-scan the Ticket and verify the red edge, original check-in time in the Event’s time zone, and staff display name or ID.
-- For an unpaid Booking, release the payment slider early and verify that it resets. Slide it across to record payment, then check in the selected Ticket.
-- A paid or free Ticket, an unpaid party arriving separately with one payment, a repeat scan, a wrong-Event scan and an unreadable or unknown code.
-- Manual admission from Find Booking and confirmed undo from a result and from Booking detail.
-- Stop the API or turn on Airplane Mode during a check-in or payment. The result shows **Not confirmed** and writes pause. Restore the connection. Bookie retries the same action after an authenticated read.
-- Revoke or rotate the volunteer's grant during a shift. The app hides Booking data and returns to sign-in, then restores the Event only if the new session can still access it.
-- Turn on VoiceOver and confirm each result is announced.
+For a connectivity check, interrupt the connection during a Check-in and restore it. Bookie shows **Not confirmed** while it waits and retries the same action on reconnect. Turn on VoiceOver to hear the scan results announced.
 
 ### Recover local network access
 

@@ -31,8 +31,17 @@ private struct RootView: View {
 
     init(serverURL: URL) {
         self.serverURL = serverURL
-        _store = State(
-            initialValue: DoorStore(serverURL: serverURL, credentials: KeychainCredentialStore()))
+        #if os(iOS)
+            let scanHaptics = ScanHaptics()
+            _store = State(
+                initialValue: DoorStore(
+                    serverURL: serverURL, credentials: KeychainCredentialStore(),
+                    onScanFeedback: scanHaptics.play))
+        #else
+            _store = State(
+                initialValue: DoorStore(
+                    serverURL: serverURL, credentials: KeychainCredentialStore()))
+        #endif
     }
 
     var body: some View {
