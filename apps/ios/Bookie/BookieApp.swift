@@ -96,7 +96,7 @@ private struct RootView: View {
 
     #if os(iOS)
         private var pendingScannerRequest: UUID? {
-            guard !isRestoring, scenePhase == .active, !store.isWorking,
+            guard !isRestoring, scenePhase == .active, !store.isWorking, !store.isLoadingEvents,
                 store.phase != .starting, store.phase != .unreachable
             else { return nil }
             return scannerLaunch.request
@@ -113,14 +113,17 @@ private struct RootView: View {
                 } else {
                     nil
                 }
-            let canOpen = await store.prepareScanner(rememberedEventID: rememberedEventID)
+            let access = await store.prepareScanner(rememberedEventID: rememberedEventID)
             guard !Task.isCancelled, scannerLaunch.request == request else { return }
             scannerLaunch.request = nil
-            if canOpen {
+            switch access {
+            case .verified:
                 scannerVisit = store.doorVisitID
                 scannerRequest = request
-            } else if store.phase == .choosingEvent, store.eventsError == nil {
+            case .noEvent:
                 UserDefaults.standard.removeObject(forKey: selectionKey)
+            case .unavailable:
+                break
             }
         }
 
@@ -137,6 +140,14 @@ private struct RootView: View {
             }
         }
     #endif
+
+    private var isOpeningScanner: Bool {
+        #if os(iOS)
+            scannerLaunch.request != nil
+        #else
+            false
+        #endif
+    }
 
     private var doorContent: some View {
         Group {
@@ -160,7 +171,8 @@ private struct RootView: View {
             case .atDoor:
                 DoorView(
                     store: store,
-                    scannerRequest: scannerVisit == store.doorVisitID ? scannerRequest : nil)
+                    scannerRequest: scannerVisit == store.doorVisitID ? scannerRequest : nil,
+                    isOpeningScanner: isOpeningScanner)
             }
         }
     }

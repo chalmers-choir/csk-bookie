@@ -9,6 +9,7 @@ private enum DoorRoute: Hashable {
 struct DoorView: View {
     let store: DoorStore
     let scannerRequest: UUID?
+    let isOpeningScanner: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var scenePhase
@@ -16,59 +17,58 @@ struct DoorView: View {
     @State private var timedToast: DoorResult?
     @State private var camera: CameraAccess = .checking
 
-    private var scannerIsActive: Bool { path.isEmpty && scenePhase == .active }
+    private var scannerIsActive: Bool {
+        path.isEmpty && scenePhase == .active && !isOpeningScanner
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScannerPane(store: store, isActive: scannerIsActive, camera: camera)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { Color.black.ignoresSafeArea() }
-                .overlay {
-                    DoorCameraControls {
-                        header
-                    } dock: {
-                        dock
+            ScannerPane(store: store, isActive: scannerIsActive, camera: camera) {
+                updateCamera(.unavailable)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { Color.black.ignoresSafeArea() }
+            .overlay {
+                DoorCameraControls {
+                    header
+                } dock: {
+                    dock
+                }
+            }
+            .overlay {
+                if duplicate != nil || visibleToast == .ticketNotFound {
+                    DoorEdgeGlow(color: Color(red: 1, green: 0.23, blue: 0.33))
+                        .transition(.opacity)
+                } else if case .checkedIn = visibleToast {
+                    DoorEdgeGlow(color: Color(red: 0.30, green: 1, blue: 0.60))
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: duplicate != nil)
+            .preferredColorScheme(path.isEmpty ? .dark : nil)
+            #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+            #endif
+            .navigationDestination(for: DoorRoute.self) { route in
+                Group {
+                    switch route {
+                    case .findBooking:
+                        FindBookingView(store: store) { path.append(.booking($0)) }
+                    case .booking(let bookingId):
+                        BookingDetailView(store: store, bookingId: bookingId)
                     }
                 }
-                .overlay {
-                    if duplicate != nil || visibleToast == .ticketNotFound {
-                        DoorEdgeGlow(color: Color(red: 1, green: 0.23, blue: 0.33))
-                            .transition(.opacity)
-                    } else if case .checkedIn = visibleToast {
-                        DoorEdgeGlow(color: Color(red: 0.30, green: 1, blue: 0.60))
-                            .transition(.opacity)
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: duplicate != nil)
-                .preferredColorScheme(path.isEmpty ? .dark : nil)
                 #if os(iOS)
-                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.visible, for: .navigationBar)
                 #endif
-                .navigationDestination(for: DoorRoute.self) { route in
-                    Group {
-                        switch route {
-                        case .findBooking:
-                            FindBookingView(store: store) { path.append(.booking($0)) }
-                        case .booking(let bookingId):
-                            BookingDetailView(store: store, bookingId: bookingId)
-                        }
-                    }
-                    #if os(iOS)
-                        .toolbar(.visible, for: .navigationBar)
-                    #endif
-                }
+            }
         }
         .undoConfirmation(store: store)
         .announcesResults(of: store)
         .task(id: scannerRequest) {
             let access = await CameraAccess.request()
             guard !Task.isCancelled else { return }
-            camera = access
-            if scannerRequest != nil {
-                store.discardQueuedScans()
-                store.cancelUndo()
-                path = access == .ready ? [] : [.findBooking]
-            }
+            updateCamera(access)
         }
         .task(id: store.connection) {
             if store.connection == .interrupted { await store.keepReconnecting() }
@@ -95,6 +95,14 @@ struct DoorView: View {
         .onChange(of: path.isEmpty) { _, showingScanner in
             if !showingScanner { timedToast = nil }
         }
+    }
+
+    private func updateCamera(_ access: CameraAccess) {
+        camera = access
+        guard scannerRequest != nil else { return }
+        store.discardQueuedScans()
+        store.cancelUndo()
+        path = access == .ready ? [] : [.findBooking]
     }
 
     private var duplicate: DoorResult? {
