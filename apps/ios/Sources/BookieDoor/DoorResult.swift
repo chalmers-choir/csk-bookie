@@ -21,6 +21,24 @@ public enum TicketSelector: Hashable, Sendable {
     }
 }
 
+/// The tactile cue for a resolved camera scan.
+public enum ScanFeedback: Equatable, Sendable {
+    case checkedIn
+    case alreadyCheckedIn
+    case paymentRequired
+    case failed
+
+    init?(_ result: DoorResult) {
+        switch result {
+        case .checkedIn: self = .checkedIn
+        case .alreadyCheckedIn: self = .alreadyCheckedIn
+        case .paymentRequired: self = .paymentRequired
+        case .wrongEvent, .ticketNotFound, .noLongerCheckedIn, .failed: self = .failed
+        case .uncertain, .paid, .undone, .staleUndo: return nil
+        }
+    }
+}
+
 /// The Booking behind an unpaid Ticket, shown so staff can collect the whole party's payment.
 public struct PaymentPrompt: Hashable, Sendable {
     public let bookingId: String

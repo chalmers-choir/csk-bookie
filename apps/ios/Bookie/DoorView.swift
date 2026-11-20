@@ -65,7 +65,7 @@ struct DoorView: View {
             await dismissDuplicateLater()
         }
         #if os(iOS)
-            .sensoryFeedback(trigger: store.result) { _, result in
+            .sensoryFeedback(trigger: store.manualResult) { _, result in
                 switch result {
                 case .alreadyCheckedIn: .error
                 case .paymentRequired: .warning

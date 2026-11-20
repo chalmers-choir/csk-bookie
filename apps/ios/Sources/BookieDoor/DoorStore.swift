@@ -74,11 +74,13 @@ public final class DoorStore {
     private let serverURL: URL
     private let transport: any ClientTransport
     private let credentials: any StaffCredentialStore
+    private let onScanFeedback: @MainActor (ScanFeedback) -> Void
     private let makeKey: () -> String
 
     private var token: String?
     private var scanGate = ScanGate()
     private var pending: PendingWrite?
+    private var resultIsFromScan = false
     private var eventToRestore: String?
     private var searchRequestID = UUID()
 
@@ -86,11 +88,13 @@ public final class DoorStore {
         serverURL: URL,
         transport: any ClientTransport = URLSessionTransport(),
         credentials: any StaffCredentialStore,
+        onScanFeedback: @escaping @MainActor (ScanFeedback) -> Void = { _ in },
         makeKey: @escaping () -> String = { UUID().uuidString.lowercased() }
     ) {
         self.serverURL = serverURL
         self.transport = transport
         self.credentials = credentials
+        self.onScanFeedback = onScanFeedback
         self.makeKey = makeKey
         publicClient = BookieAPI.makeClient(serverURL: serverURL, transport: transport)
     }
@@ -103,6 +107,11 @@ public final class DoorStore {
     /// The camera may submit a scan: writes are allowed and no exception is held on screen.
     public var acceptsScans: Bool {
         canSubmit && !(result?.holdsScanning ?? false)
+    }
+
+    /// Camera results have their own feedback. Manual results can still trigger system feedback.
+    public var manualResult: DoorResult? {
+        resultIsFromScan ? nil : result
     }
 
     /// The selected Event's time zone, used for check-in times.
@@ -239,7 +248,7 @@ public final class DoorStore {
     /// Call for every camera frame that contains a code. Repeat frames are ignored.
     public func codeInView(_ code: String) async {
         guard acceptsScans, scanGate.admit(code) else { return }
-        await submitCheckIn(.scanCode(code), key: makeKey())
+        await submitCheckIn(.scanCode(code), key: makeKey(), fromScan: true)
     }
 
     /// Call when a code is no longer in the camera's view, so it can be scanned again.
@@ -412,7 +421,7 @@ public final class DoorStore {
 extension DoorStore {
     private struct PendingWrite {
         enum Action {
-            case checkIn(TicketSelector, key: String)
+            case checkIn(TicketSelector, key: String, fromScan: Bool)
             case undo(UndoTarget, key: String)
             case payment(bookingId: String, prompt: PaymentPrompt?)
         }
@@ -583,14 +592,18 @@ extension DoorStore {
         await loadEvents()
     }
 
-    private func show(_ newResult: DoorResult) {
+    private func show(_ newResult: DoorResult, fromScan: Bool = false) {
+        resultIsFromScan = fromScan
         result = newResult
+        if fromScan, let feedback = ScanFeedback(newResult) {
+            onScanFeedback(feedback)
+        }
     }
 
     private func interrupt(_ action: UncertainAction) {
         pending?.isUncertain = true
         connection = .interrupted
-        result = .uncertain(action)
+        show(.uncertain(action))
     }
 
     private func interruptRead() {
@@ -611,8 +624,8 @@ extension DoorStore {
             return
         }
         switch pending.action {
-        case .checkIn(let selector, let key):
-            await submitCheckIn(selector, key: key, retrying: true)
+        case .checkIn(let selector, let key, let fromScan):
+            await submitCheckIn(selector, key: key, fromScan: fromScan, retrying: true)
         case .undo(let target, let key):
             await submitUndo(target, key: key, retrying: true)
         case .payment(let bookingId, let prompt):
@@ -630,10 +643,12 @@ extension DoorStore {
         return (client, event)
     }
 
-    private func submitCheckIn(_ selector: TicketSelector, key: String, retrying: Bool = false)
-        async
-    {
-        guard let (client, event) = beginWrite(.checkIn(selector, key: key), retrying: retrying)
+    private func submitCheckIn(
+        _ selector: TicketSelector, key: String, fromScan: Bool = false, retrying: Bool = false
+    ) async {
+        guard
+            let (client, event) = beginWrite(
+                .checkIn(selector, key: key, fromScan: fromScan), retrying: retrying)
         else { return }
         defer { isWorking = false }
 
@@ -653,7 +668,7 @@ extension DoorStore {
         case .ok(let ok):
             guard let body = try? ok.body.json else { return interrupt(.checkIn) }
             pending = nil
-            show(Self.admission(body))
+            show(Self.admission(body), fromScan: fromScan)
             await refreshOpenBooking(body.bookingId)
         case .conflict(let conflict):
             guard let body = try? conflict.body.json else { return interrupt(.checkIn) }
@@ -670,24 +685,25 @@ extension DoorStore {
                     prompt.reference = booking.reference
                     prompt.ticketCount = booking.ticketCount
                 }
-                show(.paymentRequired(prompt))
+                show(.paymentRequired(prompt), fromScan: fromScan)
             case .WRONG_EVENT:
-                show(.wrongEvent)
+                show(.wrongEvent, fromScan: fromScan)
             case .IDEMPOTENCY_CONFLICT:
                 show(
-                    .failed("Bookie rejected a repeated request. Scan or select the Ticket again."))
+                    .failed("Bookie rejected a repeated request. Scan or select the Ticket again."),
+                    fromScan: fromScan)
             }
         case .notFound(let missing):
             pending = nil
             if case .TICKET_NOT_FOUND = try? missing.body.json {
-                show(.ticketNotFound)
+                show(.ticketNotFound, fromScan: fromScan)
             } else {
                 await accessLost()
             }
         case .badRequest:
             pending = nil
             if case .scanCode = selector {
-                show(.ticketNotFound)
+                show(.ticketNotFound, fromScan: fromScan)
             } else {
                 show(.failed("Bookie couldn't check in that Ticket. Refresh the Booking."))
             }
