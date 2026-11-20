@@ -1,6 +1,7 @@
-import BookieDoor
 import Foundation
 import Testing
+
+@testable import BookieDoor
 
 @MainActor
 private func makeStore(
@@ -59,7 +60,7 @@ private func storeAtDoor(
                 200,
                 """
                 {"title":"Winter Concert","startsAt":"2027-12-04T18:00:00.000Z",\
-                "checkedInCount":17,"verifiedAt":"2027-12-04T17:30:00.000Z"}
+                "checkedInCount":17,"reservedTicketCount":25,"verifiedAt":"2027-12-04T17:30:00.000Z"}
                 """)
         )
         let store = makeStore(bookie)
@@ -76,6 +77,7 @@ private func storeAtDoor(
 
         let status = try await store.restoreDoorVisit(eventID: eventId, staffID: volunteerId)
         #expect(status.checkedInCount == 17)
+        #expect(status.reservedTicketCount == 25)
         #expect(store.phase == .atDoor)
         #expect(store.selectedEvent?.id == eventId)
         #expect(store.doorVisitID != nil)
@@ -149,7 +151,42 @@ private func storeAtDoor(
 
 @MainActor
 @Suite struct Scanning {
-    @Test func admitsOneTicketAndIgnoresRepeatFramesUntilTheCodeLeavesView() async throws {
+    @Test func distinctCodesScannedDuringARequestEachGetTheirOwnDuplicateFeedback() async throws {
+        let bookie = FakeBookie()
+        let response = Fixture.checkedIn(result: "ALREADY_CHECKED_IN")
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        bookie.reply(
+            "checkInTicket",
+            .gatedJSON(200, response, started: started.continuation, resume: resume.stream),
+            .json(200, response)
+        )
+        var feedback: [ScanFeedback] = []
+        let store = try await storeAtDoor(bookie) { feedback.append($0) }
+
+        async let first: Void = store.codeInView("qr-1")
+        var firstRequest = started.stream.makeAsyncIterator()
+        _ = await firstRequest.next()
+        store.codeLeftView("qr-1")
+        await store.codeInView("qr-1")
+        await store.codeInView("qr-2")
+        store.codeLeftView("qr-2")
+        await store.codeInView("qr-2")
+        await store.codeInView("qr-3")
+        #expect(bookie.requests("checkInTicket").count == 1)
+
+        resume.continuation.finish()
+        await first
+
+        #expect(
+            bookie.requests("checkInTicket").compactMap(\.body) == [
+                #"{"scanCode":"qr-1"}"#, #"{"scanCode":"qr-2"}"#, #"{"scanCode":"qr-3"}"#,
+            ])
+        #expect(feedback == [.alreadyCheckedIn, .alreadyCheckedIn, .alreadyCheckedIn])
+        #expect(store.acceptsScans)
+    }
+
+    @Test func ignoresRepeatFramesAndBriefReappearanceButAcceptsADifferentCode() async throws {
         let bookie = FakeBookie()
         bookie.reply("checkInTicket", .json(200, Fixture.checkedIn()))
         let keys = Keys()
@@ -172,26 +209,40 @@ private func storeAtDoor(
 
         store.codeLeftView("qr-1")
         await store.codeInView("qr-1")
+        #expect(bookie.requests("checkInTicket").count == 1)
+        #expect(feedback == [.checkedIn])
+
+        await store.codeInView("qr-2")
 
         let sent = bookie.requests("checkInTicket")
         #expect(sent.count == 2)
         #expect(feedback == [.checkedIn, .checkedIn])
         #expect(sent.map(\.idempotencyKey) == keys.issued)
         #expect(sent[0].body?.contains(#""scanCode":"qr-1""#) == true)
+        #expect(sent[1].body?.contains(#""scanCode":"qr-2""#) == true)
         #expect(sent[0].path == "/api/staff/events/\(eventId)/check-ins")
     }
 
     @Test func holdsAWrongEventResultUntilStaffDismissIt() async throws {
         let bookie = FakeBookie()
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
         bookie.reply(
             "checkInTicket",
-            .json(409, #"{"code":"WRONG_EVENT","replayed":false}"#),
+            .gatedJSON(
+                409, #"{"code":"WRONG_EVENT","replayed":false}"#,
+                started: started.continuation, resume: resume.stream),
             .json(200, Fixture.checkedIn())
         )
         var feedback: [ScanFeedback] = []
         let store = try await storeAtDoor(bookie) { feedback.append($0) }
 
-        await store.codeInView("other-event-qr")
+        async let first: Void = store.codeInView("other-event-qr")
+        var firstRequest = started.stream.makeAsyncIterator()
+        _ = await firstRequest.next()
+        await store.codeInView("next-guest-qr")
+        resume.continuation.finish()
+        await first
         #expect(store.result == .wrongEvent)
         #expect(feedback == [.failed])
         #expect(!store.acceptsScans)
@@ -204,20 +255,39 @@ private func storeAtDoor(
         #expect(bookie.requests("checkInTicket").count == 2)
     }
 
-    @Test func unknownCodeOffersAFreshScanOfTheSameCode() async throws {
+    @Test func anUnknownCodeAllowsAnotherTicketImmediately() async throws {
         let bookie = FakeBookie()
-        bookie.reply("checkInTicket", .json(404, #"{"code":"TICKET_NOT_FOUND","replayed":false}"#))
+        bookie.reply(
+            "checkInTicket",
+            .json(404, #"{"code":"TICKET_NOT_FOUND","replayed":false}"#),
+            .json(200, Fixture.checkedIn())
+        )
         let store = try await storeAtDoor(bookie)
 
         await store.codeInView("smudged")
         #expect(store.result == .ticketNotFound)
-        store.dismissResult()
         await store.codeInView("smudged")
         #expect(bookie.requests("checkInTicket").count == 1)
 
-        store.scanAgain()
-        await store.codeInView("smudged")
+        #expect(store.acceptsScans)
+        await store.codeInView("next-guest-qr")
         #expect(bookie.requests("checkInTicket").count == 2)
+    }
+
+    @Test func aCodeCanBeScannedAgainOneSecondAfterCompletionIfItLeftView() {
+        var gate = ScanGate()
+        let start = ContinuousClock.Instant.now
+        let completed = start.advanced(by: .milliseconds(800))
+        let firstScan = gate.admit("qr-1", now: start)
+        #expect(firstScan)
+        gate.scanCompleted("qr-1", now: completed)
+        gate.codeLeftView("qr-1")
+        let duringCooldown = gate.admit("qr-1", now: completed.advanced(by: .milliseconds(500)))
+        let afterCooldown = gate.admit("qr-1", now: completed.advanced(by: .seconds(1)))
+        let stillInView = gate.admit("qr-1", now: completed.advanced(by: .seconds(2)))
+        #expect(!duringCooldown)
+        #expect(afterCooldown)
+        #expect(!stillInView)
     }
 
     @Test func repeatScanShowsTheRecordedCheckInTimeAndStaffName() async throws {
@@ -240,7 +310,7 @@ private func storeAtDoor(
         #expect(feedback == [.alreadyCheckedIn])
         #expect(store.manualResult == nil)
         #expect(result.title == "Already checked in")
-        #expect(result.holdsScanning)
+        #expect(store.acceptsScans)
         #expect(result.undoTarget?.checkInId == checkInId)
         let message = result.message(
             timeZone: TimeZone(identifier: "Europe/Stockholm")!, locale: Locale(identifier: "sv_SE")
@@ -272,6 +342,30 @@ private func storeAtDoor(
 
 @MainActor
 @Suite struct Payment {
+    @Test func recordingPaymentUpdatesBookingDetailEvenWhenTheFollowupReadFails() async throws {
+        let bookie = FakeBookie()
+        bookie.reply("getDoorBooking", .json(200, Fixture.booking()), .offline)
+        bookie.reply("checkInTicket", .json(409, Fixture.paymentRequired))
+        bookie.reply("recordDoorPayment", .json(200, Fixture.paymentRecorded))
+        let store = try await storeAtDoor(bookie)
+        await store.openBooking(bookingId)
+        await store.checkIn(ticketId: ticketId)
+
+        guard case .paymentRequired(let prompt) = store.manualResult else {
+            Issue.record("Expected payment to be required on Booking detail")
+            return
+        }
+        #expect(prompt.bookingId == bookingId)
+        #expect(store.booking?.payment.state == .due)
+        #expect(bookie.requests("getDoorBooking").count == 1)
+
+        await store.recordPaymentForBooking()
+
+        #expect(store.booking?.payment.state == .paid)
+        #expect(store.booking?.payment.amountDueMinor == 0)
+        #expect(store.result == nil)
+    }
+
     @Test func unpaidScanShowsThePartyAmountThenChecksInWithANewKeyAfterPayment() async throws {
         let bookie = FakeBookie()
         bookie.reply(

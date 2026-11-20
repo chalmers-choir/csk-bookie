@@ -16,6 +16,8 @@ let otherStaffId = "bb22cc33-dd44-4e55-8f66-007788990011"
 final class FakeBookie: ClientTransport, @unchecked Sendable {
     enum Reply {
         case json(Int, String)
+        case gatedJSON(
+            Int, String, started: AsyncStream<Void>.Continuation, resume: AsyncStream<Void>)
         case status(Int)
         case offline
     }
@@ -74,16 +76,25 @@ final class FakeBookie: ClientTransport, @unchecked Sendable {
         }
         switch reply {
         case .json(let status, let payload):
-            return (
-                HTTPResponse(
-                    status: .init(code: status), headerFields: [.contentType: "application/json"]),
-                HTTPBody(payload)
-            )
+            return Self.jsonResponse(status, payload)
+        case .gatedJSON(let code, let body, let started, let resume):
+            started.yield()
+            var gate = resume.makeAsyncIterator()
+            _ = await gate.next()
+            return Self.jsonResponse(code, body)
         case .status(let status):
             return (HTTPResponse(status: .init(code: status)), nil)
         case .offline, nil:
             throw URLError(.networkConnectionLost)
         }
+    }
+
+    private static func jsonResponse(_ status: Int, _ payload: String) -> (HTTPResponse, HTTPBody) {
+        (
+            HTTPResponse(
+                status: .init(code: status), headerFields: [.contentType: "application/json"]),
+            HTTPBody(payload)
+        )
     }
 
     /// Re-encodes a request body compactly with sorted keys, so tests can match it as text.

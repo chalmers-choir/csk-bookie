@@ -11,7 +11,7 @@ struct DoorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var path: [DoorRoute] = []
-    @State private var successToast: DoorResult?
+    @State private var timedToast: DoorResult?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -26,10 +26,10 @@ struct DoorView: View {
                     }
                 }
                 .overlay {
-                    if duplicate != nil {
+                    if duplicate != nil || visibleToast == .ticketNotFound {
                         DoorEdgeGlow(color: Color(red: 1, green: 0.23, blue: 0.33))
                             .transition(.opacity)
-                    } else if successToast != nil {
+                    } else if case .checkedIn = visibleToast {
                         DoorEdgeGlow(color: Color(red: 0.30, green: 1, blue: 0.60))
                             .transition(.opacity)
                     }
@@ -58,10 +58,14 @@ struct DoorView: View {
         .task(id: store.connection) {
             if store.connection == .interrupted { await store.keepReconnecting() }
         }
-        .task(id: store.result) {
-            await showScanFeedback()
+        .task(id: ToastTimer(result: store.result, scanRevision: store.scanFeedbackRevision)) {
+            await showTimedToast()
         }
-        .task(id: DuplicateTimer(result: duplicate, confirming: store.undoConfirmation != nil)) {
+        .task(
+            id: ToastTimer(
+                result: duplicate, scanRevision: store.scanFeedbackRevision,
+                confirmingUndo: store.undoConfirmation != nil)
+        ) {
             await dismissDuplicateLater()
         }
         #if os(iOS)
@@ -74,7 +78,7 @@ struct DoorView: View {
             }
         #endif
         .onChange(of: path.isEmpty) { _, showingScanner in
-            if !showingScanner { successToast = nil }
+            if !showingScanner { timedToast = nil }
         }
     }
 
@@ -83,37 +87,48 @@ struct DoorView: View {
         return store.result
     }
 
+    private var visibleToast: DoorResult? {
+        timedToast == store.result ? timedToast : nil
+    }
+
     /// Clears an Already-checked-in toast after a while, unless staff are confirming its undo.
     private func dismissDuplicateLater() async {
         // VoiceOver users may need longer to reach Undo, so the toast waits for them.
         guard let result = duplicate, store.undoConfirmation == nil, !voiceOver else { return }
+        let revision = store.scanFeedbackRevision
         do {
             try await Task.sleep(for: .seconds(6))
         } catch {
             return
         }
-        if store.result == result {
+        if store.result == result, store.scanFeedbackRevision == revision {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
                 store.dismissResult()
             }
         }
     }
 
-    private func showScanFeedback() async {
+    private func showTimedToast() async {
         let animation: Animation? = reduceMotion ? nil : .easeInOut(duration: 0.22)
         let result = store.result
-        guard path.isEmpty, let result, result.showsToast else {
-            withAnimation(animation) { successToast = nil }
+        guard let result, result.toastDetail != nil else {
+            withAnimation(animation) { timedToast = nil }
             return
         }
+        let revision = store.scanFeedbackRevision
 
-        withAnimation(animation) { successToast = result }
+        if path.isEmpty { withAnimation(animation) { timedToast = result } }
         do {
-            try await Task.sleep(for: .seconds(3))
-            if successToast == result {
-                withAnimation(animation) { successToast = nil }
-                // A payment toast has nothing left to act on, so clear it for the next scan.
-                if case .paid = result, store.result == result { store.dismissResult() }
+            try await Task.sleep(for: result.toastDuration)
+            guard store.scanFeedbackRevision == revision else { return }
+            if timedToast == result {
+                withAnimation(animation) { timedToast = nil }
+            }
+            if store.result == result {
+                switch result {
+                case .paid, .ticketNotFound: store.dismissResult()
+                default: break
+                }
             }
         } catch {
             // A new result or navigation cancels this toast's timer.
@@ -154,22 +169,28 @@ struct DoorView: View {
 
     private var dock: some View {
         VStack(spacing: 12) {
-            if let successToast, let detail = successToast.toastDetail {
+            if let toast = visibleToast, let detail = toast.toastDetail {
+                let (symbol, tint): (String, Color) =
+                    switch toast {
+                    case .paid: ("creditcard", .cyan)
+                    case .ticketNotFound: ("xmark.octagon.fill", .red)
+                    default: ("checkmark.circle.fill", .green)
+                    }
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(successToast.title).font(.headline)
+                        Text(toast.title).font(.headline)
                         Text(detail).font(.subheadline).foregroundStyle(.secondary)
                     }
                 } icon: {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: symbol)
                         .font(.title2)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(tint)
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
                 .background(.regularMaterial, in: .rect(cornerRadius: 18))
-                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.green.opacity(0.4)) }
+                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(tint.opacity(0.4)) }
                 .accessibilityElement(children: .combine)
                 .transition(.opacity)
             } else if let duplicate {
@@ -177,11 +198,10 @@ struct DoorView: View {
                     .transition(.opacity)
             } else if let result = store.result {
                 switch result {
-                case .checkedIn, .alreadyCheckedIn, .paid:
+                case .checkedIn, .alreadyCheckedIn, .paid, .ticketNotFound:
                     EmptyView()
                 default:
-                    ResultCard(
-                        store: store, result: result, overCamera: true, findBooking: openSearch)
+                    ResultCard(store: store, result: result, overCamera: true)
                 }
             }
 
@@ -208,12 +228,16 @@ struct DoorView: View {
         if case .uncertain = store.result { true } else { false }
     }
 
-    private func openSearch() { path.append(.findBooking) }
+    private func openSearch() {
+        store.discardQueuedScans()
+        path.append(.findBooking)
+    }
 }
 
-private struct DuplicateTimer: Hashable {
+private struct ToastTimer: Hashable {
     let result: DoorResult?
-    let confirming: Bool
+    let scanRevision: Int
+    var confirmingUndo = false
 }
 
 /// An Already-checked-in scan: who admitted the Ticket, with Undo for that check-in.
@@ -278,13 +302,15 @@ private struct DuplicateToast: View {
 }
 
 extension DoorResult {
-    /// Successful scanner outcomes that show as a toast and clear themselves.
-    fileprivate var showsToast: Bool { toastDetail != nil }
+    fileprivate var toastDuration: Duration {
+        if case .paid = self { .seconds(1.5) } else { .seconds(3) }
+    }
 
     fileprivate var toastDetail: String? {
         switch self {
         case .checkedIn(let ticket, _, _): "Ticket \(ticket.number)"
         case .paid: "Go ahead and scan ticket"
+        case .ticketNotFound: "Try another code or use Search."
         default: nil
         }
     }

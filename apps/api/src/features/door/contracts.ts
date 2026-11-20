@@ -20,6 +20,7 @@ export const doorEventStatus = z
     title: z.string(),
     startsAt: z.iso.datetime(),
     checkedInCount: z.number().int().nonnegative(),
+    reservedTicketCount: z.number().int().nonnegative().optional(),
     verifiedAt: z.iso.datetime(),
   })
   .openapi("DoorEventStatus");
@@ -246,7 +247,8 @@ export const getDoorEventStatusRoute = createRoute({
   method: "get",
   path: `${eventPath}/door-status`,
   operationId: "getDoorEventStatus",
-  description: "Get an Event snapshot with the number of active Check-ins.",
+  description:
+    "Get an Event snapshot with active Check-ins and the total number of reserved Tickets.",
   request: { params: z.object({ eventId: pathId("eventId") }) },
   responses: {
     ...staffErrors,

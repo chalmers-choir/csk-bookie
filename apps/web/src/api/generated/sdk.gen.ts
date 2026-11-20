@@ -254,7 +254,7 @@ export const listDoorEvents = <ThrowOnError extends boolean = false>(options?: O
 });
 
 /**
- * Get an Event snapshot with the number of active Check-ins.
+ * Get an Event snapshot with active Check-ins and the total number of reserved Tickets.
  */
 export const getDoorEventStatus = <ThrowOnError extends boolean = false>(options: Options<GetDoorEventStatusData, ThrowOnError>): RequestResult<GetDoorEventStatusResponses, GetDoorEventStatusErrors, ThrowOnError> => (options.client ?? client).get<GetDoorEventStatusResponses, GetDoorEventStatusErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

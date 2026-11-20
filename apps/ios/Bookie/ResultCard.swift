@@ -1,12 +1,14 @@
 import BookieDoor
 import SwiftUI
+#if os(iOS)
+    import UIKit
+#endif
 
 /// Shows a door result in text, with the actions staff can take next.
 struct ResultCard: View {
     let store: DoorStore
     let result: DoorResult
     var overCamera = false
-    var findBooking: (() -> Void)?
     @State private var confirmingPayment = false
 
     var body: some View {
@@ -88,16 +90,10 @@ struct ResultCard: View {
             }
             .buttonStyle(.borderedProminent)
             dismissButton
-        case .ticketNotFound:
-            Button("Scan again") { store.scanAgain() }
-                .buttonStyle(.borderedProminent)
-            if let findBooking {
-                Button("Find Booking", action: findBooking)
-            }
         case .uncertain:
             Button("Try now") { Task { await store.reconnect() } }
                 .buttonStyle(.borderedProminent)
-        case .noLongerCheckedIn, .wrongEvent, .staleUndo, .failed:
+        case .noLongerCheckedIn, .wrongEvent, .ticketNotFound, .staleUndo, .failed:
             dismissButton
         case .undone:
             EmptyView()
@@ -220,6 +216,9 @@ struct PaymentConfirmationSlider: View {
                                 if isEnabled, travel > 0,
                                     value.translation.width * direction >= travel * 0.90
                                 {
+                                    #if os(iOS)
+                                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                    #endif
                                     onConfirm()
                                 }
                             }

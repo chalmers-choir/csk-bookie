@@ -170,7 +170,8 @@
             ActivityContent(
                 state: .init(
                     title: status.title, startsAt: status.startsAt,
-                    checkedInCount: status.checkedInCount, verifiedAt: status.verifiedAt
+                    checkedInCount: status.checkedInCount,
+                    reservedTicketCount: status.reservedTicketCount, verifiedAt: status.verifiedAt
                 ),
                 staleDate: status.verifiedAt.addingTimeInterval(120)
             )

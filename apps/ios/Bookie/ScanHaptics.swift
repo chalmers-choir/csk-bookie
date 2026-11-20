@@ -6,6 +6,7 @@
     @MainActor
     final class ScanHaptics {
         private var engine: CHHapticEngine?
+        private var nextFeedbackTime: TimeInterval = 0
 
         func play(_ feedback: ScanFeedback) {
             guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
@@ -25,9 +26,14 @@
                 try engine.start()
                 let pattern = try CHHapticPattern(events: events(for: feedback), parameters: [])
                 let player = try engine.makePlayer(with: pattern)
-                try player.start(atTime: CHHapticTimeImmediate)
+                let now = ProcessInfo.processInfo.systemUptime
+                let delay = max(0, nextFeedbackTime - now)
+                try player.start(
+                    atTime: delay == 0 ? CHHapticTimeImmediate : engine.currentTime + delay)
+                nextFeedbackTime = now + delay + pattern.duration + 0.08
             } catch {
                 engine = nil
+                nextFeedbackTime = 0
                 playSystemFeedback(feedback)
             }
         }
@@ -72,8 +78,10 @@
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             case .paymentRequired:
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            case .checkedIn, .failed:
-                break
+            case .checkedIn:
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            case .failed:
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
         }
     }

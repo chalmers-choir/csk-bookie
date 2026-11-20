@@ -199,30 +199,53 @@ struct BookingDetailView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var confirmingPayment = false
+    @AccessibilityFocusState private var paymentFocused: Bool
 
     private var palette: BookiePalette { BookiePalette(isDark: colorScheme == .dark) }
 
+    private var paymentRequired: Bool {
+        guard case .paymentRequired(let prompt) = store.result,
+            prompt.bookingId == bookingId, store.booking?.id == bookingId
+        else { return false }
+        return store.booking?.payment.state == .due
+    }
+
+    private var detailResult: DoorResult? {
+        switch store.result {
+        case .paymentRequired, .paid: nil
+        default: store.result
+        }
+    }
+
     var body: some View {
-        BookingPage(store: store, palette: palette) {
-            if let booking = store.booking, booking.id == bookingId {
-                bookingHeading(booking)
+        ScrollViewReader { scroll in
+            BookingPage(store: store, palette: palette) {
+                if let booking = store.booking, booking.id == bookingId {
+                    bookingHeading(booking)
 
-                if let result = store.result {
-                    ResultCard(store: store, result: result)
-                }
+                    if let result = detailResult {
+                        ResultCard(store: store, result: result)
+                    }
 
-                paymentSummary(booking)
-                tickets(booking)
-            } else {
-                Text("Booking")
-                    .font(.largeTitle.weight(.bold))
-                    .foregroundStyle(palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                if let result = store.result {
-                    ResultCard(store: store, result: result)
+                    paymentSummary(booking)
+                        .id("payment")
+                    tickets(booking)
+                } else {
+                    Text("Booking")
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let result = detailResult {
+                        ResultCard(store: store, result: result)
+                    }
+                    ProgressView("Loading Booking…")
+                        .font(.subheadline)
                 }
-                ProgressView("Loading Booking…")
-                    .font(.subheadline)
+            }
+            .onChange(of: paymentRequired && !store.isWorking, initial: true) { _, required in
+                paymentFocused = required
+                guard required else { return }
+                scroll.scrollTo("payment", anchor: .top)
             }
         }
         #if os(macOS)
@@ -267,6 +290,12 @@ struct BookingDetailView: View {
                 .font(.subheadline)
 
             if booking.payment.state == .due {
+                if paymentRequired {
+                    Text("Record payment before checking in.")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.ink)
+                        .accessibilityFocused($paymentFocused)
+                }
                 PaymentConfirmationSlider(
                     title: "Slide to record payment",
                     onConfirm: { Task { await store.recordPaymentForBooking() } },

@@ -72,10 +72,10 @@ public enum DoorResult: Hashable, Sendable {
     case uncertain(UncertainAction)
     case failed(String)
 
-    /// Exceptions stay on screen and pause scanning until staff act or dismiss them.
+    /// Results that need staff attention before another scan can be submitted.
     public var holdsScanning: Bool {
         switch self {
-        case .checkedIn, .undone, .paid: false
+        case .checkedIn, .alreadyCheckedIn, .undone, .paid, .ticketNotFound: false
         default: true
         }
     }

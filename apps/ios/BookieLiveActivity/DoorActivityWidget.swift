@@ -13,10 +13,11 @@ struct DoorActivityWidget: Widget {
                 HStack {
                     StartTime(startsAt: context.state.startsAt)
                     Spacer()
-                    Label(
-                        "\(context.state.checkedInCount) admitted",
-                        systemImage: "checkmark.circle"
-                    )
+                    Label {
+                        admissionCount(context.state)
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                    }
                     .monospacedDigit()
                 }
                 verification(context)
@@ -34,7 +35,7 @@ struct DoorActivityWidget: Widget {
                     HStack {
                         StartTime(startsAt: context.state.startsAt)
                         Spacer()
-                        Text("\(context.state.checkedInCount) admitted")
+                        admissionCount(context.state)
                             .monospacedDigit()
                     }
                     verification(context)
@@ -67,6 +68,14 @@ struct DoorActivityWidget: Widget {
             .accessibilityLabel("Count may be out of date")
     }
 
+    private func admissionCount(_ state: DoorActivityAttributes.ContentState) -> Text {
+        if let total = state.reservedTicketCount {
+            Text("\(state.checkedInCount) of \(total) admitted")
+        } else {
+            Text("\(state.checkedInCount) admitted")
+        }
+    }
+
     private func verification(_ context: ActivityViewContext<DoorActivityAttributes>) -> some View {
         HStack(spacing: 4) {
             if context.isStale {
@@ -87,22 +96,17 @@ private struct StartTime: View {
     var compact = false
 
     var body: some View {
-        TimelineView(.explicit([Date.distantPast, startsAt])) { context in
-            let now = max(context.date, .now)
-            if now < startsAt {
-                Text(
-                    timerInterval: now...startsAt, pauseTime: startsAt,
-                    countsDown: true
-                )
+        let now = Date.now
+        if now < startsAt {
+            Text(timerInterval: now...startsAt, pauseTime: startsAt, countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.leading)
                 .accessibilityLabel("Time until scheduled start")
-            } else if compact {
-                Image(systemName: "clock.badge.checkmark")
-                    .accessibilityLabel("Scheduled start passed")
-            } else {
-                Text("Scheduled start passed")
-            }
+        } else if compact {
+            Image(systemName: "clock.badge.checkmark")
+                .accessibilityLabel("Scheduled start passed")
+        } else {
+            Text("Scheduled start passed")
         }
     }
 }
