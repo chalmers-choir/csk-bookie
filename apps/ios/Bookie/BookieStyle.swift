@@ -58,9 +58,8 @@ struct StaffPassHeader: View {
             Image("BookieMark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 36, height: 24)
-                .padding(4)
-                .background(palette.lavender, in: RoundedRectangle(cornerRadius: 6))
+                .frame(width: 36, height: 36)
+                .clipShape(.rect(cornerRadius: 6))
                 .frame(width: 72)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .leading) {

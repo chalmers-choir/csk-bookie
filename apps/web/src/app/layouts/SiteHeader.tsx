@@ -24,11 +24,11 @@ export function SiteHeader({
           className="group flex items-center gap-2 text-foreground no-underline"
         >
           <img
-            src={`${import.meta.env.BASE_URL}bookie-mark.svg`}
+            src={`${import.meta.env.BASE_URL}bookie-icon-192.png`}
             alt=""
-            width={36}
-            height={24}
-            className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:-rotate-3"
+            width={28}
+            height={28}
+            className="shrink-0 rounded-md motion-safe:transition-transform motion-safe:group-hover:-rotate-3"
           />
           <span className="font-display text-base font-semibold tracking-tight">CSK</span>
           <span className="text-sm font-medium text-muted-foreground">{label}</span>
