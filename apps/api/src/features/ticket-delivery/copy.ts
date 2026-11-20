@@ -8,7 +8,7 @@ export interface TicketDeliveryContent {
   recipient: { name: string; email: string };
   booking: { reference: string; unitPriceMinor: number; currency: string };
   event: { title: string; description: string; venue: string; startsAt: Date; timeZone: string };
-  tickets: { number: number; scanCode: string }[];
+  tickets: { id: string; number: number; scanCode: string }[];
 }
 
 const intlLocale = { sv: "sv-SE", en: "en-GB" } as const;
@@ -45,8 +45,8 @@ export function ticketCopy(locale: DeliveryLocale) {
   return locale === "sv"
     ? {
         ticketLabel: (number: number, count: number) => `Biljett ${number} av ${count}`,
-        fileName: (number: number, count: number, reference: string) =>
-          `biljett-${number}-av-${count}-${reference}.pdf`,
+        fileStem: (number: number, count: number, reference: string) =>
+          `biljett-${number}-av-${count}-${reference}`,
         when: "Tid",
         where: "Plats",
         reference: "Bokningsreferens",
@@ -56,8 +56,8 @@ export function ticketCopy(locale: DeliveryLocale) {
       }
     : {
         ticketLabel: (number: number, count: number) => `Ticket ${number} of ${count}`,
-        fileName: (number: number, count: number, reference: string) =>
-          `ticket-${number}-of-${count}-${reference}.pdf`,
+        fileStem: (number: number, count: number, reference: string) =>
+          `ticket-${number}-of-${count}-${reference}`,
         when: "When",
         where: "Where",
         reference: "Booking reference",
@@ -77,6 +77,8 @@ export function emailCopy(locale: DeliveryLocale) {
         quantity: "Antal biljetter",
         attachments:
           "Varje biljett är en egen PDF med en QR-kod. Skriv ut dem eller visa dem i mobilen. Du kan skicka en biljett vidare till den som ska använda den, så att ni kan komma var för sig.",
+        wallet:
+          "Öppna biljettens .pkpass-bilaga på din iPhone för att lägga till den i Apple Wallet.",
         help: (support: string) =>
           `Har du frågor eller saknas något? Svara på det här mejlet eller skriv till ${support}.`,
       }
@@ -88,6 +90,7 @@ export function emailCopy(locale: DeliveryLocale) {
         quantity: "Tickets",
         attachments:
           "Each ticket is a separate PDF with a QR code. Print them or show them on your phone. You can forward a ticket to the person who will use it, so your party can arrive separately.",
+        wallet: "Open each ticket’s .pkpass attachment on your iPhone to add it to Apple Wallet.",
         help: (support: string) =>
           `Questions or something missing? Reply to this email or write to ${support}.`,
       };

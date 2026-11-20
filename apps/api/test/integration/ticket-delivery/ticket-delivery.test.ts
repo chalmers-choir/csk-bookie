@@ -9,8 +9,11 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
+import { createDoorCommands } from "~/features/door/commands";
+import { createDoorLookup } from "~/features/door/lookup";
 import { events } from "~/features/events/tables";
 import { findPublishedEvent } from "~/features/events/service";
+import { readTicketMailConfig } from "~/features/ticket-delivery/config";
 import type { TicketEmail } from "~/features/ticket-delivery/email";
 import { TicketDeliveryError } from "~/features/ticket-delivery/mail-transport";
 import { ticketDeliverySummary } from "~/features/ticket-delivery/staff-contracts";
@@ -22,6 +25,7 @@ import {
 } from "~/features/ticket-delivery/worker";
 import { createTestDatabase } from "../../support/test-db";
 import { expectedQr, readTicketPdf } from "../../support/ticket-pdf";
+import { createTestWalletSigner } from "../../support/wallet-pass";
 
 const start = new Date("2027-02-12T12:00:00Z");
 const mail = { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" };
@@ -77,6 +81,7 @@ function appFor(db: Database) {
   return createApp({
     getPublishedEvent: (slug) => findPublishedEvent(db, slug, clock),
     reserveBooking: createPublicBooking(db, clock),
+    door: { commands: createDoorCommands(db, clock), lookup: createDoorLookup(db, clock) },
     ticketDeliveries: createTicketDeliveries(db),
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
@@ -160,7 +165,11 @@ async function resend(bookingId: string, headers = organizerAuth, target = app) 
 }
 
 async function emailedScanCodes(email: TicketEmail) {
-  const pdfs = await Promise.all(email.attachments.map(({ content }) => readTicketPdf(content)));
+  const pdfs = await Promise.all(
+    email.attachments
+      .filter(({ contentType }) => contentType === "application/pdf")
+      .map(({ content }) => readTicketPdf(content)),
+  );
   return pdfs.map(({ qr }) => qr);
 }
 
@@ -451,6 +460,94 @@ test("an Organizer resend queues the same Tickets and language once", async () =
   expect((await deliveryStatus(booking.id)).body.status).toBe("accepted");
 
   expect((await resend(booking.id)).status).toBe(202);
+});
+
+test("a multi-Ticket email and resend carry signed Wallet passes for the same admissions", async () => {
+  await drain();
+  const wallet = createTestWalletSigner();
+  try {
+    const env = {
+      SMTP_URL: "smtp://127.0.0.1:1025",
+      TICKET_MAIL_FROM: mail.from,
+      TICKET_SUPPORT_EMAIL: mail.supportEmail,
+      ...wallet.env,
+    };
+    expect(() => readTicketMailConfig({ ...env, TICKET_WALLET_TEAM_ID: "WRONG12345" })).toThrow(
+      "Wallet pass type and team IDs must match the signing certificate",
+    );
+    const walletMail = readTicketMailConfig(env);
+    const { booking, tickets: issued } = await book(2, "en");
+    const other = await book(1, "sv");
+    const { worker, outbox } = workerFor(database.db, { mail: walletMail! });
+    expect(await worker.runDue()).toBe(2);
+    const initial = outbox.find(({ to }) => to === booking.bookerEmail)!;
+    const otherEmail = outbox.find(({ to }) => to === other.booking.bookerEmail)!;
+
+    function walletPasses(email: TicketEmail) {
+      const attachments = email.attachments.filter(({ filename }) => filename.endsWith(".pkpass"));
+      expect(attachments.map(({ filename }) => filename)).toEqual([
+        `ticket-1-of-2-${booking.reference}.pkpass`,
+        `ticket-2-of-2-${booking.reference}.pkpass`,
+      ]);
+      return attachments.map(({ filename, content, contentType }) => {
+        expect(contentType).toBe("application/vnd.apple.pkpass");
+        return wallet.verify(filename, content);
+      });
+    }
+
+    expect(otherEmail.text).toContain("lägga till den i Apple Wallet");
+    const otherPass = otherEmail.attachments.find(
+      ({ contentType }) => contentType === "application/vnd.apple.pkpass",
+    )!;
+    expect(wallet.verify(otherPass.filename, otherPass.content).barcodes[0]?.message).toBe(
+      other.tickets[0]!.scanCode,
+    );
+    expect(initial.text).toContain("Apple Wallet");
+    expect(initial.html).toContain("Apple Wallet");
+    expect(await emailedScanCodes(initial)).toEqual(
+      issued.map(({ scanCode }) => expectedQr(scanCode)),
+    );
+    const passes = walletPasses(initial);
+    const eventPath = `/api/staff/events/${booking.eventId}`;
+    const payment = await app.request(`${eventPath}/bookings/${booking.id}/door-payment`, {
+      method: "PUT",
+      headers: organizerAuth,
+    });
+    expect(payment.status).toBe(200);
+    for (const [index, pass] of passes.entries()) {
+      expect(pass).toMatchObject({
+        passTypeIdentifier: "pass.example.test.bookie",
+        teamIdentifier: "ABC1234567",
+        eventTicket: {
+          headerFields: [{ value: `Ticket ${index + 1} of 2` }],
+          primaryFields: [{ value: "Vinterkonsert" }],
+          secondaryFields: [{ value: "Konserthuset" }],
+          auxiliaryFields: [{ value: "Saturday, 4 December 2027 at 19:00" }],
+        },
+        barcodes: [{ format: "PKBarcodeFormatQR", message: issued[index]!.scanCode }],
+      });
+      for (const result of ["CHECKED_IN", "ALREADY_CHECKED_IN"]) {
+        const response = await app.request(`${eventPath}/check-ins`, {
+          method: "POST",
+          headers: {
+            ...organizerAuth,
+            "content-type": "application/json",
+            "idempotency-key": randomUUID(),
+          },
+          body: JSON.stringify({ scanCode: pass.barcodes[0]!.message }),
+        });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ result, ticket: { number: index + 1 } });
+      }
+    }
+    expect(new Set(passes.map(({ serialNumber }) => serialNumber)).size).toBe(2);
+    expect((await resend(booking.id)).status).toBe(202);
+    expect(await worker.runDue()).toBe(1);
+    expect(outbox[2]!.to).toBe(booking.bookerEmail);
+    expect(walletPasses(outbox[2]!)).toEqual(passes);
+  } finally {
+    wallet.close();
+  }
 });
 
 test("a resend while the initial delivery is queued adds nothing", async () => {

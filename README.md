@@ -49,7 +49,7 @@ bun run test:integration
 bun run test:e2e
 ```
 
-The harness reads `TEST_DATABASE_URL` and requires a loopback server with the dedicated control database and role from `.env.example`. Integration and browser invocations each create a unique database, apply committed migrations, load fixtures, and drop that database at teardown. Browser tests launch Hono and Vite and exercise the generated client over HTTP. CI uses PostgreSQL 17, matching the development and production images.
+The harness reads `TEST_DATABASE_URL` and requires a loopback server with the dedicated control database and role from `.env.example`. Integration and browser invocations each create a unique database, apply committed migrations, load fixtures, and drop that database at teardown. The Wallet integration test uses `openssl` (OpenSSL 1.1+ or a compatible LibreSSL) and `unzip` to verify the signed attachments. Browser tests launch Hono and Vite and exercise the generated client over HTTP. CI uses PostgreSQL 17, matching the development and production images.
 
 ## Project guides
 

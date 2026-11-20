@@ -59,6 +59,14 @@ The worker starts when `SMTP_URL` is set and also requires `TICKET_MAIL_FROM` an
 
 Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text. Characters it cannot encode, such as emoji, print as `?`.
 
+### Apple Wallet
+
+To attach a signed `.pkpass` alongside each PDF, register a Pass Type ID and obtain its signing certificate. Set `TICKET_WALLET_PASS_TYPE_ID` and `TICKET_WALLET_TEAM_ID` to the identifiers on that certificate. Set `TICKET_WALLET_SIGNER_CERT_FILE`, `TICKET_WALLET_SIGNER_KEY_FILE` and `TICKET_WALLET_WWDR_CERT_FILE` to the PEM files for the certificate, its RSA private key and the Apple WWDR intermediate that issued the certificate. For an encrypted PEM key, provide `TICKET_WALLET_SIGNER_KEY_PASSPHRASE` through the server's secret store. Mount the PEM files read-only for the API process in container deployments and keep the private key and passphrase out of Git and container images. [Apple Wallet pass setup](https://developer.apple.com/documentation/walletpasses/building-a-pass)
+
+With the Wallet settings unset, delivery sends the PDFs. When configured, the worker sends both formats to the saved Booking contact. Each pass has the same scan code as its PDF and keeps its identity across resends. A pass already saved in Wallet keeps the Event details from that copy.
+
+For on-device verification, book two Tickets for a rehearsal Event and open both `.pkpass` attachments in Mail on a physical iPhone. Add both to Wallet and check the Event name, local start time, venue and Ticket numbers. If payment is due, record it at the door. Use the Bookie scanner on a second device to scan the first pass twice, confirming one check-in and then an already checked-in result. Scan the second pass to confirm a separate check-in. Resend the Booking, reopen both passes and confirm Wallet recognizes the existing passes and the scanner still reports both Tickets as checked in.
+
 ## Door operations
 
 Door routes live under `/api/staff/door/events` and `/api/staff/events/{eventId}/…`. Every request resolves the Staff Actor and checks the Event: Organizers can operate any published Event, and Door Staff only the Event in their grant. Draft or unknown Events return `404 EVENT_NOT_FOUND`. Responses are `no-store` and never include the Booking contact's email or a Ticket's scan code.
