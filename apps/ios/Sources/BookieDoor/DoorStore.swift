@@ -70,6 +70,7 @@ public final class DoorStore {
     public private(set) var connection: ConnectionState = .online
     public private(set) var isWorking = false
     public private(set) var result: DoorResult?
+    public private(set) var scanFeedbackRevision = 0
     public private(set) var undoConfirmation: UndoTarget?
 
     public private(set) var searchQuery = ""
@@ -89,6 +90,8 @@ public final class DoorStore {
 
     private var token: String?
     private var scanGate = ScanGate()
+    private var activeScanCode: String?
+    private var queuedScanCodes: [String] = []
     private var pending: PendingWrite?
     private var resultIsFromScan = false
     private var eventToRestore: String?
@@ -109,14 +112,16 @@ public final class DoorStore {
         publicClient = BookieAPI.makeClient(serverURL: serverURL, transport: transport)
     }
 
-    /// Writes are allowed: an Event is open, the API is reachable and nothing else is in flight.
-    public var canSubmit: Bool {
-        phase == .atDoor && connection == .online && !isWorking && undoConfirmation == nil
+    private var canUseDoor: Bool {
+        phase == .atDoor && connection == .online && undoConfirmation == nil
     }
 
-    /// The camera may submit a scan: writes are allowed and no exception is held on screen.
+    /// Other door commands require an available, idle session.
+    public var canSubmit: Bool { canUseDoor && !isWorking }
+
+    /// The camera can read the next code while its previous scan is in flight.
     public var acceptsScans: Bool {
-        canSubmit && !(result?.holdsScanning ?? false)
+        canUseDoor && (!isWorking || activeScanCode != nil) && !(result?.holdsScanning ?? false)
     }
 
     /// Camera results have their own feedback. Manual results can still trigger system feedback.
@@ -290,11 +295,33 @@ public final class DoorStore {
 
     /// Call for every camera frame that contains a code. Repeat frames are ignored.
     public func codeInView(_ code: String) async {
-        guard acceptsScans, scanGate.admit(code) else { return }
-        await submitCheckIn(.scanCode(code), key: makeKey(), fromScan: true)
+        guard acceptsScans, code != activeScanCode, !queuedScanCodes.contains(code),
+            scanGate.admit(code)
+        else { return }
+        queuedScanCodes.append(code)
+        guard activeScanCode == nil else { return }
+
+        let visit = doorVisitID
+        defer {
+            activeScanCode = nil
+            discardQueuedScans()
+        }
+        while acceptsScans, !queuedScanCodes.isEmpty {
+            let next = queuedScanCodes.removeFirst()
+            activeScanCode = next
+            await submitCheckIn(.scanCode(next), key: makeKey(), fromScan: true)
+            guard doorVisitID == visit else { return }
+            scanGate.scanCompleted(next)
+        }
     }
 
-    /// Call when a code is no longer in the camera's view, so it can be scanned again.
+    /// Forget camera readings that haven't been submitted when the scanner closes or pauses.
+    public func discardQueuedScans() {
+        for code in queuedScanCodes { scanGate.codeLeftView(code) }
+        queuedScanCodes.removeAll()
+    }
+
+    /// Call when a code leaves the camera's view. Its cooldown still applies.
     public func codeLeftView(_ code: String) {
         scanGate.codeLeftView(code)
     }
@@ -302,12 +329,6 @@ public final class DoorStore {
     public func dismissResult() {
         if case .uncertain = result { return }
         result = nil
-    }
-
-    /// Clears the result and reads any code in view again.
-    public func scanAgain() {
-        dismissResult()
-        scanGate.reset()
     }
 
     // MARK: - Admission and payment
@@ -416,6 +437,9 @@ public final class DoorStore {
     }
 
     public func closeBooking() {
+        if case .paymentRequired(let prompt) = manualResult, prompt.bookingId == booking?.id {
+            dismissResult()
+        }
         booking = nil
     }
 
@@ -604,6 +628,7 @@ extension DoorStore {
         searchFailed = false
         searchRequestID = UUID()
         booking = nil
+        queuedScanCodes.removeAll()
         scanGate.reset()
     }
 
@@ -644,6 +669,7 @@ extension DoorStore {
         resultIsFromScan = fromScan
         result = newResult
         if fromScan, let feedback = ScanFeedback(newResult) {
+            scanFeedbackRevision += 1
             onScanFeedback(feedback)
         }
     }
@@ -732,7 +758,11 @@ extension DoorStore {
                     ticket: unpaid.ticket,
                     selector: selector
                 )
-                if let booking = await quietlyReadBooking(unpaid.bookingId, client, event) {
+                if booking?.id == unpaid.bookingId {
+                    booking?.payment = unpaid.payment
+                    prompt.reference = booking?.reference
+                    prompt.ticketCount = booking?.ticketCount
+                } else if let booking = await quietlyReadBooking(unpaid.bookingId, client, event) {
                     prompt.reference = booking.reference
                     prompt.ticketCount = booking.ticketCount
                 }
@@ -835,6 +865,7 @@ extension DoorStore {
         }
 
         pending = nil
+        if booking?.id == bookingId { booking?.payment = payment }
         if var prompt {
             prompt.payment = payment
             show(.paid(prompt))

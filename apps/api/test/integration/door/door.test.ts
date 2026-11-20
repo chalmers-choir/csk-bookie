@@ -821,19 +821,29 @@ describe("Event door status", () => {
     expect(initial.status).toBe(200);
     expect(initial.cacheControl).toBe("no-store");
     const initialCount = initial.body.checkedInCount;
+    const initialTotal = initial.body.reservedTicketCount;
     expect(initial.body).toEqual({
       title: "Vinterkonsert",
       startsAt: "2027-12-04T18:00:00.000Z",
       checkedInCount: expect.any(Number),
+      reservedTicketCount: expect.any(Number),
       verifiedAt: now.toISOString(),
     });
 
-    const { booking, tickets: issued } = await book(ids.concert, 1);
+    const { booking, tickets: issued } = await book(ids.concert, 2);
+    await book(ids.matinee, 1);
+    expect((await call("GET", path)).body.reservedTicketCount).toBe(initialTotal + 2);
     await pay(ids.concert, booking.id);
     const admitted = await checkIn(ids.concert, { ticketId: issued[0]!.id }, { target: otherApp });
     expect(admitted.status).toBe(200);
-    expect((await call("GET", path)).body.checkedInCount).toBe(initialCount + 1);
+    expect((await call("GET", path)).body).toMatchObject({
+      checkedInCount: initialCount + 1,
+      reservedTicketCount: initialTotal + 2,
+    });
     expect((await undo(ids.concert, admitted.body.checkIn.id)).status).toBe(200);
-    expect((await call("GET", path)).body.checkedInCount).toBe(initialCount);
+    expect((await call("GET", path)).body).toMatchObject({
+      checkedInCount: initialCount,
+      reservedTicketCount: initialTotal + 2,
+    });
   });
 });

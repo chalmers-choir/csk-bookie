@@ -9,6 +9,7 @@
             let title: String
             let startsAt: Date
             let checkedInCount: Int
+            let reservedTicketCount: Int?
             let verifiedAt: Date
         }
 

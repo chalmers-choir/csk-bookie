@@ -731,6 +731,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "reservedTicketCount": {
+            "type": "integer",
+            "minimum": 0
+          },
           "verifiedAt": {
             "type": "string",
             "format": "date-time"
@@ -4561,7 +4565,7 @@
           }
         ],
         "operationId": "getDoorEventStatus",
-        "description": "Get an Event snapshot with the number of active Check-ins.",
+        "description": "Get an Event snapshot with active Check-ins and the total number of reserved Tickets.",
         "parameters": [
           {
             "schema": {

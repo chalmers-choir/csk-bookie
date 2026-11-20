@@ -4,6 +4,7 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
+import { eventReservedTicketCount } from "~/features/events/reservations";
 import { events } from "~/features/events/tables";
 import type {
   DoorBooking,
@@ -133,6 +134,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .select({
           title: events.title,
           startsAt: events.startsAt,
+          reservedTicketCount: eventReservedTicketCount,
           checkedInCount: db.$count(
             ticketCheckIns,
             and(eq(ticketCheckIns.eventId, eventId), isNull(ticketCheckIns.undoneAt)),

@@ -202,6 +202,7 @@ export type DoorEventStatus = {
     title: string;
     startsAt: string;
     checkedInCount: number;
+    reservedTicketCount?: number;
     verifiedAt: string;
 };
 
