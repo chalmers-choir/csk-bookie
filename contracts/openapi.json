@@ -717,6 +717,48 @@
         ],
         "additionalProperties": false
       },
+      "DoorEventStatus": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkedInCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "title",
+          "startsAt",
+          "checkedInCount",
+          "verifiedAt"
+        ],
+        "additionalProperties": false
+      },
+      "DoorEventNotFound": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVENT_NOT_FOUND"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
       "DoorBookingPage": {
         "type": "object",
         "properties": {
@@ -820,21 +862,6 @@
           "currency",
           "paidAt",
           "paidByStaffId"
-        ],
-        "additionalProperties": false
-      },
-      "DoorEventNotFound": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "EVENT_NOT_FOUND"
-            ]
-          }
-        },
-        "required": [
-          "code"
         ],
         "additionalProperties": false
       },
@@ -4492,6 +4519,140 @@
                   "required": [
                     "code"
                   ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/door-status": {
+      "get": {
+        "tags": [
+          "Door"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "getDoorEventStatus",
+        "description": "Get an Event snapshot with the number of active Check-ins.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event door status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorEventStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Staff Actor has no access to this Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable for door operations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorEventNotFound"
                 }
               }
             }

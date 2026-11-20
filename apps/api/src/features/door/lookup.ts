@@ -128,6 +128,26 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       return count > 0;
     },
 
+    async getEventStatus(eventId: string) {
+      const [event] = await db
+        .select({
+          title: events.title,
+          startsAt: events.startsAt,
+          checkedInCount: db.$count(
+            ticketCheckIns,
+            and(eq(ticketCheckIns.eventId, eventId), isNull(ticketCheckIns.undoneAt)),
+          ),
+        })
+        .from(events)
+        .where(and(eq(events.id, eventId), eq(events.status, "published")));
+      if (!event) return null;
+      return {
+        ...event,
+        startsAt: event.startsAt.toISOString(),
+        verifiedAt: clock().toISOString(),
+      };
+    },
+
     async search(eventId: string, query: string, limit: number, offset: number, after?: string) {
       const reference = query.toUpperCase();
       const namePattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;

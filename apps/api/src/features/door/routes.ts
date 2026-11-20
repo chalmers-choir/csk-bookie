@@ -6,6 +6,7 @@ import {
   checkInTicketRoute,
   doorRoutes,
   getDoorBookingRoute,
+  getDoorEventStatusRoute,
   listDoorEventsRoute,
   recordDoorPaymentRoute,
   searchDoorBookingsRoute,
@@ -63,6 +64,12 @@ export function registerDoorRoutes(
   app.openapi({ ...listDoorEventsRoute, middleware: [anyStaff] }, async (c) =>
     c.json(await door.lookup.listEvents(c.get("staffActor")), 200),
   );
+
+  app.openapi({ ...getDoorEventStatusRoute, middleware: [eventAccess] }, async (c) => {
+    const status = await door.lookup.getEventStatus(c.req.valid("param").eventId);
+    if (!status) return c.json({ code: "EVENT_NOT_FOUND" as const }, 404);
+    return c.json(status, 200);
+  });
 
   app.openapi({ ...searchDoorBookingsRoute, middleware: [eventAccess] }, async (c) => {
     const { eventId } = c.req.valid("param");

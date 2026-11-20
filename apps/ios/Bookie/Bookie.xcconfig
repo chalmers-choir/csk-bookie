@@ -2,6 +2,7 @@ ALWAYS_SEARCH_USER_PATHS = NO
 CODE_SIGN_STYLE = Automatic
 CURRENT_PROJECT_VERSION = 1
 GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE[sdk=iphone*] = Bookie/Bookie-Info.plist
 INFOPLIST_KEY_CFBundleDisplayName = CSK Bookie
 INFOPLIST_KEY_NSCameraUsageDescription = CSK Bookie scans Ticket QR codes at the door.
 INFOPLIST_KEY_UIRequiresFullScreen = YES

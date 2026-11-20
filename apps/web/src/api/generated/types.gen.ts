@@ -198,6 +198,17 @@ export type DoorEvent = {
     timeZone: string;
 };
 
+export type DoorEventStatus = {
+    title: string;
+    startsAt: string;
+    checkedInCount: number;
+    verifiedAt: string;
+};
+
+export type DoorEventNotFound = {
+    code: 'EVENT_NOT_FOUND';
+};
+
 export type DoorBookingPage = {
     bookings: Array<DoorBookingSummary>;
     nextOffset: number | null;
@@ -223,10 +234,6 @@ export type DoorPayment = {
     currency: string;
     paidAt: string | null;
     paidByStaffId: string | null;
-};
-
-export type DoorEventNotFound = {
-    code: 'EVENT_NOT_FOUND';
 };
 
 export type DoorBooking = {
@@ -1555,6 +1562,57 @@ export type ListDoorEventsResponses = {
 };
 
 export type ListDoorEventsResponse = ListDoorEventsResponses[keyof ListDoorEventsResponses];
+
+export type GetDoorEventStatusData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/door-status';
+};
+
+export type GetDoorEventStatusErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * The Staff Actor has no access to this Event
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable for door operations
+     */
+    404: DoorEventNotFound;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetDoorEventStatusError = GetDoorEventStatusErrors[keyof GetDoorEventStatusErrors];
+
+export type GetDoorEventStatusResponses = {
+    /**
+     * Event door status
+     */
+    200: DoorEventStatus;
+};
+
+export type GetDoorEventStatusResponse = GetDoorEventStatusResponses[keyof GetDoorEventStatusResponses];
 
 export type SearchDoorBookingsData = {
     body?: never;
