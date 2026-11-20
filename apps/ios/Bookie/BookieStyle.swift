@@ -55,9 +55,11 @@ struct StaffPassHeader: View {
             .padding(.horizontal, 22)
             .padding(.vertical, 22)
 
-            Image(systemName: "ticket")
-                .font(.title2.weight(.medium))
-                .foregroundStyle(palette.lavender)
+            Image("BookieMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 36, height: 36)
+                .clipShape(.rect(cornerRadius: 6))
                 .frame(width: 72)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .leading) {
