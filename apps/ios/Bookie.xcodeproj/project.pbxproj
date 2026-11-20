@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BC0000000000000000000071 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000070 /* Assets.xcassets */; };
 		BC0000000000000000000001 /* BookieApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000003 /* BookieApp.swift */; };
 		BC0000000000000000000002 /* BookieAPI in Frameworks */ = {isa = PBXBuildFile; productRef = BC0000000000000000000015 /* BookieAPI */; };
 		BC0000000000000000000020 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000021 /* SignInView.swift */; };
@@ -48,6 +49,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		BC0000000000000000000070 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BC0000000000000000000003 /* BookieApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookieApp.swift; sourceTree = "<group>"; };
 		BC0000000000000000000004 /* Bookie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bookie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC0000000000000000000016 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				BC0000000000000000000003 /* BookieApp.swift */,
+				BC0000000000000000000070 /* Assets.xcassets */,
 				BC0000000000000000000021 /* SignInView.swift */,
 				BC0000000000000000000031 /* StaffPassSignIn.swift */,
 				BC0000000000000000000033 /* BookieStyle.swift */,
@@ -133,6 +136,7 @@
 			buildPhases = (
 				BC000000000000000000000B /* Sources */,
 				BC0000000000000000000005 /* Frameworks */,
+				BC0000000000000000000072 /* Resources */,
 				BC0000000000000000000061 /* Embed App Extensions */,
 			);
 			buildRules = ();
@@ -173,6 +177,15 @@
 			targets = (BC0000000000000000000009 /* Bookie */, BC0000000000000000000060 /* BookieLiveActivity */,);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BC0000000000000000000072 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (BC0000000000000000000071 /* Assets.xcassets in Resources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		BC000000000000000000000B /* Sources */ = {

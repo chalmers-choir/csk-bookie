@@ -1,0 +1,22 @@
+{
+  "name": "CSK Bookie",
+  "short_name": "Bookie",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eceafb",
+  "theme_color": "#eceafb",
+  "icons": [
+    {
+      "src": "bookie-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "bookie-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
