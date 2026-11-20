@@ -29,9 +29,13 @@ private struct RootView: View {
     let serverURL: URL
     @State private var store: DoorStore
     @State private var isRestoring = true
+    @State private var scannerVisit: UUID?
+    @State private var scannerRequest: UUID?
     #if os(iOS)
         @Environment(\.scenePhase) private var scenePhase
         @State private var doorActivity: DoorActivityController
+        private let scannerLaunch = ScannerLaunch.shared
+        private let selectionKey = "scannerEventSelection"
     #endif
 
     init(serverURL: URL) {
@@ -51,6 +55,9 @@ private struct RootView: View {
     }
 
     var body: some View {
+        #if os(iOS)
+            let request = pendingScannerRequest
+        #endif
         ZStack {
             if isRestoring {
                 ProgressView("Checking your session…")
@@ -70,13 +77,66 @@ private struct RootView: View {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 doorActivity.setForeground(phase == .active)
             }
-            .onChange(of: store.doorVisitID) { _, _ in doorActivity.refresh() }
+            .onChange(of: store.doorVisitID) { _, _ in
+                rememberEventSelection()
+                doorActivity.refresh()
+            }
             .onChange(of: store.doorStatusRevision) { _, _ in doorActivity.refresh() }
+            .onChange(of: store.phase) { _, phase in
+                if phase == .signedOut { UserDefaults.standard.removeObject(forKey: selectionKey) }
+            }
+            .task(id: request) {
+                if let request { await openScanner(request) }
+            }
             .onOpenURL { url in
                 if url == DoorActivityAttributes.link { doorActivity.refresh() }
             }
         #endif
     }
+
+    #if os(iOS)
+        private var pendingScannerRequest: UUID? {
+            guard !isRestoring, scenePhase == .active, !store.isWorking,
+                store.phase != .starting, store.phase != .unreachable
+            else { return nil }
+            return scannerLaunch.request
+        }
+
+        private func openScanner(_ request: UUID) async {
+            let selection = UserDefaults.standard.dictionary(forKey: selectionKey)
+            let rememberedEventID: String? =
+                if let staffID = store.identity?.staffId,
+                    selection?["staffID"] as? String == staffID,
+                    selection?["serverURL"] as? String == serverURL.absoluteString
+                {
+                    selection?["eventID"] as? String
+                } else {
+                    nil
+                }
+            let canOpen = await store.prepareScanner(rememberedEventID: rememberedEventID)
+            guard !Task.isCancelled, scannerLaunch.request == request else { return }
+            scannerLaunch.request = nil
+            if canOpen {
+                scannerVisit = store.doorVisitID
+                scannerRequest = request
+            } else if store.phase == .choosingEvent, store.eventsError == nil {
+                UserDefaults.standard.removeObject(forKey: selectionKey)
+            }
+        }
+
+        private func rememberEventSelection() {
+            if let staffID = store.identity?.staffId, let eventID = store.selectedEvent?.id {
+                UserDefaults.standard.set(
+                    [
+                        "staffID": staffID, "eventID": eventID,
+                        "serverURL": serverURL.absoluteString,
+                    ],
+                    forKey: selectionKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: selectionKey)
+            }
+        }
+    #endif
 
     private var doorContent: some View {
         Group {
@@ -98,7 +158,9 @@ private struct RootView: View {
             case .choosingEvent:
                 EventPickerView(store: store)
             case .atDoor:
-                DoorView(store: store)
+                DoorView(
+                    store: store,
+                    scannerRequest: scannerVisit == store.doorVisitID ? scannerRequest : nil)
             }
         }
     }

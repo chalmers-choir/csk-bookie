@@ -11,7 +11,7 @@ struct ScannerPane: View {
     let store: DoorStore
     /// False while another door screen covers the scanner, so it stops reading codes.
     let isActive: Bool
-    @State private var camera: CameraAccess = .checking
+    let camera: CameraAccess
 
     var body: some View {
         Group {
@@ -54,7 +54,6 @@ struct ScannerPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { camera = await CameraAccess.request() }
     }
 
     private func unavailable(_ title: String, detail: String, showsSettings: Bool) -> some View {

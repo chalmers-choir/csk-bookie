@@ -23,6 +23,8 @@
 		BC0000000000000000000052 /* DoorActivityAttributes.swift in Bookie Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000053; };
 		BC0000000000000000000054 /* DoorActivityAttributes.swift in Extension Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000053; };
 		BC0000000000000000000055 /* DoorActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000056; };
+		BC0000000000000000000073 /* OpenScannerIntent.swift in Bookie Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000075; };
+		BC0000000000000000000074 /* OpenScannerIntent.swift in Extension Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000075; };
 		BC0000000000000000000057 /* BookieLiveActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000058; platformFilters = (ios,); settings = {ATTRIBUTES = (RemoveHeadersOnCopy,);}; };
 /* End PBXBuildFile section */
 
@@ -67,6 +69,7 @@
 		BC0000000000000000000051 /* DoorActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoorActivityController.swift; sourceTree = "<group>"; };
 		BC0000000000000000000053 /* DoorActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoorActivityAttributes.swift; sourceTree = "<group>"; };
 		BC0000000000000000000056 /* DoorActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoorActivityWidget.swift; sourceTree = "<group>"; };
+		BC0000000000000000000075 /* OpenScannerIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenScannerIntent.swift; sourceTree = "<group>"; };
 		BC0000000000000000000058 /* BookieLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BookieLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC0000000000000000000062 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BC000000000000000000006B /* Bookie-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Bookie-Info.plist"; sourceTree = "<group>"; };
@@ -123,7 +126,7 @@
 		};
 		BC0000000000000000000063 /* BookieLiveActivity */ = {
 			isa = PBXGroup;
-			children = (BC0000000000000000000053, BC0000000000000000000056, BC0000000000000000000062,);
+			children = (BC0000000000000000000053, BC0000000000000000000056, BC0000000000000000000075, BC0000000000000000000062,);
 			path = BookieLiveActivity;
 			sourceTree = "<group>";
 		};
@@ -191,13 +194,13 @@
 		BC000000000000000000000B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (BC0000000000000000000001 /* BookieApp.swift in Sources */,BC0000000000000000000020 /* SignInView.swift in Sources */,BC0000000000000000000030 /* StaffPassSignIn.swift in Sources */,BC0000000000000000000032 /* BookieStyle.swift in Sources */,BC0000000000000000000022 /* EventPickerView.swift in Sources */,BC0000000000000000000024 /* DoorView.swift in Sources */,BC0000000000000000000026 /* ResultCard.swift in Sources */,BC0000000000000000000028 /* ScannerPane.swift in Sources */,BC0000000000000000000034 /* ScanHaptics.swift in Sources */,BC000000000000000000002A /* BookingViews.swift in Sources */, BC0000000000000000000050, BC0000000000000000000052,);
+			files = (BC0000000000000000000001 /* BookieApp.swift in Sources */,BC0000000000000000000020 /* SignInView.swift in Sources */,BC0000000000000000000030 /* StaffPassSignIn.swift in Sources */,BC0000000000000000000032 /* BookieStyle.swift in Sources */,BC0000000000000000000022 /* EventPickerView.swift in Sources */,BC0000000000000000000024 /* DoorView.swift in Sources */,BC0000000000000000000026 /* ResultCard.swift in Sources */,BC0000000000000000000028 /* ScannerPane.swift in Sources */,BC0000000000000000000034 /* ScanHaptics.swift in Sources */,BC000000000000000000002A /* BookingViews.swift in Sources */, BC0000000000000000000050, BC0000000000000000000052, BC0000000000000000000073,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BC0000000000000000000066 /* Extension Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (BC0000000000000000000054, BC0000000000000000000055,);
+			files = (BC0000000000000000000054, BC0000000000000000000055, BC0000000000000000000074,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */

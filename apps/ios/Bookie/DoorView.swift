@@ -8,14 +8,19 @@ private enum DoorRoute: Hashable {
 
 struct DoorView: View {
     let store: DoorStore
+    let scannerRequest: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scenePhase
     @State private var path: [DoorRoute] = []
     @State private var timedToast: DoorResult?
+    @State private var camera: CameraAccess = .checking
+
+    private var scannerIsActive: Bool { path.isEmpty && scenePhase == .active }
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScannerPane(store: store, isActive: path.isEmpty)
+            ScannerPane(store: store, isActive: scannerIsActive, camera: camera)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Color.black.ignoresSafeArea() }
                 .overlay {
@@ -55,6 +60,16 @@ struct DoorView: View {
         }
         .undoConfirmation(store: store)
         .announcesResults(of: store)
+        .task(id: scannerRequest) {
+            let access = await CameraAccess.request()
+            guard !Task.isCancelled else { return }
+            camera = access
+            if scannerRequest != nil {
+                store.discardQueuedScans()
+                store.cancelUndo()
+                path = access == .ready ? [] : [.findBooking]
+            }
+        }
         .task(id: store.connection) {
             if store.connection == .interrupted { await store.keepReconnecting() }
         }
