@@ -11,7 +11,8 @@ struct ScannerPane: View {
     let store: DoorStore
     /// False while another door screen covers the scanner, so it stops reading codes.
     let isActive: Bool
-    @State private var camera: CameraAccess = .checking
+    let camera: CameraAccess
+    let onUnavailable: () -> Void
 
     var body: some View {
         Group {
@@ -23,7 +24,8 @@ struct ScannerPane: View {
                     QRScanner(
                         isActive: isActive,
                         onCode: { code in Task { await store.codeInView(code) } },
-                        onCodeLeft: { store.codeLeftView($0) }
+                        onCodeLeft: { store.codeLeftView($0) },
+                        onUnavailable: onUnavailable
                     )
                     .overlay {
                         if !store.acceptsScans {
@@ -54,7 +56,6 @@ struct ScannerPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { camera = await CameraAccess.request() }
     }
 
     private func unavailable(_ title: String, detail: String, showsSettings: Bool) -> some View {
@@ -107,6 +108,7 @@ enum CameraAccess {
         let isActive: Bool
         let onCode: (String) -> Void
         let onCodeLeft: (String) -> Void
+        let onUnavailable: () -> Void
 
         func makeUIViewController(context: Context) -> DataScannerViewController {
             let scanner = DataScannerViewController(
@@ -125,7 +127,12 @@ enum CameraAccess {
         func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
             context.coordinator.parent = self
             if isActive, !scanner.isScanning {
-                try? scanner.startScanning()
+                do {
+                    try scanner.startScanning()
+                } catch {
+                    let coordinator = context.coordinator
+                    Task { coordinator.reportUnavailable() }
+                }
             } else if !isActive, scanner.isScanning {
                 scanner.stopScanning()
             }
@@ -168,6 +175,17 @@ enum CameraAccess {
                 allItems: [RecognizedItem]
             ) {
                 codes(in: removedItems).forEach(parent.onCodeLeft)
+            }
+
+            func dataScanner(
+                _ dataScanner: DataScannerViewController,
+                becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
+            ) {
+                reportUnavailable()
+            }
+
+            func reportUnavailable() {
+                if parent.isActive { parent.onUnavailable() }
             }
 
             private func codes(in items: [RecognizedItem]) -> [String] {

@@ -37,6 +37,15 @@ On an iPhone with an A12 chip or newer, try scanning a Ticket, scanning it again
 
 For a connectivity check, interrupt the connection during a Check-in and restore it. Bookie shows **Not confirmed** while it waits and retries the same action on reconnect. Turn on VoiceOver to hear the scan results announced.
 
+### Verify the scanner control
+
+On an iPhone with an Action button and iOS 18 or later, open **Settings → Action Button**, choose **Controls**, and select **Open Bookie Scanner**. Add the same control from the Control Center gallery.
+
+- Select an Event, open Find Booking, and return to the Home Screen. Hold the Action button and confirm Bookie returns to the Ticket scanner.
+- Force-quit Bookie with the Event still selected. Use the Control Center button and confirm the scanner opens for the same Event.
+- Exit the Event and try the control again to reach the Event picker. Sign out and try again to reach sign-in.
+- With an Event selected, turn off Bookie's camera permission in Settings and invoke the control. Confirm it opens Find Booking.
+
 ### Recover local network access
 
 If the check can't reach the API, it shows the URL loading error.

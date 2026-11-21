@@ -3,6 +3,28 @@ import SwiftUI
 import WidgetKit
 
 @main
+struct BookieWidgets: WidgetBundle {
+    var body: some Widget {
+        DoorActivityWidget()
+        if #available(iOS 18.0, *) {
+            ScannerControl()
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+struct ScannerControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "se.csk.bookie.open-scanner") {
+            ControlWidgetButton(action: OpenScannerIntent()) {
+                Label("Open Bookie Scanner", systemImage: "qrcode.viewfinder")
+            }
+        }
+        .displayName("Open Bookie Scanner")
+        .description("Open the Ticket scanner for the selected Event.")
+    }
+}
+
 struct DoorActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DoorActivityAttributes.self) { context in

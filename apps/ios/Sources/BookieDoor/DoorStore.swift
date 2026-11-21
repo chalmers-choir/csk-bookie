@@ -44,6 +44,12 @@ public enum DoorEventStatusError: Error {
     case unavailable
 }
 
+public enum ScannerEventAccess {
+    case verified
+    case noEvent
+    case unavailable
+}
+
 /// Door state for one staff device: session, Event selection, admission, payment and undo.
 ///
 /// Every write carries the Staff Actor and request key it was first sent with. When its
@@ -248,6 +254,53 @@ public final class DoorStore {
     public func select(_ event: DoorEvent) {
         guard phase == .choosingEvent else { return }
         enter(event)
+    }
+
+    /// Verifies the current or remembered Event before the system control opens the scanner.
+    public func prepareScanner(rememberedEventID: String?) async -> ScannerEventAccess {
+        guard phase == .atDoor || phase == .choosingEvent,
+            let eventID = selectedEvent?.id ?? rememberedEventID,
+            let client = authorizedClient
+        else { return .noEvent }
+
+        let session = token
+        let visit = doorVisitID
+        let output = try? await client.listDoorEvents()
+        guard !Task.isCancelled, token == session, doorVisitID == visit else {
+            return .unavailable
+        }
+
+        switch output {
+        case .unauthorized:
+            sessionExpired()
+            return .noEvent
+        case .forbidden:
+            if phase == .atDoor { await accessLost(reloadEvents: false) }
+            events = []
+            eventsError = "This sign-in has no Event access."
+            return .noEvent
+        case .ok(let response):
+            guard let list = try? response.body.json else { fallthrough }
+            events = list
+            eventsError = nil
+            if let event = list.first(where: { $0.id == eventID }) {
+                if phase == .choosingEvent {
+                    enter(event)
+                } else {
+                    selectedEvent = event
+                }
+                return .verified
+            }
+            if phase == .atDoor { await accessLost(reloadEvents: false) }
+            return .noEvent
+        default:
+            if phase == .atDoor {
+                interruptRead()
+            } else {
+                eventsError = "Bookie couldn't check Event access. Try again."
+            }
+            return .unavailable
+        }
     }
 
     /// Read independently of the admission commands, using the current staff session.
@@ -653,7 +706,7 @@ extension DoorStore {
         notice = "Your session ended. Sign in again to continue."
     }
 
-    private func accessLost() async {
+    private func accessLost(reloadEvents: Bool = true) async {
         let title = selectedEvent?.title
         pending = nil
         selectedEvent = nil
@@ -662,7 +715,7 @@ extension DoorStore {
         connection = .online
         phase = .choosingEvent
         notice = title.map { "You no longer have access to \($0). Choose an Event." }
-        await loadEvents()
+        if reloadEvents { await loadEvents() }
     }
 
     private func show(_ newResult: DoorResult, fromScan: Bool = false) {
