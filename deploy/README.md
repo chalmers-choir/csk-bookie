@@ -12,9 +12,14 @@ Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `cs
 
 ## Enable CSK Hub sign-in
 
-After CSK Hub [PR #169](https://github.com/herr-ek/csk-hub/pull/169) is deployed, register a Bookie client in Hub under **Admin → OIDC clients**. Allow `openid`, `profile` and `csk:bookie`. Register the exact redirect URI `https://<bookie-host>/api/staff/hub/callback`. Web and iOS use the same Hub client.
+Follow these steps in order once CSK Hub [PR #169](https://github.com/herr-ek/csk-hub/pull/169) is deployed.
 
-Set these values in Bookie’s protected deployment environment file.
+1. In Hub under **Admin → OIDC clients**, edit Bookie's client. Turn sign-in on, set the profile scope to **Basic profile**, and enable the **Bookie access control** claim group. Register the exact redirect URI `https://<bookie-host>/api/staff/hub/callback`. Bookie requests only `openid profile`. Web and iOS use the same Hub client.
+2. Hub then sends `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo, a JSON array of role strings. Bookie grants Organizer access only when that array contains `"organizer"`. A User with no role gets no claim and is denied. Volunteer sign-in codes are unaffected and never grant Organizer access.
+3. Confirm the client with an eligible account, such as a Hub Admin or a Konsertmästare, on web and iPhone.
+4. Only then set the Hub variables below in Bookie's protected deployment environment file to enable Hub sign-in.
+
+Hub sign-in needs these values in Bookie’s protected deployment environment file.
 
 | Variable                   | Value                                                            |
 | -------------------------- | ---------------------------------------------------------------- |
