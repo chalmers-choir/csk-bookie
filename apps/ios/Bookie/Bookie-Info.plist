@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>BookieAPIOrigin</key>
+    <string>$(BOOKIE_API_ORIGIN)</string>
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>CFBundleURLTypes</key>
@@ -10,6 +12,7 @@
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>bookie-door-status</string>
+                <string>se.csk.bookie.auth</string>
             </array>
         </dict>
     </array>

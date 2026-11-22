@@ -1,8 +1,13 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { client } from "~/api/client";
-import { getStaffSession, signInLocalStaff, signInVolunteer } from "~/api/generated/sdk.gen";
+import {
+  getHubSignInAvailability,
+  getStaffSession,
+  signInLocalStaff,
+  signInVolunteer,
+} from "~/api/generated/sdk.gen";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
@@ -15,6 +20,8 @@ import { motion } from "motion/react";
 import { replaceStaffSession, type StaffSession } from "./staff-session";
 
 type SignInProblem =
+  | "hub_denied"
+  | "hub_failed"
   | "code_invalid"
   | "rate_limited"
   | "fixtures_missing"
@@ -22,6 +29,14 @@ type SignInProblem =
   | "failed";
 
 const problems: Record<SignInProblem, { title: string; description: string }> = {
+  hub_denied: {
+    title: "Organizer access required",
+    description: "This CSK Hub account does not have Organizer access in Bookie.",
+  },
+  hub_failed: {
+    title: "Couldn’t sign in with CSK Hub",
+    description: "Try signing in again.",
+  },
   code_invalid: {
     title: "That code isn’t valid",
     description:
@@ -78,13 +93,26 @@ async function readNewSession(): Promise<SignInResult> {
   return result.data ? { session: result.data } : { problem: "failed" };
 }
 
-export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
+export function StaffSignIn({
+  sessionEnded,
+  hubProblem,
+}: {
+  sessionEnded: boolean;
+  hubProblem?: "denied" | "failed";
+}) {
   const id = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [missingCode, setMissingCode] = useState(false);
-  const [problem, setProblem] = useState<SignInProblem | null>(null);
+  const [problem, setProblem] = useState<SignInProblem | null>(
+    hubProblem === "denied" ? "hub_denied" : hubProblem === "failed" ? "hub_failed" : null,
+  );
+  const hubAvailability = useQuery({
+    queryKey: ["hub-sign-in-availability"],
+    queryFn: async ({ signal }) =>
+      (await getHubSignInAvailability({ client, signal })).data?.enabled ?? false,
+  });
 
   const signIn = useMutation({
     mutationFn: sendSignIn,
@@ -126,9 +154,6 @@ export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
           <KeyRoundIcon className="size-5" />
         </span>
         <h1 className="display-title text-4xl">Staff sign-in</h1>
-        <p className="text-sm text-muted-foreground">
-          Organizers sign in through CSK Hub when it is available.
-        </p>
       </motion.div>
 
       <Reveal show={notice !== null}>
@@ -139,6 +164,14 @@ export function StaffSignIn({ sessionEnded }: { sessionEnded: boolean }) {
           </Alert>
         )}
       </Reveal>
+
+      {hubAvailability.data && (
+        <form action="/api/staff/hub/sign-in" method="get">
+          <Button type="submit" size="lg" className="h-11 w-full" disabled={signIn.isPending}>
+            Sign in with CSK Hub
+          </Button>
+        </form>
+      )}
 
       <form
         className="grid gap-4 rounded-2xl border bg-card p-5 shadow-sm"

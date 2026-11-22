@@ -116,14 +116,21 @@ const staffRoute = createRoute({
 const staffHome = createRoute({
   getParentRoute: () => staffRoute,
   path: "/",
-  validateSearch: (search: Record<string, unknown>): { session?: "ended" } =>
-    search.session === "ended" ? { session: "ended" } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    session?: "ended";
+    hub?: "denied" | "failed";
+  } => ({
+    session: search.session === "ended" ? "ended" : undefined,
+    hub: search.hub === "denied" || search.hub === "failed" ? search.hub : undefined,
+  }),
   component: StaffHomePage,
 });
 
 function StaffHomePage() {
-  const { session } = staffHome.useSearch();
-  return <StaffHomeScreen sessionEnded={session === "ended"} />;
+  const { session, hub } = staffHome.useSearch();
+  return <StaffHomeScreen sessionEnded={session === "ended"} hubProblem={hub} />;
 }
 
 function requireOrganizer({ context }: { context: { staffSession?: { role: string } | null } }) {

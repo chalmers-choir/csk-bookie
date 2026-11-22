@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BookieDoor
 import SwiftUI
 
@@ -8,7 +9,10 @@ import SwiftUI
 struct SignInView: View {
     let store: DoorStore
     let serverURL: URL
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var code = ""
+    @State private var hubAvailable = false
+    @State private var attemptedHubSignIn = false
     @FocusState private var codeFocused: Bool
 
     #if DEBUG
@@ -21,15 +25,39 @@ struct SignInView: View {
     var body: some View {
         StaffPassSignIn(
             code: $code, codeFocused: $codeFocused, isSigningIn: store.isSigningIn,
-            notice: store.notice, error: volunteerError, onSignIn: signIn
+            showsCodeProgress: !attemptedHubSignIn, notice: store.notice, error: volunteerError,
+            onSignIn: signIn
         ) {
+            if hubAvailable {
+                VStack(alignment: .leading, spacing: 12) {
+                    Button(action: signInWithHub) {
+                        if attemptedHubSignIn && store.isSigningIn {
+                            ProgressView()
+                                .accessibilityLabel("Signing in with CSK Hub")
+                        } else {
+                            Text("Sign in with CSK Hub")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(store.isSigningIn)
+                    if attemptedHubSignIn, let error = store.signInError {
+                        Label(error, systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
             #if DEBUG
                 developerTools
             #endif
         }
+        .task {
+            hubAvailable = await store.hubSignInAvailable()
+        }
     }
 
     private var volunteerError: String? {
+        if attemptedHubSignIn { return nil }
         #if DEBUG
             if attemptedSeededSignIn { return nil }
         #endif
@@ -37,11 +65,39 @@ struct SignInView: View {
     }
 
     private func signIn() {
+        attemptedHubSignIn = false
         #if DEBUG
             attemptedSeededSignIn = false
         #endif
         let enteredCode = code
         Task { await store.signIn(code: enteredCode) }
+    }
+
+    private func signInWithHub() {
+        attemptedHubSignIn = true
+        codeFocused = false
+        #if DEBUG
+            attemptedSeededSignIn = false
+        #endif
+
+        Task {
+            await store.signInWithHub { url in
+                do {
+                    let scheme = "se.csk.bookie.auth"
+                    if #available(iOS 17.4, macOS 14.4, *) {
+                        return try await webAuthenticationSession.authenticate(
+                            using: url, callback: .customScheme(scheme), additionalHeaderFields: [:]
+                        )
+                    }
+                    return try await webAuthenticationSession.authenticate(
+                        using: url, callbackURLScheme: scheme)
+                } catch let error as ASWebAuthenticationSessionError
+                    where error.code == .canceledLogin
+                {
+                    return nil
+                }
+            }
+        }
     }
 
     #if DEBUG
@@ -76,6 +132,7 @@ struct SignInView: View {
         }
 
         private func signInSeeded(_ role: StaffRole) {
+            attemptedHubSignIn = false
             attemptedSeededSignIn = true
             codeFocused = false
             Task { await store.signInSeeded(role) }

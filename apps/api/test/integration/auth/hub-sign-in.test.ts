@@ -1,0 +1,196 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { createApp } from "~/app";
+import { createHubSignIn, readHubConfig } from "~/auth/hub-sign-in";
+import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
+import { createVolunteerAccess } from "~/auth/volunteer-access";
+import { createPublicBooking } from "~/features/bookings/public-service";
+import { createTestDatabase } from "../../support/test-db";
+
+const origin = "https://bookie.example";
+const issuer = "https://hub.example/api/auth";
+const clientId = "bookie";
+const clientSecret = "test-client-secret";
+const claim = "https://chalmerssangkor.se/claims/bookie-organizer";
+const callbackPath = "/api/staff/hub/callback";
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const kid = "integration-test";
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let app: ReturnType<typeof createApp>;
+let tokenRequests = 0;
+const authorizations = new Map<string, URLSearchParams>();
+
+function challenge(verifier: string) {
+  return createHash("sha256").update(verifier).digest("base64url");
+}
+
+function idToken(params: URLSearchParams, sub: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = [
+    { alg: "RS256", kid },
+    {
+      iss: issuer,
+      sub,
+      aud: clientId,
+      iat: now,
+      exp: now + 300,
+      nonce: params.get("nonce"),
+    },
+  ]
+    .map((value) => Buffer.from(JSON.stringify(value)).toString("base64url"))
+    .join(".");
+  return `${body}.${sign("sha256", new TextEncoder().encode(body), privateKey).toString("base64url")}`;
+}
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  const settings = readHubConfig({
+    BOOKIE_ORIGIN: origin,
+    BOOKIE_HUB_ISSUER: issuer,
+    BOOKIE_HUB_CLIENT_ID: clientId,
+    BOOKIE_HUB_CLIENT_SECRET: clientSecret,
+  });
+  if (!settings) throw new Error("Missing test Hub settings");
+  const { db } = database;
+  const hubSignIn = createHubSignIn(db, settings, async (url, options) => {
+    if (url === `${issuer}/.well-known/openid-configuration`) {
+      return Response.json({
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        userinfo_endpoint: `${issuer}/userinfo`,
+        jwks_uri: `${issuer}/jwks`,
+        id_token_signing_alg_values_supported: ["RS256"],
+      });
+    }
+    if (url === `${issuer}/jwks`) {
+      return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid }] });
+    }
+    if (url === `${issuer}/token`) {
+      tokenRequests++;
+      const authorization = new Headers(options.headers).get("authorization") ?? "";
+      expect(authorization).toStartWith("Basic ");
+      const credentials = Buffer.from(authorization.slice("Basic ".length), "base64").toString();
+      expect(credentials.split(":").map(decodeURIComponent)).toEqual([clientId, clientSecret]);
+      const form = new URLSearchParams(String(options.body));
+      const code = form.get("code") ?? "";
+      const params = authorizations.get(code);
+      if (!params) throw new Error("No test authorization for this code");
+      expect(form.get("redirect_uri")).toBe(`${origin}${callbackPath}`);
+      expect(challenge(form.get("code_verifier") ?? "")).toBe(params.get("code_challenge") ?? "");
+      return Response.json({
+        access_token: code,
+        token_type: "Bearer",
+        id_token: idToken(params, "test-hub-user"),
+      });
+    }
+    if (url === `${issuer}/userinfo`) {
+      const code = new Headers(options.headers).get("authorization")?.slice("Bearer ".length);
+      return Response.json({
+        sub: code === "wrong-subject" ? "other-user" : "test-hub-user",
+        name: "Test Organizer",
+        ...(code === "ordinary-member" ? {} : { [claim]: true }),
+      });
+    }
+    throw new Error("Unknown test Hub endpoint");
+  });
+  app = createApp({
+    getPublishedEvent: async () => null,
+    reserveBooking: createPublicBooking(db),
+    resolveStaffActor: createStaffResolver(db),
+    volunteerAccess: createVolunteerAccess(db),
+    hubSignIn,
+  });
+}, 30_000);
+
+afterAll(async () => {
+  await database?.close();
+});
+
+async function begin(code: string, nativeChallenge?: string) {
+  const start = await app.request(
+    `/api/staff/hub/sign-in${nativeChallenge ? `?challenge=${nativeChallenge}` : ""}`,
+  );
+  expect(start.status).toBe(303);
+  const url = new URL(start.headers.get("location") ?? "");
+  expect(url.origin).toBe(new URL(issuer).origin);
+  expect(url.searchParams.get("scope")).toBe("openid profile csk:bookie");
+  expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  const cookie = start.headers.getSetCookie()[0] ?? "";
+  expect(cookie).toContain("SameSite=Lax");
+  expect(cookie).toContain("Secure");
+  authorizations.set(code, url.searchParams);
+  const callback = `${callbackPath}?${new URLSearchParams({
+    code,
+    state: url.searchParams.get("state") ?? "",
+  })}`;
+  return { callback, cookie: cookie.split(";")[0] ?? "" };
+}
+
+test("issues a web Organizer cookie only after the Hub validates identity and access", async () => {
+  const { callback, cookie } = await begin("eligible-web");
+  const response = await app.request(callback, { headers: { cookie } });
+  expect(response.headers.get("location")).toBe("/staff");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const session = response.headers
+    .getSetCookie()
+    .find((value) => value.startsWith(`${staffSessionCookie}=`));
+  expect(session).toContain("HttpOnly");
+  expect(session).toContain("Secure");
+  expect(session).toContain("SameSite=Strict");
+  const sessionHeaders = { cookie: session?.split(";")[0] ?? "" };
+  expect(
+    await (await app.request("/api/staff/session", { headers: sessionHeaders })).json(),
+  ).toMatchObject({ role: "organizer" });
+  expect(
+    (await app.request("/api/staff/sign-out", { method: "POST", headers: sessionHeaders })).status,
+  ).toBe(204);
+  expect((await app.request("/api/staff/session", { headers: sessionHeaders })).status).toBe(401);
+});
+
+test("rejects an unbound callback, the wrong UserInfo subject and an ordinary member", async () => {
+  const unbound = await begin("unbound");
+  const before = tokenRequests;
+  const response = await app.request(unbound.callback);
+  expect(response.headers.get("location")).toBe("/staff?hub=failed");
+  expect(tokenRequests).toBe(before);
+
+  for (const [code, result] of [
+    ["wrong-subject", "failed"],
+    ["ordinary-member", "denied"],
+  ] as const) {
+    const { callback, cookie } = await begin(code);
+    const response = await app.request(callback, { headers: { cookie } });
+    expect(response.headers.get("location")).toBe(`/staff?hub=${result}`);
+    expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
+  }
+});
+
+test("exchanges an app-bound callback once, even with concurrent redemption", async () => {
+  const verifier = "v".repeat(43);
+  const { callback, cookie } = await begin("eligible-native", challenge(verifier));
+  const response = await app.request(callback, { headers: { cookie } });
+  const returned = new URL(response.headers.get("location") ?? "");
+  expect(returned.protocol).toBe("se.csk.bookie.auth:");
+  expect(returned.host).toBe("sign-in");
+  const code = returned.searchParams.get("code");
+  expect(code).toHaveLength(43);
+  expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
+
+  const redeem = (verifier: string) =>
+    app.request("/api/staff/hub/redeem", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, verifier }),
+    });
+  expect((await redeem("x".repeat(43))).status).toBe(401);
+  const results = await Promise.all([redeem(verifier), redeem(verifier)]);
+  expect(results.map((result) => result.status).sort()).toEqual([200, 401]);
+  const issued = results.find((result) => result.ok);
+  if (!issued) throw new Error("No native session issued");
+  const { token } = await issued.json();
+  const identity = await app.request("/api/staff/session", {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(await identity.json()).toMatchObject({ role: "organizer" });
+});

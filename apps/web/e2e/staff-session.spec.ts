@@ -31,3 +31,23 @@ test("the generated staff client signs in through the same-origin API", async ({
   await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
   await expect(page.getByRole("banner")).toContainText("Organizer");
 });
+
+test("a denied Hub sign-in returns to the staff screen with volunteer sign-in available", async ({
+  page,
+}) => {
+  await page.route("**/api/staff/hub", (route) => route.fulfill({ json: { enabled: true } }));
+  await page.route(
+    (url) => url.pathname === "/api/staff/hub/sign-in",
+    async (route) => {
+      expect(route.request().method()).toBe("GET");
+      expect(route.request().isNavigationRequest()).toBe(true);
+      await route.fulfill({ status: 303, headers: { location: "/staff?hub=denied" } });
+    },
+  );
+
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Sign in with CSK Hub" }).click();
+
+  await expect(page.getByText("Organizer access required")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Sign-in code" })).toBeVisible();
+});

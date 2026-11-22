@@ -10,6 +10,21 @@ Caddy serves the Vite assets over HTTPS, forwards `/api` and `/api/*` to Hono be
 
 Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `csk_migrator` role with schema creation rights and the `csk_api` role with data access in the app schema. Manage credential rotation explicitly on existing installations. Keep the database and Caddy named volumes on the host across releases.
 
+## Enable CSK Hub sign-in
+
+After CSK Hub [PR #169](https://github.com/herr-ek/csk-hub/pull/169) is deployed, register a Bookie client in Hub under **Admin → OIDC clients**. Allow `openid`, `profile` and `csk:bookie`. Register the exact redirect URI `https://<bookie-host>/api/staff/hub/callback`. Web and iOS use the same Hub client.
+
+Set these values in Bookie’s protected deployment environment file.
+
+| Variable                   | Value                                                            |
+| -------------------------- | ---------------------------------------------------------------- |
+| `BOOKIE_ORIGIN`            | The public Bookie origin, such as `https://tickets.example.org`. |
+| `BOOKIE_HUB_ISSUER`        | The exact `issuer` value from the Hub discovery document.        |
+| `BOOKIE_HUB_CLIENT_ID`     | The Bookie client ID from Hub.                                   |
+| `BOOKIE_HUB_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.       |
+
+The Bookie Organizer session lasts four hours. At the next sign-in, Hub checks current eligibility again. For a staging smoke test, use both web and a physical iPhone. Confirm that a Hub Admin, the 1:a Konsertmästare and a Choir Konsertmästare can sign in, and that an ordinary Hub member sees an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event.
+
 ## Roll out a release
 
 Use the checkout for the Git SHA being deployed when you run the deployment script.

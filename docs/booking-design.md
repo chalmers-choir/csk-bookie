@@ -21,4 +21,4 @@ Introduce payment attempts at the booking level with amount, currency, method, s
 
 ## Native app
 
-The [SwiftUI scaffold](../apps/ios/README.md) runs on iOS and macOS. The shared `BookieAPI` package generates its client from the OpenAPI contract during the build. The first screen checks API liveness. Native CSK Hub sign-in and session transport remain product work.
+The [SwiftUI scaffold](../apps/ios/README.md) runs on iOS and macOS. The shared `BookieAPI` package generates its client from the OpenAPI contract during the build. Organizers can sign in with CSK Hub through the system authentication sheet. The app exchanges a single-use handoff for a Bookie staff session and stores it in Keychain.
