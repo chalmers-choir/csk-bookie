@@ -11,7 +11,7 @@ const origin = "https://bookie.example";
 const issuer = "https://hub.example/api/auth";
 const clientId = "bookie";
 const clientSecret = "test-client-secret";
-const claim = "https://chalmerssangkor.se/claims/bookie-organizer";
+const rolesClaim = "https://chalmerssangkor.se/claims/bookie-roles";
 const callbackPath = "/api/staff/hub/callback";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const kid = "integration-test";
@@ -19,6 +19,12 @@ let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
 let tokenRequests = 0;
 const authorizations = new Map<string, URLSearchParams>();
+
+const userInfoClaims: Record<string, Record<string, unknown>> = {
+  "ordinary-member": {},
+  "other-role": { [rolesClaim]: ["other"] },
+  "retired-boolean": { "https://chalmerssangkor.se/claims/bookie-organizer": true },
+};
 
 function challenge(verifier: string) {
   return createHash("sha256").update(verifier).digest("base64url");
@@ -89,7 +95,7 @@ beforeAll(async () => {
       return Response.json({
         sub: code === "wrong-subject" ? "other-user" : "test-hub-user",
         name: "Test Organizer",
-        ...(code === "ordinary-member" ? {} : { [claim]: true }),
+        ...(userInfoClaims[code ?? ""] ?? { [rolesClaim]: ["organizer"] }),
       });
     }
     throw new Error("Unknown test Hub endpoint");
@@ -114,7 +120,7 @@ async function begin(code: string, nativeChallenge?: string) {
   expect(start.status).toBe(303);
   const url = new URL(start.headers.get("location") ?? "");
   expect(url.origin).toBe(new URL(issuer).origin);
-  expect(url.searchParams.get("scope")).toBe("openid profile csk:bookie");
+  expect(url.searchParams.get("scope")).toBe("openid profile");
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   const cookie = start.headers.getSetCookie()[0] ?? "";
   expect(cookie).toContain("SameSite=Lax");
@@ -148,7 +154,7 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
   expect((await app.request("/api/staff/session", { headers: sessionHeaders })).status).toBe(401);
 });
 
-test("rejects an unbound callback, the wrong UserInfo subject and an ordinary member", async () => {
+test("rejects an unbound callback, the wrong UserInfo subject and identities without the organizer role", async () => {
   const unbound = await begin("unbound");
   const before = tokenRequests;
   const response = await app.request(unbound.callback);
@@ -158,6 +164,8 @@ test("rejects an unbound callback, the wrong UserInfo subject and an ordinary me
   for (const [code, result] of [
     ["wrong-subject", "failed"],
     ["ordinary-member", "denied"],
+    ["other-role", "denied"],
+    ["retired-boolean", "denied"],
   ] as const) {
     const { callback, cookie } = await begin(code);
     const response = await app.request(callback, { headers: { cookie } });

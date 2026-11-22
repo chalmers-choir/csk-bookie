@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
 import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
+import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
 import { credentialDigest, issueStaffSession } from "./sessions";
 import { hubSignInCodes, staffActors } from "./tables";
 
-const bookieOrganizerClaim = "https://chalmerssangkor.se/claims/bookie-organizer";
 const organizerSessionMs = 4 * 60 * 60 * 1000;
 const handoffMs = 90 * 1000;
 
@@ -94,7 +94,7 @@ export function createHubSignIn(
     const nonce = oidc.randomNonce();
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: "openid profile csk:bookie",
+      scope: "openid profile",
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: "S256",
       state,
@@ -118,7 +118,7 @@ export function createHubSignIn(
     const claims = tokens.claims();
     if (!claims?.sub) throw new Error("Missing Hub subject");
     const profile = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
-    if (profile[bookieOrganizerClaim] !== true) return null;
+    if (!hasBookieOrganizerRole(profile)) return null;
     const displayName = typeof profile.name === "string" ? profile.name.trim() || null : null;
 
     const [actor] = await db
