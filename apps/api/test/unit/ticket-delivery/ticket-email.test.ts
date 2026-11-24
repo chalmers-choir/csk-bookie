@@ -19,9 +19,9 @@ function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDelivery
       timeZone: "Europe/Stockholm",
     },
     tickets: [
-      { number: 1, scanCode: "1d3b7a2e-0000-4000-8000-000000000001" },
-      { number: 2, scanCode: "1d3b7a2e-0000-4000-8000-000000000002" },
-      { number: 3, scanCode: "1d3b7a2e-0000-4000-8000-000000000003" },
+      { id: "ticket-1", number: 1, scanCode: "1d3b7a2e-0000-4000-8000-000000000001" },
+      { id: "ticket-2", number: 2, scanCode: "1d3b7a2e-0000-4000-8000-000000000002" },
+      { id: "ticket-3", number: 3, scanCode: "1d3b7a2e-0000-4000-8000-000000000003" },
     ],
     ...overrides,
   };

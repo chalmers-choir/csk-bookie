@@ -6,10 +6,12 @@ import {
   ticketCopy,
 } from "./copy";
 import { renderTicketPdf } from "./ticket-pdf";
+import type { createWalletPassSigner } from "./wallet-pass";
 
 export interface TicketMailSettings {
   from: string;
   supportEmail: string;
+  signWalletPass?: ReturnType<typeof createWalletPassSigner>;
 }
 
 export interface TicketEmail {
@@ -19,7 +21,11 @@ export interface TicketEmail {
   subject: string;
   text: string;
   html: string;
-  attachments: { filename: string; content: Uint8Array; contentType: "application/pdf" }[];
+  attachments: {
+    filename: string;
+    content: Uint8Array;
+    contentType: "application/pdf" | "application/vnd.apple.pkpass";
+  }[];
 }
 
 function escapeHtml(value: string) {
@@ -31,7 +37,7 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-/** Compose one email with every Ticket of the Booking attached as its own PDF. */
+/** Compose one email with each Ticket as a PDF and, when configured, a Wallet pass. */
 export async function composeTicketEmail(
   content: TicketDeliveryContent,
   settings: TicketMailSettings,
@@ -52,6 +58,7 @@ export async function composeTicketEmail(
     greeting: copy.greeting(recipient.name),
     intro: copy.intro(event.title),
     attachments: copy.attachments,
+    wallet: settings.signWalletPass ? copy.wallet : "",
     help: copy.help(settings.supportEmail),
   };
 
@@ -61,6 +68,7 @@ export async function composeTicketEmail(
     event.description,
     details.map(([label, value]) => `${label}: ${value}`).join("\n"),
     paragraphs.attachments,
+    paragraphs.wallet,
     paragraphs.help,
   ]
     .filter(Boolean)
@@ -79,16 +87,30 @@ export async function composeTicketEmail(
     ),
     "</table>",
     paragraph(paragraphs.attachments),
+    paragraphs.wallet ? paragraph(paragraphs.wallet) : "",
     paragraph(paragraphs.help),
     "</body></html>",
   ].join("");
 
-  const attachments = await Promise.all(
-    content.tickets.map(async (ticket) => ({
-      filename: tickets.fileName(ticket.number, count, booking.reference),
-      content: await renderTicketPdf(content, ticket, settings.supportEmail),
-      contentType: "application/pdf" as const,
-    })),
+  const attachmentsByTicket = await Promise.all(
+    content.tickets.map(async (ticket) => {
+      const stem = tickets.fileStem(ticket.number, count, booking.reference);
+      const attachments: TicketEmail["attachments"] = [
+        {
+          filename: `${stem}.pdf`,
+          content: await renderTicketPdf(content, ticket, settings.supportEmail),
+          contentType: "application/pdf",
+        },
+      ];
+      if (settings.signWalletPass) {
+        attachments.push({
+          filename: `${stem}.pkpass`,
+          content: settings.signWalletPass(content, ticket),
+          contentType: "application/vnd.apple.pkpass",
+        });
+      }
+      return attachments;
+    }),
   );
 
   return {
@@ -98,6 +120,6 @@ export async function composeTicketEmail(
     subject: copy.subject(event.title),
     text,
     html,
-    attachments,
+    attachments: attachmentsByTicket.flat(),
   };
 }
