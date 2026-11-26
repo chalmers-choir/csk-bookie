@@ -61,9 +61,19 @@ export function classifySmtpError(error: unknown): TicketDeliveryError {
 }
 
 /** Send through SMTP, such as the local Mailpit inbox or CSK-managed Gmail. */
-export function createSmtpTicketEmailSender(smtpUrl: string): SendTicketEmail {
+export function createSmtpTicketEmailSender(settings: {
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+}): SendTicketEmail {
   const transport = nodemailer.createTransport({
-    url: smtpUrl,
+    host: settings.smtpHost,
+    port: settings.smtpPort,
+    secure: settings.smtpPort === 465,
+    ...(settings.smtpUser && settings.smtpPassword
+      ? { auth: { user: settings.smtpUser, pass: settings.smtpPassword } }
+      : {}),
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 30_000,
