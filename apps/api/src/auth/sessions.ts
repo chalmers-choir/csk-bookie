@@ -43,11 +43,16 @@ const cookieOptions = { path: "/api/staff", httpOnly: true, sameSite: "Strict" }
 const maxCookieAgeSeconds = 400 * 24 * 60 * 60;
 
 /** The server-side session expiry stays authoritative; the cookie only tracks it. */
-export function setStaffSessionCookie(c: Context, token: string, expiresAt: Date) {
+export function setStaffSessionCookie(
+  c: Context,
+  token: string,
+  expiresAt: Date,
+  secure = new URL(c.req.url).protocol === "https:",
+) {
   const secondsLeft = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
   setCookie(c, staffSessionCookie, token, {
     ...cookieOptions,
-    secure: new URL(c.req.url).protocol === "https:",
+    secure,
     maxAge: Math.min(maxCookieAgeSeconds, Math.max(0, secondsLeft)),
   });
 }

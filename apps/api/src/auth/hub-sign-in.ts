@@ -1,0 +1,189 @@
+import { randomBytes } from "node:crypto";
+import { and, eq, gt, lte } from "drizzle-orm";
+import * as oidc from "openid-client";
+import type { Database, Transaction } from "~/db/client";
+import { hasBookieOrganizerRole } from "./bookie-roles";
+import { hubCallbackPath } from "./hub-contracts";
+import { credentialDigest, issueStaffSession } from "./sessions";
+import { hubSignInCodes, staffActors } from "./tables";
+
+const organizerSessionMs = 4 * 60 * 60 * 1000;
+const handoffMs = 90 * 1000;
+
+export function readHubConfig(env: NodeJS.ProcessEnv) {
+  const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
+  if (
+    ![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN].some(
+      Boolean,
+    )
+  ) {
+    return undefined;
+  }
+  if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
+    throw new Error(
+      "Set BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET and BOOKIE_ORIGIN together",
+    );
+  }
+
+  const issuer = new URL(BOOKIE_HUB_ISSUER);
+  const origin = new URL(BOOKIE_ORIGIN);
+  const localOrigin =
+    env.NODE_ENV === "development" &&
+    origin.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+  if (
+    issuer.protocol !== "https:" ||
+    issuer.username ||
+    issuer.password ||
+    issuer.search ||
+    issuer.hash ||
+    (origin.protocol !== "https:" && !localOrigin) ||
+    origin.href !== `${origin.origin}/`
+  ) {
+    throw new Error("Use an HTTPS Hub issuer and an HTTPS Bookie origin without a path");
+  }
+  return {
+    issuer,
+    expectedIssuer: BOOKIE_HUB_ISSUER,
+    origin,
+    clientId: BOOKIE_HUB_CLIENT_ID,
+    clientSecret: BOOKIE_HUB_CLIENT_SECRET,
+  };
+}
+
+export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
+
+export function createHubSignIn(
+  db: Database,
+  settings: HubConfig,
+  fetchDiscoveryAndTokens?: oidc.CustomFetch,
+) {
+  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
+  let discovery: Promise<oidc.Configuration> | undefined;
+
+  function discover() {
+    discovery ??= oidc
+      .discovery(
+        settings.issuer,
+        settings.clientId,
+        { token_endpoint_auth_method: "client_secret_basic" },
+        oidc.ClientSecretBasic(settings.clientSecret),
+        {
+          timeout: 10,
+          execute: [oidc.enableNonRepudiationChecks],
+          [oidc.customFetch]: fetchDiscoveryAndTokens,
+        },
+      )
+      .then((config) => {
+        if (config.serverMetadata().issuer !== settings.expectedIssuer) {
+          throw new Error("CSK Hub discovery issuer mismatch");
+        }
+        return config;
+      })
+      .catch((error: unknown) => {
+        discovery = undefined;
+        throw error;
+      });
+    return discovery;
+  }
+
+  async function begin() {
+    const config = await discover();
+    const verifier = oidc.randomPKCECodeVerifier();
+    const state = oidc.randomState();
+    const nonce = oidc.randomNonce();
+    const authorization = oidc.buildAuthorizationUrl(config, {
+      redirect_uri: redirectUri,
+      scope: "openid profile",
+      code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+      code_challenge_method: "S256",
+      state,
+      nonce,
+    });
+    return { authorization, verifier, state, nonce };
+  }
+
+  async function finish(
+    search: string,
+    transaction: { verifier: string; state: string; nonce: string },
+  ) {
+    const callback = new URL(redirectUri);
+    callback.search = search;
+    const config = await discover();
+    const tokens = await oidc.authorizationCodeGrant(config, callback, {
+      pkceCodeVerifier: transaction.verifier,
+      expectedState: transaction.state,
+      expectedNonce: transaction.nonce,
+    });
+    const claims = tokens.claims();
+    if (!claims?.sub) throw new Error("Missing Hub subject");
+    const profile = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
+    if (!hasBookieOrganizerRole(profile)) return null;
+    const displayName = typeof profile.name === "string" ? profile.name.trim() || null : null;
+
+    const [actor] = await db
+      .insert(staffActors)
+      .values({
+        providerIssuer: claims.iss,
+        providerSubject: claims.sub,
+        role: "organizer",
+        displayName,
+      })
+      .onConflictDoUpdate({
+        target: [staffActors.providerIssuer, staffActors.providerSubject],
+        set: { displayName, role: "organizer" },
+      })
+      .returning({ id: staffActors.id });
+    if (!actor) throw new Error("Could not save Hub staff identity");
+    return actor.id;
+  }
+
+  async function issueSession(connection: Database | Transaction, actorId: string) {
+    const expiresAt = new Date(Date.now() + organizerSessionMs);
+    const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
+    return { token, expiresAt };
+  }
+
+  async function createHandoff(actorId: string, challenge: string) {
+    const code = randomBytes(32).toString("base64url");
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      await tx.delete(hubSignInCodes).where(lte(hubSignInCodes.expiresAt, now));
+      await tx.insert(hubSignInCodes).values({
+        digest: credentialDigest(code),
+        actorId,
+        challenge,
+        expiresAt: new Date(now.getTime() + handoffMs),
+      });
+    });
+    return code;
+  }
+
+  async function redeem(code: string, verifier: string) {
+    const challenge = await oidc.calculatePKCECodeChallenge(verifier);
+    return db.transaction(async (tx) => {
+      const [handoff] = await tx
+        .delete(hubSignInCodes)
+        .where(
+          and(
+            eq(hubSignInCodes.digest, credentialDigest(code)),
+            eq(hubSignInCodes.challenge, challenge),
+            gt(hubSignInCodes.expiresAt, new Date()),
+          ),
+        )
+        .returning({ actorId: hubSignInCodes.actorId });
+      if (!handoff) return null;
+      return issueSession(tx, handoff.actorId);
+    });
+  }
+
+  return {
+    begin,
+    finish,
+    issueWebSession: (actorId: string) => issueSession(db, actorId),
+    createHandoff,
+    redeem,
+    secure: settings.origin.protocol === "https:",
+    cookieSecret: settings.clientSecret,
+  };
+}

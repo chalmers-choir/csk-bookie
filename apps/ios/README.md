@@ -1,12 +1,12 @@
 # CSK Bookie native workspace
 
-The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` and `BookieDoor` Swift package libraries, which can also be built and tested independently. The app runs the staff door: volunteer or seeded sign-in, Event selection, QR scanning, Find Booking, Door payment and undo.
+The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` and `BookieDoor` Swift package libraries, which can also be built and tested independently. The app runs the staff door: CSK Hub, volunteer or seeded sign-in, Event selection, QR scanning, Find Booking, Door payment and undo.
 
 ## Run the app
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
-Start the local API using the [repo setup](../../README.md#run-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Release builds have no origin yet.
+Start the local API using the [repo setup](../../README.md#run-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Set `BOOKIE_API_ORIGIN` explicitly for Release builds.
 
 ## Run on a physical iPhone
 
@@ -28,6 +28,10 @@ Xcode version:       <xcodebuild -version>
 iPhone model, iOS:   <Settings → General → About>
 Debug origin:        http://<mac-hostname>.local:3000
 ```
+
+### Sign in with CSK Hub
+
+Point the app’s `BOOKIE_API_ORIGIN` build setting at the same HTTPS Bookie origin configured on the server. Once [Hub sign-in is configured](../../deploy/README.md#enable-csk-hub-sign-in), **Sign in with CSK Hub** opens the system authentication sheet and returns eligible Organizers to the Event picker. The app stores the four-hour Bookie session in Keychain. Use `BOOKIE_API_ORIGIN` as an Xcode build setting for Release builds.
 
 ### Try the door flow
 

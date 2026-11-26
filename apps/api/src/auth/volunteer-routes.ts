@@ -36,11 +36,17 @@ interface VolunteerDependencies {
   volunteerAccess?: VolunteerAccess;
   resolveStaffActor?: ResolveStaffActor;
   signInLimit?: SignInLimit;
+  secureCookie?: boolean;
 }
 
 export function registerVolunteerRoutes(
   app: OpenAPIHono,
-  { volunteerAccess, resolveStaffActor, signInLimit = defaultSignInLimit }: VolunteerDependencies,
+  {
+    volunteerAccess,
+    resolveStaffActor,
+    signInLimit = defaultSignInLimit,
+    secureCookie,
+  }: VolunteerDependencies,
 ) {
   if (!volunteerAccess) {
     for (const route of [
@@ -78,7 +84,7 @@ export function registerVolunteerRoutes(
     if (!session) return c.json({ code: "SIGN_IN_CODE_INVALID" as const }, 401);
 
     if (transport === "bearer") return c.json({ role: "door" as const, token: session.token }, 200);
-    setStaffSessionCookie(c, session.token, session.expiresAt);
+    setStaffSessionCookie(c, session.token, session.expiresAt, secureCookie);
     return c.json({ role: "door" as const }, 200);
   });
 

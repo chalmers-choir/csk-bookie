@@ -331,6 +331,15 @@ test("rotation is rejected once the grant has expired", async () => {
   expect(await response.json()).toEqual({ code: "DOOR_STAFF_GRANT_INACTIVE" });
 });
 
+test("a volunteer code never yields an Organizer session", async () => {
+  const { code } = await issueGrant();
+  const session = await bearer(code);
+  expect(await (await app.request("/api/staff/session", { headers: session })).json()).toEqual({
+    role: "door",
+    staffId: expect.any(String),
+  });
+});
+
 test("a volunteer session is limited to its Event and cannot manage grants", async () => {
   const { grant, code } = await issueGrant();
   const session = await bearer(code);

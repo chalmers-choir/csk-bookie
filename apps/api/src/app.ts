@@ -1,5 +1,7 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
+import { registerHubRoutes } from "./auth/hub-routes";
+import type { createHubSignIn } from "./auth/hub-sign-in";
 import { registerStaffRoutes } from "./auth/routes";
 import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
@@ -42,6 +44,7 @@ interface AppDependencies {
   localSignIn?: ReturnType<typeof createLocalSignIn>;
   volunteerAccess?: VolunteerAccess;
   signInLimit?: SignInLimit;
+  hubSignIn?: ReturnType<typeof createHubSignIn>;
 }
 
 export function createApp({
@@ -54,6 +57,7 @@ export function createApp({
   localSignIn,
   volunteerAccess,
   signInLimit,
+  hubSignIn,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -72,8 +76,14 @@ export function createApp({
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, getPublishedEvent);
   registerPublicBookingRoutes(app, reserveBooking);
+  registerHubRoutes(app, hubSignIn);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
-  registerVolunteerRoutes(app, { volunteerAccess, resolveStaffActor, signInLimit });
+  registerVolunteerRoutes(app, {
+    volunteerAccess,
+    resolveStaffActor,
+    signInLimit,
+    secureCookie: hubSignIn?.secure,
+  });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

@@ -550,6 +550,72 @@ export type CreatePublicBookingResponses = {
 
 export type CreatePublicBookingResponse = CreatePublicBookingResponses[keyof CreatePublicBookingResponses];
 
+export type GetHubSignInAvailabilityData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staff/hub';
+};
+
+export type GetHubSignInAvailabilityResponses = {
+    /**
+     * Whether CSK Hub sign-in is configured
+     */
+    200: {
+        enabled: boolean;
+    };
+};
+
+export type GetHubSignInAvailabilityResponse = GetHubSignInAvailabilityResponses[keyof GetHubSignInAvailabilityResponses];
+
+export type RedeemHubSignInData = {
+    body: {
+        code: string;
+        verifier: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/hub/redeem';
+};
+
+export type RedeemHubSignInErrors = {
+    /**
+     * Invalid exchange request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * The sign-in code could not be used
+     */
+    401: {
+        code: 'HUB_CODE_INVALID';
+    };
+    /**
+     * CSK Hub sign-in is disabled
+     */
+    404: unknown;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RedeemHubSignInError = RedeemHubSignInErrors[keyof RedeemHubSignInErrors];
+
+export type RedeemHubSignInResponses = {
+    /**
+     * Bookie Organizer bearer session
+     */
+    200: {
+        token: string;
+    };
+};
+
+export type RedeemHubSignInResponse = RedeemHubSignInResponses[keyof RedeemHubSignInResponses];
+
 export type GetStaffSessionData = {
     body?: never;
     path?: never;

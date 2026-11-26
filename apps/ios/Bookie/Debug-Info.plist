@@ -12,6 +12,7 @@
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>bookie-door-status</string>
+                <string>se.csk.bookie.auth</string>
             </array>
         </dict>
     </array>

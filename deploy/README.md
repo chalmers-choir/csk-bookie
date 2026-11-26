@@ -10,6 +10,27 @@ Caddy serves the Vite assets over HTTPS, forwards `/api` and `/api/*` to Hono be
 
 Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `csk_migrator` role with schema creation rights and the `csk_api` role with data access in the app schema. Manage credential rotation explicitly on existing installations. Keep the database and Caddy named volumes on the host across releases.
 
+## Enable CSK Hub sign-in
+
+Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/herr-ek/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
+
+1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${BOOKIE_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
+2. Set the four values below in Bookie's protected deployment environment file, then roll out Bookie so its API loads the settings.
+3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event. Once staging passes, repeat the configuration and rollout for production.
+
+Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo when the claim group is enabled and the signed-in user qualifies. Bookie grants Organizer access when the array of role strings contains `"organizer"`.
+
+Hub sign-in needs these values in Bookie’s protected deployment environment file.
+
+| Variable                   | Value                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `BOOKIE_ORIGIN`            | The public Bookie origin, such as `https://tickets.example.org`.                                               |
+| `BOOKIE_HUB_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`. |
+| `BOOKIE_HUB_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
+| `BOOKIE_HUB_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
+
+The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
+
 ## Roll out a release
 
 Use the checkout for the Git SHA being deployed when you run the deployment script.

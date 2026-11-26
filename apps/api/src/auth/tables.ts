@@ -50,3 +50,17 @@ export const staffSessions = pgTable(
   },
   (table) => [index("staff_sessions_grant_idx").on(table.grantId)],
 );
+
+// A native callback carries only the code. The app holds the verifier that can redeem it.
+export const hubSignInCodes = pgTable(
+  "hub_sign_in_codes",
+  {
+    digest: text().primaryKey(),
+    actorId: uuid()
+      .notNull()
+      .references(() => staffActors.id),
+    challenge: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index("hub_sign_in_codes_expires_at_idx").on(table.expiresAt)],
+);

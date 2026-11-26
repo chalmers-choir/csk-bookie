@@ -1,5 +1,6 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
+import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
@@ -18,6 +19,8 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
 const enableLocalStaff = localStaffEnabled(process.env, databaseUrl);
+const hubConfig = readHubConfig(process.env);
+const enableStaff = enableLocalStaff || Boolean(hubConfig);
 const mailConfig = readTicketMailConfig(process.env);
 const { db, close } = connectDatabase(databaseUrl);
 
@@ -40,9 +43,10 @@ const app = createApp({
   organizerEvents: createOrganizerEvents(db),
   ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
   door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
-  resolveStaffActor: enableLocalStaff ? createStaffResolver(db) : undefined,
+  hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
+  resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
   localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
-  volunteerAccess: enableLocalStaff ? createVolunteerAccess(db) : undefined,
+  volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
 });
 
 if (process.env.NODE_ENV !== "production") {

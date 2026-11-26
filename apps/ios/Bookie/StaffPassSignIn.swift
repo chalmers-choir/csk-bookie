@@ -4,6 +4,7 @@ struct StaffPassSignIn<Footer: View>: View {
     @Binding var code: String
     @FocusState.Binding var codeFocused: Bool
     let isSigningIn: Bool
+    var showsCodeProgress = true
     let notice: String?
     let error: String?
     let onSignIn: () -> Void
@@ -21,14 +22,9 @@ struct StaffPassSignIn<Footer: View>: View {
             VStack(alignment: .leading, spacing: 30) {
                 StaffPassHeader(palette: palette)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Sign in for door duty")
-                        .font(.largeTitle.weight(.bold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Use the code your Organizer gave you.")
-                        .font(.body)
-                        .foregroundStyle(palette.muted)
-                }
+                Text("Sign in for door duty")
+                    .font(.largeTitle.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
 
                 if let notice {
                     Label(notice, systemImage: "exclamationmark.circle")
@@ -109,7 +105,7 @@ struct StaffPassSignIn<Footer: View>: View {
 
     @ViewBuilder
     private var signInButton: some View {
-        if isSigningIn {
+        if isSigningIn && showsCodeProgress {
             signInLabel
         } else {
             Button(action: signIn) { signInLabel }

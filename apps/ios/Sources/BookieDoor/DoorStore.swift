@@ -1,9 +1,11 @@
 import BookieAPI
+import CryptoKit
 import Foundation
 import HTTPTypes
 import Observation
 import OpenAPIRuntime
 import OpenAPIURLSession
+import Security
 
 public enum StaffRole: String, Hashable, Sendable {
     case organizer
@@ -189,6 +191,56 @@ public final class DoorStore {
                 return .rejected("Bookie couldn't sign you in. Try again.")
             }
         }
+    }
+
+    public func hubSignInAvailable() async -> Bool {
+        (try? await publicClient.getHubSignInAvailability().ok.body.json.enabled) == true
+    }
+
+    public func signInWithHub(
+        authenticate: (URL) async throws -> URL?
+    ) async {
+        await signIn { client in
+            var random = [UInt8](repeating: 0, count: 32)
+            let status = SecRandomCopyBytes(kSecRandomDefault, random.count, &random)
+            guard status == errSecSuccess else {
+                return .rejected("Bookie couldn't start CSK Hub sign-in. Try again.")
+            }
+
+            let verifier = Self.base64URL(Data(random))
+            let challenge = Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
+            let startURL = serverURL.appending(path: "api/staff/hub/sign-in")
+                .appending(queryItems: [URLQueryItem(name: "challenge", value: challenge)])
+            guard let callback = try await authenticate(startURL) else { return .token(nil) }
+            guard callback.scheme == "se.csk.bookie.auth", callback.host == "sign-in" else {
+                return .rejected("Bookie couldn't complete CSK Hub sign-in. Try again.")
+            }
+
+            let query = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems
+            if query?.contains(URLQueryItem(name: "error", value: "denied")) == true {
+                return .rejected("This CSK Hub account does not have Organizer access in Bookie.")
+            }
+            guard let code = query?.first(where: { $0.name == "code" })?.value else {
+                return .rejected("Bookie couldn't complete CSK Hub sign-in. Try again.")
+            }
+            switch try await client.redeemHubSignIn(
+                body: .json(.init(code: code, verifier: verifier)))
+            {
+            case .ok(let response):
+                return .token(try response.body.json.token)
+            case .unauthorized:
+                return .rejected("This sign-in request expired. Sign in with CSK Hub again.")
+            default:
+                return .rejected("Bookie couldn't complete CSK Hub sign-in. Try again.")
+            }
+        }
+    }
+
+    private static func base64URL(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
     }
 
     /// Signs in as a seeded local identity. The API offers this only in local development.
