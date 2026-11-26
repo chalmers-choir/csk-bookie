@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "bun --env-file=.env run --parallel --workspaces dev",
     "build": "bun run --workspaces build",
+    "vercel-build": "bun build apps/api/src/vercel.ts --target=node --outfile=apps/api/dist/vercel.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",

@@ -42,3 +42,9 @@ bash deploy/deploy.sh /path/to/csk-bookie-production.env "$RELEASE_SHA"
 The entry point locks deployments, pulls the release images, waits for PostgreSQL, and runs `docker compose run --rm -T migrate`. A failed migration stops the rollout. On success it runs `docker compose up -d --wait api web` and smoke-tests the HTTPS health endpoint and the web root. The development seed belongs on the local development database.
 
 Keep migrations compatible with the outgoing API while it still serves requests. Schedule incompatible changes outside booking and admission hours with a verified database recovery path. Test future data migrations against representative existing rows.
+
+## Temporary Vercel deployment
+
+Use the repository root and the Vite framework preset. [The root Vercel config](../vercel.json) builds the web app and routes same-origin `/api` requests to the Hono function. Connect a dedicated PostgreSQL database to the deployment environment as `DATABASE_URL`. Apply the committed migrations against that database with `bun run --cwd apps/api db:migrate` using its direct connection URL as `DATABASE_URL`.
+
+Set the four `BOOKIE_*` sign-in variables from [the environment template](../.env.example) and register the Vercel origin's `/api/staff/hub/callback` URL in CSK Hub to enable Organizer sign-in. Ticket deliveries are queued on Vercel. Sending them requires the long-running API worker described in [the API guide](../apps/api/README.md#ticket-delivery).
