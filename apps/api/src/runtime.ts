@@ -15,7 +15,16 @@ import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-tra
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
 
-export function createRuntime(env: NodeJS.ProcessEnv, { enableTicketDelivery = false } = {}) {
+export function createRuntime(
+  env: NodeJS.ProcessEnv,
+  {
+    enableTicketDelivery = false,
+    scheduleTicketDelivery,
+  }: {
+    enableTicketDelivery?: boolean;
+    scheduleTicketDelivery?: (task: Promise<unknown>) => void;
+  } = {},
+) {
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
@@ -31,7 +40,14 @@ export function createRuntime(env: NodeJS.ProcessEnv, { enableTicketDelivery = f
         mail: mailConfig,
       })
     : null;
-  const wakeDeliveryWorker = () => deliveryWorker?.wake();
+  const wakeDeliveryWorker = () => {
+    if (!deliveryWorker) return;
+    if (scheduleTicketDelivery) {
+      scheduleTicketDelivery(deliveryWorker.runDue());
+    } else {
+      deliveryWorker.wake();
+    }
+  };
   const reserveBooking = createPublicBooking(db);
 
   const app = createApp({

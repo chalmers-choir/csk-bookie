@@ -18,6 +18,7 @@
   "dependencies": {
     "@hono/zod-openapi": "1.6.3",
     "@scalar/hono-api-reference": "0.12.22",
+    "@vercel/functions": "3.11.3",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.19",
     "hono-rate-limiter": "0.5.4",
