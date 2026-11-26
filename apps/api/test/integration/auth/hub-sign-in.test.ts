@@ -13,7 +13,10 @@ const clientId = "bookie";
 const clientSecret = "test-client-secret";
 const rolesClaim = "https://chalmerssangkor.se/claims/bookie-roles";
 const callbackPath = "/api/staff/hub/callback";
-const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const authorizationEndpoint = `${issuer}/oauth2/authorize`;
+const tokenEndpoint = `${issuer}/oauth2/token`;
+const userInfoEndpoint = `${issuer}/oauth2/userinfo`;
+const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 const kid = "integration-test";
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
@@ -33,7 +36,7 @@ function challenge(verifier: string) {
 function idToken(params: URLSearchParams, sub: string) {
   const now = Math.floor(Date.now() / 1000);
   const body = [
-    { alg: "RS256", kid },
+    { alg: "EdDSA", kid },
     {
       iss: issuer,
       sub,
@@ -45,7 +48,7 @@ function idToken(params: URLSearchParams, sub: string) {
   ]
     .map((value) => Buffer.from(JSON.stringify(value)).toString("base64url"))
     .join(".");
-  return `${body}.${sign("sha256", new TextEncoder().encode(body), privateKey).toString("base64url")}`;
+  return `${body}.${sign(null, new TextEncoder().encode(body), privateKey).toString("base64url")}`;
 }
 
 beforeAll(async () => {
@@ -62,17 +65,17 @@ beforeAll(async () => {
     if (url === `${issuer}/.well-known/openid-configuration`) {
       return Response.json({
         issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        userinfo_endpoint: `${issuer}/userinfo`,
+        authorization_endpoint: authorizationEndpoint,
+        token_endpoint: tokenEndpoint,
+        userinfo_endpoint: userInfoEndpoint,
         jwks_uri: `${issuer}/jwks`,
-        id_token_signing_alg_values_supported: ["RS256"],
+        id_token_signing_alg_values_supported: ["EdDSA"],
       });
     }
     if (url === `${issuer}/jwks`) {
       return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid }] });
     }
-    if (url === `${issuer}/token`) {
+    if (url === tokenEndpoint) {
       tokenRequests++;
       const authorization = new Headers(options.headers).get("authorization") ?? "";
       expect(authorization).toStartWith("Basic ");
@@ -90,7 +93,7 @@ beforeAll(async () => {
         id_token: idToken(params, "test-hub-user"),
       });
     }
-    if (url === `${issuer}/userinfo`) {
+    if (url === userInfoEndpoint) {
       const code = new Headers(options.headers).get("authorization")?.slice("Bearer ".length);
       return Response.json({
         sub: code === "wrong-subject" ? "other-user" : "test-hub-user",
@@ -119,7 +122,7 @@ async function begin(code: string, nativeChallenge?: string) {
   );
   expect(start.status).toBe(303);
   const url = new URL(start.headers.get("location") ?? "");
-  expect(url.origin).toBe(new URL(issuer).origin);
+  expect(`${url.origin}${url.pathname}`).toBe(authorizationEndpoint);
   expect(url.searchParams.get("scope")).toBe("openid profile");
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   const cookie = start.headers.getSetCookie()[0] ?? "";

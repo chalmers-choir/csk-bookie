@@ -12,23 +12,24 @@ Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `cs
 
 ## Enable CSK Hub sign-in
 
-Follow these steps in order once CSK Hub [PR #169](https://github.com/herr-ek/csk-hub/pull/169) is deployed.
+Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/herr-ek/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
 
-1. In Hub under **Admin → OIDC clients**, edit Bookie's client. Turn sign-in on, set the profile scope to **Basic profile**, and enable the **Bookie access control** claim group. Register the exact redirect URI `https://<bookie-host>/api/staff/hub/callback`. Bookie requests only `openid profile`. Web and iOS use the same Hub client.
-2. Hub then sends `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo, a JSON array of role strings. Bookie grants Organizer access only when that array contains `"organizer"`. A User with no role gets no claim and is denied. Volunteer sign-in codes are unaffected and never grant Organizer access.
-3. Confirm the client with an eligible account, such as a Hub Admin or a Konsertmästare, on web and iPhone.
-4. Only then set the Hub variables below in Bookie's protected deployment environment file to enable Hub sign-in.
+1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${BOOKIE_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
+2. Set the four values below in Bookie's protected deployment environment file, then roll out Bookie so its API loads the settings.
+3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event. Once staging passes, repeat the configuration and rollout for production.
+
+Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo when the claim group is enabled and the signed-in user qualifies. Bookie grants Organizer access when the array of role strings contains `"organizer"`.
 
 Hub sign-in needs these values in Bookie’s protected deployment environment file.
 
-| Variable                   | Value                                                            |
-| -------------------------- | ---------------------------------------------------------------- |
-| `BOOKIE_ORIGIN`            | The public Bookie origin, such as `https://tickets.example.org`. |
-| `BOOKIE_HUB_ISSUER`        | The exact `issuer` value from the Hub discovery document.        |
-| `BOOKIE_HUB_CLIENT_ID`     | The Bookie client ID from Hub.                                   |
-| `BOOKIE_HUB_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.       |
+| Variable                   | Value                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `BOOKIE_ORIGIN`            | The public Bookie origin, such as `https://tickets.example.org`.                                               |
+| `BOOKIE_HUB_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`. |
+| `BOOKIE_HUB_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
+| `BOOKIE_HUB_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
 
-The Bookie Organizer session lasts four hours. At the next sign-in, Hub checks current eligibility again. For a staging smoke test, use both web and a physical iPhone. Confirm that a Hub Admin, the 1:a Konsertmästare and a Choir Konsertmästare can sign in, and that an ordinary Hub member sees an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event.
+The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
 
 ## Roll out a release
 
