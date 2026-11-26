@@ -27,7 +27,7 @@ export function createRuntime(env: NodeJS.ProcessEnv, { enableTicketDelivery = f
 
   const deliveryWorker = mailConfig
     ? createTicketDeliveryWorker(db, {
-        send: createSmtpTicketEmailSender(mailConfig.smtpUrl),
+        send: createSmtpTicketEmailSender(mailConfig),
         mail: mailConfig,
       })
     : null;

@@ -11,7 +11,7 @@ console.log(`API listening on ${server.url}`);
 if (deliveryWorker) {
   deliveryWorker.start();
 } else {
-  console.warn("SMTP_URL is not set. Ticket deliveries stay queued until mail is configured.");
+  console.warn("SMTP_SERVER is not set. Ticket deliveries stay queued until mail is configured.");
 }
 
 async function shutdown() {
