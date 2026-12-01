@@ -9,7 +9,7 @@ import { createPublicBooking } from "./features/bookings/public-service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
-import { findPublishedEvent } from "./features/events/service";
+import { findPublishedEvent, listPublishedEvents } from "./features/events/service";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
@@ -52,6 +52,7 @@ export function createRuntime(
 
   const app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(db, slug),
+    getPublishedEvents: () => listPublishedEvents(db),
     async reserveBooking(...request) {
       const result = await reserveBooking(...request);
       if (result.status === 201) wakeDeliveryWorker();

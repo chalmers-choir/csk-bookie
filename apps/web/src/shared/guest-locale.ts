@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 /** Languages offered by the guest UI. Swedish is the default on the shared Event link. */
 export type GuestLocale = "sv" | "en";
 
@@ -12,6 +14,17 @@ export function parseGuestSearch(search: Record<string, unknown>): GuestSearch {
 
 export function guestLocaleFrom(search: GuestSearch): GuestLocale {
   return search.lang ?? "sv";
+}
+
+/** Keeps the document language in step with the guest UI for screen readers and hyphenation. */
+export function useDocumentLanguage(locale: GuestLocale) {
+  useEffect(() => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = locale;
+    return () => {
+      document.documentElement.lang = previous;
+    };
+  }, [locale]);
 }
 
 const intlLocale: Record<GuestLocale, string> = { sv: "sv-SE", en: "en-GB" };
@@ -38,6 +51,10 @@ export function formatMoney(locale: GuestLocale, amountMinor: number, currency: 
 }
 
 const sv = {
+  eventsHeading: "Evenemang",
+  loadingEvents: "Laddar evenemang…",
+  eventsLoadFailed: "Det gick inte att ladda evenemangen.",
+  noPublishedEvents: "Det finns inga publicerade evenemang just nu.",
   loadingEvent: "Laddar evenemang…",
   loadFailedTitle: "Det gick inte att ladda evenemanget",
   loadFailedBody: "Kontrollera din anslutning och försök igen.",
@@ -96,6 +113,10 @@ const sv = {
 export type GuestMessages = typeof sv;
 
 const en: GuestMessages = {
+  eventsHeading: "Events",
+  loadingEvents: "Loading events…",
+  eventsLoadFailed: "Couldn’t load the events.",
+  noPublishedEvents: "There are no published events right now.",
   loadingEvent: "Loading event…",
   loadFailedTitle: "Couldn’t load the event",
   loadFailedBody: "Check your connection and try again.",

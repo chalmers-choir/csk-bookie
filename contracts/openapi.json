@@ -1434,6 +1434,74 @@
         }
       }
     },
+    "/api/events": {
+      "get": {
+        "operationId": "listPublicEvents",
+        "responses": {
+          "200": {
+            "description": "Published performances, with upcoming performances first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "venue": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "example": "Europe/Stockholm"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title",
+                      "venue",
+                      "startsAt",
+                      "timeZone"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{slug}": {
       "get": {
         "operationId": "getPublicEvent",

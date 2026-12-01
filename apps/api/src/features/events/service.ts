@@ -1,9 +1,32 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { getEventBookingState } from "./booking-state";
-import type { PublicEvent } from "./contracts";
+import type { PublicEvent, PublicEventSummary } from "./contracts";
 import { eventReservedTicketCount } from "./reservations";
 import { events } from "./tables";
+
+export async function listPublishedEvents(
+  db: Database,
+  now = new Date(),
+): Promise<PublicEventSummary[]> {
+  const rows = await db
+    .select({
+      slug: events.slug,
+      title: events.title,
+      venue: events.venue,
+      startsAt: events.startsAt,
+      timeZone: events.timeZone,
+    })
+    .from(events)
+    .where(eq(events.status, "published"))
+    .orderBy(
+      sql`case when ${events.startsAt} >= ${now.toISOString()} then ${events.startsAt} end asc nulls last`,
+      desc(events.startsAt),
+      events.slug,
+    );
+
+  return rows.map((event) => ({ ...event, startsAt: event.startsAt.toISOString() }));
+}
 
 export function toPublicEvent(
   event: typeof events.$inferSelect,

@@ -442,6 +442,39 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type ListPublicEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/events';
+};
+
+export type ListPublicEventsErrors = {
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListPublicEventsError = ListPublicEventsErrors[keyof ListPublicEventsErrors];
+
+export type ListPublicEventsResponses = {
+    /**
+     * Published performances, with upcoming performances first
+     */
+    200: Array<{
+        slug: string;
+        title: string;
+        venue: string;
+        startsAt: string;
+        timeZone: string;
+    }>;
+};
+
+export type ListPublicEventsResponse = ListPublicEventsResponses[keyof ListPublicEventsResponses];
+
 export type GetPublicEventData = {
     body?: never;
     path: {

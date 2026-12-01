@@ -7,7 +7,7 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { findPublishedEvent } from "~/features/events/service";
+import { findPublishedEvent, listPublishedEvents } from "~/features/events/service";
 import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "~/features/ticket-delivery/worker";
 import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
@@ -32,6 +32,7 @@ try {
   const reserveBooking = createPublicBooking(database.db);
   const app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
+    getPublishedEvents: () => listPublishedEvents(database.db),
     async reserveBooking(...request) {
       const result = await reserveBooking(...request);
       if (result.status === 201) deliveryWorker.wake();

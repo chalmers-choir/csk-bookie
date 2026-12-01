@@ -13,6 +13,7 @@ import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
 import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
+import { PublicEventsScreen } from "~/features/events/PublicEventsScreen";
 import { EventPreviewScreen } from "~/features/events/EventPreviewScreen";
 import { NewEventScreen, OrganizerEventScreen } from "~/features/events/OrganizerEventScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
@@ -20,7 +21,7 @@ import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAcce
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { buttonVariants } from "~/shared/ui/button";
-import { CompassIcon, LockKeyholeIcon, TicketIcon, TriangleAlertIcon } from "lucide-react";
+import { CompassIcon, LockKeyholeIcon, TriangleAlertIcon } from "lucide-react";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 
@@ -52,11 +53,10 @@ const publicLayout = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "/",
-  component: () => (
-    <ScreenMessage icon={<TicketIcon />} title="CSK Tickets">
-      Use the event link shared by Chalmers Sångkör to view a performance.
-    </ScreenMessage>
-  ),
+  validateSearch: parseGuestSearch,
+  component: function HomePage() {
+    return <PublicEventsScreen locale={guestLocaleFrom(homeRoute.useSearch())} />;
+  },
 });
 
 const eventRoute = createRoute({
