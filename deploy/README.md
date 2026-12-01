@@ -48,3 +48,15 @@ Keep migrations compatible with the outgoing API while it still serves requests.
 Use the repository root and the Vite framework preset. [The root Vercel config](../vercel.json) builds the web app and routes same-origin `/api` requests to the Hono function. Connect a dedicated PostgreSQL database to the deployment environment as `DATABASE_URL`. Apply the committed migrations against that database with `bun run --cwd apps/api db:migrate` using its direct connection URL as `DATABASE_URL`.
 
 Set the four `BOOKIE_*` sign-in variables from [the environment template](../.env.example) and register the Vercel origin's `/api/staff/hub/callback` URL in CSK Hub to enable Organizer sign-in. A Vercel Preview deployment with incomplete Hub settings offers only Volunteer sign-in codes issued against its Preview database. Ticket deliveries are queued on Vercel. Sending them requires the long-running API worker described in [the API guide](../apps/api/README.md#ticket-delivery).
+
+To create a test Event and its first Volunteer sign-in code without an Organizer session, run the following from the repository root after migrating the Preview database. Paste the direct connection URL for the `csk-bookie-preview` Neon resource at the hidden prompt.
+
+```zsh
+(
+  read -rs 'preview_db_url?Preview database URL: ' || exit
+  printf '\n'
+  BOOKIE_PREVIEW_DATABASE_URL="$preview_db_url" bun run db:seed:preview
+)
+```
+
+Each run creates a new published test Event with bookings paused and a start time seven days away. Use the printed code at `/staff` on the Preview deployment for Door Staff access to that Event until the printed expiry.

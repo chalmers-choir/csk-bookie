@@ -32,7 +32,7 @@ function presentedToken(headers: Headers) {
 }
 
 /** End the session presented in the request, if any. Credentials behind it stay usable. */
-export async function endStaffSession(db: Database, headers: Headers) {
+export async function endStaffSession(db: Database | Transaction, headers: Headers) {
   const token = presentedToken(headers);
   if (token) {
     await db.delete(staffSessions).where(eq(staffSessions.tokenDigest, credentialDigest(token)));
