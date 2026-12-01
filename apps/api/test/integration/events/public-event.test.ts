@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
-import { publicEvent } from "~/features/events/contracts";
-import { findPublishedEvent } from "~/features/events/service";
+import { publicEvent, publicEventSummary } from "~/features/events/contracts";
+import { findPublishedEvent, listPublishedEvents } from "~/features/events/service";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -24,15 +24,49 @@ beforeAll(async () => {
     venue: "Private venue",
     status: "draft",
   });
+  for (const [slug, startsAt] of [
+    ["earlier-performance", "2027-01-02T18:00:00Z"],
+    ["recent-performance", "2027-01-31T18:00:00Z"],
+    ["later-performance", "2027-03-01T18:00:00Z"],
+  ] as const) {
+    await insertEvent(testDatabase.db, {
+      slug,
+      title: slug,
+      venue: "Concert Hall",
+      status: "published",
+      startsAt: new Date(startsAt),
+      bookingsPaused: true,
+    });
+  }
   const clock = () => new Date("2027-02-01T12:00:00Z");
   app = createApp({
     getPublishedEvent: (slug) => findPublishedEvent(testDatabase.db, slug, clock),
+    getPublishedEvents: () => listPublishedEvents(testDatabase.db, clock()),
     reserveBooking: createPublicBooking(testDatabase.db, clock),
   });
 }, 30_000);
 
 afterAll(async () => {
   await database?.close();
+});
+
+test("lists published performances, including paused and past performances, without private fields", async () => {
+  const response = await app.request("/api/events");
+  expect(response.status).toBe(200);
+  const published = publicEventSummary.array().parse(await response.json());
+  expect(published.map(({ slug }) => slug)).toEqual([
+    "published-performance",
+    "later-performance",
+    "recent-performance",
+    "earlier-performance",
+  ]);
+  expect(published[0]).toEqual({
+    slug: "published-performance",
+    title: "Published performance",
+    venue: "Concert Hall",
+    startsAt: "2027-02-12T18:00:00.000Z",
+    timeZone: "Europe/Stockholm",
+  });
 });
 
 test("returns the documented public projection for a published performance", async () => {

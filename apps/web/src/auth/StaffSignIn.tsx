@@ -39,8 +39,7 @@ const problems: Record<SignInProblem, { title: string; description: string }> = 
   },
   code_invalid: {
     title: "That code isn’t valid",
-    description:
-      "It may have been replaced, revoked or passed its cutoff. Ask the Organizer for a current code.",
+    description: "The code may have expired, been used or been replaced. Use a current code.",
   },
   rate_limited: {
     title: "Too many attempts",
@@ -200,7 +199,7 @@ export function StaffSignIn({
             aria-describedby={`${id}-code-hint${missingCode ? ` ${id}-code-error` : ""}`}
           />
           <FieldDescription id={`${id}-code-hint`}>
-            Volunteers: enter the code your Organizer gave you.
+            Enter the sign-in code you were given.
           </FieldDescription>
           {missingCode && <FieldError id={`${id}-code-error`}>Enter your sign-in code.</FieldError>}
         </Field>

@@ -1,6 +1,7 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { eventNotFound } from "~/features/events/contracts";
+import { staffRoles } from "./staff";
 
 function jsonResponse<Schema extends z.ZodType>(description: string, schema: Schema) {
   return { description, content: { "application/json": { schema } } };
@@ -40,13 +41,16 @@ export const volunteerSignInRoute = createRoute({
   path: "/api/staff/sign-in",
   operationId: "signInVolunteer",
   description:
-    "Start a session for a Door Staff grant. A new sign-in ends the grant's previous session on any client. Failed attempts are rate limited per client.",
+    "Start a session for a Door Staff grant or redeem a one-time Organizer code in Vercel Preview. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
   request: {
     body: {
       required: true,
       content: {
         "application/json": {
-          schema: z.strictObject({ code: signInCode, transport: z.enum(["cookie", "bearer"]) }),
+          schema: z.strictObject({
+            code: signInCode.describe("Volunteer sign-in code or one-time Preview Organizer code"),
+            transport: z.enum(["cookie", "bearer"]),
+          }),
         },
       },
     },
@@ -55,13 +59,13 @@ export const volunteerSignInRoute = createRoute({
     200: jsonResponse(
       "Sets an HTTP-only session cookie or returns an opaque bearer token",
       z.object({
-        role: z.literal("door"),
+        role: z.enum(staffRoles),
         token: z.string().optional().describe("Present for bearer sign-in only"),
       }),
     ),
     400: jsonResponse("Invalid sign-in request", invalidRequest),
     401: jsonResponse(
-      "The code is unknown, rotated, revoked or past its cutoff",
+      "The code is unknown, rotated, revoked, expired or already used",
       signInCodeInvalid,
     ),
     429: {

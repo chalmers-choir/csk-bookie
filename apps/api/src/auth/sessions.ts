@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
 import type { ResolveStaffActor } from "./staff";
-import { staffActors, staffEventGrants, staffSessions } from "./tables";
+import { previewOrganizerIssuer, staffActors, staffEventGrants, staffSessions } from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
+export const organizerSessionLifetimeMs = 4 * 60 * 60 * 1000;
 
 /** Stored form of a staff credential. Raw tokens and codes are never persisted. */
 export function credentialDigest(credential: string) {
@@ -32,7 +33,7 @@ function presentedToken(headers: Headers) {
 }
 
 /** End the session presented in the request, if any. Credentials behind it stay usable. */
-export async function endStaffSession(db: Database, headers: Headers) {
+export async function endStaffSession(db: Database | Transaction, headers: Headers) {
   const token = presentedToken(headers);
   if (token) {
     await db.delete(staffSessions).where(eq(staffSessions.tokenDigest, credentialDigest(token)));
@@ -66,7 +67,10 @@ export function clearStaffSessionCookie(c: Context) {
 
 export function createStaffResolver(
   db: Database,
-  { now: clock = () => new Date() }: { now?: () => Date } = {},
+  {
+    now: clock = () => new Date(),
+    allowPreviewOrganizer = false,
+  }: { now?: () => Date; allowPreviewOrganizer?: boolean } = {},
 ): ResolveStaffActor {
   return async (headers) => {
     const token = presentedToken(headers);
@@ -97,6 +101,9 @@ export function createStaffResolver(
         and(
           eq(staffSessions.tokenDigest, credentialDigest(token)),
           gt(staffSessions.expiresAt, now),
+          allowPreviewOrganizer
+            ? undefined
+            : ne(staffActors.providerIssuer, previewOrganizerIssuer),
         ),
       );
 

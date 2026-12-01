@@ -64,7 +64,7 @@ type GrantRow = Awaited<ReturnType<typeof selectGrants>>[number];
  * concurrent requests cannot leave more than one session or a stale code.
  */
 export function createVolunteerAccess(
-  db: Database,
+  db: Database | Transaction,
   { now = () => new Date() }: { now?: () => Date } = {},
 ) {
   function present(row: GrantRow, at = now()) {

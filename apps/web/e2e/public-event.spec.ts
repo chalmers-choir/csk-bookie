@@ -1,5 +1,20 @@
 import { expect, test } from "@playwright/test";
 
+test("lists published events on the front page and opens the selected performance", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Evenemang", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Choral evening from the test database/ }).first(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "In English" }).click();
+  await expect(page.getByRole("heading", { name: "Events", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Door rehearsal concert/ }).click();
+  await expect(page).toHaveURL(/\/events\/door-concert\?lang=en$/);
+  await expect(page.getByRole("heading", { name: "Door rehearsal concert" })).toBeVisible();
+});
+
 test("renders the event returned by the seeded API through the web origin", async ({ page }) => {
   const apiResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/events/test-choral-evening"),

@@ -442,6 +442,39 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type ListPublicEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/events';
+};
+
+export type ListPublicEventsErrors = {
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListPublicEventsError = ListPublicEventsErrors[keyof ListPublicEventsErrors];
+
+export type ListPublicEventsResponses = {
+    /**
+     * Published performances, with upcoming performances first
+     */
+    200: Array<{
+        slug: string;
+        title: string;
+        venue: string;
+        startsAt: string;
+        timeZone: string;
+    }>;
+};
+
+export type ListPublicEventsResponse = ListPublicEventsResponses[keyof ListPublicEventsResponses];
+
 export type GetPublicEventData = {
     body?: never;
     path: {
@@ -658,7 +691,7 @@ export type GetStaffSessionResponse = GetStaffSessionResponses[keyof GetStaffSes
 export type SignInVolunteerData = {
     body: {
         /**
-         * Volunteer sign-in code. Case, spaces and dashes are ignored.
+         * Volunteer sign-in code or one-time Preview Organizer code
          */
         code: string;
         transport: 'cookie' | 'bearer';
@@ -676,7 +709,7 @@ export type SignInVolunteerErrors = {
         code: 'INVALID_REQUEST';
     };
     /**
-     * The code is unknown, rotated, revoked or past its cutoff
+     * The code is unknown, rotated, revoked, expired or already used
      */
     401: {
         code: 'SIGN_IN_CODE_INVALID';
@@ -702,7 +735,7 @@ export type SignInVolunteerResponses = {
      * Sets an HTTP-only session cookie or returns an opaque bearer token
      */
     200: {
-        role: 'door';
+        role: 'organizer' | 'door';
         /**
          * Present for bearer sign-in only
          */

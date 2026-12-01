@@ -1434,6 +1434,74 @@
         }
       }
     },
+    "/api/events": {
+      "get": {
+        "operationId": "listPublicEvents",
+        "responses": {
+          "200": {
+            "description": "Published performances, with upcoming performances first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "venue": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "example": "Europe/Stockholm"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title",
+                      "venue",
+                      "startsAt",
+                      "timeZone"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{slug}": {
       "get": {
         "operationId": "getPublicEvent",
@@ -2016,7 +2084,7 @@
     "/api/staff/sign-in": {
       "post": {
         "operationId": "signInVolunteer",
-        "description": "Start a session for a Door Staff grant. A new sign-in ends the grant's previous session on any client. Failed attempts are rate limited per client.",
+        "description": "Start a session for a Door Staff grant or redeem a one-time Organizer code in Vercel Preview. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2027,7 +2095,7 @@
                   "code": {
                     "type": "string",
                     "maxLength": 64,
-                    "description": "Volunteer sign-in code. Case, spaces and dashes are ignored.",
+                    "description": "Volunteer sign-in code or one-time Preview Organizer code",
                     "example": "K7QM-2XRP-9DTW-HC4N"
                   },
                   "transport": {
@@ -2058,6 +2126,7 @@
                     "role": {
                       "type": "string",
                       "enum": [
+                        "organizer",
                         "door"
                       ]
                     },
@@ -2095,7 +2164,7 @@
             }
           },
           "401": {
-            "description": "The code is unknown, rotated, revoked or past its cutoff",
+            "description": "The code is unknown, rotated, revoked, expired or already used",
             "content": {
               "application/json": {
                 "schema": {

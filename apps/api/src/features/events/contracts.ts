@@ -28,6 +28,32 @@ export const publicEvent = z.strictObject({
 
 export type PublicEvent = z.infer<typeof publicEvent>;
 
+export const publicEventSummary = publicEvent.pick({
+  slug: true,
+  title: true,
+  venue: true,
+  startsAt: true,
+  timeZone: true,
+});
+
+export type PublicEventSummary = z.infer<typeof publicEventSummary>;
+
+export const listPublicEventsRoute = createRoute({
+  method: "get",
+  path: "/api/events",
+  operationId: "listPublicEvents",
+  responses: {
+    200: {
+      description: "Published performances, with upcoming performances first",
+      content: { "application/json": { schema: z.array(publicEventSummary) } },
+    },
+    500: {
+      description: "The request failed",
+      content: { "application/json": { schema: internalError } },
+    },
+  },
+});
+
 export const getPublicEventRoute = createRoute({
   method: "get",
   path: "/api/events/{slug}",

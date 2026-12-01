@@ -57,6 +57,13 @@
       "when": 1795309800072,
       "tag": "0007_hub-sign-in-codes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796148656631,
+      "tag": "0008_preview-organizer-codes",
+      "breakpoints": true
     }
   ]
 }

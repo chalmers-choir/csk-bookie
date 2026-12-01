@@ -2,6 +2,8 @@ import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-o
 import { events } from "~/features/events/tables";
 import { staffRoles } from "./staff";
 
+export const previewOrganizerIssuer = "bookie:preview-organizer";
+
 export const staffRole = pgEnum("staff_role", staffRoles);
 
 export const staffActors = pgTable(
@@ -63,4 +65,13 @@ export const hubSignInCodes = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [index("hub_sign_in_codes_expires_at_idx").on(table.expiresAt)],
+);
+
+export const previewOrganizerCodes = pgTable(
+  "preview_organizer_codes",
+  {
+    digest: text().primaryKey(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index("preview_organizer_codes_expires_at_idx").on(table.expiresAt)],
 );

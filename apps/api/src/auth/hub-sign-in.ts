@@ -4,10 +4,9 @@ import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
 import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
-import { credentialDigest, issueStaffSession } from "./sessions";
+import { credentialDigest, issueStaffSession, organizerSessionLifetimeMs } from "./sessions";
 import { hubSignInCodes, staffActors } from "./tables";
 
-const organizerSessionMs = 4 * 60 * 60 * 1000;
 const handoffMs = 90 * 1000;
 
 export function readHubConfig(env: NodeJS.ProcessEnv) {
@@ -20,6 +19,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     return undefined;
   }
   if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
+    if (env.VERCEL_ENV === "preview") return undefined;
     throw new Error(
       "Set BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET and BOOKIE_ORIGIN together",
     );
@@ -139,7 +139,7 @@ export function createHubSignIn(
   }
 
   async function issueSession(connection: Database | Transaction, actorId: string) {
-    const expiresAt = new Date(Date.now() + organizerSessionMs);
+    const expiresAt = new Date(Date.now() + organizerSessionLifetimeMs);
     const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
     return { token, expiresAt };
   }

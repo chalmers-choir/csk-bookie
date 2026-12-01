@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
@@ -8,7 +7,7 @@ import { LanguagesIcon, RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-re
 import { EventDetails, GuestEventLayout } from "./EventDetails";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { Skeleton } from "~/shared/ui/skeleton";
-import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
+import { guestMessages, type GuestLocale, useDocumentLanguage } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 
 interface EventScreenProps {
@@ -25,17 +24,6 @@ async function queryPublicEvent(slug: string, signal: AbortSignal) {
   if (result.response?.status === 404 && result.error?.code === "EVENT_NOT_FOUND") return null;
   if (!result.data) throw new Error("Could not load the event");
   return result.data;
-}
-
-/** Keeps the document language in step with the guest UI for screen readers and hyphenation. */
-function useDocumentLanguage(locale: GuestLocale) {
-  useEffect(() => {
-    const previous = document.documentElement.lang;
-    document.documentElement.lang = locale;
-    return () => {
-      document.documentElement.lang = previous;
-    };
-  }, [locale]);
 }
 
 function LanguageSwitch({ slug, locale }: EventScreenProps) {
