@@ -56,6 +56,7 @@ export async function loadTicketDeliveryContent(
       reference: booking.reference,
       unitPriceMinor: booking.unitPriceMinor,
       currency: booking.currency,
+      ...(booking.molliePaymentId && { paidOnline: true }),
     },
     event: {
       title: event.title,

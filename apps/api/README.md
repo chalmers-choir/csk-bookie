@@ -46,6 +46,12 @@ The same opt-in enables named Door Staff grants for volunteers without a Hub acc
 - **Rotate and revoke** `POST /api/staff/door-staff-grants/{grantId}/rotate` replaces the code and ends the session. The grant, cutoff and Staff Actor stay the same. Rotation is rejected for revoked or expired grants. `.../revoke` ends the session and rejects the next request. Payments and check-ins keep their Staff Actor. `GET /api/staff/door-staff-grants?eventId=` lists an Event's grants without codes.
 - **Limits** Sign-in, rotation and revocation lock the grant row, so concurrent requests leave at most one session. `hono-rate-limiter` allows 10 failed sign-ins per client address in 10 minutes and then returns 429 with `Retry-After`. Its counters live in memory, so they reset on restart and assume one API process. Requests through the Vite proxy share the proxy's address.
 
+## Mollie test checkout
+
+Apply the database migrations and set the four Mollie values shown in [.env.example](../../.env.example). Get the test key from Mollie's **Developers → API keys** dashboard. Set `MOLLIE_TEST_EVENT_SLUG` to a published, paid SEK Event on your development or staging database. Bookie offers online test checkout on that Event at the current door price. Set `MOLLIE_RETURN_ORIGIN` to the guest web origin and `MOLLIE_WEBHOOK_ORIGIN` to a public HTTPS origin that forwards `POST /api/mollie/webhook/*` to the API.
+
+On the Event page, select the Mollie test option and choose a payment outcome in Mollie's hosted checkout. The return page waits for the callback. A verified paid payment during the seat hold queues one initial Ticket delivery. With the local Mailpit configuration, the resulting email and PDFs appear in Mailpit. Configure SMTP to run the mail worker locally or on Vercel. Late or mismatched paid callbacks are recorded as `needs_review` in `online_checkouts` with the Mollie payment ID.
+
 ## Ticket delivery
 
 A Booking commits with a queued initial delivery. After the commit, a worker in the API process sends one email in the Booking's saved language to the Booking contact. The email attaches one printable PDF per Ticket. Each PDF shows the Ticket number, such as Ticket 2 of 4, the stored Event details and the Booking reference. Its QR code contains only the Ticket's scan code.

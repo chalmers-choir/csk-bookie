@@ -6,7 +6,7 @@ export type DeliveryLocale = "sv" | "en";
 export interface TicketDeliveryContent {
   locale: DeliveryLocale;
   recipient: { name: string; email: string };
-  booking: { reference: string; unitPriceMinor: number; currency: string };
+  booking: { reference: string; unitPriceMinor: number; currency: string; paidOnline?: boolean };
   event: { title: string; description: string; venue: string; startsAt: Date; timeZone: string };
   tickets: { number: number; scanCode: string }[];
 }
@@ -36,6 +36,11 @@ export function paymentSummary(content: TicketDeliveryContent) {
     return content.locale === "sv" ? "Fri entré" : "Free admission";
   }
   const total = formatMoney(content, bookingTotalDue(unitPriceMinor, count));
+  if (content.booking.paidOnline) {
+    return content.locale === "sv"
+      ? `${total} betalt online (test)`
+      : `${total} paid online (test)`;
+  }
   return content.locale === "sv"
     ? `${total} betalas i entrén, en gång för hela sällskapet`
     : `${total} due at the door, paid once for the whole party`;

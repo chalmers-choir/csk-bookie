@@ -103,6 +103,7 @@ export type OrganizerEvent = {
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
     bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    mollieTestCheckout?: boolean;
     doorPriceMinor: number;
     currency: string;
     id: string;
@@ -521,6 +522,7 @@ export type GetPublicEventResponses = {
         bookingOpensAt: string | null;
         bookingClosesAt: string | null;
         bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+        mollieTestCheckout?: boolean;
         doorPriceMinor: number;
         currency: string;
     };
@@ -582,6 +584,105 @@ export type CreatePublicBookingResponses = {
 };
 
 export type CreatePublicBookingResponse = CreatePublicBookingResponses[keyof CreatePublicBookingResponses];
+
+export type StartTestCheckoutData = {
+    body: PublicBookingInput;
+    headers: {
+        /**
+         * UUID for the Booking attempt
+         */
+        'idempotency-key': string;
+    };
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/checkout';
+};
+
+export type StartTestCheckoutErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Checkout unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * Checkout rejected
+     */
+    409: PublicBookingConflict;
+    /**
+     * Retry with the original attempt key
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type StartTestCheckoutError = StartTestCheckoutErrors[keyof StartTestCheckoutErrors];
+
+export type StartTestCheckoutResponses = {
+    /**
+     * Checkout attempt
+     */
+    200: {
+        checkoutId: string;
+        checkoutUrl: string | null;
+    };
+};
+
+export type StartTestCheckoutResponse = StartTestCheckoutResponses[keyof StartTestCheckoutResponses];
+
+export type GetTestCheckoutData = {
+    body?: never;
+    path: {
+        slug: string;
+        id: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/checkout/{id}';
+};
+
+export type GetTestCheckoutErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Checkout unavailable
+     */
+    404: {
+        code: 'CHECKOUT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetTestCheckoutError = GetTestCheckoutErrors[keyof GetTestCheckoutErrors];
+
+export type GetTestCheckoutResponses = {
+    /**
+     * Checkout status
+     */
+    200: {
+        status: 'pending' | 'confirmed' | 'failed' | 'expired' | 'needs_review';
+        bookingReference: string | null;
+    };
+};
+
+export type GetTestCheckoutResponse = GetTestCheckoutResponses[keyof GetTestCheckoutResponses];
 
 export type GetHubSignInAvailabilityData = {
     body?: never;
@@ -1277,6 +1378,7 @@ export type PreviewOrganizerEventResponses = {
         bookingOpensAt: string | null;
         bookingClosesAt: string | null;
         bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+        mollieTestCheckout?: boolean;
         doorPriceMinor: number;
         currency: string;
     };

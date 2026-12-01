@@ -6,6 +6,8 @@ import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
+import { createMollieProvider, readMollieTestConfig } from "./features/bookings/mollie";
+import { createOnlineCheckout, offersTestCheckout } from "./features/bookings/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
@@ -34,6 +36,7 @@ export function createRuntime(
   const isPreview = env.VERCEL_ENV === "preview";
   const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
+  const mollie = readMollieTestConfig(env);
   const { db, close } = connectDatabase(databaseUrl);
 
   const deliveryWorker = mailConfig
@@ -53,8 +56,20 @@ export function createRuntime(
   const reserveBooking = createPublicBooking(db);
 
   const app = createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug),
     getPublishedEvents: () => listPublishedEvents(db),
+    async getPublishedEvent(slug) {
+      const event = await findPublishedEvent(db, slug);
+      return event && mollie && offersTestCheckout(event, mollie.eventSlug)
+        ? { ...event, mollieTestCheckout: true }
+        : event;
+    },
+    onlineCheckout: mollie
+      ? createOnlineCheckout(db, {
+          ...mollie,
+          provider: createMollieProvider(mollie.apiKey),
+          onConfirmed: wakeDeliveryWorker,
+        })
+      : undefined,
     async reserveBooking(...request) {
       const result = await reserveBooking(...request);
       if (result.status === 201) wakeDeliveryWorker();

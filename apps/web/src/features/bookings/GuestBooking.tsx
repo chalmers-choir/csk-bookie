@@ -116,6 +116,7 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
         {showForm ? (
           <GuestBookingForm
             slug={event.slug}
+            mollieTestCheckout={event.mollieTestCheckout}
             quote={{ unitPriceMinor: event.doorPriceMinor, currency: event.currency }}
             locale={locale}
             t={t}

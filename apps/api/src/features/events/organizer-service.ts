@@ -8,7 +8,7 @@ import type {
   OrganizerEventPatch,
   organizerEventActionRoutes,
 } from "./organizer-contracts";
-import { eventHasBookings, eventReservedTicketCount, lockEvent } from "./reservations";
+import { eventHasBookings, eventCommittedAndHeldTicketCount, lockEvent } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { toPublicEvent } from "./service";
 import { events } from "./tables";
@@ -32,7 +32,7 @@ function conflict(code: EventConflictCode) {
 const organizerSelection = {
   event: events,
   hasBookings: eventHasBookings,
-  reservedTicketCount: eventReservedTicketCount,
+  reservedTicketCount: eventCommittedAndHeldTicketCount,
 };
 
 type OrganizerRow = { event: EventRow; hasBookings: boolean; reservedTicketCount: number };

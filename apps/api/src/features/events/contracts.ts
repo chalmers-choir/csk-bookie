@@ -22,6 +22,7 @@ export const publicEvent = z.strictObject({
   bookingOpensAt: z.iso.datetime().nullable(),
   bookingClosesAt: z.iso.datetime().nullable(),
   bookingState: z.enum(eventBookingStates),
+  mollieTestCheckout: z.boolean().optional(),
   doorPriceMinor: z.number().int().nonnegative(),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
