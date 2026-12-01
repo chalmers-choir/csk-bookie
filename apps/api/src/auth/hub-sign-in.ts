@@ -20,6 +20,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     return undefined;
   }
   if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
+    if (env.VERCEL_ENV === "preview") return undefined;
     throw new Error(
       "Set BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET and BOOKIE_ORIGIN together",
     );

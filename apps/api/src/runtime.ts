@@ -30,7 +30,7 @@ export function createRuntime(
 
   const enableLocalStaff = localStaffEnabled(env, databaseUrl);
   const hubConfig = readHubConfig(env);
-  const enableStaff = enableLocalStaff || Boolean(hubConfig);
+  const enableStaff = enableLocalStaff || Boolean(hubConfig) || env.VERCEL_ENV === "preview";
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const { db, close } = connectDatabase(databaseUrl);
 
