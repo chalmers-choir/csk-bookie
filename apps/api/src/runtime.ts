@@ -2,6 +2,7 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
 import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
+import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
@@ -30,7 +31,8 @@ export function createRuntime(
 
   const enableLocalStaff = localStaffEnabled(env, databaseUrl);
   const hubConfig = readHubConfig(env);
-  const enableStaff = enableLocalStaff || Boolean(hubConfig) || env.VERCEL_ENV === "preview";
+  const isPreview = env.VERCEL_ENV === "preview";
+  const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const { db, close } = connectDatabase(databaseUrl);
 
@@ -62,9 +64,12 @@ export function createRuntime(
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
-    resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
+    resolveStaffActor: enableStaff
+      ? createStaffResolver(db, { allowPreviewOrganizer: isPreview })
+      : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
     volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
+    previewOrganizerSignIn: isPreview ? createPreviewOrganizerSignIn(db) : undefined,
   });
 
   if (env.NODE_ENV !== "production") {

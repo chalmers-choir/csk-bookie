@@ -4,6 +4,7 @@ import { registerHubRoutes } from "./auth/hub-routes";
 import type { createHubSignIn } from "./auth/hub-sign-in";
 import { registerStaffRoutes } from "./auth/routes";
 import type { createLocalSignIn } from "./auth/local-staff";
+import type { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { VolunteerAccess } from "./auth/volunteer-access";
 import { registerVolunteerRoutes, type SignInLimit } from "./auth/volunteer-routes";
@@ -44,6 +45,7 @@ interface AppDependencies {
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
   volunteerAccess?: VolunteerAccess;
+  previewOrganizerSignIn?: ReturnType<typeof createPreviewOrganizerSignIn>;
   signInLimit?: SignInLimit;
   hubSignIn?: ReturnType<typeof createHubSignIn>;
 }
@@ -58,6 +60,7 @@ export function createApp({
   resolveStaffActor,
   localSignIn,
   volunteerAccess,
+  previewOrganizerSignIn,
   signInLimit,
   hubSignIn,
 }: AppDependencies) {
@@ -82,6 +85,7 @@ export function createApp({
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerVolunteerRoutes(app, {
     volunteerAccess,
+    previewOrganizerSignIn,
     resolveStaffActor,
     signInLimit,
     secureCookie: hubSignIn?.secure,

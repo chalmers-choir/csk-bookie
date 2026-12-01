@@ -55,7 +55,7 @@ export const getStaffSession = <ThrowOnError extends boolean = false>(options?: 
 });
 
 /**
- * Start a session for a Door Staff grant. A new sign-in ends the grant's previous session on any client. Failed attempts are rate limited per client.
+ * Start a session for a Door Staff grant or redeem a one-time Organizer code in Vercel Preview. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.
  */
 export const signInVolunteer = <ThrowOnError extends boolean = false>(options: Options<SignInVolunteerData, ThrowOnError>): RequestResult<SignInVolunteerResponses, SignInVolunteerErrors, ThrowOnError> => (options.client ?? client).post<SignInVolunteerResponses, SignInVolunteerErrors, ThrowOnError>({
     url: '/api/staff/sign-in',

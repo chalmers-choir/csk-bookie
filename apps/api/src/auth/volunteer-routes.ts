@@ -1,7 +1,8 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { rateLimiter } from "hono-rate-limiter";
-import { authorizeStaff, type ResolveStaffActor } from "./staff";
+import type { createPreviewOrganizerSignIn } from "./preview-organizer";
+import { authorizeStaff, type ResolveStaffActor, type StaffRole } from "./staff";
 import { clearStaffSessionCookie, setStaffSessionCookie } from "./sessions";
 import type { VolunteerAccess } from "./volunteer-access";
 import {
@@ -34,6 +35,7 @@ function isJsonRequest(c: Context) {
 
 interface VolunteerDependencies {
   volunteerAccess?: VolunteerAccess;
+  previewOrganizerSignIn?: ReturnType<typeof createPreviewOrganizerSignIn>;
   resolveStaffActor?: ResolveStaffActor;
   signInLimit?: SignInLimit;
   secureCookie?: boolean;
@@ -43,6 +45,7 @@ export function registerVolunteerRoutes(
   app: OpenAPIHono,
   {
     volunteerAccess,
+    previewOrganizerSignIn,
     resolveStaffActor,
     signInLimit = defaultSignInLimit,
     secureCookie,
@@ -80,12 +83,14 @@ export function registerVolunteerRoutes(
 
   app.openapi(volunteerSignInRoute, async (c) => {
     const { code, transport } = c.req.valid("json");
-    const session = await volunteerAccess.signIn(code);
+    const organizerSession = await previewOrganizerSignIn?.(code);
+    const session = organizerSession ?? (await volunteerAccess.signIn(code));
     if (!session) return c.json({ code: "SIGN_IN_CODE_INVALID" as const }, 401);
 
-    if (transport === "bearer") return c.json({ role: "door" as const, token: session.token }, 200);
+    const role: StaffRole = organizerSession ? "organizer" : "door";
+    if (transport === "bearer") return c.json({ role, token: session.token }, 200);
     setStaffSessionCookie(c, session.token, session.expiresAt, secureCookie);
-    return c.json({ role: "door" as const }, 200);
+    return c.json({ role }, 200);
   });
 
   app.openapi(staffSignOutRoute, async (c) => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { issuePreviewOrganizerCode } from "~/auth/preview-organizer";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { connectDatabase } from "~/db/client";
 import { events } from "~/features/events/tables";
@@ -38,12 +39,15 @@ try {
 
     const access = await createVolunteerAccess(tx).issue(event.id, "Preview Tester");
     if (access.status !== 201) throw new Error(`Could not issue a sign-in code: ${access.code}`);
-    return access;
+    const organizer = await issuePreviewOrganizerCode(tx);
+    return { volunteer: access, organizer };
   });
 
   console.log(`Event slug: ${slug}`);
-  console.log(`Sign-in code: ${result.code}`);
-  console.log(`Expires: ${result.grant.expiresAt}`);
+  console.log(`Volunteer sign-in code: ${result.volunteer.code}`);
+  console.log(`Volunteer code expires: ${result.volunteer.grant.expiresAt}`);
+  console.log(`Organizer sign-in code: ${result.organizer.code}`);
+  console.log(`Organizer code expires: ${result.organizer.expiresAt.toISOString()}`);
 } finally {
   await close();
 }
