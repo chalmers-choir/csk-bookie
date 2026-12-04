@@ -9,15 +9,15 @@ CSK is the single tenant. Guests book using their name and email. Repeat perform
 - The total due equals the ticket count multiplied by the snapshotted unit price. One manual payment settles the party. A free booking has no payment due. Repeated marks must be safe. Record the time and staff actor. Payment correction is deferred beyond v1. [Door API decision](https://github.com/liamcco/csk-bookie/issues/9#issuecomment-7006339716)
 - Validate a scanned ticket against the chosen event, check that its booking is free or paid, and atomically admit that ticket. Return an already-checked-in result for a repeated scan. Staff can undo an accidental check-in. A door screen can present payment and admission together while calling separately authorized operations.
 - Guests can arrive separately. A confirmed booking counts against capacity through the performance, including no-shows. [Staff roles and Event access](https://github.com/liamcco/csk-bookie/issues/4#issuecomment-7006041369) defines Organizer and Door Staff permissions.
-- V1 workflows exclude online checkout, cancellation, booking edits, guest self-service and release of no-show reservations. Booking submission, QR issuance, email, staff event management, payment recording and scanning are product work after this scaffold.
+- The door workflow supports immediate reservations, payment recording, and scanning. Cancellation, booking edits, guest self-service, and release of no-show reservations remain outside that workflow.
 
 Add integration tests for bookings racing for the last place, an idempotent retry, and two concurrent scans of the same ticket. Give competing requests independent database connections. For the cross-client rehearsal, book four tickets on the guest web, record one party payment on a physical iPhone, then admit guests individually. Also exercise lookup, payment recording, manual admission, and undo on staff web. Inject staff test identities only in test composition and keep real authorization active. Once CSK Hub is available, add a staging smoke test for real sign-in.
 
-## Online payment later
+## Mollie test checkout
 
-Keep one shared capacity pool. Snapshot the selected online or door price and currency on each booking. Add quantity, status and hold expiry to bookings. Backfill quantity from ticket counts, then count confirmed bookings and unexpired holds against capacity. Door bookings can still confirm immediately. Issue online tickets only after confirmed settlement, atomically with the booking transition. Keep issued scan codes stable.
+One configured published SEK Event can offer Mollie's hosted test checkout at its current door price. Door and online guests share the Event's capacity. Online checkout holds places for up to 15 minutes and snapshots the price and quantity. Door bookings confirm immediately.
 
-Introduce payment attempts at the booking level with amount, currency, method, status, provider reference and staff attribution for manual payments. Apply at most one settlement per booking and handle duplicate confirmations idempotently. Send confirmations that arrive after capacity has been released to refund or reconciliation without issuing tickets. Backfill settled payments from existing door marks and keep the old schema readable during rollout.
+The Mollie webhook supplies a payment identifier. Bookie fetches that payment server-side and verifies the test mode, checkout identity, currency, amount, and paid status. The Event lock serializes confirmation with other reservations and capacity edits. The same transaction confirms the checkout, creates the Booking and Tickets, and queues the initial email. A paid callback that arrives after the hold expires goes to reconciliation.
 
 ## Native app
 

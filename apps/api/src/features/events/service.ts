@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { getEventBookingState } from "./booking-state";
 import type { PublicEvent, PublicEventSummary } from "./contracts";
-import { eventReservedTicketCount } from "./reservations";
+import { eventCommittedAndHeldTicketCount } from "./reservations";
 import { events } from "./tables";
 
 export async function listPublishedEvents(
@@ -54,7 +54,7 @@ export async function findPublishedEvent(
   clock: () => Date = () => new Date(),
 ): Promise<PublicEvent | null> {
   const [row] = await db
-    .select({ event: events, reservedTicketCount: eventReservedTicketCount })
+    .select({ event: events, reservedTicketCount: eventCommittedAndHeldTicketCount })
     .from(events)
     .where(and(eq(events.slug, slug), eq(events.status, "published")))
     .limit(1);

@@ -20,6 +20,7 @@
         "drizzle-orm": "0.45.4",
         "hono": "4.13.19",
         "hono-rate-limiter": "0.5.4",
+        "mollie-api-typescript": "1.12.49",
         "nodemailer": "10.3.1",
         "openid-client": "6.8.9",
         "pdf-lib": "1.17.1",
@@ -638,6 +639,8 @@
     "merge-stream": ["merge-stream@2.0.0", "", {}, "sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w=="],
 
     "mimic-fn": ["mimic-fn@2.1.0", "", {}, "sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg=="],
+
+    "mollie-api-typescript": ["mollie-api-typescript@1.12.49", "", { "dependencies": { "zod": "^3.25.0 || ^4.6.6" } }, "sha512-qsNYWAN+YpjkIXRNHVtlBPudUBKuLQKvheoSFLbI+58SevibkqCwIB3Q3q3LmwLpbm9leZ16jMRMDd+BYiflIw=="],
 
     "motion": ["motion@12.43.0", "", { "dependencies": { "framer-motion": "^12.43.0", "tslib": "^2.4.0" }, "peerDependencies": { "@emotion/is-prop-valid": "*", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@emotion/is-prop-valid", "react", "react-dom"] }, "sha512-BQgQbSa9Hn3/mtbib0MK53y6JSANa+YKUKlaYnWzAVDH424RYQ5LVpV3pNiWH00BA2z4ojsSdMzqT7g2FQwjuQ=="],
 

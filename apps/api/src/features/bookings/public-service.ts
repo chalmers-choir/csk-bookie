@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { getEventBookingWindow } from "~/features/events/booking-state";
-import { eventReservedTicketCount, lockEvent } from "~/features/events/reservations";
+import { eventCommittedAndHeldTicketCount, lockEvent } from "~/features/events/reservations";
 import { events } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { bookingTotalDue } from "./price";
@@ -57,19 +57,8 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
     idempotencyKey: string,
     input: PublicBookingInput,
   ): Promise<BookingResult> => {
-    const { name, email, quantity, quote, deliveryLocale } = input;
-    const requestFingerprint = createHash("sha256")
-      .update(
-        JSON.stringify([
-          name,
-          email,
-          quantity,
-          quote.unitPriceMinor,
-          quote.currency,
-          deliveryLocale,
-        ]),
-      )
-      .digest("hex");
+    const { name, email, quantity, deliveryLocale } = input;
+    const requestFingerprint = bookingFingerprint(input);
 
     return db.transaction(async (tx) => {
       const event = await lockEvent(tx, { slug });
@@ -88,65 +77,106 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
       }
 
       if (event.status !== "published") return { status: 404 };
-      const window = getEventBookingWindow(event, clock());
-      if (window.state === "closed") return reject({ code: "BOOKING_CLOSED" });
-      if (window.state === "not_yet_open") {
-        return reject({
-          code: "BOOKING_NOT_YET_OPEN",
-          bookingOpensAt: window.bookingOpensAt.toISOString(),
-        });
-      }
-
-      // A separate statement observes Tickets committed by the previous holder of the Event lock.
-      const [inventory] = await tx
-        .select({ reservedTicketCount: eventReservedTicketCount })
-        .from(events)
-        .where(eq(events.id, event.id));
-      if (!inventory) throw new Error("Missing inventory for locked Event");
-      const available = event.capacity - inventory.reservedTicketCount;
-      if (available <= 0) return reject({ code: "SOLD_OUT" });
-      if (quantity > available) return reject({ code: "INSUFFICIENT_CAPACITY" });
-
+      const conflict = await checkBookingAvailability(tx, event, input, clock());
+      if (conflict) return reject(conflict);
       const { currency, doorPriceMinor: unitPriceMinor } = event;
-      if (quote.unitPriceMinor !== unitPriceMinor || quote.currency !== currency) {
-        return reject({
-          code: "PRICE_CHANGED",
+
+      const booking = await issueBooking(
+        tx,
+        {
+          eventId: event.id,
+          bookerName: name,
+          bookerEmail: email,
           unitPriceMinor,
           currency,
-          totalDueMinor: bookingTotalDue(unitPriceMinor, quantity),
-        });
-      }
-
-      let booking: typeof bookings.$inferSelect | undefined;
-      for (let attempt = 0; !booking && attempt < 3; attempt++) {
-        [booking] = await tx
-          .insert(bookings)
-          .values({
-            eventId: event.id,
-            reference: createBookingReference(),
-            bookerName: name,
-            bookerEmail: email,
-            unitPriceMinor,
-            currency,
-            idempotencyKey,
-            requestFingerprint,
-            deliveryLocale,
-          })
-          .onConflictDoNothing({ target: bookings.reference })
-          .returning();
-      }
-      if (!booking) throw new Error("Could not allocate a unique Booking reference");
-
-      await tx.insert(tickets).values(
-        Array.from({ length: quantity }, (_, index) => ({
-          bookingId: booking.id,
-          number: index + 1,
-          scanCode: randomUUID(),
-        })),
+          idempotencyKey,
+          requestFingerprint,
+          deliveryLocale,
+        },
+        quantity,
       );
-      await tx.insert(ticketDeliveries).values({ bookingId: booking.id });
 
       return { status: 201, confirmation: confirmation(booking, event, quantity) };
     });
   };
+}
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export function bookingFingerprint(input: PublicBookingInput) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        input.name,
+        input.email,
+        input.quantity,
+        input.quote.unitPriceMinor,
+        input.quote.currency,
+        input.deliveryLocale,
+      ]),
+    )
+    .digest("hex");
+}
+
+export async function checkBookingAvailability(
+  tx: Transaction,
+  event: typeof events.$inferSelect,
+  { quantity, quote }: PublicBookingInput,
+  now: Date,
+): Promise<PublicBookingConflict | undefined> {
+  const window = getEventBookingWindow(event, now);
+  if (window.state === "closed") return { code: "BOOKING_CLOSED" };
+  if (window.state === "not_yet_open") {
+    return {
+      code: "BOOKING_NOT_YET_OPEN",
+      bookingOpensAt: window.bookingOpensAt.toISOString(),
+    };
+  }
+
+  // A separate statement observes Tickets committed by the previous holder of the Event lock.
+  const [inventory] = await tx
+    .select({ reservedTicketCount: eventCommittedAndHeldTicketCount })
+    .from(events)
+    .where(eq(events.id, event.id));
+  if (!inventory) throw new Error("Missing inventory for locked Event");
+  const available = event.capacity - inventory.reservedTicketCount;
+  if (available <= 0) return { code: "SOLD_OUT" };
+  if (quantity > available) return { code: "INSUFFICIENT_CAPACITY" };
+
+  const { currency, doorPriceMinor: unitPriceMinor } = event;
+  if (quote.unitPriceMinor !== unitPriceMinor || quote.currency !== currency) {
+    return {
+      code: "PRICE_CHANGED",
+      unitPriceMinor,
+      currency,
+      totalDueMinor: bookingTotalDue(unitPriceMinor, quantity),
+    };
+  }
+}
+
+export async function issueBooking(
+  tx: Transaction,
+  values: Omit<typeof bookings.$inferInsert, "reference">,
+  quantity: number,
+) {
+  let booking: typeof bookings.$inferSelect | undefined;
+  for (let attempt = 0; !booking && attempt < 3; attempt++) {
+    [booking] = await tx
+      .insert(bookings)
+      .values({ ...values, reference: createBookingReference() })
+      .onConflictDoNothing({ target: bookings.reference })
+      .returning();
+  }
+  if (!booking) throw new Error("Could not allocate a unique Booking reference");
+
+  await tx.insert(tickets).values(
+    Array.from({ length: quantity }, (_, index) => ({
+      bookingId: booking.id,
+      number: index + 1,
+      scanCode: randomUUID(),
+    })),
+  );
+  await tx.insert(ticketDeliveries).values({ bookingId: booking.id });
+
+  return booking;
 }

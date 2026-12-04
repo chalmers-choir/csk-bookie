@@ -8,6 +8,8 @@ import type { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { VolunteerAccess } from "./auth/volunteer-access";
 import { registerVolunteerRoutes, type SignInLimit } from "./auth/volunteer-routes";
+import { registerOnlineCheckoutRoutes } from "./features/bookings/online-routes";
+import type { createOnlineCheckout } from "./features/bookings/online-checkout";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
 import type { createPublicBooking } from "./features/bookings/public-service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
@@ -39,6 +41,7 @@ interface AppDependencies {
   getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
   getPublishedEvents?: () => Promise<PublicEventSummary[]>;
   reserveBooking: ReturnType<typeof createPublicBooking>;
+  onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   ticketDeliveries?: TicketDeliveries;
   door?: DoorServices;
@@ -54,6 +57,7 @@ export function createApp({
   getPublishedEvent,
   getPublishedEvents = async () => [],
   reserveBooking,
+  onlineCheckout,
   organizerEvents,
   ticketDeliveries,
   door,
@@ -81,6 +85,7 @@ export function createApp({
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, getPublishedEvent, getPublishedEvents);
   registerPublicBookingRoutes(app, reserveBooking);
+  registerOnlineCheckoutRoutes(app, onlineCheckout);
   registerHubRoutes(app, hubSignIn);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerVolunteerRoutes(app, {

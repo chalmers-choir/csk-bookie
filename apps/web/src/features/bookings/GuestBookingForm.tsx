@@ -36,6 +36,7 @@ type FormNotice =
 interface GuestBookingFormProps {
   slug: string;
   quote: BookingQuote;
+  mollieTestCheckout?: boolean;
   locale: GuestLocale;
   t: GuestMessages;
   onConfirmed: (confirmation: PublicBookingConfirmation) => void;
@@ -58,6 +59,7 @@ const validate: Record<FieldName, (value: string) => ErrorKey | undefined> = {
 export function GuestBookingForm({
   slug,
   quote: eventQuote,
+  mollieTestCheckout,
   locale,
   t,
   onConfirmed,
@@ -69,12 +71,14 @@ export function GuestBookingForm({
   const submitButton = useRef<HTMLButtonElement>(null);
   // A quote the guest explicitly accepted after a PRICE_CHANGED reply.
   const [reviewedQuote, setReviewedQuote] = useState<BookingQuote | null>(null);
+  const [payOnline, setPayOnline] = useState(false);
   const [notice, setNotice] = useState<FormNotice | null>(null);
   // Held only while the outcome is unknown, so a retry resends the identical request.
   const [uncertainAttempt, setUncertainAttempt] = useState<BookingAttempt | null>(null);
   // While a retry is held, show exactly the quote that will be resent.
   const quote = uncertainAttempt?.body.quote ?? reviewedQuote ?? eventQuote;
 
+  const online = uncertainAttempt?.online ?? (mollieTestCheckout === true && payOnline);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
 
   const form = useForm({
@@ -89,18 +93,25 @@ export function GuestBookingForm({
     onSubmit: async ({ value }) => {
       const attempt =
         uncertainAttempt ??
-        newBookingAttempt(slug, {
-          name: value.name.trim(),
-          email: value.email.trim(),
-          quantity: parseQuantity(value.quantity) ?? 1,
-          quote,
-          deliveryLocale: locale,
-        });
+        newBookingAttempt(
+          slug,
+          {
+            name: value.name.trim(),
+            email: value.email.trim(),
+            quantity: parseQuantity(value.quantity) ?? 1,
+            quote,
+            deliveryLocale: locale,
+          },
+          online,
+        );
       const outcome = await booking.mutateAsync(attempt);
 
       setUncertainAttempt(outcome.kind === "uncertain" ? attempt : null);
       onRetryPendingChange(outcome.kind === "uncertain");
       switch (outcome.kind) {
+        case "checkout":
+          window.location.assign(outcome.url);
+          return;
         case "confirmed":
           setNotice(null);
           onConfirmed(outcome.confirmation);
@@ -232,6 +243,18 @@ export function GuestBookingForm({
           max: 10,
           step: 1,
         })}
+        {mollieTestCheckout && quote.unitPriceMinor > 0 && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4"
+              checked={online}
+              disabled={locked}
+              onChange={(event) => setPayOnline(event.target.checked)}
+            />
+            {t.mollieTestOption}
+          </label>
+        )}
       </FieldGroup>
 
       <form.Subscribe selector={(state) => parseQuantity(state.values.quantity)}>
@@ -252,7 +275,7 @@ export function GuestBookingForm({
                 >
                   {quote.unitPriceMinor === 0
                     ? t.freeTotal
-                    : t.dueAtDoor(
+                    : (online ? t.onlineTotal : t.dueAtDoor)(
                         formatMoney(locale, quote.unitPriceMinor * quantity, quote.currency),
                         quantity,
                       )}
@@ -283,7 +306,13 @@ export function GuestBookingForm({
         {booking.isPending && (
           <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
         )}
-        {booking.isPending ? t.submitting : uncertainAttempt ? t.retry : t.submit}
+        {booking.isPending
+          ? t.submitting
+          : uncertainAttempt
+            ? t.retry
+            : online
+              ? t.mollieContinue
+              : t.submit}
       </Button>
     </form>
   );

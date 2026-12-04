@@ -21,6 +21,7 @@ export const bookings = pgTable(
       .notNull()
       .default("sv"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    molliePaymentId: text().unique(),
     paidAt: timestamp({ withTimezone: true }),
     paidByUserId: uuid().references(() => staffActors.id),
   },
@@ -36,7 +37,7 @@ export const bookings = pgTable(
     check("bookings_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
     check(
       "bookings_payment_attribution",
-      sql`(${table.paidAt} is null) = (${table.paidByUserId} is null)`,
+      sql`num_nonnulls(${table.paidByUserId}, ${table.molliePaymentId}) = case when ${table.paidAt} is null then 0 else 1 end`,
     ),
   ],
 );
@@ -55,5 +56,48 @@ export const tickets = pgTable(
     index("tickets_booking_idx").on(table.bookingId),
     unique("tickets_booking_number_unique").on(table.bookingId, table.number),
     check("tickets_number_positive", sql`${table.number} > 0`),
+  ],
+);
+
+export const onlineCheckouts = pgTable(
+  "online_checkouts",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id),
+    idempotencyKey: uuid().notNull(),
+    requestFingerprint: text().notNull(),
+    bookerName: text().notNull(),
+    bookerEmail: text().notNull(),
+    quantity: integer().notNull(),
+    unitPriceMinor: integer().notNull(),
+    currency: text().notNull(),
+    deliveryLocale: text({ enum: ["sv", "en"] }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    status: text({ enum: ["pending", "failed", "confirmed", "needs_review"] })
+      .notNull()
+      .default("pending"),
+    molliePaymentId: text().unique(),
+    checkoutUrl: text(),
+    bookingId: uuid()
+      .unique()
+      .references(() => bookings.id),
+  },
+  (table) => [
+    unique("online_checkouts_event_key_unique").on(table.eventId, table.idempotencyKey),
+    index("online_checkouts_active_event_idx")
+      .on(table.eventId, table.expiresAt)
+      .where(sql`${table.status} = 'pending'`),
+    check("online_checkouts_price", sql`${table.currency} = 'SEK' and ${table.unitPriceMinor} > 0`),
+    check("online_checkouts_quantity", sql`${table.quantity} between 1 and 10`),
+    check(
+      "online_checkouts_status",
+      sql`${table.status} in ('pending', 'failed', 'confirmed', 'needs_review')`,
+    ),
+    check(
+      "online_checkouts_confirmation",
+      sql`(${table.bookingId} is not null) = (${table.status} = 'confirmed')`,
+    ),
   ],
 );

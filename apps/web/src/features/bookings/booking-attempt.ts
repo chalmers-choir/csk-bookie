@@ -1,5 +1,5 @@
 import { client } from "~/api/client";
-import { createPublicBooking } from "~/api/generated/sdk.gen";
+import { createPublicBooking, startTestCheckout } from "~/api/generated/sdk.gen";
 import type { PublicBookingConfirmation, PublicBookingInput } from "~/api/generated/types.gen";
 
 /**
@@ -10,12 +10,14 @@ export interface BookingAttempt {
   key: string;
   slug: string;
   body: PublicBookingInput;
+  online?: boolean;
 }
 
 export type BookingQuote = PublicBookingInput["quote"];
 
 export type BookingOutcome =
   | { kind: "confirmed"; confirmation: PublicBookingConfirmation }
+  | { kind: "checkout"; url: string }
   /** The request may or may not have committed. Retry the same attempt. */
   | { kind: "uncertain" }
   | { kind: "price_changed"; quote: BookingQuote; totalDueMinor: number }
@@ -24,19 +26,37 @@ export type BookingOutcome =
   | { kind: "unavailable" }
   | { kind: "invalid" };
 
-export function newBookingAttempt(slug: string, body: PublicBookingInput): BookingAttempt {
-  return { key: crypto.randomUUID(), slug, body };
+export function newBookingAttempt(
+  slug: string,
+  body: PublicBookingInput,
+  online = false,
+): BookingAttempt {
+  return { key: crypto.randomUUID(), slug, body, online };
 }
 
 /** Sends one attempt and maps the documented statuses to what the guest must do next. */
 export async function sendBookingAttempt(attempt: BookingAttempt): Promise<BookingOutcome> {
-  const result = await createPublicBooking({
+  const request = {
     client,
     path: { slug: attempt.slug },
     headers: { "idempotency-key": attempt.key },
     body: attempt.body,
-  });
-  if (result.data) return { kind: "confirmed", confirmation: result.data };
+  };
+  const result = attempt.online
+    ? await startTestCheckout(request)
+    : await createPublicBooking(request);
+  if (result.data) {
+    if ("checkoutId" in result.data) {
+      const search = attempt.body.deliveryLocale === "en" ? "?lang=en" : "";
+      return {
+        kind: "checkout",
+        url:
+          result.data.checkoutUrl ??
+          `/events/${attempt.slug}/checkout/${result.data.checkoutId}${search}`,
+      };
+    }
+    return { kind: "confirmed", confirmation: result.data };
+  }
 
   const error = result.error;
   switch (result.response?.status) {

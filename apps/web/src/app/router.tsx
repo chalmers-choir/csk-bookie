@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
 import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
+import { CheckoutReturnScreen } from "~/features/bookings/CheckoutReturnScreen";
 import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
 import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
@@ -70,6 +71,19 @@ function EventPage() {
   const { slug } = eventRoute.useParams();
   const search = eventRoute.useSearch();
   return <PublicEventScreen slug={slug} locale={guestLocaleFrom(search)} />;
+}
+
+const checkoutReturnRoute = createRoute({
+  getParentRoute: () => publicLayout,
+  path: "events/$slug/checkout/$id",
+  validateSearch: parseGuestSearch,
+  component: CheckoutReturnPage,
+});
+
+function CheckoutReturnPage() {
+  const { slug, id } = checkoutReturnRoute.useParams();
+  const search = checkoutReturnRoute.useSearch();
+  return <CheckoutReturnScreen slug={slug} id={id} locale={guestLocaleFrom(search)} />;
 }
 
 function StaffAccessError({ error }: ErrorComponentProps) {
@@ -221,7 +235,7 @@ function VolunteersPage() {
 }
 
 const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([homeRoute, eventRoute]),
+  publicLayout.addChildren([homeRoute, eventRoute, checkoutReturnRoute]),
   staffRoute.addChildren([
     staffHome,
     staffNewEvent,

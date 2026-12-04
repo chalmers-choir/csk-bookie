@@ -1,0 +1,74 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { client } from "~/api/client";
+import { getTestCheckout } from "~/api/generated/sdk.gen";
+import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
+import { ScreenMessage } from "~/shared/page";
+import { Button, buttonVariants } from "~/shared/ui/button";
+
+export function CheckoutReturnScreen({
+  slug,
+  id,
+  locale,
+}: {
+  slug: string;
+  id: string;
+  locale: GuestLocale;
+}) {
+  const t = guestMessages[locale];
+  const checkout = useQuery({
+    queryKey: ["test-checkout", slug, id],
+    queryFn: async ({ signal }) => {
+      const result = await getTestCheckout({ client, path: { slug, id }, signal });
+      if (result.response?.status === 404 || result.response?.status === 400) return null;
+      if (!result.data) throw new Error("Could not load checkout");
+      return result.data;
+    },
+    refetchInterval: (query) => (query.state.data?.status === "pending" ? 2_000 : false),
+  });
+  const data = checkout.data;
+  const message = {
+    pending: t.molliePending,
+    confirmed: t.mollieConfirmed,
+    failed: t.mollieFailed,
+    expired: t.mollieExpired,
+    needs_review: t.mollieNeedsReview,
+  };
+
+  return (
+    <ScreenMessage
+      title={t.mollieStatus}
+      actions={
+        checkout.isError ? (
+          <Button variant="outline" onClick={() => void checkout.refetch()}>
+            {t.retry}
+          </Button>
+        ) : (
+          <Link
+            className={buttonVariants({ variant: "outline" })}
+            to="/events/$slug"
+            params={{ slug }}
+            search={locale === "en" ? { lang: "en" } : {}}
+          >
+            {t.backToEvent}
+          </Link>
+        )
+      }
+    >
+      <span role="status">
+        {checkout.isError
+          ? t.mollieStatusError
+          : data
+            ? message[data.status]
+            : data === null
+              ? t.mollieUnavailable
+              : t.molliePending}
+        {data?.bookingReference && (
+          <span className="mt-2 block font-semibold tabular">
+            {t.bookingReference} {data.bookingReference}
+          </span>
+        )}
+      </span>
+    </ScreenMessage>
+  );
+}

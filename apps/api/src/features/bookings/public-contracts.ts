@@ -54,7 +54,7 @@ export type PublicBookingInput = z.infer<typeof publicBookingInput>;
 export type PublicBookingConfirmation = z.infer<typeof publicBookingConfirmation>;
 export type PublicBookingConflict = z.infer<typeof publicBookingConflict>;
 
-function bookingResponse<Schema extends z.ZodType>(description: string, schema: Schema) {
+export function bookingResponse<Schema extends z.ZodType>(description: string, schema: Schema) {
   return {
     description,
     headers: {
@@ -64,17 +64,19 @@ function bookingResponse<Schema extends z.ZodType>(description: string, schema: 
   };
 }
 
+export const bookingRequest = {
+  params: publicEventParams,
+  headers: z.object({
+    "idempotency-key": z.uuid().describe("UUID for the Booking attempt"),
+  }),
+  body: { required: true, content: { "application/json": { schema: publicBookingInput } } },
+};
+
 export const createPublicBookingRoute = createRoute({
   method: "post",
   path: "/api/events/{slug}/bookings",
   operationId: "createPublicBooking",
-  request: {
-    params: publicEventParams,
-    headers: z.object({
-      "idempotency-key": z.uuid().describe("UUID for the Booking attempt"),
-    }),
-    body: { required: true, content: { "application/json": { schema: publicBookingInput } } },
-  },
+  request: bookingRequest,
   responses: {
     201: bookingResponse("Booking confirmed", publicBookingConfirmation),
     200: bookingResponse("Original confirmation for a matching retry", publicBookingConfirmation),
