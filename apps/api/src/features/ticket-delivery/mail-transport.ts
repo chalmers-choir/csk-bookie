@@ -31,7 +31,9 @@ export function classifySmtpError(error: unknown): TicketDeliveryError {
       return new TicketDeliveryError("temporarily_rejected", true);
     }
     if (responseCode >= 500) {
-      if (code === "EAUTH") return new TicketDeliveryError("authentication", false);
+      if (responseCode === 530 || code === "EAUTH") {
+        return new TicketDeliveryError("authentication", false);
+      }
       if (code === "EENVELOPE" || command === "RCPT TO") {
         return new TicketDeliveryError("recipient_rejected", false);
       }
