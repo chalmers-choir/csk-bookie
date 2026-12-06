@@ -20,7 +20,7 @@
     "@hono/zod-openapi": "1.6.3",
     "@scalar/hono-api-reference": "0.12.22",
     "@vercel/functions": "3.11.3",
-    "drizzle-orm": "0.45.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "hono": "4.13.19",
     "hono-rate-limiter": "0.5.4",
     "mollie-api-typescript": "1.12.49",
@@ -34,6 +34,6 @@
   "devDependencies": {
     "@types/nodemailer": "8.0.2",
     "@types/qrcode": "1.5.6",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "1.0.0-rc.6"
   }
 }

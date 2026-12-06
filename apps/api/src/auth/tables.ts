@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { events } from "~/features/events/tables";
 import { staffRoles } from "./staff";
 
@@ -6,7 +6,7 @@ export const previewOrganizerIssuer = "bookie:preview-organizer";
 
 export const staffRole = pgEnum("staff_role", staffRoles);
 
-export const staffActors = pgTable(
+export const staffActors = snakeCase.table(
   "staff_actors",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -21,7 +21,7 @@ export const staffActors = pgTable(
   ],
 );
 
-export const staffEventGrants = pgTable(
+export const staffEventGrants = snakeCase.table(
   "staff_event_grants",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -40,7 +40,7 @@ export const staffEventGrants = pgTable(
   (table) => [unique("staff_event_grant_actor_event_unique").on(table.actorId, table.eventId)],
 );
 
-export const staffSessions = pgTable(
+export const staffSessions = snakeCase.table(
   "staff_sessions",
   {
     tokenDigest: text().primaryKey(),
@@ -54,7 +54,7 @@ export const staffSessions = pgTable(
 );
 
 // A native callback carries only the code. The app holds the verifier that can redeem it.
-export const hubSignInCodes = pgTable(
+export const hubSignInCodes = snakeCase.table(
   "hub_sign_in_codes",
   {
     digest: text().primaryKey(),
@@ -67,7 +67,7 @@ export const hubSignInCodes = pgTable(
   (table) => [index("hub_sign_in_codes_expires_at_idx").on(table.expiresAt)],
 );
 
-export const previewOrganizerCodes = pgTable(
+export const previewOrganizerCodes = snakeCase.table(
   "preview_organizer_codes",
   {
     digest: text().primaryKey(),

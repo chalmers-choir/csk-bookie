@@ -1,0 +1,111 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "78b70f15-452b-4614-9067-1f6ab67bcb73",
+  "prevIds": [
+    "8c878934-adb1-4b0c-90e0-9483ff26b651"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "first_published_at"
+      ],
+      "writes": [
+        "s|col|public.events.first_published_at",
+        "n|col|public.events.first_published_at",
+        "e|col|public.events.first_published_at"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "bookings_paused"
+      ],
+      "writes": [
+        "s|col|public.events.bookings_paused",
+        "n|col|public.events.bookings_paused",
+        "e|col|public.events.bookings_paused"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_publication_recorded",
+        "n|ck|public.events.events_publication_recorded",
+        "e|ck|public.events.events_publication_recorded",
+        "n|con|public.events.events_publication_recorded"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.status",
+        "n|col|public.events.first_published_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "first_published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "bookings_paused",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_publication_recorded",
+        "value": "\"events\".\"status\" <> 'published' or \"events\".\"first_published_at\" is not null",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
