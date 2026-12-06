@@ -99,6 +99,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
       const attempt =
         draft.attempt ??
         newBookingAttempt(
+          draft.performanceId,
           slug,
           {
             name: value.name.trim(),

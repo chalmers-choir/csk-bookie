@@ -1,6 +1,6 @@
 import {
-  createStandalonePerformance,
-  type StandalonePerformanceInput,
+  type EventWithPerformanceInput,
+  insertEventWithPerformance,
 } from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
@@ -13,8 +13,8 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { publicEvent } from "~/features/events/contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { lockEvent } from "~/features/events/reservations";
-import { findPublishedEvent } from "~/features/events/service";
+import { lockPerformance } from "~/features/events/reservations";
+import { findPublicEvent } from "~/features/events/service";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -43,13 +43,16 @@ afterAll(async () => {
 
 function appFor(db: Database, clock: () => Date = () => now) {
   return createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug, clock),
+    events: {
+      list: async () => [],
+      get: (slug) => findPublicEvent(db, { slug }, { now: clock() }),
+    },
     reserveBooking: createPublicBooking(db, clock),
   });
 }
 
-async function seedEvent(slug: string, overrides: Partial<StandalonePerformanceInput> = {}) {
-  const event = await createStandalonePerformance(database.db, {
+async function seedEvent(slug: string, overrides: Partial<EventWithPerformanceInput> = {}) {
+  const event = await insertEventWithPerformance(database.db, {
     slug,
     title: "Vårkonsert",
     description: "Sånger om våren",
@@ -70,13 +73,13 @@ async function seedEvent(slug: string, overrides: Partial<StandalonePerformanceI
 
 async function post(
   app: ReturnType<typeof appFor>,
-  slug: string,
+  performanceId: string,
   input: unknown = guest,
   key: string | null = randomUUID(),
 ) {
   const headers = new Headers({ "content-type": "application/json" });
   if (key !== null) headers.set("Idempotency-Key", key);
-  const response = await app.request(`/api/events/${slug}/bookings`, {
+  const response = await app.request(`/api/performances/${performanceId}/bookings`, {
     method: "POST",
     headers,
     body: JSON.stringify(input),
@@ -90,12 +93,16 @@ async function get(app: ReturnType<typeof appFor>, slug: string, locale = "sv") 
     headers: { "accept-language": locale },
   });
   expect(response.status).toBe(200);
-  return publicEvent.parse(await response.json());
+  const { performances, ...event } = publicEvent.parse(await response.json());
+  return { ...event, ...performances[0]! };
 }
 
 async function storedReservation(eventId: string) {
   const { db } = database;
-  const storedBookings = await db.select().from(bookings).where(eq(bookings.eventId, eventId));
+  const storedBookings = await db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.performanceId, eventId));
   const storedTickets = await db
     .select({
       number: tickets.number,
@@ -104,7 +111,7 @@ async function storedReservation(eventId: string) {
     })
     .from(tickets)
     .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
-    .where(eq(bookings.eventId, eventId))
+    .where(eq(bookings.performanceId, eventId))
     .orderBy(tickets.number);
   const storedDeliveries = await db
     .select({
@@ -114,7 +121,7 @@ async function storedReservation(eventId: string) {
     })
     .from(ticketDeliveries)
     .innerJoin(bookings, eq(bookings.id, ticketDeliveries.bookingId))
-    .where(eq(bookings.eventId, eventId));
+    .where(eq(bookings.performanceId, eventId));
   return { storedBookings, storedTickets, storedDeliveries };
 }
 
@@ -133,9 +140,9 @@ async function waitForEventLockRequests(expected: number) {
   throw new Error(`Expected ${expected} requests waiting for the Event row lock`);
 }
 
-async function whileHoldingEventLock<Requests>(slug: string, enqueue: () => Promise<Requests>) {
+async function whileHoldingEventLock<Requests>(id: string, enqueue: () => Promise<Requests>) {
   return database.db.transaction(async (tx) => {
-    if (!(await lockEvent(tx, { slug }))) throw new Error("Missing Event to lock");
+    if (!(await lockPerformance(tx, id))) throw new Error("Missing Performance to lock");
     return enqueue();
   });
 }
@@ -148,35 +155,35 @@ test("publishes shared Event copy and all four availability states without expos
   });
   let instant = new Date(now.getTime() - 1);
   const app = appFor(firstConnection.db, () => instant);
-  const swedish = await get(app, event.slug);
+  const swedish = await get(app, event.event.slug);
   expect(swedish).toMatchObject({
-    title: event.title,
-    description: event.description,
+    title: event.event.title,
+    description: event.event.description,
     bookingState: "not_yet_open",
   });
-  expect(await get(app, event.slug, "en")).toEqual(swedish);
-  expect(await post(app, event.slug)).toEqual({
+  expect(await get(app, event.event.slug, "en")).toEqual(swedish);
+  expect(await post(app, event.id)).toEqual({
     status: 409,
     body: { code: "BOOKING_NOT_YET_OPEN", bookingOpensAt: now.toISOString() },
   });
   const organizer = createOrganizerEvents(secondConnection.db, () => instant);
-  expect(await organizer.transition(event.id, "pause")).toHaveProperty("event");
-  expect((await get(app, event.slug)).bookingState).toBe("closed");
-  expect(await post(app, event.slug)).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
-  expect(await organizer.transition(event.id, "resume")).toHaveProperty("event");
+  expect(await organizer.transition(event.id, "pause")).toHaveProperty("performance");
+  expect((await get(app, event.event.slug)).bookingState).toBe("closed");
+  expect(await post(app, event.id)).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
+  expect(await organizer.transition(event.id, "resume")).toHaveProperty("performance");
 
   instant = now;
-  expect((await get(app, event.slug)).bookingState).toBe("open");
-  expect((await post(app, event.slug)).status).toBe(201);
-  expect((await get(app, event.slug)).bookingState).toBe("sold_out");
-  expect(await post(app, event.slug, { ...guest, quote: ordinaryQuote(1, 0) })).toEqual({
+  expect((await get(app, event.event.slug)).bookingState).toBe("open");
+  expect((await post(app, event.id)).status).toBe(201);
+  expect((await get(app, event.event.slug)).bookingState).toBe("sold_out");
+  expect(await post(app, event.id, { ...guest, quote: ordinaryQuote(1, 0) })).toEqual({
     status: 409,
     body: { code: "SOLD_OUT" },
   });
 
   instant = event.bookingClosesAt!;
-  expect((await get(app, event.slug)).bookingState).toBe("closed");
-  expect(await post(app, event.slug)).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
+  expect((await get(app, event.event.slug)).bookingState).toBe("closed");
+  expect(await post(app, event.id)).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
 });
 
 test("validates request inputs and hides missing or draft Events", async () => {
@@ -203,12 +210,12 @@ test("validates request inputs and hides missing or draft Events", async () => {
     [{ ...guest, quote: { ...quote, currency: "sek" } }, randomUUID()],
     [{ ...guest, deliveryLocale: "de" }, randomUUID()],
   ] as const) {
-    expect(await post(app, event.slug, input, key)).toEqual({
+    expect(await post(app, event.id, input, key)).toEqual({
       status: 400,
       body: { code: "INVALID_REQUEST" },
     });
   }
-  const malformed = await app.request(`/api/events/${event.slug}/bookings`, {
+  const malformed = await app.request(`/api/performances/${event.id}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": randomUUID() },
     body: "{",
@@ -217,8 +224,8 @@ test("validates request inputs and hides missing or draft Events", async () => {
   expect(malformed.headers.get("cache-control")).toBe("no-store");
   expect(await malformed.json()).toEqual({ code: "INVALID_REQUEST" });
 
-  for (const slug of [draft.slug, "missing-booking-event"]) {
-    expect(await post(app, slug)).toEqual({ status: 404, body: { code: "EVENT_NOT_FOUND" } });
+  for (const id of [draft.id, randomUUID()]) {
+    expect(await post(app, id)).toEqual({ status: 404, body: { code: "PERFORMANCE_NOT_FOUND" } });
   }
   expect((await storedReservation(event.id)).storedBookings).toHaveLength(0);
 });
@@ -228,22 +235,22 @@ test("checks capacity before presenting a stale quote and requires the accepted 
   const app = appFor(firstConnection.db);
   const stale = { ...guest, quote: ordinaryQuote(2, 8000, "EUR") };
 
-  expect(await post(app, event.slug, { ...stale, quote: ordinaryQuote(4) })).toEqual({
+  expect(await post(app, event.id, { ...stale, quote: ordinaryQuote(4) })).toEqual({
     status: 409,
     body: { code: "INSUFFICIENT_CAPACITY" },
   });
   const changed = {
     code: "PRICE_CHANGED",
     currency: "SEK",
-    priceClasses: event.priceClasses,
+    priceClasses: event.event.priceClasses,
     allowReservations: true,
   };
   for (const input of [stale, { ...stale, quote: ordinaryQuote(2, 12500, "EUR") }]) {
-    expect(await post(app, event.slug, input)).toEqual({ status: 409, body: changed });
+    expect(await post(app, event.id, input)).toEqual({ status: 409, body: changed });
   }
   expect((await storedReservation(event.id)).storedBookings).toHaveLength(0);
 
-  const result = await post(app, event.slug, {
+  const result = await post(app, event.id, {
     ...stale,
     quote: ordinaryQuote(2),
     deliveryLocale: "en",
@@ -258,8 +265,9 @@ test("checks capacity before presenting a stale quote and requires the accepted 
     totalDueMinor: 25000,
     paymentState: "due",
     email: "Ada@example.com",
-    event: {
-      slug: event.slug,
+    event: { slug: event.event.slug, title: event.event.title },
+    performance: {
+      id: event.id,
       startsAt: startsAt.toISOString(),
       timeZone: event.timeZone,
       venue: event.venue,
@@ -294,7 +302,7 @@ test("replays the original receipt after price changes and close, and scopes the
   let instant = now;
   const app = appFor(firstConnection.db, () => instant);
   const input = { ...guest, payment: "online", quote: ordinaryQuote(10, 0) };
-  const original = await post(app, event.slug, input, key);
+  const original = await post(app, event.id, input, key);
   expect(original.status).toBe(201);
   expect(publicBookingConfirmation.parse(original.body)).toMatchObject({
     ticketCount: 10,
@@ -303,14 +311,14 @@ test("replays the original receipt after price changes and close, and scopes the
   const originalTickets = (await storedReservation(event.id)).storedTickets;
 
   const organizer = createOrganizerEvents(secondConnection.db, () => instant);
-  expect(await organizer.update(event.id, { priceClasses: [ordinaryPrice(25000)] })).toHaveProperty(
-    "event",
-  );
+  expect(
+    await organizer.update(event.eventId, { priceClasses: [ordinaryPrice(25000)] }),
+  ).toHaveProperty("event");
   instant = startsAt;
   expect(
     await post(
       app,
-      event.slug,
+      event.id,
       { ...input, deliveryLocale: "sv", name: "Ada Lind", email: "Ada@example.com" },
       key.toUpperCase(),
     ),
@@ -323,18 +331,18 @@ test("replays the original receipt after price changes and close, and scopes the
     { ...input, quote: { ...input.quote, currency: "EUR" } },
     { ...input, deliveryLocale: "en" },
   ]) {
-    expect(await post(app, event.slug, changed, key)).toEqual({
+    expect(await post(app, event.id, changed, key)).toEqual({
       status: 409,
       body: { code: "IDEMPOTENCY_CONFLICT" },
     });
   }
-  expect(await post(app, event.slug, input)).toEqual({
+  expect(await post(app, event.id, input)).toEqual({
     status: 409,
     body: { code: "BOOKING_CLOSED" },
   });
 
   instant = now;
-  const second = await post(app, other.slug, guest, key);
+  const second = await post(app, other.id, guest, key);
   expect(second.status).toBe(201);
   expect(second.body.bookingReference).not.toBe(original.body.bookingReference);
   const { storedBookings, storedTickets, storedDeliveries } = await storedReservation(event.id);
@@ -359,9 +367,9 @@ test.each([
     const key = randomUUID();
     const firstApp = appFor(firstConnection.db);
     const secondApp = appFor(secondConnection.db);
-    const attempts = await whileHoldingEventLock(event.slug, async () => {
-      const first = post(firstApp, event.slug, guest, key);
-      const second = post(secondApp, event.slug, guest, sameKey ? key : randomUUID());
+    const attempts = await whileHoldingEventLock(event.id, async () => {
+      const first = post(firstApp, event.id, guest, key);
+      const second = post(secondApp, event.id, guest, sameKey ? key : randomUUID());
       await waitForEventLockRequests(2);
       return [first, second];
     });
@@ -384,16 +392,16 @@ test("an Organizer pause takes effect before a waiting Booking can reserve", asy
   const event = await seedEvent("pause-race");
   const app = appFor(firstConnection.db);
   const organizer = createOrganizerEvents(secondConnection.db, () => now);
-  const { pause, booking } = await whileHoldingEventLock(event.slug, async () => {
+  const { pause, booking } = await whileHoldingEventLock(event.id, async () => {
     const pause = organizer.transition(event.id, "pause");
     await waitForEventLockRequests(1);
-    const booking = post(app, event.slug);
+    const booking = post(app, event.id);
     await waitForEventLockRequests(2);
     return { pause, booking };
   });
-  expect(await pause).toMatchObject({ event: { bookingsPaused: true } });
+  expect(await pause).toMatchObject({ performance: { bookingsPaused: true } });
   expect(await booking).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
-  expect((await get(app, event.slug)).bookingState).toBe("closed");
+  expect((await get(app, event.event.slug)).bookingState).toBe("closed");
   expect((await storedReservation(event.id)).storedBookings).toHaveLength(0);
 });
 
@@ -401,15 +409,15 @@ test("a waiting capacity reduction observes the Tickets from a concurrent reserv
   const event = await seedEvent("capacity-race", { capacity: 1 });
   const app = appFor(firstConnection.db);
   const organizer = createOrganizerEvents(secondConnection.db, () => now);
-  const { booking, change } = await whileHoldingEventLock(event.slug, async () => {
-    const booking = post(app, event.slug);
+  const { booking, change } = await whileHoldingEventLock(event.id, async () => {
+    const booking = post(app, event.id);
     await waitForEventLockRequests(1);
-    const change = organizer.update(event.id, { capacity: 0 });
+    const change = organizer.updatePerformance(event.id, { capacity: 0 });
     await waitForEventLockRequests(2);
     return { booking, change };
   });
   expect(await booking).toMatchObject({ status: 201 });
-  expect(await change).toEqual({ status: 409, code: "EVENT_CAPACITY_BELOW_RESERVED" });
+  expect(await change).toEqual({ status: 409, code: "PERFORMANCE_CAPACITY_BELOW_RESERVED" });
   expect((await storedReservation(event.id)).storedTickets).toHaveLength(1);
 });
 
@@ -419,8 +427,8 @@ test("checks the cutoff after waiting for the Event lock", async () => {
   });
   let instant = now;
   const app = appFor(firstConnection.db, () => instant);
-  const { booking } = await whileHoldingEventLock(event.slug, async () => {
-    const booking = post(app, event.slug);
+  const { booking } = await whileHoldingEventLock(event.id, async () => {
+    const booking = post(app, event.id);
     await waitForEventLockRequests(1);
     instant = event.bookingClosesAt!;
     return { booking };
@@ -447,7 +455,7 @@ test("rolls back the Booking, Tickets, delivery and key when a failure follows t
     for each row execute function fail_booking_delivery()
   `);
   try {
-    expect(await post(app, event.slug, input, key)).toEqual({
+    expect(await post(app, event.id, input, key)).toEqual({
       status: 500,
       body: { code: "INTERNAL_ERROR" },
     });
@@ -462,7 +470,7 @@ test("rolls back the Booking, Tickets, delivery and key when a failure follows t
     await database.db.execute(sql`drop function fail_booking_delivery()`);
   }
 
-  expect((await post(app, event.slug, input, key)).status).toBe(201);
+  expect((await post(app, event.id, input, key)).status).toBe(201);
   const { storedBookings, storedTickets, storedDeliveries } = await storedReservation(event.id);
   expect(storedBookings).toHaveLength(1);
   expect(storedTickets).toHaveLength(2);
@@ -488,20 +496,22 @@ test("requires reservation opt-in and applies each class's door price", async ()
     { classId: children.id, name: children.name, unitPriceMinor: 3000, quantity: 1 },
   ];
   const request = { ...guest, quote: { ...quote, lines } };
-  expect(await post(app, event.slug, request)).toMatchObject({
+  expect(await post(app, event.id, request)).toMatchObject({
     status: 409,
     body: { allowReservations: false },
   });
   const organizer = createOrganizerEvents(secondConnection.db, () => now);
-  expect(await organizer.update(event.id, { allowReservations: true })).toHaveProperty("event");
-  const booked = await post(app, event.slug, request);
+  expect(await organizer.update(event.eventId, { allowReservations: true })).toHaveProperty(
+    "event",
+  );
+  const booked = await post(app, event.id, request);
   expect(booked).toMatchObject({
     status: 201,
     body: { paymentState: "due", totalDueMinor: 18000, lines },
   });
   const { storedTickets } = await storedReservation(event.id);
   expect(storedTickets.map((ticket) => ticket.priceClassName)).toEqual(["Ordinary", "Children"]);
-  expect(await post(app, event.slug, request)).toMatchObject({
+  expect(await post(app, event.id, request)).toMatchObject({
     status: 409,
     body: { code: "SOLD_OUT" },
   });

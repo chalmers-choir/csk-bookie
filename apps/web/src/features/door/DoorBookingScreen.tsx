@@ -159,7 +159,11 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
   }
 
   const findBooking = (
-    <BackLink label="Find Booking" to="/staff/events/$eventId/bookings" params={{ eventId }} />
+    <BackLink
+      label="Find Booking"
+      to="/staff/performances/$performanceId/bookings"
+      params={{ performanceId: eventId }}
+    />
   );
   if (booking.data === null) {
     return (
@@ -218,8 +222,8 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                 </Button>
               ) : (
                 <Link
-                  to="/staff/events/$eventId/bookings/$bookingId"
-                  params={{ eventId, bookingId: blocking.bookingId }}
+                  to="/staff/performances/$performanceId/bookings/$bookingId"
+                  params={{ performanceId: eventId, bookingId: blocking.bookingId }}
                 >
                   Open that Booking
                 </Link>

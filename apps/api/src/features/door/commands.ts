@@ -16,14 +16,14 @@ import { type DoorCommandKind, doorCommandReceipts, ticketCheckIns } from "./tab
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 interface CommandScope {
-  eventId: string;
+  performanceId: string;
   actorId: string;
   idempotencyKey: string;
 }
 
 /**
  * A command outcome as stored in its receipt. `ticketId` is set only for a Ticket in the selected
- * Event, and the response then carries that Ticket's current state.
+ * Performance, and the response then carries that Ticket's current state.
  */
 interface StoredOutcome<
   Status extends number = number,
@@ -47,7 +47,7 @@ type CheckInOutcome =
       string
     >
   | StoredOutcome<404, { code: "TICKET_NOT_FOUND" }, null>
-  | StoredOutcome<409, { code: "WRONG_EVENT" }, null>
+  | StoredOutcome<409, { code: "WRONG_PERFORMANCE" }, null>
   | StoredOutcome<
       409,
       { code: "PAYMENT_REQUIRED"; bookingId: string; payment: DoorPayment },
@@ -108,9 +108,9 @@ async function findActiveCheckIn(tx: Transaction, ticketId: string) {
   return active;
 }
 
-function receiptKey({ eventId, actorId, idempotencyKey }: CommandScope) {
+function receiptKey({ performanceId, actorId, idempotencyKey }: CommandScope) {
   return and(
-    eq(doorCommandReceipts.eventId, eventId),
+    eq(doorCommandReceipts.performanceId, performanceId),
     eq(doorCommandReceipts.actorId, actorId),
     eq(doorCommandReceipts.idempotencyKey, idempotencyKey),
   );
@@ -118,7 +118,7 @@ function receiptKey({ eventId, actorId, idempotencyKey }: CommandScope) {
 
 export function createDoorCommands(db: Database, clock: () => Date = () => new Date()) {
   /**
-   * Run a command once per Event, Staff Actor and key. The receipt row is claimed before any
+   * Run a command once per Performance, Staff Actor and key. The receipt row is claimed before any
    * other lock, so a concurrent retry waits for the first attempt and then replays its outcome.
    * The state change, history and outcome commit together.
    */
@@ -191,12 +191,12 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
 
   return {
     /** Record the Door payment once for the whole Booking. */
-    recordPayment(eventId: string, bookingId: string, actorId: string) {
+    recordPayment(performanceId: string, bookingId: string, actorId: string) {
       return db.transaction(async (tx) => {
         const [booking] = await tx
           .select()
           .from(bookings)
-          .where(and(eq(bookings.id, bookingId), eq(bookings.eventId, eventId)))
+          .where(and(eq(bookings.id, bookingId), eq(bookings.performanceId, performanceId)))
           .for("update");
         if (!booking) return { status: 404 } as const;
 
@@ -223,13 +223,17 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
       });
     },
 
-    /** Admit one Ticket of the selected Event. Other Tickets on the Booking are unaffected. */
+    /** Admit one Ticket of the selected Performance. Other Tickets on the Booking are unaffected. */
     checkIn(scope: CommandScope, input: CheckInInput) {
       const target: { scanCode: string } | { ticketId: string } =
         input.scanCode !== undefined ? { scanCode: input.scanCode } : { ticketId: input.ticketId! };
       return runOnce(scope, "check_in", target, async (tx, now): Promise<CheckInOutcome> => {
         const [found] = await tx
-          .select({ id: tickets.id, bookingId: tickets.bookingId, eventId: bookings.eventId })
+          .select({
+            id: tickets.id,
+            bookingId: tickets.bookingId,
+            performanceId: bookings.performanceId,
+          })
           .from(tickets)
           .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
           .where(
@@ -238,10 +242,10 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
               : eq(tickets.id, target.ticketId),
           );
         if (!found) return { status: 404, body: { code: "TICKET_NOT_FOUND" }, ticketId: null };
-        if (found.eventId !== scope.eventId) {
-          // A Ticket ID must belong to the selected Event. Only a scanned code reports WRONG_EVENT.
+        if (found.performanceId !== scope.performanceId) {
+          // A Ticket ID must belong to the selected Performance. Only a scanned code reports WRONG_PERFORMANCE.
           return "scanCode" in target
-            ? { status: 409, body: { code: "WRONG_EVENT" }, ticketId: null }
+            ? { status: 409, body: { code: "WRONG_PERFORMANCE" }, ticketId: null }
             : { status: 404, body: { code: "TICKET_NOT_FOUND" }, ticketId: null };
         }
 
@@ -272,7 +276,7 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
         const [created] = await tx
           .insert(ticketCheckIns)
           .values({
-            eventId: scope.eventId,
+            performanceId: scope.performanceId,
             bookingId: booking.id,
             ticketId: found.id,
             checkedInAt: now,
@@ -299,7 +303,10 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
             .select({ bookingId: ticketCheckIns.bookingId, ticketId: ticketCheckIns.ticketId })
             .from(ticketCheckIns)
             .where(
-              and(eq(ticketCheckIns.id, checkInId), eq(ticketCheckIns.eventId, scope.eventId)),
+              and(
+                eq(ticketCheckIns.id, checkInId),
+                eq(ticketCheckIns.performanceId, scope.performanceId),
+              ),
             );
           if (!target) return { status: 404, body: { code: "CHECK_IN_NOT_FOUND" }, ticketId: null };
 

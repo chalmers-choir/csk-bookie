@@ -42,21 +42,21 @@ export function discountState(
   return "active";
 }
 
-function discountOfferQuery(db: Pick<Database, "select">, concertId: string, code: string) {
+function discountOfferQuery(db: Pick<Database, "select">, eventId: string, code: string) {
   return db
     .select({ discount: discountCodes, price: discountPriceClasses })
     .from(discountCodes)
     .innerJoin(discountPriceClasses, eq(discountCodes.priceClassId, discountPriceClasses.id))
-    .where(and(eq(discountCodes.concertId, concertId), eq(discountCodes.code, code)));
+    .where(and(eq(discountCodes.eventId, eventId), eq(discountCodes.code, code)));
 }
 
 export async function readDiscountOffer(
   db: Database | Transaction,
-  concertId: string,
+  eventId: string,
   code: string,
   claim: boolean,
 ) {
-  const query = discountOfferQuery(db, concertId, code);
+  const query = discountOfferQuery(db, eventId, code);
   const [row] = await (claim ? query.for("update", { of: discountCodes }) : query);
   if (!row) return null;
   const usage = await discountUsage(db, row.discount.id);

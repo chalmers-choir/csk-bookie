@@ -9,7 +9,6 @@ import { staffActors, staffEventGrants, staffSessions } from "~/auth/tables";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { ticketCheckIns } from "~/features/door/tables";
-import { events } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -21,28 +20,24 @@ let otherEventId: string;
 beforeAll(async () => {
   database = await createTestDatabase();
   const { db } = database;
-  await insertEvent(db, {
+  const assigned = await insertEvent(db, {
     slug: "winter-concert",
     title: "Winter Concert",
     venue: "Concert Hall",
     status: "published",
   });
-  await insertEvent(db, {
+  const other = await insertEvent(db, {
     slug: "other-event",
     title: "Other Event",
     venue: "Concert Hall",
     status: "published",
   });
-  const [assignedEvent] = await db.select().from(events).where(eq(events.slug, "winter-concert"));
-  const [otherEvent] = await db.select().from(events).where(eq(events.slug, "other-event"));
-  if (!assignedEvent || !otherEvent) throw new Error("Missing test Events");
-  assignedEventId = assignedEvent.id;
-  otherEventId = otherEvent.id;
+  assignedEventId = assigned.id;
+  otherEventId = other.id;
 
   await seedLocalStaff(db);
   const resolveStaffActor = createStaffResolver(db);
   app = createApp({
-    getPublishedEvent: async () => null,
     reserveBooking: createPublicBooking(db),
     resolveStaffActor,
     localSignIn: createLocalSignIn(db),
@@ -55,7 +50,7 @@ beforeAll(async () => {
   });
   app.get("/test/events/:eventId", async (c) => {
     const access = authorizeStaff(await resolveStaffActor(c.req.raw.headers), {
-      eventId: c.req.param("eventId"),
+      performanceId: c.req.param("eventId"),
     });
     if ("actor" in access) return c.json({ actorId: access.actor.id });
     return c.json({ code: access.code }, access.status);
@@ -103,7 +98,6 @@ test("local sign-in requires explicit development mode and the local database", 
 
 test("the default app has no local route and rejects even a valid fixture session", async () => {
   const defaultApp = createApp({
-    getPublishedEvent: async () => null,
     reserveBooking: createPublicBooking(database.db),
   });
   const headers = await bearerSession("organizer");
@@ -208,7 +202,7 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
   const [booking] = await db
     .insert(bookings)
     .values({
-      eventId: assignedEventId,
+      performanceId: assignedEventId,
       reference: "AUTH-TEST",
       bookerName: "Test Contact",
       bookerEmail: "test@example.com",
@@ -228,7 +222,7 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
     })
     .returning();
   await db.insert(ticketCheckIns).values({
-    eventId: assignedEventId,
+    performanceId: assignedEventId,
     bookingId: booking!.id,
     ticketId: ticket!.id,
     checkedInAt: now,

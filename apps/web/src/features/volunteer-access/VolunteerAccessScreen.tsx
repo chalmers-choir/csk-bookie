@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type {
   DoorStaffGrant,
   IssuedDoorStaffGrant,
-  OrganizerEvent,
+  OrganizerPerformance,
 } from "~/api/generated/types.gen";
-import { organizerEventQuery, organizerEventsQuery } from "~/features/events/staff-events";
+import { formatShowDate } from "~/features/events/admin-ui";
+import { useOrganizerEvent } from "~/features/events/EventLayout";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import {
@@ -24,16 +24,14 @@ import { Input } from "~/shared/ui/input";
 import { Badge } from "~/shared/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "~/shared/ui/empty";
-import { LoadingRows, PageHeader, ScreenMessage, SectionHeading } from "~/shared/page";
+import { SectionHeading } from "~/shared/page";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { easeOut } from "~/shared/motion";
-import { buttonVariants } from "~/shared/ui/button";
 import {
   CheckIcon,
   CopyIcon,
   KeyRoundIcon,
   RefreshCwIcon,
-  TriangleAlertIcon,
   UserPlusIcon,
   UserXIcon,
 } from "lucide-react";
@@ -49,18 +47,19 @@ import {
 } from "./door-staff-grants";
 
 const problemMessages: Record<GrantProblem | "failed", string> = {
-  event_access_ended: "Volunteer access for this Event has ended. Its cutoff has passed.",
+  event_access_ended:
+    "Every chosen performance started more than six hours ago, so the code would never work. Choose an upcoming one.",
   event_missing: "This Event no longer exists.",
-  grant_inactive: "That grant is no longer active, so its code can’t be rotated.",
-  invalid_assignments: "Choose at least one Performance from this Event.",
-  grant_missing: "That grant no longer exists.",
+  grant_inactive: "This volunteer’s access has ended, so their code can’t be replaced.",
+  invalid_assignments: "Choose at least one performance.",
+  grant_missing: "That volunteer’s access no longer exists.",
   failed: "The request failed. Check your connection and try again.",
 };
 
 const statusLabels: Record<DoorStaffGrant["status"], string> = {
   active: "Active",
-  expired: "Expired",
-  revoked: "Revoked",
+  expired: "Ended",
+  revoked: "Removed",
 };
 
 type PendingChange = { kind: "rotate" | "revoke"; grant: DoorStaffGrant };
@@ -68,8 +67,7 @@ type PendingChange = { kind: "rotate" | "revoke"; grant: DoorStaffGrant };
 export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const id = useId();
   const queryClient = useQueryClient();
-  const event = useQuery(organizerEventQuery(eventId));
-  const organizerEvents = useQuery(organizerEventsQuery);
+  const event = useOrganizerEvent(eventId);
   const grantsQuery = doorStaffGrantsQuery(eventId);
   const grants = useQuery(grantsQuery);
 
@@ -77,7 +75,11 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const [revealed, setRevealed] = useState<IssuedDoorStaffGrant | null>(null);
   const [problem, setProblem] = useState<GrantProblem | "failed" | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
-  const [assignments, setAssignments] = useState([eventId]);
+  // Until the Organizer picks, a new code covers every performance that hasn't started.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const performances = event.data?.performances ?? [];
+  const assignments = picked ?? performances.filter((show) => !show.started).map((show) => show.id);
+  const setAssignments = setPicked;
   const [editing, setEditing] = useState<{ grant: DoorStaffGrant; ids: string[] } | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [nameError, setNameError] = useState(false);
@@ -126,43 +128,17 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
     onError: () => setProblem("failed"),
   });
 
-  if (event.isPending) return <LoadingRows label="Loading Event…" />;
-  if (event.isError || event.data === null) {
-    return (
-      <ScreenMessage
-        icon={<TriangleAlertIcon />}
-        title="Volunteer access"
-        actions={
-          <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-            Choose an Event
-          </Link>
-        }
-      >
-        <p role="alert">
-          {event.data === null ? "This Event no longer exists." : "Couldn’t load the Event."}
-        </p>
-      </ScreenMessage>
-    );
-  }
-
-  const { timeZone, concertId } = event.data;
-  const performances = organizerEvents.data?.filter((show) => show.concertId === concertId) ?? [
-    event.data,
-  ];
+  if (!event.data) return null;
+  const timeZone = performances[0]?.timeZone ?? "Europe/Stockholm";
   const cutoff = (grant: DoorStaffGrant) => formatInEventTime(grant.expiresAt, timeZone);
 
   return (
     <section>
-      <PageHeader
-        back={{ label: "All Events", to: "/staff", search: {} }}
-        title="Volunteer access"
-        meta={
-          <>
-            <h2 className="font-medium text-foreground">{event.data.title}</h2>
-          </>
-        }
-      />
-
+      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
+        Give each door volunteer their own sign-in code. It lets them find bookings, take door
+        payments and check in tickets for the performances you choose, and stops working six hours
+        after the last of them starts.
+      </p>
       <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-8">
         <div className="grid gap-4 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
           <form
@@ -181,10 +157,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               issue.mutate(name);
             }}
           >
-            <p className="text-sm text-muted-foreground">
-              One code covers the selected Performances. Access to each ends six hours after its
-              start.
-            </p>
+            <h2 className="text-base font-semibold">Add a volunteer</h2>
             <Field data-invalid={nameError}>
               <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
               <Input
@@ -211,7 +184,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
             />
             <Button type="submit" disabled={issue.isPending || !assignments.length}>
               <UserPlusIcon aria-hidden="true" />
-              Issue sign-in code
+              Create sign-in code
             </Button>
           </form>
 
@@ -235,7 +208,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         </div>
 
         <div className="grid gap-3">
-          <SectionHeading>Issued access</SectionHeading>
+          <SectionHeading>Volunteers</SectionHeading>
           {grants.isPending && (
             <p role="status" className="text-sm text-muted-foreground">
               Loading volunteer access…
@@ -257,7 +230,9 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                 <EmptyMedia variant="icon">
                   <KeyRoundIcon />
                 </EmptyMedia>
-                <EmptyDescription>No volunteer codes issued for this Event yet.</EmptyDescription>
+                <EmptyDescription>
+                  No volunteers yet. Add one to give them a sign-in code for the door.
+                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}
@@ -268,7 +243,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-4">Volunteer</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="hidden sm:table-cell">Cutoff ({timeZone})</TableHead>
+                    <TableHead className="hidden sm:table-cell">Works until</TableHead>
                     <TableHead className="pr-4">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -283,7 +258,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                           .filter((show) => grant.performanceIds.includes(show.id))
                           .map((show) => (
                             <span key={show.id} className="block text-xs text-muted-foreground">
-                              {formatInEventTime(show.startsAt, show.timeZone)}
+                              {formatShowDate(show.startsAt, show.timeZone)}
                             </span>
                           ))}
                         <span className="block text-xs text-muted-foreground sm:hidden">
@@ -317,27 +292,27 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                                 setEditing({ grant, ids: grant.performanceIds });
                               }}
                             >
-                              Edit Performances
+                              Performances
                             </Button>
                             {grant.status === "active" && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                aria-label={`Rotate code for ${grant.displayName}`}
+                                aria-label={`Replace code for ${grant.displayName}`}
                                 onClick={() => setPending({ kind: "rotate", grant })}
                               >
                                 <RefreshCwIcon aria-hidden="true" />
-                                <span className="hidden md:inline">Rotate code</span>
+                                <span className="hidden md:inline">New code</span>
                               </Button>
                             )}
                             <Button
                               variant="destructive"
                               size="sm"
-                              aria-label={`Revoke access for ${grant.displayName}`}
+                              aria-label={`Remove access for ${grant.displayName}`}
                               onClick={() => setPending({ kind: "revoke", grant })}
                             >
                               <UserXIcon aria-hidden="true" />
-                              <span className="hidden md:inline">Revoke</span>
+                              <span className="hidden md:inline">Remove</span>
                             </Button>
                           </div>
                         )}
@@ -359,9 +334,9 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Edit Performances for {editing?.grant.displayName}</AlertDialogTitle>
+            <AlertDialogTitle>Performances for {editing?.grant.displayName}</AlertDialogTitle>
             <AlertDialogDescription>
-              Changes apply to the existing code and session.
+              Their current code keeps working. The change applies the next time they open a page.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {editing && (
@@ -378,7 +353,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               disabled={!editing?.ids.length || editAssignments.isPending}
               onClick={() => editing && editAssignments.mutate(editing)}
             >
-              Save assignments
+              Save performances
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -399,7 +374,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               disabled={change.isPending}
               onClick={() => pending && change.mutate(pending)}
             >
-              {pending?.kind === "revoke" ? "Revoke access" : "Rotate code"}
+              {pending?.kind === "revoke" ? "Remove access" : "Replace code"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -413,7 +388,7 @@ function AssignmentPicker({
   ids,
   onChange,
 }: {
-  performances: OrganizerEvent[];
+  performances: OrganizerPerformance[];
   ids: string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -430,7 +405,14 @@ function AssignmentPicker({
               onChange(target.checked ? [...ids, show.id] : ids.filter((id) => id !== show.id))
             }
           />
-          {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+          <span>
+            {formatShowDate(show.startsAt, show.timeZone)}
+            <span className="block text-xs text-muted-foreground">
+              {show.venue}
+              {show.status === "draft" && ", draft"}
+              {show.started && ", started"}
+            </span>
+          </span>
         </label>
       ))}
     </fieldset>
@@ -441,18 +423,18 @@ function ChangeConfirmation({ change, cutoff }: { change: PendingChange; cutoff:
   const name = change.grant.displayName;
   return change.kind === "rotate" ? (
     <AlertDialogHeader>
-      <AlertDialogTitle>Rotate {name}’s code?</AlertDialogTitle>
+      <AlertDialogTitle>Give {name} a new code?</AlertDialogTitle>
       <AlertDialogDescription>
-        The current code stops working and {name} is signed out. Give them the new code. The cutoff
-        stays {cutoff}.
+        Their current code stops working and they’re signed out. Hand them the new one. It still
+        works until {cutoff}.
       </AlertDialogDescription>
     </AlertDialogHeader>
   ) : (
     <AlertDialogHeader>
-      <AlertDialogTitle>Revoke {name}’s access?</AlertDialogTitle>
+      <AlertDialogTitle>Remove {name}’s access?</AlertDialogTitle>
       <AlertDialogDescription>
-        {name} is signed out and the code stops working for good. Payments and check-ins they
-        recorded stay attributed to them.
+        They’re signed out and their code stops working for good. Payments and check-ins they
+        recorded keep their name.
       </AlertDialogDescription>
     </AlertDialogHeader>
   );

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { performanceConcertJoin } from "~/features/events/performance";
-import { concertEvents, events } from "~/features/events/tables";
+import { performanceEventJoin } from "~/features/events/performance";
+import { events, performances } from "~/features/events/tables";
 import type { TicketDeliveryContent } from "./copy";
 import { composeTicketEmail, type TicketMailSettings } from "./email";
 import { classifySmtpError, type SendTicketEmail, TicketDeliveryError } from "./mail-transport";
@@ -38,13 +38,13 @@ export async function loadTicketDeliveryContent(
   bookingId: string,
 ): Promise<TicketDeliveryContent> {
   const [row] = await db
-    .select({ booking: bookings, event: events, concert: concertEvents })
+    .select({ booking: bookings, performance: performances, event: events })
     .from(bookings)
-    .innerJoin(events, eq(events.id, bookings.eventId))
-    .innerJoin(concertEvents, performanceConcertJoin)
+    .innerJoin(performances, eq(performances.id, bookings.performanceId))
+    .innerJoin(events, performanceEventJoin)
     .where(eq(bookings.id, bookingId));
   if (!row) throw new Error("Missing Booking for Ticket delivery");
-  const { booking, event, concert } = row;
+  const { booking, performance, event } = row;
   const issued = await db
     .select({
       number: tickets.number,
@@ -66,11 +66,11 @@ export async function loadTicketDeliveryContent(
       ...(booking.molliePaymentId && { paidOnline: true }),
     },
     event: {
-      title: concert.title,
-      description: concert.description,
-      venue: event.venue,
-      startsAt: event.startsAt,
-      timeZone: event.timeZone,
+      title: event.title,
+      description: event.description,
+      venue: performance.venue,
+      startsAt: performance.startsAt,
+      timeZone: performance.timeZone,
     },
     tickets: issued,
   };

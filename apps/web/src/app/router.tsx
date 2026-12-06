@@ -18,7 +18,9 @@ import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
 import { PublicEventsScreen } from "~/features/events/PublicEventsScreen";
 import { EventPreviewScreen } from "~/features/events/EventPreviewScreen";
-import { NewEventScreen, OrganizerEventScreen } from "~/features/events/OrganizerEventScreen";
+import { EventLayout } from "~/features/events/EventLayout";
+import { EventDetailsScreen, NewEventScreen } from "~/features/events/OrganizerEventScreen";
+import { PerformancesScreen } from "~/features/events/PerformancesScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
@@ -106,7 +108,14 @@ const checkoutReturnRoute = createRoute({
 function CheckoutReturnPage() {
   const { slug, id } = checkoutReturnRoute.useParams();
   const search = checkoutReturnRoute.useSearch();
-  return <CheckoutReturnScreen slug={slug} id={id} locale={guestLocaleFrom(search)} />;
+  return (
+    <CheckoutReturnScreen
+      slug={slug}
+      id={id}
+      performance={search.performance}
+      locale={guestLocaleFrom(search)}
+    />
+  );
 }
 
 function StaffAccessError({ error }: ErrorComponentProps) {
@@ -117,12 +126,12 @@ function StaffAccessError({ error }: ErrorComponentProps) {
         title={error.message}
         actions={
           <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-            Choose an Event
+            Go to staff home
           </Link>
         }
       >
         {error.scope === "event"
-          ? "Your sign-in doesn’t cover this Event. Ask the Organizer if you expected access."
+          ? "Your sign-in doesn’t cover this performance. Ask the Organizer if you expected access."
           : "Only Organizers can manage Events and volunteer access."}
       </ScreenMessage>
     );
@@ -182,36 +191,58 @@ const staffNewEvent = createRoute({
   component: NewEventScreen,
 });
 
+/** One Event and everything under it. Organizer only. */
 const staffEvent = createRoute({
   getParentRoute: () => staffRoute,
   path: "events/$eventId",
-  beforeLoad: async ({ context, params }) => {
-    const session = context.staffSession;
-    if (!session) throw redirect({ to: "/staff", search: {}, replace: true });
-    if (session.role === "door") {
-      const events = await context.queryClient.fetchQuery(doorEventsQuery);
-      if (!events.some((event) => event.id === params.eventId)) {
-        throw new StaffAccessDenied("event");
-      }
-    }
-  },
-  errorComponent: StaffAccessError,
-});
-
-const staffEventManage = createRoute({
-  getParentRoute: () => staffEvent,
-  path: "/",
   beforeLoad: requireOrganizer,
   errorComponent: StaffAccessError,
-  component: function EventManagePage() {
-    const { eventId } = staffEventManage.useParams();
-    return <OrganizerEventScreen key={eventId} eventId={eventId} />;
+  component: function EventPage() {
+    const { eventId } = staffEvent.useParams();
+    return <EventLayout key={eventId} eventId={eventId} />;
   },
 });
 
-const staffEventPreview = createRoute({
+const staffEventPerformances = createRoute({
   getParentRoute: () => staffEvent,
-  path: "preview",
+  path: "/",
+  component: function PerformancesPage() {
+    const { eventId } = staffEventPerformances.useParams();
+    return <PerformancesScreen eventId={eventId} />;
+  },
+});
+
+const staffEventDetails = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "details",
+  component: function DetailsPage() {
+    const { eventId } = staffEventDetails.useParams();
+    return <EventDetailsScreen eventId={eventId} />;
+  },
+});
+
+const staffDiscounts = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "discounts",
+  component: function DiscountsPage() {
+    const { eventId } = staffDiscounts.useParams();
+    return <DiscountCodesScreen key={eventId} eventId={eventId} />;
+  },
+});
+
+const staffVolunteers = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "volunteers",
+  component: function VolunteersPage() {
+    const { eventId } = staffVolunteers.useParams();
+    return <VolunteerAccessScreen key={eventId} eventId={eventId} />;
+  },
+});
+
+/** The guest page as guests will see it, outside the Event tabs. */
+const staffEventPreview = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "events/$eventId/preview",
   validateSearch: parseGuestSearch,
   beforeLoad: requireOrganizer,
   errorComponent: StaffAccessError,
@@ -222,65 +253,54 @@ const staffEventPreview = createRoute({
   },
 });
 
-const staffBookings = createRoute({
-  getParentRoute: () => staffEvent,
-  path: "bookings",
-  component: FindBookingPage,
-});
-
-function FindBookingPage() {
-  const { eventId } = staffBookings.useParams();
-  return <FindBookingScreen key={eventId} eventId={eventId} />;
-}
-
-const staffBooking = createRoute({
-  getParentRoute: () => staffEvent,
-  path: "bookings/$bookingId",
-  component: DoorBookingPage,
-});
-
-function DoorBookingPage() {
-  const { eventId, bookingId } = staffBooking.useParams();
-  return <DoorBookingScreen key={bookingId} eventId={eventId} bookingId={bookingId} />;
-}
-
-const staffDiscounts = createRoute({
-  getParentRoute: () => staffEvent,
-  path: "discounts",
-  beforeLoad: requireOrganizer,
+/** Door work for one Performance, for Organizers and the Door Staff assigned to it. */
+const staffPerformance = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "performances/$performanceId",
+  beforeLoad: async ({ context, params }) => {
+    const session = context.staffSession;
+    if (!session) throw redirect({ to: "/staff", search: {}, replace: true });
+    if (session.role === "door") {
+      const performances = await context.queryClient.fetchQuery(doorEventsQuery);
+      if (!performances.some((show) => show.id === params.performanceId)) {
+        throw new StaffAccessDenied("event");
+      }
+    }
+  },
   errorComponent: StaffAccessError,
-  component: function DiscountsPage() {
-    const { eventId } = staffDiscounts.useParams();
-    return <DiscountCodesScreen key={eventId} eventId={eventId} />;
+});
+
+const staffBookings = createRoute({
+  getParentRoute: () => staffPerformance,
+  path: "bookings",
+  component: function FindBookingPage() {
+    const { performanceId } = staffBookings.useParams();
+    return <FindBookingScreen key={performanceId} eventId={performanceId} />;
   },
 });
 
-const staffVolunteers = createRoute({
-  getParentRoute: () => staffEvent,
-  path: "volunteers",
-  beforeLoad: requireOrganizer,
-  errorComponent: StaffAccessError,
-  component: VolunteersPage,
+const staffBooking = createRoute({
+  getParentRoute: () => staffPerformance,
+  path: "bookings/$bookingId",
+  component: function DoorBookingPage() {
+    const { performanceId, bookingId } = staffBooking.useParams();
+    return <DoorBookingScreen key={bookingId} eventId={performanceId} bookingId={bookingId} />;
+  },
 });
-
-function VolunteersPage() {
-  const { eventId } = staffVolunteers.useParams();
-  return <VolunteerAccessScreen key={eventId} eventId={eventId} />;
-}
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([homeRoute, eventRoute, checkoutRoute, checkoutReturnRoute]),
   staffRoute.addChildren([
     staffHome,
     staffNewEvent,
+    staffEventPreview,
     staffEvent.addChildren([
-      staffEventManage,
-      staffEventPreview,
-      staffBookings,
-      staffBooking,
-      staffVolunteers,
+      staffEventPerformances,
+      staffEventDetails,
       staffDiscounts,
+      staffVolunteers,
     ]),
+    staffPerformance.addChildren([staffBookings, staffBooking]),
   ]),
 ]);
 

@@ -12,7 +12,9 @@ import type {
  */
 export interface BookingAttempt {
   key: string;
-  slug: string;
+  performanceId: string;
+  /** The Event link, where an online payment returns. */
+  eventSlug: string;
   body: PublicBookingInput;
   online?: boolean;
 }
@@ -31,18 +33,19 @@ export type BookingOutcome =
   | { kind: "invalid" };
 
 export function newBookingAttempt(
-  slug: string,
+  performanceId: string,
+  eventSlug: string,
   body: PublicBookingInput,
   online = false,
 ): BookingAttempt {
-  return { key: crypto.randomUUID(), slug, body, online };
+  return { key: crypto.randomUUID(), performanceId, eventSlug, body, online };
 }
 
 /** Sends one attempt and maps the documented statuses to what the guest must do next. */
 export async function sendBookingAttempt(attempt: BookingAttempt): Promise<BookingOutcome> {
   const request = {
     client,
-    path: { slug: attempt.slug },
+    path: { performanceId: attempt.performanceId },
     headers: { "idempotency-key": attempt.key },
     body: attempt.body,
   };
@@ -51,13 +54,14 @@ export async function sendBookingAttempt(attempt: BookingAttempt): Promise<Booki
     : await createPublicBooking(request);
   if (result.data) {
     if ("checkoutId" in result.data) {
-      const search = attempt.body.deliveryLocale === "en" ? "?lang=en" : "";
+      const search = new URLSearchParams({ performance: attempt.performanceId });
+      if (attempt.body.deliveryLocale === "en") search.set("lang", "en");
       return {
         kind: "checkout",
         id: result.data.checkoutId,
         url:
           result.data.checkoutUrl ??
-          `/events/${attempt.slug}/checkout/${result.data.checkoutId}${search}`,
+          `/events/${attempt.eventSlug}/checkout/${result.data.checkoutId}?${search}`,
       };
     }
     return { kind: "confirmed", confirmation: result.data };

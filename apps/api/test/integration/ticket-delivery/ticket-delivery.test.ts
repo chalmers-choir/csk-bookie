@@ -1,4 +1,4 @@
-import { createStandalonePerformance } from "~/features/events/performance";
+import { insertEventWithPerformance } from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -11,7 +11,6 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { findPublishedEvent } from "~/features/events/service";
 import type { TicketEmail } from "~/features/ticket-delivery/email";
 import { TicketDeliveryError } from "~/features/ticket-delivery/mail-transport";
 import { ticketDeliverySummary } from "~/features/ticket-delivery/staff-contracts";
@@ -33,6 +32,7 @@ let app: ReturnType<typeof createApp>;
 let organizerAuth: Record<string, string>;
 let doorAuth: Record<string, string>;
 let organizerId: string;
+let performanceId: string;
 let now = start;
 const clock = () => now;
 
@@ -40,20 +40,22 @@ beforeAll(async () => {
   database = await createTestDatabase();
   otherConnection = database.connect();
   const { db } = database;
-  await createStandalonePerformance(db, {
-    slug: "winter-concert",
-    title: "Vinterkonsert",
-    description: "Julsånger med Chalmers Sångkör.",
-    venue: "Konserthuset",
-    capacity: 200,
-    startsAt: new Date("2027-12-04T18:00:00Z"),
-    timeZone: "Europe/Stockholm",
-    status: "published",
-    firstPublishedAt: start,
-    priceClasses: [ordinaryPrice()],
-    allowReservations: true,
-    currency: "SEK",
-  });
+  performanceId = (
+    await insertEventWithPerformance(db, {
+      slug: "winter-concert",
+      title: "Vinterkonsert",
+      description: "Julsånger med Chalmers Sångkör.",
+      venue: "Konserthuset",
+      capacity: 200,
+      startsAt: new Date("2027-12-04T18:00:00Z"),
+      timeZone: "Europe/Stockholm",
+      status: "published",
+      firstPublishedAt: start,
+      priceClasses: [ordinaryPrice()],
+      allowReservations: true,
+      currency: "SEK",
+    })
+  ).id;
   await seedLocalStaff(db);
   const [organizer] = await db
     .select({ id: staffActors.id })
@@ -76,7 +78,6 @@ afterAll(async () => {
 
 function appFor(db: Database) {
   return createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug, clock),
     reserveBooking: createPublicBooking(db, clock),
     ticketDeliveries: createTicketDeliveries(db),
     resolveStaffActor: createStaffResolver(db),
@@ -119,7 +120,7 @@ async function book(
   deliveryLocale: "sv" | "en" = "sv",
   key: string = randomUUID(),
 ) {
-  const response = await app.request("/api/events/winter-concert/bookings", {
+  const response = await app.request(`/api/performances/${performanceId}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": key },
     body: JSON.stringify({
@@ -256,7 +257,7 @@ test("a Booking replay reuses the original delivery and sends no extra email", a
   await drain();
   const key = randomUUID();
   const first = await book(2, "sv", key);
-  const replay = await app.request("/api/events/winter-concert/bookings", {
+  const replay = await app.request(`/api/performances/${performanceId}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": key },
     body: JSON.stringify({

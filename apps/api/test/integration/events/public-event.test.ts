@@ -3,22 +3,44 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { publicEvent, publicEventSummary } from "~/features/events/contracts";
-import { findPublishedEvent, listPublishedEvents } from "~/features/events/service";
+import { findPublicEvent, listPublicEvents } from "~/features/events/service";
+import { performances } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
 let app: ReturnType<typeof createApp>;
+let publishedId: string;
 
 beforeAll(async () => {
   const testDatabase = await createTestDatabase();
   database = testDatabase;
-  await insertEvent(testDatabase.db, {
+  const published = await insertEvent(testDatabase.db, {
     slug: "published-performance",
     title: "Published performance",
     venue: "Concert Hall",
     status: "published",
   });
+  publishedId = published.id;
+  // A second published Performance and a draft one of the same Event.
+  await testDatabase.db.insert(performances).values([
+    {
+      eventId: published.eventId,
+      venue: "Second Hall",
+      startsAt: new Date("2027-02-13T18:00:00Z"),
+      timeZone: "Europe/Stockholm",
+      capacity: 10,
+      status: "published",
+      firstPublishedAt: new Date("2026-01-01T00:00Z"),
+    },
+    {
+      eventId: published.eventId,
+      venue: "Draft Hall",
+      startsAt: new Date("2027-02-14T18:00:00Z"),
+      timeZone: "Europe/Stockholm",
+      capacity: 10,
+    },
+  ]);
   await insertEvent(testDatabase.db, {
     slug: "draft-performance",
     title: "Draft performance",
@@ -41,8 +63,10 @@ beforeAll(async () => {
   }
   const clock = () => new Date("2027-02-01T12:00:00Z");
   app = createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(testDatabase.db, slug, clock),
-    getPublishedEvents: () => listPublishedEvents(testDatabase.db, clock()),
+    events: {
+      list: () => listPublicEvents(testDatabase.db, clock()),
+      get: (slug) => findPublicEvent(testDatabase.db, { slug }, { now: clock() }),
+    },
     reserveBooking: createPublicBooking(testDatabase.db, clock),
   });
 }, 30_000);
@@ -51,7 +75,7 @@ afterAll(async () => {
   await database?.close();
 });
 
-test("lists published performances, including paused and past performances, without private fields", async () => {
+test("lists Events with a published Performance, including paused and past ones, by their next Performance", async () => {
   const response = await app.request("/api/events");
   expect(response.status).toBe(200);
   const published = publicEventSummary.array().parse(await response.json());
@@ -67,10 +91,11 @@ test("lists published performances, including paused and past performances, with
     venue: "Concert Hall",
     startsAt: "2027-02-12T18:00:00.000Z",
     timeZone: "Europe/Stockholm",
+    upcomingCount: 2,
   });
 });
 
-test("returns the documented public projection for a published performance", async () => {
+test("returns the Event with its published Performances in start order", async () => {
   const response = await app.request("/api/events/published-performance");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toContain("application/json");
@@ -79,15 +104,22 @@ test("returns the documented public projection for a published performance", asy
     slug: "published-performance",
     title: "Published performance",
     description: "A choral performance.",
-    venue: "Concert Hall",
-    startsAt: "2027-02-12T18:00:00.000Z",
-    timeZone: "Europe/Stockholm",
-    bookingOpensAt: null,
-    bookingClosesAt: null,
-    bookingState: "open",
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",
+    performances: [
+      {
+        id: publishedId,
+        venue: "Concert Hall",
+        startsAt: "2027-02-12T18:00:00.000Z",
+        timeZone: "Europe/Stockholm",
+        bookingOpensAt: null,
+        bookingClosesAt: null,
+        bookingState: "open",
+        started: false,
+      },
+      expect.objectContaining({ venue: "Second Hall", bookingState: "open" }),
+    ],
   });
 });
 

@@ -13,12 +13,7 @@ import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
-import {
-  findPublicConcert,
-  findPublishedEvent,
-  listPublicConcerts,
-  listPublishedEvents,
-} from "./features/events/service";
+import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
@@ -62,25 +57,14 @@ export function createRuntime(
   const reserveBooking = createPublicBooking(db);
 
   const app = createApp({
-    concerts: {
-      list: () => listPublicConcerts(db),
+    events: {
+      list: () => listPublicEvents(db),
       async get(slug) {
-        const concert = await findPublicConcert(db, slug);
-        if (!concert || !mollie) return concert;
-        return {
-          ...concert,
-          performances: concert.performances.map((show) =>
-            offersTestCheckout(show) ? { ...show, mollieTestCheckout: true } : show,
-          ),
-        };
+        const event = await findPublicEvent(db, { slug });
+        return event && mollie && offersTestCheckout(event)
+          ? { ...event, mollieTestCheckout: true }
+          : event;
       },
-    },
-    getPublishedEvents: () => listPublishedEvents(db),
-    async getPublishedEvent(slug) {
-      const event = await findPublishedEvent(db, slug);
-      return event && mollie && offersTestCheckout(event)
-        ? { ...event, mollieTestCheckout: true }
-        : event;
     },
     onlineCheckout: mollie
       ? createOnlineCheckout(db, {

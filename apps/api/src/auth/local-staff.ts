@@ -1,9 +1,9 @@
-import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { events } from "~/features/events/tables";
+import { events, performances } from "~/features/events/tables";
 import { issueStaffSession } from "./sessions";
 import type { StaffRole } from "./staff";
-import { staffActors, staffEventGrants } from "./tables";
+import { staffActors, staffEventGrants, staffPerformanceAssignments } from "./tables";
 
 const localIssuer = "bookie:local-development";
 const fixtureEventSlug = "winter-concert";
@@ -67,6 +67,16 @@ export async function seedLocalStaff(db: Database) {
       .onConflictDoNothing({
         target: [staffEventGrants.actorId, staffEventGrants.eventId],
       });
+    // The local Door Staff works every Performance of the fixture Event.
+    await tx.execute(sql`
+      insert into ${staffPerformanceAssignments} (grant_id, performance_id)
+      select ${staffEventGrants.id}, ${performances.id}
+      from ${staffEventGrants}
+      join ${performances} on ${performances.eventId} = ${staffEventGrants.eventId}
+      where ${staffEventGrants.actorId} = ${assignment.actorId}
+        and ${staffEventGrants.eventId} = ${assignment.eventId}
+      on conflict do nothing
+    `);
   });
 }
 
@@ -86,11 +96,7 @@ export function createLocalSignIn(db: Database) {
           eq(staffActors.providerSubject, role),
           eq(staffActors.role, role),
           role === "door"
-            ? and(
-                eq(events.slug, fixtureEventSlug),
-                isNull(staffEventGrants.revokedAt),
-                or(isNull(staffEventGrants.expiresAt), gt(staffEventGrants.expiresAt, new Date())),
-              )
+            ? and(eq(events.slug, fixtureEventSlug), isNull(staffEventGrants.revokedAt))
             : undefined,
         ),
       );

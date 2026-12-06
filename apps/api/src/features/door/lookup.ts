@@ -4,9 +4,9 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { eventReservedTicketCount } from "~/features/events/reservations";
-import { performanceConcertJoin } from "~/features/events/performance";
-import { concertEvents, events } from "~/features/events/tables";
+import { performanceReservedTicketCount } from "~/features/events/reservations";
+import { performanceEventJoin } from "~/features/events/performance";
+import { events, performances } from "~/features/events/tables";
 import type {
   DoorBooking,
   DoorBookingSummary,
@@ -14,7 +14,7 @@ import type {
   DoorPayment,
   DoorTicket,
 } from "./contracts";
-import { orderDoorEvents } from "./event-order";
+import { orderDoorPerformances } from "./performance-order";
 import { ticketCheckIns } from "./tables";
 
 type Connection = Pick<Database, "select">;
@@ -99,55 +99,53 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
 
 export function createDoorLookup(db: Database, clock: () => Date = () => new Date()) {
   return {
-    /** Published Events the Staff Actor can operate. */
-    async listEvents(actor: StaffActor) {
+    /** Published Performances the Staff Actor can operate. */
+    async listPerformances(actor: StaffActor) {
       const rows = await db
         .select({
-          id: events.id,
-          title: concertEvents.title,
-          venue: events.venue,
-          startsAt: events.startsAt,
-          timeZone: events.timeZone,
+          id: performances.id,
+          title: events.title,
+          venue: performances.venue,
+          startsAt: performances.startsAt,
+          timeZone: performances.timeZone,
         })
-        .from(events)
-        .innerJoin(concertEvents, performanceConcertJoin)
+        .from(performances)
+        .innerJoin(events, performanceEventJoin)
         .where(
           and(
-            eq(events.status, "published"),
-            actor.role === "door"
-              ? inArray(events.id, actor.eventIds ?? [actor.eventId])
-              : undefined,
+            eq(performances.status, "published"),
+            actor.role === "door" ? inArray(performances.id, actor.performanceIds) : undefined,
           ),
         );
-      return orderDoorEvents(rows, clock()).map((event) => ({
+      return orderDoorPerformances(rows, clock()).map((event) => ({
         ...event,
         startsAt: event.startsAt.toISOString(),
       }));
     },
 
-    /** Door operations are available for published Events only. */
-    async isDoorEvent(eventId: string) {
+    /** Door operations are available for published Performances only. */
+    async isDoorPerformance(performanceId: string) {
       const count = await db.$count(
-        events,
-        and(eq(events.id, eventId), eq(events.status, "published")),
+        performances,
+        and(eq(performances.id, performanceId), eq(performances.status, "published")),
       );
       return count > 0;
     },
 
-    async getEventStatus(eventId: string) {
+    async getPerformanceStatus(performanceId: string) {
       const [event] = await db
         .select({
-          title: concertEvents.title,
-          startsAt: events.startsAt,
-          reservedTicketCount: eventReservedTicketCount,
+          title: events.title,
+          startsAt: performances.startsAt,
+          reservedTicketCount: performanceReservedTicketCount,
           checkedInCount: db.$count(
             ticketCheckIns,
-            and(eq(ticketCheckIns.eventId, eventId), isNull(ticketCheckIns.undoneAt)),
+            and(eq(ticketCheckIns.performanceId, performanceId), isNull(ticketCheckIns.undoneAt)),
           ),
         })
-        .from(events)
-        .innerJoin(concertEvents, performanceConcertJoin)
-        .where(and(eq(events.id, eventId), eq(events.status, "published")));
+        .from(performances)
+        .innerJoin(events, performanceEventJoin)
+        .where(and(eq(performances.id, performanceId), eq(performances.status, "published")));
       if (!event) return null;
       return {
         ...event,
@@ -156,7 +154,13 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       };
     },
 
-    async search(eventId: string, query: string, limit: number, offset: number, after?: string) {
+    async search(
+      performanceId: string,
+      query: string,
+      limit: number,
+      offset: number,
+      after?: string,
+    ) {
       const reference = query.toUpperCase();
       const namePattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
       const referenceRank = sql`${bookings.reference} <> ${reference}`;
@@ -166,14 +170,14 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .from(bookings)
         .where(
           and(
-            eq(bookings.eventId, eventId),
+            eq(bookings.performanceId, performanceId),
             query
               ? or(eq(bookings.reference, reference), ilike(bookings.bookerName, namePattern))
               : undefined,
             after
               ? sql`(${referenceRank}, ${contactName}, ${bookings.id}) > (
                 select anchor.reference <> ${reference}, lower(anchor.booker_name), anchor.id
-                from ${bookings} as anchor where anchor.event_id = ${eventId} and anchor.id = ${after}
+                from ${bookings} as anchor where anchor.performance_id = ${performanceId} and anchor.id = ${after}
               )`
               : undefined,
           ),
@@ -189,11 +193,11 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       };
     },
 
-    async getBooking(eventId: string, bookingId: string): Promise<DoorBooking | null> {
+    async getBooking(performanceId: string, bookingId: string): Promise<DoorBooking | null> {
       const [row] = await db
         .select(summarySelection)
         .from(bookings)
-        .where(and(eq(bookings.id, bookingId), eq(bookings.eventId, eventId)));
+        .where(and(eq(bookings.id, bookingId), eq(bookings.performanceId, performanceId)));
       if (!row) return null;
 
       const ticketRows = await db

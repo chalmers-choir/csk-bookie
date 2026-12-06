@@ -12,16 +12,16 @@ import {
 } from "drizzle-orm/pg-core";
 import { staffActors } from "~/auth/tables";
 import { discountCodes } from "~/features/discounts/tables";
-import { events } from "~/features/events/tables";
+import { performances } from "~/features/events/tables";
 import type { BookingLine } from "./price";
 
 export const bookings = snakeCase.table(
   "bookings",
   {
     id: uuid().defaultRandom().primaryKey(),
-    eventId: uuid()
+    performanceId: uuid()
       .notNull()
-      .references(() => events.id),
+      .references(() => performances.id),
     reference: text().notNull().unique(),
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
@@ -46,8 +46,11 @@ export const bookings = snakeCase.table(
       sql`(${table.discountCodeId} is null) = (${table.discountedQuantity} is null)
         and ${table.discountedQuantity} between 1 and 10`,
     ),
-    index("bookings_event_idx").on(table.eventId),
-    unique("bookings_event_idempotency_key_unique").on(table.eventId, table.idempotencyKey),
+    index("bookings_performance_idx").on(table.performanceId),
+    unique("bookings_performance_idempotency_key_unique").on(
+      table.performanceId,
+      table.idempotencyKey,
+    ),
     check(
       "bookings_idempotency_pair",
       sql`(${table.idempotencyKey} is null) = (${table.requestFingerprint} is null)`,
@@ -83,9 +86,9 @@ export const onlineCheckouts = snakeCase.table(
   "online_checkouts",
   {
     id: uuid().defaultRandom().primaryKey(),
-    eventId: uuid()
+    performanceId: uuid()
       .notNull()
-      .references(() => events.id),
+      .references(() => performances.id),
     idempotencyKey: uuid().notNull(),
     requestFingerprint: text().notNull(),
     bookerName: text().notNull(),
@@ -113,9 +116,9 @@ export const onlineCheckouts = snakeCase.table(
       sql`(${table.discountCodeId} is null) = (${table.discountedQuantity} is null)
         and ${table.discountedQuantity} between 1 and ${table.quantity}`,
     ),
-    unique("online_checkouts_event_key_unique").on(table.eventId, table.idempotencyKey),
-    index("online_checkouts_active_event_idx")
-      .on(table.eventId, table.expiresAt)
+    unique("online_checkouts_performance_key_unique").on(table.performanceId, table.idempotencyKey),
+    index("online_checkouts_active_performance_idx")
+      .on(table.performanceId, table.expiresAt)
       .where(sql`${table.status} = 'pending'`),
     check("online_checkouts_price", sql`${table.currency} = 'SEK'`),
     check("online_checkouts_quantity", sql`${table.quantity} between 1 and 10`),

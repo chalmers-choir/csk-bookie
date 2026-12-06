@@ -9,6 +9,6 @@ export {
 } from "~/auth/tables";
 export { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
 export { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
-export { concertEvents, events, eventStatus } from "~/features/events/tables";
+export { events, performances, performanceStatus } from "~/features/events/tables";
 export { ticketDeliveries } from "~/features/ticket-delivery/tables";
 export { discountCodes, discountPriceClasses } from "~/features/discounts/tables";

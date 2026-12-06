@@ -1,138 +1,112 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { getEventBookingState } from "./booking-state";
-import type { PublicEvent, PublicEventSummary } from "./contracts";
-import { eventCommittedAndHeldTicketCount } from "./reservations";
-import {
-  performanceSelection,
-  performanceConcertJoin,
-  withConcert,
-  type Performance,
-} from "./performance";
-import { concertEvents, events } from "./tables";
+import { getBookingState } from "./booking-state";
+import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
+import type { Event } from "./performance";
+import { performanceCommittedAndHeldTicketCount } from "./reservations";
+import { events, performances } from "./tables";
 
-export async function listPublishedEvents(
-  db: Database,
-  now = new Date(),
-): Promise<PublicEventSummary[]> {
-  const rows = await db
-    .select({
-      slug: events.slug,
-      title: concertEvents.title,
-      venue: events.venue,
-      startsAt: events.startsAt,
-      timeZone: events.timeZone,
-    })
-    .from(events)
-    .innerJoin(concertEvents, performanceConcertJoin)
-    .where(eq(events.status, "published"))
-    .orderBy(
-      sql`case when ${events.startsAt} >= ${now.toISOString()} then ${events.startsAt} end asc nulls last`,
-      desc(events.startsAt),
-      events.slug,
-    );
-
-  return rows.map((event) => ({ ...event, startsAt: event.startsAt.toISOString() }));
+export function toPublicPerformance(
+  performance: typeof performances.$inferSelect,
+  reservedTicketCount: number,
+  now: Date,
+): PublicPerformance {
+  return {
+    id: performance.id,
+    venue: performance.venue,
+    startsAt: performance.startsAt.toISOString(),
+    timeZone: performance.timeZone,
+    bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
+    bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
+    bookingState: getBookingState(performance, reservedTicketCount, now),
+    started: performance.startsAt <= now,
+  };
 }
 
 export function toPublicEvent(
-  event: Performance,
-  reservedTicketCount: number,
+  event: Event,
+  shows: Array<{ performance: typeof performances.$inferSelect; reservedTicketCount: number }>,
   now: Date,
 ): PublicEvent {
   return {
     slug: event.slug,
     title: event.title,
     description: event.description,
-    venue: event.venue,
-    startsAt: event.startsAt.toISOString(),
-    timeZone: event.timeZone,
-    bookingOpensAt: event.bookingOpensAt?.toISOString() ?? null,
-    bookingClosesAt: event.bookingClosesAt?.toISOString() ?? null,
-    bookingState: getEventBookingState(event, reservedTicketCount, now),
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
+    performances: shows.map((show) =>
+      toPublicPerformance(show.performance, show.reservedTicketCount, now),
+    ),
   };
 }
 
-export async function findPublishedEvent(
+/** Published Events, ordered by their next Performance and then by their most recent past one. */
+export async function listPublicEvents(
   db: Database,
-  slug: string,
-  clock: () => Date = () => new Date(),
-): Promise<PublicEvent | null> {
-  const [row] = await db
-    .select({ ...performanceSelection, reservedTicketCount: eventCommittedAndHeldTicketCount })
-    .from(events)
-    .innerJoin(concertEvents, performanceConcertJoin)
-    .where(and(eq(events.slug, slug), eq(events.status, "published")))
-    .limit(1);
-
-  return row ? toPublicEvent(withConcert(row), row.reservedTicketCount, clock()) : null;
-}
-
-export async function listPublicConcerts(db: Database, now = new Date()) {
+  now = new Date(),
+): Promise<PublicEventSummary[]> {
   const shows = await db
     .select({
-      slug: concertEvents.slug,
-      title: concertEvents.title,
-      venue: events.venue,
-      startsAt: events.startsAt,
-      timeZone: events.timeZone,
+      slug: events.slug,
+      title: events.title,
+      venue: performances.venue,
+      startsAt: performances.startsAt,
+      timeZone: performances.timeZone,
     })
-    .from(events)
-    .innerJoin(concertEvents, performanceConcertJoin)
-    .where(eq(events.status, "published"))
+    .from(performances)
+    .innerJoin(events, eq(performances.eventId, events.id))
+    .where(eq(performances.status, "published"))
     .orderBy(
-      sql`case when ${events.startsAt} > ${now.toISOString()} then ${events.startsAt} end asc nulls last`,
-      desc(events.startsAt),
-      concertEvents.slug,
-      events.id,
+      sql`case when ${performances.startsAt} > ${now.toISOString()} then ${performances.startsAt} end asc nulls last`,
+      desc(performances.startsAt),
+      events.slug,
+      performances.id,
     );
-  const concerts = new Map<string, { show: PublicEventSummary; upcomingCount: number }>();
+  const listed = new Map<string, PublicEventSummary>();
   for (const show of shows) {
     const upcoming = show.startsAt > now;
-    const concert = concerts.get(show.slug);
-    if (concert) {
-      if (upcoming) concert.upcomingCount++;
+    const event = listed.get(show.slug);
+    if (event) {
+      if (upcoming) event.upcomingCount++;
     } else {
-      concerts.set(show.slug, {
-        show: { ...show, startsAt: show.startsAt.toISOString() },
+      listed.set(show.slug, {
+        ...show,
+        startsAt: show.startsAt.toISOString(),
         upcomingCount: upcoming ? 1 : 0,
       });
     }
   }
-  return Array.from(concerts.values(), ({ show, upcomingCount }) => ({ ...show, upcomingCount }));
+  return Array.from(listed.values());
 }
 
-export async function findPublicConcert(db: Database, slug: string, now = new Date()) {
-  const rows = await db
-    .select({ ...performanceSelection, reservedTicketCount: eventCommittedAndHeldTicketCount })
+/**
+ * The Event at `slug` with its Performances in start order. Guests see published Performances
+ * only; an Organizer preview passes `includeDrafts`.
+ */
+export async function findPublicEvent(
+  db: Database,
+  where: { slug: string } | { id: string },
+  { now = new Date(), includeDrafts = false }: { now?: Date; includeDrafts?: boolean } = {},
+): Promise<PublicEvent | null> {
+  const [event] = await db
+    .select()
     .from(events)
-    .innerJoin(concertEvents, performanceConcertJoin)
+    .where("slug" in where ? eq(events.slug, where.slug) : eq(events.id, where.id));
+  if (!event) return null;
+  const shows = await db
+    .select({
+      performance: performances,
+      reservedTicketCount: performanceCommittedAndHeldTicketCount,
+    })
+    .from(performances)
     .where(
       and(
-        eq(events.status, "published"),
-        eq(
-          events.concertId,
-          sql`coalesce(
-      (select concert_events.id from concert_events where concert_events.slug = ${slug}),
-      (select requested.concert_id from events as requested where requested.slug = ${slug}
-        and requested.status = 'published')
-    )`,
-        ),
+        eq(performances.eventId, event.id),
+        includeDrafts ? undefined : eq(performances.status, "published"),
       ),
     )
-    .orderBy(events.startsAt, events.id);
-  const first = rows[0];
-  if (!first) return null;
-  return {
-    slug: first.concert.slug,
-    title: first.concert.title,
-    description: first.concert.description,
-    performances: rows.map((row) => ({
-      ...toPublicEvent(withConcert(row), row.reservedTicketCount, now),
-      started: row.performance.startsAt <= now,
-    })),
-  };
+    .orderBy(performances.startsAt, performances.id);
+  if (!includeDrafts && shows.length === 0) return null;
+  return toPublicEvent(event, shows, now);
 }

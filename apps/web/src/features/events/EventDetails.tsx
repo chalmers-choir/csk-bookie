@@ -1,6 +1,6 @@
 import { CalendarDaysIcon, MapPinIcon, TicketIcon } from "lucide-react";
 import { motion } from "motion/react";
-import type { GetPublicEventResponse as PublicEvent } from "~/api/generated/types.gen";
+import type { GuestPerformance } from "./guest-performance";
 import {
   formatEventDateTime,
   formatMoney,
@@ -25,7 +25,7 @@ export function EventDetails({
   locale,
   showPerformance = true,
 }: {
-  event: PublicEvent;
+  event: GuestPerformance;
   locale: GuestLocale;
   showPerformance?: boolean;
 }) {

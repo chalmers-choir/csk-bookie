@@ -3,9 +3,9 @@ export type StaffRole = (typeof staffRoles)[number];
 
 export type StaffActor =
   | { id: string; role: "organizer" }
-  | { id: string; role: "door"; eventId: string; eventIds?: string[] };
+  | { id: string; role: "door"; performanceIds: string[] };
 
-type StaffScope = "staff" | "organizer" | { eventId: string };
+type StaffScope = "staff" | "organizer" | { performanceId: string };
 
 type StaffAccess =
   | { actor: StaffActor }
@@ -17,12 +17,12 @@ export function authorizeStaff(actor: StaffActor | null, scope: StaffScope): Sta
   if (
     actor.role === "door" &&
     (scope === "organizer" ||
-      (typeof scope === "object" && !(actor.eventIds ?? [actor.eventId]).includes(scope.eventId)))
+      (typeof scope === "object" && !actor.performanceIds.includes(scope.performanceId)))
   ) {
     return { status: 403, code: "STAFF_ACCESS_DENIED" };
   }
   return { actor };
 }
 
-/** Resolve a current local staff assignment from a trusted server-side session. */
+/** Resolve the current staff assignment from a trusted server-side session. */
 export type ResolveStaffActor = (headers: Headers) => Promise<StaffActor | null>;

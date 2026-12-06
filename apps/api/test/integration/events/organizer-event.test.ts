@@ -10,26 +10,30 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import {
   organizerEvent,
+  organizerPerformance,
   type OrganizerEventInput,
   type OrganizerEventPatch,
+  type PerformanceInput,
+  type PerformancePatch,
 } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { lockEvent } from "~/features/events/reservations";
-import {
-  findPublicConcert,
-  findPublishedEvent,
-  listPublicConcerts,
-} from "~/features/events/service";
-import { events } from "~/features/events/tables";
+import { lockPerformance } from "~/features/events/reservations";
+import { findPublicEvent, listPublicEvents } from "~/features/events/service";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
 const staffEvents = "/api/staff/events";
+const staffPerformances = "/api/staff/performances";
 const currentTime = "2027-04-01T12:00:00Z";
-const draftInput: Extract<OrganizerEventInput, { slug: string }> = {
+const eventInput: OrganizerEventInput = {
   slug: "spring-concert",
   title: "Spring concert",
   description: "Music for spring.",
+  priceClasses: [ordinaryPrice()],
+  allowReservations: true,
+  currency: "SEK",
+};
+const performanceInput: PerformanceInput = {
   venue: "Concert Hall",
   schedule: {
     timeZone: "Europe/Stockholm",
@@ -38,9 +42,6 @@ const draftInput: Extract<OrganizerEventInput, { slug: string }> = {
     bookingClosesAtLocal: null,
   },
   capacity: 4,
-  priceClasses: [ordinaryPrice()],
-  allowReservations: true,
-  currency: "SEK",
 };
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -48,27 +49,26 @@ let app: ReturnType<typeof createApp>;
 let organizerAuth: Record<string, string>;
 let doorAuth: Record<string, string>;
 let assignedEventId: string;
+let assignedPerformanceId: string;
 let now = new Date(currentTime);
 
 beforeAll(async () => {
   database = await createTestDatabase();
   const { db } = database;
-  await insertEvent(db, {
+  const assigned = await insertEvent(db, {
     slug: "winter-concert",
     title: "Winter concert",
     venue: "Concert Hall",
     status: "published",
   });
-  const [assignedEvent] = await db.select().from(events).where(eq(events.slug, "winter-concert"));
-  if (!assignedEvent) throw new Error("Missing Door Staff Event");
-  assignedEventId = assignedEvent.id;
+  assignedEventId = assigned.eventId;
+  assignedPerformanceId = assigned.id;
   await seedLocalStaff(db);
   app = createApp({
-    concerts: {
-      get: (slug) => findPublicConcert(db, slug, now),
-      list: () => listPublicConcerts(db, now),
+    events: {
+      list: () => listPublicEvents(db, now),
+      get: (slug) => findPublicEvent(db, { slug }, { now }),
     },
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug, () => now),
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents: createOrganizerEvents(db, () => now),
     resolveStaffActor: createStaffResolver(db),
@@ -93,38 +93,63 @@ async function signIn(role: StaffRole) {
   return { authorization: `Bearer ${token}` };
 }
 
-function createDraft(overrides: Partial<OrganizerEventInput> = {}) {
-  return app.request(staffEvents, {
-    method: "POST",
-    headers: { ...organizerAuth, "content-type": "application/json" },
-    body: JSON.stringify({ ...draftInput, ...overrides }),
+function send(method: string, path: string, body?: unknown) {
+  return app.request(path, {
+    method,
+    headers:
+      body === undefined ? organizerAuth : { ...organizerAuth, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
-async function newDraft(overrides: Partial<OrganizerEventInput> = {}) {
-  const response = await createDraft(overrides);
+function createEvent(overrides: Partial<OrganizerEventInput> = {}) {
+  return send("POST", staffEvents, { ...eventInput, ...overrides });
+}
+
+async function newEvent(overrides: Partial<OrganizerEventInput> = {}) {
+  const response = await createEvent(overrides);
   expect(response.status).toBe(201);
   return organizerEvent.parse(await response.json());
 }
 
-function edit(eventId: string, changes: OrganizerEventPatch) {
-  return app.request(`${staffEvents}/${eventId}`, {
-    method: "PATCH",
-    headers: { ...organizerAuth, "content-type": "application/json" },
-    body: JSON.stringify(changes),
+function addPerformance(eventId: string, overrides: Partial<PerformanceInput> = {}) {
+  return send("POST", `${staffEvents}/${eventId}/performances`, {
+    ...performanceInput,
+    ...overrides,
   });
 }
 
-function action(eventId: string, operation: "publish" | "unpublish" | "pause" | "resume") {
-  return app.request(`${staffEvents}/${eventId}/${operation}`, {
-    method: "POST",
-    headers: organizerAuth,
-  });
+/** A new Event with one draft Performance. */
+async function newShow(
+  eventOverrides: Partial<OrganizerEventInput> = {},
+  overrides: Partial<PerformanceInput> = {},
+) {
+  const event = await newEvent(eventOverrides);
+  const response = await addPerformance(event.id, overrides);
+  expect(response.status).toBe(201);
+  return { event, performance: organizerPerformance.parse(await response.json()) };
+}
+
+function editEvent(eventId: string, changes: OrganizerEventPatch) {
+  return send("PATCH", `${staffEvents}/${eventId}`, changes);
+}
+
+function editPerformance(performanceId: string, changes: PerformancePatch) {
+  return send("PATCH", `${staffPerformances}/${performanceId}`, changes);
+}
+
+function action(performanceId: string, operation: "publish" | "unpublish" | "pause" | "resume") {
+  return send("POST", `${staffPerformances}/${performanceId}/${operation}`);
+}
+
+async function updatedEvent(response: Response) {
+  expect(response.status).toBe(200);
+  return organizerEvent.parse(await response.json());
 }
 
 async function updated(response: Response) {
   expect(response.status).toBe(200);
-  return organizerEvent.parse(await response.json());
+  return organizerPerformance.parse(await response.json());
 }
 
 async function expectError(response: Response, status: number, code: string) {
@@ -134,6 +159,7 @@ async function expectError(response: Response, status: number, code: string) {
 
 test("only Organizers can access every Event administration operation", async () => {
   const eventPath = `${staffEvents}/${assignedEventId}`;
+  const performancePath = `${staffPerformances}/${assignedPerformanceId}`;
   const routes = [
     ["GET", staffEvents],
     ["POST", staffEvents],
@@ -141,9 +167,13 @@ test("only Organizers can access every Event administration operation", async ()
     ["PATCH", eventPath],
     ["GET", `${eventPath}/preview`],
     ["POST", `${eventPath}/publish`],
-    ["POST", `${eventPath}/unpublish`],
-    ["POST", `${eventPath}/pause`],
-    ["POST", `${eventPath}/resume`],
+    ["POST", `${eventPath}/performances`],
+    ["PATCH", performancePath],
+    ["DELETE", performancePath],
+    ["POST", `${performancePath}/publish`],
+    ["POST", `${performancePath}/unpublish`],
+    ["POST", `${performancePath}/pause`],
+    ["POST", `${performancePath}/resume`],
   ] as const;
 
   for (const [method, path] of routes) {
@@ -161,82 +191,116 @@ test("only Organizers can access every Event administration operation", async ()
   expect(list.status).toBe(200);
   expect(list.headers.get("cache-control")).toBe("no-store");
   expect(organizerEvent.array().parse(await list.json())).toContainEqual(
-    expect.objectContaining({ id: assignedEventId, status: "published", hasBeenPublished: true }),
+    expect.objectContaining({
+      id: assignedEventId,
+      hasBeenPublished: true,
+      performances: [expect.objectContaining({ id: assignedPerformanceId, status: "published" })],
+    }),
   );
 });
 
-test("previews private drafts and republishes the same link with slug and currency frozen", async () => {
-  const draft = await newDraft({ title: " ", description: "" });
-  const eventPath = `${staffEvents}/${draft.id}`;
-
-  expect(draft).toMatchObject({
+test("previews a private draft and republishes at the same link with slug and currency frozen", async () => {
+  const draft = await newEvent({ title: " ", description: "" });
+  expect(draft).toMatchObject({ publicPath: null, hasBeenPublished: false, performances: [] });
+  const created = await addPerformance(draft.id);
+  expect(created.status).toBe(201);
+  const show = organizerPerformance.parse(await created.json());
+  expect(show).toMatchObject({
+    eventId: draft.id,
     status: "draft",
     bookingState: "closed",
-    publicPath: null,
     hasBeenPublished: false,
-    schedule: draftInput.schedule,
+    schedule: performanceInput.schedule,
   });
+
   await expectError(await app.request("/api/events/spring-concert"), 404, "EVENT_NOT_FOUND");
-  await expectError(await action(draft.id, "publish"), 409, "EVENT_COPY_REQUIRED");
-  await expectError(await action(draft.id, "pause"), 409, "EVENT_NOT_PUBLISHED");
-  await expectError(await action(draft.id, "resume"), 409, "EVENT_NOT_PUBLISHED");
+  await expectError(await action(show.id, "publish"), 409, "EVENT_COPY_REQUIRED");
+  await expectError(await action(show.id, "pause"), 409, "PERFORMANCE_NOT_PUBLISHED");
+  await expectError(await action(show.id, "resume"), 409, "PERFORMANCE_NOT_PUBLISHED");
 
   const copy = { title: "Vårkonsert", description: "Körmusik i vår." };
-  const detail = await updated(
-    await edit(draft.id, { ...copy, slug: "varkonsert", currency: "EUR" }),
+  const detail = await updatedEvent(
+    await editEvent(draft.id, { ...copy, slug: "varkonsert", currency: "EUR" }),
   );
   expect(detail).toMatchObject({ ...copy, slug: "varkonsert", currency: "EUR" });
 
-  const preview = await app.request(`${eventPath}/preview`, { headers: organizerAuth });
+  const preview = await app.request(`${staffEvents}/${draft.id}/preview`, {
+    headers: organizerAuth,
+  });
   expect(preview.status).toBe(200);
   expect(preview.headers.get("cache-control")).toBe("no-store");
   const previewCopy = await preview.json();
-  expect(previewCopy).toMatchObject({ ...copy, startsAt: "2027-04-02T17:00:00.000Z" });
-  expect(previewCopy).not.toHaveProperty("capacity");
-  expect(await updated(await app.request(eventPath, { headers: organizerAuth }))).toEqual(detail);
+  expect(previewCopy).toMatchObject({
+    ...copy,
+    performances: [{ id: show.id, startsAt: "2027-04-02T17:00:00.000Z", bookingState: "closed" }],
+  });
+  expect(previewCopy.performances[0]).not.toHaveProperty("capacity");
+  expect(
+    await updatedEvent(await app.request(`${staffEvents}/${draft.id}`, { headers: organizerAuth })),
+  ).toEqual(detail);
   const list = await app.request(staffEvents, { headers: organizerAuth });
   expect(organizerEvent.array().parse(await list.json())).toContainEqual(detail);
   await expectError(await app.request("/api/events/varkonsert"), 404, "EVENT_NOT_FOUND");
 
-  const published = await updated(await action(draft.id, "publish"));
+  const published = await updated(await action(show.id, "publish"));
   expect(published).toMatchObject({
     status: "published",
     bookingState: "open",
+    hasBeenPublished: true,
+  });
+  const publishedEvent = await updatedEvent(
+    await app.request(`${staffEvents}/${draft.id}`, { headers: organizerAuth }),
+  );
+  expect(publishedEvent).toMatchObject({
     publicPath: "/events/varkonsert",
     hasBeenPublished: true,
   });
-  expect(previewCopy.bookingState).toBe("closed");
-  const publicCopy = { ...previewCopy, bookingState: published.bookingState };
-  expect(await (await app.request(`/api${published.publicPath}`)).json()).toEqual(publicCopy);
-  await expectError(await edit(draft.id, { description: "" }), 409, "EVENT_COPY_REQUIRED");
+  const publicCopy = {
+    ...previewCopy,
+    performances: [{ ...previewCopy.performances[0], bookingState: "open" }],
+  };
+  expect(await (await app.request(`/api${publishedEvent.publicPath}`)).json()).toEqual(publicCopy);
+  await expectError(await editEvent(draft.id, { description: "" }), 409, "EVENT_COPY_REQUIRED");
 
-  const unpublished = await updated(await action(draft.id, "unpublish"));
-  expect(unpublished).toMatchObject({ status: "draft", publicPath: null, hasBeenPublished: true });
+  const unpublished = await updated(await action(show.id, "unpublish"));
+  expect(unpublished).toMatchObject({ status: "draft", hasBeenPublished: true });
   await expectError(await app.request("/api/events/varkonsert"), 404, "EVENT_NOT_FOUND");
   await expectError(
-    await edit(draft.id, { slug: "new-link" }),
+    await editEvent(draft.id, { slug: "new-link" }),
     409,
     "EVENT_SLUG_OR_CURRENCY_LOCKED",
   );
   await expectError(
-    await edit(draft.id, { currency: "SEK" }),
+    await editEvent(draft.id, { currency: "SEK" }),
     409,
     "EVENT_SLUG_OR_CURRENCY_LOCKED",
   );
+  await expectError(
+    await send("DELETE", `${staffPerformances}/${show.id}`),
+    409,
+    "PERFORMANCE_PUBLISHED",
+  );
 
-  expect(await updated(await action(draft.id, "publish"))).toEqual(published);
+  expect(await updated(await action(show.id, "publish"))).toEqual(published);
   expect(await (await app.request("/api/events/varkonsert")).json()).toEqual(publicCopy);
   await expectError(await app.request("/api/events/spring-concert"), 404, "EVENT_NOT_FOUND");
 });
 
-test("rejects duplicate slugs and invalid Event-local booking windows", async () => {
-  const draft = await newDraft({ slug: "window-validation" });
-  await expectError(await createDraft({ slug: draft.slug }), 409, "EVENT_SLUG_IN_USE");
-  await expectError(await edit(draft.id, { slug: "winter-concert" }), 409, "EVENT_SLUG_IN_USE");
+test("rejects duplicate slugs and invalid local booking windows", async () => {
+  const { event, performance } = await newShow({ slug: "window-validation" });
+  await expectError(await createEvent({ slug: event.slug }), 409, "EVENT_SLUG_IN_USE");
+  await expectError(
+    await editEvent(event.id, { slug: "winter-concert" }),
+    409,
+    "EVENT_SLUG_IN_USE",
+  );
   expect(
-    (await updated(await app.request(`${staffEvents}/${draft.id}`, { headers: organizerAuth })))
-      .slug,
-  ).toBe(draft.slug);
+    (
+      await updatedEvent(
+        await app.request(`${staffEvents}/${event.id}`, { headers: organizerAuth }),
+      )
+    ).slug,
+  ).toBe(event.slug);
 
   for (const change of [
     { startsAtLocal: "2027-03-28T02:30" },
@@ -246,44 +310,61 @@ test("rejects duplicate slugs and invalid Event-local booking windows", async ()
     { bookingClosesAtLocal: "2027-04-02T19:01" },
     { bookingOpensAtLocal: "2027-04-02T18:00", bookingClosesAtLocal: "2027-04-02T18:00" },
   ]) {
-    const schedule = { ...draftInput.schedule, ...change };
-    await expectError(await edit(draft.id, { schedule }), 400, "INVALID_REQUEST");
+    const schedule = { ...performanceInput.schedule, ...change };
+    await expectError(await editPerformance(performance.id, { schedule }), 400, "INVALID_REQUEST");
   }
   await expectError(
-    await createDraft({
-      slug: "invalid-window",
-      schedule: { ...draftInput.schedule, bookingClosesAtLocal: "2027-04-02T19:01" },
+    await addPerformance(event.id, {
+      schedule: { ...performanceInput.schedule, bookingClosesAtLocal: "2027-04-02T19:01" },
     }),
     400,
     "INVALID_REQUEST",
   );
   const result = await updated(
-    await edit(draft.id, {
+    await editPerformance(performance.id, {
       schedule: {
-        ...draftInput.schedule,
+        ...performanceInput.schedule,
         bookingOpensAtLocal: "2027-03-21T09:00",
         bookingClosesAtLocal: "2027-04-02T19:00",
       },
     }),
   );
-  expect(result.bookingOpensAt).toBe("2027-03-21T08:00:00.000Z");
-  expect(result.bookingClosesAt).toBe(result.startsAt);
+  expect(result.schedule.bookingOpensAtLocal).toBe("2027-03-21T09:00");
+  expect(result.schedule.bookingClosesAtLocal).toBe(result.schedule.startsAtLocal);
 });
 
-test("preserves the performance, Ticket inventory and snapshotted price after a Booking", async () => {
+test("deletes a draft Performance that was never published", async () => {
+  const { event, performance } = await newShow({ slug: "mistaken-performance" });
+  const response = await send("DELETE", `${staffPerformances}/${performance.id}`);
+  expect(response.status).toBe(204);
+  expect(
+    (
+      await updatedEvent(
+        await app.request(`${staffEvents}/${event.id}`, { headers: organizerAuth }),
+      )
+    ).performances,
+  ).toEqual([]);
+  await expectError(
+    await send("DELETE", `${staffPerformances}/${performance.id}`),
+    404,
+    "PERFORMANCE_NOT_FOUND",
+  );
+});
+
+test("preserves the Performance, Ticket inventory and snapshotted price after a Booking", async () => {
   const { db } = database;
-  const draft = await newDraft({ slug: "reserved-performance" });
-  await updated(await action(draft.id, "publish"));
+  const { event, performance: show } = await newShow({ slug: "reserved-performance" });
+  await updated(await action(show.id, "publish"));
 
   const [booking] = await db
     .insert(bookings)
     .values({
-      eventId: draft.id,
+      performanceId: show.id,
       reference: "price-snapshot",
       bookerName: "Test Booking contact",
       bookerEmail: "guest@example.test",
-      lines: [ordinaryLine(2, draft.priceClasses[0]!.onlinePriceMinor)],
-      currency: draft.currency,
+      lines: [ordinaryLine(2, event.priceClasses[0]!.onlinePriceMinor)],
+      currency: event.currency,
     })
     .returning();
   if (!booking) throw new Error("Missing test Booking");
@@ -305,40 +386,55 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
     ])
     .returning();
 
-  await expectError(await action(draft.id, "unpublish"), 409, "EVENT_HAS_BOOKINGS");
+  await expectError(await action(show.id, "unpublish"), 409, "PERFORMANCE_HAS_BOOKINGS");
   for (const changes of [
     { venue: "New venue" },
-    { schedule: { ...draftInput.schedule, startsAtLocal: "2027-04-03T19:00" } },
-    { schedule: { ...draftInput.schedule, startsAtLocal: "2027-04-02T20:00" } },
-    { schedule: { ...draftInput.schedule, timeZone: "UTC", startsAtLocal: "2027-04-02T17:00" } },
+    { schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-03T19:00" } },
+    { schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-02T20:00" } },
+    {
+      schedule: {
+        ...performanceInput.schedule,
+        timeZone: "UTC",
+        startsAtLocal: "2027-04-02T17:00",
+      },
+    },
   ]) {
-    await expectError(await edit(draft.id, changes), 409, "EVENT_PERFORMANCE_LOCKED");
+    await expectError(await editPerformance(show.id, changes), 409, "PERFORMANCE_LOCKED");
   }
 
-  const changed = await updated(
-    await edit(draft.id, {
+  const changedEvent = await updatedEvent(
+    await editEvent(event.id, {
       title: "Corrected title",
       description: "Corrected description.",
       priceClasses: [ordinaryPrice(15000)],
+    }),
+  );
+  expect(changedEvent).toMatchObject({
+    title: "Corrected title",
+    priceClasses: [ordinaryPrice(15000)],
+  });
+  const changed = await updated(
+    await editPerformance(show.id, {
       capacity: 2,
-      schedule: { ...draftInput.schedule, bookingClosesAtLocal: "2027-04-02T18:30" },
+      schedule: { ...performanceInput.schedule, bookingClosesAtLocal: "2027-04-02T18:30" },
     }),
   );
   expect(changed).toMatchObject({
-    title: "Corrected title",
-    description: "Corrected description.",
     hasBookings: true,
-    priceClasses: [ordinaryPrice(15000)],
-    venue: draft.venue,
-    startsAt: draft.startsAt,
-    timeZone: draft.timeZone,
-    bookingClosesAt: "2027-04-02T16:30:00.000Z",
+    venue: show.venue,
+    startsAt: show.startsAt,
+    timeZone: show.timeZone,
     bookingState: "sold_out",
     reservedTicketCount: 2,
   });
-  await expectError(await edit(draft.id, { capacity: 1 }), 409, "EVENT_CAPACITY_BELOW_RESERVED");
+  expect(changed.schedule.bookingClosesAtLocal).toBe("2027-04-02T18:30");
+  await expectError(
+    await editPerformance(show.id, { capacity: 1 }),
+    409,
+    "PERFORMANCE_CAPACITY_BELOW_RESERVED",
+  );
 
-  const paused = await updated(await action(draft.id, "pause"));
+  const paused = await updated(await action(show.id, "pause"));
   expect(paused).toEqual({ ...changed, bookingState: "closed", bookingsPaused: true });
   const guestPage = await app.request("/api/events/reserved-performance");
   expect(guestPage.status).toBe(200);
@@ -347,10 +443,10 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
     title: "Corrected title",
     priceClasses: [ordinaryPrice(15000)],
   });
-  expect(guestEvent).not.toHaveProperty("reservedTicketCount");
+  expect(guestEvent.performances[0]).not.toHaveProperty("reservedTicketCount");
 
-  expect(await updated(await action(draft.id, "resume"))).toEqual(changed);
-  expect(await updated(await edit(draft.id, { capacity: 3 }))).toMatchObject({
+  expect(await updated(await action(show.id, "resume"))).toEqual(changed);
+  expect(await updated(await editPerformance(show.id, { capacity: 3 }))).toMatchObject({
     capacity: 3,
     bookingState: "open",
     reservedTicketCount: 2,
@@ -365,15 +461,17 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
 });
 
 test("resume respects the inclusive opening and exclusive closing and start", async () => {
-  const draft = await newDraft({
-    slug: "scheduled-performance",
-    schedule: {
-      ...draftInput.schedule,
-      bookingOpensAtLocal: "2027-04-02T16:00",
-      bookingClosesAtLocal: "2027-04-02T18:00",
+  const { performance: show } = await newShow(
+    { slug: "scheduled-performance" },
+    {
+      schedule: {
+        ...performanceInput.schedule,
+        bookingOpensAtLocal: "2027-04-02T16:00",
+        bookingClosesAtLocal: "2027-04-02T18:00",
+      },
     },
-  });
-  await updated(await action(draft.id, "publish"));
+  );
+  await updated(await action(show.id, "publish"));
 
   try {
     for (const [at, state] of [
@@ -382,63 +480,72 @@ test("resume respects the inclusive opening and exclusive closing and start", as
       ["2027-04-02T16:00:00Z", "closed"],
     ] as const) {
       now = new Date(at);
-      expect(await updated(await action(draft.id, "pause"))).toMatchObject({
+      expect(await updated(await action(show.id, "pause"))).toMatchObject({
         bookingState: "closed",
         bookingsPaused: true,
       });
-      expect(await updated(await action(draft.id, "resume"))).toMatchObject({
+      expect(await updated(await action(show.id, "resume"))).toMatchObject({
         bookingState: state,
         bookingsPaused: false,
-        bookingOpensAt: draft.bookingOpensAt,
-        bookingClosesAt: draft.bookingClosesAt,
+        schedule: show.schedule,
       });
     }
 
     const noExplicitClose = await updated(
-      await edit(draft.id, {
-        schedule: { ...draftInput.schedule, bookingClosesAtLocal: null },
+      await editPerformance(show.id, {
+        schedule: { ...performanceInput.schedule, bookingClosesAtLocal: null },
       }),
     );
     expect(noExplicitClose.bookingState).toBe("open");
-    now = new Date(draft.startsAt);
-    expect(await updated(await action(draft.id, "pause"))).toMatchObject({
+    now = new Date(show.startsAt);
+    expect(await updated(await action(show.id, "pause"))).toMatchObject({
       bookingState: "closed",
     });
-    expect(await updated(await action(draft.id, "resume"))).toMatchObject({
+    expect(await updated(await action(show.id, "resume"))).toMatchObject({
       bookingState: "closed",
+      started: true,
     });
-    await expectError(await edit(draft.id, { capacity: 10 }), 409, "EVENT_ALREADY_STARTED");
     await expectError(
-      await edit(draft.id, {
-        schedule: { ...draftInput.schedule, bookingClosesAtLocal: "2027-04-02T18:00" },
+      await editPerformance(show.id, { capacity: 10 }),
+      409,
+      "PERFORMANCE_ALREADY_STARTED",
+    );
+    await expectError(
+      await editPerformance(show.id, {
+        schedule: { ...performanceInput.schedule, bookingClosesAtLocal: "2027-04-02T18:00" },
       }),
       409,
-      "EVENT_ALREADY_STARTED",
+      "PERFORMANCE_ALREADY_STARTED",
     );
+    await updated(await action(show.id, "unpublish"));
+    await expectError(await action(show.id, "publish"), 409, "PERFORMANCE_ALREADY_STARTED");
   } finally {
     now = new Date(currentTime);
   }
 });
 
-test("a capacity edit waits for the Event lock and counts a newly committed Ticket", async () => {
+test("a capacity edit waits for the Performance lock and counts a newly committed Ticket", async () => {
   const { db } = database;
-  const draft = await newDraft({ slug: "competing-reservation", capacity: 1 });
-  await updated(await action(draft.id, "publish"));
-  let editResponse: ReturnType<typeof edit> | undefined;
+  const { event, performance: show } = await newShow(
+    { slug: "competing-reservation" },
+    { capacity: 1 },
+  );
+  await updated(await action(show.id, "publish"));
+  let editResponse: ReturnType<typeof editPerformance> | undefined;
 
   await db.transaction(async (tx) => {
-    const locked = await lockEvent(tx, { slug: draft.slug });
-    expect(locked?.id).toBe(draft.id);
+    const locked = await lockPerformance(tx, show.id);
+    expect(locked?.id).toBe(show.id);
     const [holder] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
     const [booking] = await tx
       .insert(bookings)
       .values({
-        eventId: draft.id,
+        performanceId: show.id,
         reference: "competing-booking",
         bookerName: "Test Booking contact",
         bookerEmail: "guest@example.test",
-        lines: [ordinaryLine(1, draft.priceClasses[0]!.onlinePriceMinor)],
-        currency: draft.currency,
+        lines: [ordinaryLine(1, event.priceClasses[0]!.onlinePriceMinor)],
+        currency: event.currency,
       })
       .returning();
     if (!holder || !booking) throw new Error("Missing reservation fixture");
@@ -449,7 +556,7 @@ test("a capacity edit waits for the Event lock and counts a newly committed Tick
       number: 1,
     });
 
-    editResponse = edit(draft.id, { capacity: 0 });
+    editResponse = editPerformance(show.id, { capacity: 0 });
     const deadline = performance.now() + 2000;
     do {
       const [activity] = await db.execute<{ waiting: boolean }>(sql`
@@ -461,60 +568,59 @@ test("a capacity edit waits for the Event lock and counts a newly committed Tick
       if (activity?.waiting) return;
       await Bun.sleep(10);
     } while (performance.now() < deadline);
-    throw new Error("The capacity edit never waited for the Event row lock");
+    throw new Error("The capacity edit never waited for the Performance row lock");
   });
 
   if (!editResponse) throw new Error("Missing capacity edit response");
-  await expectError(await editResponse, 409, "EVENT_CAPACITY_BELOW_RESERVED");
-  const detail = await app.request(`${staffEvents}/${draft.id}`, { headers: organizerAuth });
-  expect(await updated(detail)).toMatchObject({ capacity: 1, reservedTicketCount: 1 });
+  await expectError(await editResponse, 409, "PERFORMANCE_CAPACITY_BELOW_RESERVED");
+  const detail = await updatedEvent(
+    await app.request(`${staffEvents}/${event.id}`, { headers: organizerAuth }),
+  );
+  expect(detail.performances).toMatchObject([{ capacity: 1, reservedTicketCount: 1 }]);
 });
 
 test("publishes selected Performances together and shares prices while availability stays independent", async () => {
   now = new Date(currentTime);
-  const first = await newDraft({ slug: "three-evenings" });
+  const { event, performance: first } = await newShow({ slug: "three-evenings" });
   const createSibling = async (day: number) => {
-    const response = await app.request(staffEvents, {
-      method: "POST",
-      headers: { ...organizerAuth, "content-type": "application/json" },
-      body: JSON.stringify({
-        concertId: first.concertId,
-        capacity: 10,
-        venue: "Second hall",
-        schedule: { ...draftInput.schedule, startsAtLocal: `2027-04-0${day}T19:00` },
-      }),
+    const response = await addPerformance(event.id, {
+      capacity: 10,
+      venue: "Second hall",
+      schedule: { ...performanceInput.schedule, startsAtLocal: `2027-04-0${day}T19:00` },
     });
     expect(response.status).toBe(201);
-    return organizerEvent.parse(await response.json());
+    return organizerPerformance.parse(await response.json());
   };
   const second = await createSibling(3);
   const third = await createSibling(4);
-  const path = "/api/concerts/three-evenings";
+  const path = "/api/events/three-evenings";
   const batch = (performanceIds: string[]) =>
-    app.request(`/api/staff/concerts/${first.concertId}/publish`, {
-      method: "POST",
-      headers: { ...organizerAuth, "content-type": "application/json" },
-      body: JSON.stringify({ performanceIds }),
-    });
+    send("POST", `${staffEvents}/${event.id}/publish`, { performanceIds });
 
   expect((await app.request(path)).status).toBe(404);
-  expect((await batch([first.id, assignedEventId])).status).toBe(404);
+  await expectError(await batch([first.id, assignedPerformanceId]), 400, "INVALID_REQUEST");
   expect((await app.request(path)).status).toBe(404);
-  expect((await batch([first.id, second.id])).status).toBe(200);
-  const list = await (await app.request("/api/concerts")).json();
-  expect(list.filter(({ slug }: { slug: string }) => slug === first.slug)).toMatchObject([
+  const published = await updatedEvent(await batch([first.id, second.id]));
+  expect(published.performances.map(({ status }) => status)).toEqual([
+    "published",
+    "published",
+    "draft",
+  ]);
+  const list = await (await app.request("/api/events")).json();
+  expect(list.filter(({ slug }: { slug: string }) => slug === event.slug)).toMatchObject([
     { upcomingCount: 2 },
   ]);
 
-  await updated(await edit(second.id, { priceClasses: [ordinaryPrice(15000)] }));
+  await updatedEvent(await editEvent(event.id, { priceClasses: [ordinaryPrice(15000)] }));
   await updated(await action(first.id, "pause"));
-  const concert = await (await app.request(path)).json();
-  expect(concert.performances).toMatchObject([
-    { slug: first.slug, bookingState: "closed", priceClasses: [ordinaryPrice(15000)] },
-    { slug: second.slug, bookingState: "open", priceClasses: [ordinaryPrice(15000)] },
+  const guestEvent = await (await app.request(path)).json();
+  expect(guestEvent.priceClasses).toEqual([ordinaryPrice(15000)]);
+  expect(guestEvent.performances).toMatchObject([
+    { id: first.id, bookingState: "closed" },
+    { id: second.id, bookingState: "open" },
   ]);
-  expect((await app.request(`/api/events/${third.slug}`)).status).toBe(404);
-  expect((await app.request(`/api/concerts/${second.slug}`)).status).toBe(200);
+  expect(guestEvent.performances).toHaveLength(2);
+  expect(third.status).toBe("draft");
 
   now = new Date("2027-04-03T09:00:00Z");
   const overnight = await (await app.request(path)).json();
@@ -525,4 +631,5 @@ test("publishes selected Performances together and shares prices while availabil
   await updated(await action(first.id, "unpublish"));
   await updated(await action(second.id, "unpublish"));
   expect((await app.request(path)).status).toBe(404);
+  now = new Date(currentTime);
 });

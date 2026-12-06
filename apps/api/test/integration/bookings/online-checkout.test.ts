@@ -1,6 +1,6 @@
 import {
-  createStandalonePerformance,
-  type StandalonePerformanceInput,
+  type EventWithPerformanceInput,
+  insertEventWithPerformance,
 } from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
@@ -13,8 +13,7 @@ import { createOnlineCheckout } from "~/features/bookings/online-checkout";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
 import { createDoorLookup } from "~/features/door/lookup";
-import { findPublishedEvent } from "~/features/events/service";
-import { concertEvents } from "~/features/events/tables";
+import { events } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import {
   createTicketDeliveryWorker,
@@ -39,10 +38,10 @@ afterAll(async () => await database?.close());
 
 async function fixture(
   slug: string,
-  priceClasses: StandalonePerformanceInput["priceClasses"] = [ordinaryPrice(13500)],
+  priceClasses: EventWithPerformanceInput["priceClasses"] = [ordinaryPrice(13500)],
 ) {
   const { db } = database;
-  const event = await createStandalonePerformance(db, {
+  const event = await insertEventWithPerformance(db, {
     slug,
     title: "Spring concert",
     description: "Songs of spring",
@@ -89,7 +88,7 @@ async function fixture(
           expect(amount).toEqual({ currency: "SEK", value: "270.00" });
           expect(locale).toBe("en_US");
           expect(redirectUrl).toBe(
-            `http://127.0.0.1:5173/events/${slug}/checkout/${checkoutId}?lang=en`,
+            `http://127.0.0.1:5173/events/${slug}/checkout/${checkoutId}?performance=${eventId}&lang=en`,
           );
           expect(webhookUrl).toBe(`https://test-api.example/api/mollie/webhook/${checkoutId}`);
           payment ??= {
@@ -142,7 +141,6 @@ async function fixture(
   };
   function appFor(connection = db) {
     return createApp({
-      getPublishedEvent: (eventSlug) => findPublishedEvent(connection, eventSlug),
       reserveBooking: createPublicBooking(connection),
       onlineCheckout: createOnlineCheckout(connection, {
         returnOrigin: "http://127.0.0.1:5173",
@@ -154,7 +152,7 @@ async function fixture(
   }
   const app = appFor();
   async function start(key = randomUUID(), body = input, endpoint = "checkout") {
-    return app.request(`/api/events/${slug}/${endpoint}`, {
+    return app.request(`/api/performances/${eventId}/${endpoint}`, {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": key },
       body: JSON.stringify(body),
@@ -168,18 +166,18 @@ async function fixture(
     });
   }
   async function status(id: string) {
-    const response = await app.request(`/api/events/${slug}/checkout/${id}`);
+    const response = await app.request(`/api/performances/${eventId}/checkout/${id}`);
     expect(response.headers.get("cache-control")).toBe("no-store");
     return response.json();
   }
   async function issued() {
-    return db.select().from(bookings).where(eq(bookings.eventId, eventId));
+    return db.select().from(bookings).where(eq(bookings.performanceId, eventId));
   }
 
   return {
     appFor,
     eventId,
-    concertId: event.concertId,
+    parentEventId: event.eventId,
     start,
     callback,
     status,
@@ -243,9 +241,9 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   expect(await checkout.issued()).toEqual([]);
 
   await database.db
-    .update(concertEvents)
+    .update(events)
     .set({ priceClasses: [{ ...ordinary, name: "General", onlinePriceMinor: 19000 }] })
-    .where(eq(concertEvents.id, checkout.concertId));
+    .where(eq(events.id, checkout.parentEventId));
 
   checkout.updatePayment({ mode: "test" });
   const other = database.connect();
@@ -280,9 +278,9 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   });
   expect(booking.paidAt).toBeInstanceOf(Date);
   expect(booking.paidByUserId).toBeNull();
-  expect((await createDoorLookup(db).getBooking(booking.eventId, booking.id))?.payment.state).toBe(
-    "paid",
-  );
+  expect(
+    (await createDoorLookup(db).getBooking(booking.performanceId, booking.id))?.payment.state,
+  ).toBe("paid");
   const content = await loadTicketDeliveryContent(db, booking.id);
   expect(content.tickets.map((ticket) => ticket.priceClassName)).toEqual(["Ordinary", "Student"]);
   expect(paymentSummary(content)).toContain("paid online (test)");

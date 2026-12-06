@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import type { DoorEvent } from "~/api/generated/types.gen";
+import type { DoorPerformance as DoorEvent } from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";

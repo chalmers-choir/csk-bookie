@@ -1,11 +1,18 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { eventNotFound, eventSlugPattern, publicEvent } from "./contracts";
+import { bookingStates } from "./booking-state";
+import {
+  eventNotFound,
+  eventSlugPattern,
+  performanceNotFound,
+  performanceParams,
+  publicEvent,
+} from "./contracts";
 import { priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
 
 const localTime = z.string().regex(eventLocalTimePattern).openapi({ example: "2027-04-02T19:00" });
-const eventScheduleInput = z
+const scheduleInput = z
   .strictObject({
     timeZone: z.string().min(1).openapi({ example: "Europe/Stockholm" }),
     startsAtLocal: localTime,
@@ -14,9 +21,9 @@ const eventScheduleInput = z
       .nullable()
       .describe("Null closes booking at performance start."),
   })
-  .openapi("OrganizerEventScheduleInput");
+  .openapi("PerformanceScheduleInput");
 
-const eventSchedule = z
+const schedule = z
   .object({
     timeZone: z.string(),
     startsAtLocal: z.string().openapi({ example: "2027-04-02T19:00" }),
@@ -24,68 +31,104 @@ const eventSchedule = z
     bookingClosesAtLocal: z.string().nullable(),
   })
   .describe(
-    "The schedule as minute-precision wall times in the Event zone, as Organizers enter it.",
+    "The schedule as minute-precision wall times in the Performance zone, as Organizers enter it.",
   )
-  .openapi("OrganizerEventSchedule");
+  .openapi("PerformanceSchedule");
 
 const nonnegativeInt = z.number().int().nonnegative().max(2_147_483_647);
 
-export const organizerEventInput = z.strictObject({
-  slug: z.string().regex(eventSlugPattern),
-  title: z.string().trim(),
-  description: z.string().trim(),
-  venue: z.string().trim().min(1),
-  schedule: eventScheduleInput,
-  capacity: nonnegativeInt,
-  priceClasses,
-  allowReservations: z.boolean().optional(),
-  currency: z.string().regex(/^[A-Z]{3}$/),
-});
-const addPerformance = organizerEventInput
-  .pick({ venue: true, schedule: true, capacity: true })
-  .extend({
-    concertId: z.uuid(),
-  });
-const createOrganizerEventInput = z.union([organizerEventInput, addPerformance]);
-export const organizerEventPatch = organizerEventInput.partial();
+export const organizerEventInput = z
+  .strictObject({
+    slug: z.string().regex(eventSlugPattern),
+    title: z.string().trim(),
+    description: z.string().trim(),
+    priceClasses,
+    allowReservations: z.boolean().optional(),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+  })
+  .openapi("OrganizerEventInput");
+export const organizerEventPatch = organizerEventInput.partial().openapi("OrganizerEventPatch");
 
-export const organizerEvent = publicEvent
-  .extend({
+export const performanceInput = z
+  .strictObject({
+    venue: z.string().trim().min(1),
+    schedule: scheduleInput,
+    capacity: nonnegativeInt,
+  })
+  .openapi("PerformanceInput");
+export const performancePatch = performanceInput.partial().openapi("PerformancePatch");
+
+export const organizerPerformance = z
+  .strictObject({
     id: z.uuid(),
-    concertId: z.uuid(),
-    concertSlug: z.string(),
-    concertHasBeenPublished: z.boolean(),
+    eventId: z.uuid(),
+    venue: z.string(),
+    startsAt: z.iso.datetime(),
+    timeZone: z.string(),
+    bookingOpensAt: z.iso.datetime().nullable(),
+    bookingClosesAt: z.iso.datetime().nullable(),
+    schedule,
+    capacity: nonnegativeInt,
     status: z.enum(["draft", "published"]),
     bookingsPaused: z.boolean(),
-    capacity: nonnegativeInt,
+    bookingState: z.enum(bookingStates),
+    started: z.boolean(),
     reservedTicketCount: z.number().int().nonnegative(),
     hasBookings: z.boolean(),
     hasBeenPublished: z.boolean(),
-    publicPath: z.string().nullable().openapi({ example: "/events/winter-concert" }),
-    schedule: eventSchedule,
+  })
+  .openapi("OrganizerPerformance");
+
+export const organizerEvent = z
+  .strictObject({
+    id: z.uuid(),
+    slug: z.string(),
+    title: z.string(),
+    description: z.string(),
+    priceClasses: z.array(priceClasses.element),
+    allowReservations: z.boolean(),
+    currency: z.string(),
+    hasBeenPublished: z
+      .boolean()
+      .describe("Set when any Performance is first published. Fixes the link and currency."),
+    publicPath: z
+      .string()
+      .nullable()
+      .describe("Null until a Performance is published")
+      .openapi({ example: "/events/winter-concert" }),
+    performances: z.array(organizerPerformance).describe("In start order"),
   })
   .openapi("OrganizerEvent");
 
 export type OrganizerEvent = z.infer<typeof organizerEvent>;
-export type OrganizerEventInput = z.infer<typeof createOrganizerEventInput>;
+export type OrganizerPerformance = z.infer<typeof organizerPerformance>;
+export type OrganizerEventInput = z.infer<typeof organizerEventInput>;
 export type OrganizerEventPatch = z.infer<typeof organizerEventPatch>;
+export type PerformanceInput = z.infer<typeof performanceInput>;
+export type PerformancePatch = z.infer<typeof performancePatch>;
 
 const eventConflict = z
   .object({
-    code: z.enum([
-      "EVENT_SLUG_IN_USE",
-      "EVENT_COPY_REQUIRED",
-      "EVENT_NOT_PUBLISHED",
-      "EVENT_HAS_BOOKINGS",
-      "EVENT_SLUG_OR_CURRENCY_LOCKED",
-      "EVENT_PERFORMANCE_LOCKED",
-      "EVENT_ALREADY_STARTED",
-      "EVENT_CAPACITY_BELOW_RESERVED",
-    ]),
+    code: z.enum(["EVENT_SLUG_IN_USE", "EVENT_COPY_REQUIRED", "EVENT_SLUG_OR_CURRENCY_LOCKED"]),
   })
   .openapi("OrganizerEventConflict");
 
+const performanceConflict = z
+  .object({
+    code: z.enum([
+      "EVENT_COPY_REQUIRED",
+      "PERFORMANCE_NOT_PUBLISHED",
+      "PERFORMANCE_HAS_BOOKINGS",
+      "PERFORMANCE_PUBLISHED",
+      "PERFORMANCE_LOCKED",
+      "PERFORMANCE_ALREADY_STARTED",
+      "PERFORMANCE_CAPACITY_BELOW_RESERVED",
+    ]),
+  })
+  .openapi("OrganizerPerformanceConflict");
+
 export type EventConflictCode = z.infer<typeof eventConflict>["code"];
+export type PerformanceConflictCode = z.infer<typeof performanceConflict>["code"];
 
 const staffRoute: Pick<RouteConfig, "tags" | "security"> = {
   tags: ["Organizer Events"],
@@ -100,8 +143,12 @@ function jsonResponse<Schema extends z.ZodType>(description: string, schema: Sch
   return { description, content: { "application/json": { schema } } };
 }
 
+function jsonBody<Schema extends z.ZodType>(schema: Schema) {
+  return { required: true, content: { "application/json": { schema } } };
+}
+
 const staffErrors = {
-  400: jsonResponse("Invalid request or Event schedule", invalidRequest),
+  400: jsonResponse("Invalid request or schedule", invalidRequest),
   401: jsonResponse(
     "No active staff session",
     z.object({ code: z.literal("STAFF_SESSION_REQUIRED") }),
@@ -113,35 +160,53 @@ const staffErrors = {
   500: jsonResponse("The request failed", internalError),
 };
 
-const detailErrors = { ...staffErrors, 404: jsonResponse("Event unavailable", eventNotFound) };
-const conflict = jsonResponse("The Event conflicts with the requested change", eventConflict);
+const eventErrors = { ...staffErrors, 404: jsonResponse("Event unavailable", eventNotFound) };
+const performanceErrors = {
+  ...staffErrors,
+  404: jsonResponse("Performance unavailable", performanceNotFound),
+};
+const eventConflictResponse = jsonResponse(
+  "The Event conflicts with the requested change",
+  eventConflict,
+);
+const performanceConflictResponse = jsonResponse(
+  "The Performance conflicts with the requested change",
+  performanceConflict,
+);
 const listPath = "/api/staff/events";
-const detailPath = "/api/staff/events/{eventId}";
+const eventPath = "/api/staff/events/{eventId}";
+const performancePath = "/api/staff/performances/{performanceId}";
 
 export const listOrganizerEventsRoute = createRoute({
   ...staffRoute,
   method: "get",
   path: listPath,
   operationId: "listOrganizerEvents",
-  responses: { ...staffErrors, 200: jsonResponse("Organizer Events", z.array(organizerEvent)) },
+  responses: {
+    ...staffErrors,
+    200: jsonResponse("Events with their Performances", z.array(organizerEvent)),
+  },
 });
 
 export const getOrganizerEventRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: detailPath,
+  path: eventPath,
   operationId: "getOrganizerEvent",
   request: eventParams,
-  responses: { ...detailErrors, 200: jsonResponse("Organizer Event", organizerEvent) },
+  responses: { ...eventErrors, 200: jsonResponse("Event with its Performances", organizerEvent) },
 });
 
 export const previewOrganizerEventRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: `${detailPath}/preview`,
+  path: `${eventPath}/preview`,
   operationId: "previewOrganizerEvent",
   request: eventParams,
-  responses: { ...detailErrors, 200: jsonResponse("Private guest-layout Event data", publicEvent) },
+  responses: {
+    ...eventErrors,
+    200: jsonResponse("The guest page data, including draft Performances", publicEvent),
+  },
 });
 
 export const createOrganizerEventRoute = createRoute({
@@ -149,68 +214,103 @@ export const createOrganizerEventRoute = createRoute({
   method: "post",
   path: listPath,
   operationId: "createOrganizerEvent",
-  request: {
-    body: {
-      required: true,
-      content: { "application/json": { schema: createOrganizerEventInput } },
-    },
+  request: { body: jsonBody(organizerEventInput) },
+  responses: {
+    ...staffErrors,
+    201: jsonResponse("Created Event", organizerEvent),
+    409: eventConflictResponse,
   },
-  responses: { ...detailErrors, 201: jsonResponse("Created draft", organizerEvent), 409: conflict },
 });
 
 export const updateOrganizerEventRoute = createRoute({
   ...staffRoute,
   method: "patch",
-  path: detailPath,
+  path: eventPath,
   operationId: "updateOrganizerEvent",
-  request: {
-    ...eventParams,
-    body: { required: true, content: { "application/json": { schema: organizerEventPatch } } },
+  request: { ...eventParams, body: jsonBody(organizerEventPatch) },
+  responses: {
+    ...eventErrors,
+    200: jsonResponse("Updated Event", organizerEvent),
+    409: eventConflictResponse,
   },
-  responses: { ...detailErrors, 200: jsonResponse("Updated Event", organizerEvent), 409: conflict },
 });
-
-function organizerActionRoute<Action extends string>(action: Action, operationId: string) {
-  return createRoute({
-    ...staffRoute,
-    method: "post",
-    path: `${detailPath}/${action}` as const,
-    operationId,
-    request: eventParams,
-    responses: {
-      ...detailErrors,
-      200: jsonResponse("Updated Event", organizerEvent),
-      409: conflict,
-    },
-  });
-}
-
-export const organizerEventActionRoutes = {
-  publish: organizerActionRoute("publish", "publishOrganizerEvent"),
-  unpublish: organizerActionRoute("unpublish", "unpublishOrganizerEvent"),
-  pause: organizerActionRoute("pause", "pauseOrganizerEventBookings"),
-  resume: organizerActionRoute("resume", "resumeOrganizerEventBookings"),
-};
 
 export const publishPerformancesRoute = createRoute({
   ...staffRoute,
   method: "post",
-  path: "/api/staff/concerts/{concertId}/publish",
+  path: `${eventPath}/publish`,
   operationId: "publishPerformances",
+  description: "Publish several draft Performances of one Event together.",
   request: {
-    params: z.object({ concertId: z.uuid() }),
-    body: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: z.strictObject({ performanceIds: z.array(z.uuid()).min(1) }),
-        },
-      },
-    },
+    ...eventParams,
+    body: jsonBody(z.strictObject({ performanceIds: z.array(z.uuid()).min(1) })),
   },
   responses: {
-    ...detailErrors,
-    200: jsonResponse("Published Performances", z.array(organizerEvent)),
-    409: conflict,
+    ...eventErrors,
+    200: jsonResponse("Updated Event", organizerEvent),
+    409: performanceConflictResponse,
   },
 });
+
+export const createPerformanceRoute = createRoute({
+  ...staffRoute,
+  method: "post",
+  path: `${eventPath}/performances`,
+  operationId: "createPerformance",
+  request: { ...eventParams, body: jsonBody(performanceInput) },
+  responses: {
+    ...eventErrors,
+    201: jsonResponse("Created draft Performance", organizerPerformance),
+  },
+});
+
+export const updatePerformanceRoute = createRoute({
+  ...staffRoute,
+  method: "patch",
+  path: performancePath,
+  operationId: "updatePerformance",
+  request: { params: performanceParams, body: jsonBody(performancePatch) },
+  responses: {
+    ...performanceErrors,
+    200: jsonResponse("Updated Performance", organizerPerformance),
+    409: performanceConflictResponse,
+  },
+});
+
+export const deletePerformanceRoute = createRoute({
+  ...staffRoute,
+  method: "delete",
+  path: performancePath,
+  operationId: "deletePerformance",
+  description: "Delete a draft Performance that has never been published.",
+  request: { params: performanceParams },
+  responses: {
+    ...performanceErrors,
+    204: { description: "Deleted" },
+    409: performanceConflictResponse,
+  },
+});
+
+function performanceActionRoute<Action extends string>(action: Action, operationId: string) {
+  return createRoute({
+    ...staffRoute,
+    method: "post",
+    path: `${performancePath}/${action}` as const,
+    operationId,
+    request: { params: performanceParams },
+    responses: {
+      ...performanceErrors,
+      200: jsonResponse("Updated Performance", organizerPerformance),
+      409: performanceConflictResponse,
+    },
+  });
+}
+
+export const performanceActionRoutes = {
+  publish: performanceActionRoute("publish", "publishPerformance"),
+  unpublish: performanceActionRoute("unpublish", "unpublishPerformance"),
+  pause: performanceActionRoute("pause", "pausePerformanceBookings"),
+  resume: performanceActionRoute("resume", "resumePerformanceBookings"),
+};
+
+export type PerformanceAction = keyof typeof performanceActionRoutes;

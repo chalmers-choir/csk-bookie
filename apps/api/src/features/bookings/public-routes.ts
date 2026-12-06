@@ -13,9 +13,9 @@ export function registerPublicBookingRoutes(
   reserve: ReturnType<typeof createPublicBooking>,
 ) {
   app.openapi({ ...createPublicBookingRoute, middleware: [noStore] }, async (c) => {
-    const { slug } = c.req.valid("param");
+    const { performanceId } = c.req.valid("param");
     const key = c.req.valid("header")["idempotency-key"];
-    const result = await reserve(slug, key, c.req.valid("json"));
+    const result = await reserve(performanceId, key, c.req.valid("json"));
 
     switch (result.status) {
       case 201:
@@ -23,7 +23,7 @@ export function registerPublicBookingRoutes(
       case 200:
         return c.json(result.confirmation, 200);
       case 404:
-        return c.json({ code: "EVENT_NOT_FOUND" }, 404);
+        return c.json({ code: "PERFORMANCE_NOT_FOUND" }, 404);
       case 409:
         return c.json(result.conflict, 409);
     }

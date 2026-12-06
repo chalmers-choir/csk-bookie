@@ -3,6 +3,7 @@ import type { BookingAttempt } from "./booking-attempt";
 import type { AppliedDiscount, TicketCatalog, TicketQuantities } from "./ticket-selection";
 
 export interface CheckoutDraft {
+  performanceId: string;
   title: string;
   startsAt: string;
   timeZone: string;
@@ -26,7 +27,7 @@ export type CheckoutSession =
 const memory = new Map<string, CheckoutSession | null>();
 
 function storageKey(slug: string) {
-  return `bookie:checkout:v2:${slug}`;
+  return `bookie:checkout:v3:${slug}`;
 }
 
 export function readCheckout(slug: string): CheckoutSession | null {

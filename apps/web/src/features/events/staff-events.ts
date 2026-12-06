@@ -1,39 +1,49 @@
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { client } from "~/api/client";
 import {
   createOrganizerEvent,
+  createPerformance,
+  deletePerformance,
   getOrganizerEvent,
-  listDoorEvents,
+  listDoorPerformances,
   listOrganizerEvents,
-  pauseOrganizerEventBookings,
+  pausePerformanceBookings,
   previewOrganizerEvent,
-  publishOrganizerEvent,
-  resumeOrganizerEventBookings,
-  unpublishOrganizerEvent,
+  publishPerformance,
+  publishPerformances,
+  resumePerformanceBookings,
+  unpublishPerformance,
   updateOrganizerEvent,
+  updatePerformance,
 } from "~/api/generated/sdk.gen";
 import type {
-  CreateOrganizerEventData,
   OrganizerEvent,
   OrganizerEventConflict,
-  UpdateOrganizerEventData,
+  OrganizerEventInput,
+  OrganizerEventPatch,
+  OrganizerPerformance,
+  OrganizerPerformanceConflict,
+  PerformanceInput,
+  PerformancePatch,
 } from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 
-/** Published Events the signed-in staff member can work the door for. */
+/** Published Performances the signed-in staff member can work the door for. */
 export const doorEventsQuery = queryOptions({
-  queryKey: [...staffDataKey, "door-events"],
+  queryKey: [...staffDataKey, "door-performances"],
   retry: false,
   queryFn: async ({ signal }) => {
-    const result = await listDoorEvents({ client, signal });
-    if (!result.data) throw new Error("Could not load door Events");
+    const result = await listDoorPerformances({ client, signal });
+    if (!result.data) throw new Error("Could not load door Performances");
     return result.data;
   },
 });
 
-/** Every Event, including drafts. Organizer only. */
+const organizerEventsKey = [...staffDataKey, "organizer-events"] as const;
+
+/** Every Event with its Performances, including drafts. Organizer only. */
 export const organizerEventsQuery = queryOptions({
-  queryKey: [...staffDataKey, "organizer-events"],
+  queryKey: organizerEventsKey,
   retry: false,
   queryFn: async ({ signal }) => {
     const result = await listOrganizerEvents({ client, signal });
@@ -44,7 +54,7 @@ export const organizerEventsQuery = queryOptions({
 
 export function organizerEventQuery(eventId: string) {
   return queryOptions({
-    queryKey: [...staffDataKey, "organizer-events", eventId],
+    queryKey: [...organizerEventsKey, eventId],
     retry: false,
     queryFn: async ({ signal }) => {
       const result = await getOrganizerEvent({ client, signal, path: { eventId } });
@@ -57,7 +67,7 @@ export function organizerEventQuery(eventId: string) {
 
 export function organizerEventPreviewQuery(eventId: string) {
   return queryOptions({
-    queryKey: [...staffDataKey, "organizer-events", eventId, "preview"],
+    queryKey: [...organizerEventsKey, eventId, "preview"],
     retry: false,
     queryFn: async ({ signal }) => {
       const result = await previewOrganizerEvent({ client, signal, path: { eventId } });
@@ -68,69 +78,166 @@ export function organizerEventPreviewQuery(eventId: string) {
   });
 }
 
-type EventConflictCode = OrganizerEventConflict["code"];
+/** Puts a server answer into the cache and refreshes everything derived from it. */
+export function storeEvent(queryClient: QueryClient, event: OrganizerEvent) {
+  queryClient.setQueryData(organizerEventQuery(event.id).queryKey, event);
+  void queryClient.invalidateQueries({ queryKey: organizerEventsKey });
+}
+
+/** Replaces one Performance in its cached Event, then refreshes the Event from the server. */
+export function storePerformance(queryClient: QueryClient, performance: OrganizerPerformance) {
+  const key = organizerEventQuery(performance.eventId).queryKey;
+  queryClient.setQueryData(key, (event) => {
+    if (!event) return event;
+    const others = event.performances.filter(({ id }) => id !== performance.id);
+    const performances = [...others, performance].sort((a, b) =>
+      a.startsAt.localeCompare(b.startsAt),
+    );
+    return { ...event, performances };
+  });
+  void queryClient.invalidateQueries({ queryKey: organizerEventsKey });
+}
+
+export type EventProblem = OrganizerEventConflict["code"] | "EVENT_NOT_FOUND" | "INVALID_REQUEST";
+export type PerformanceProblem =
+  | OrganizerPerformanceConflict["code"]
+  | "EVENT_NOT_FOUND"
+  | "PERFORMANCE_NOT_FOUND"
+  | "INVALID_REQUEST";
 
 /** A server answer the Organizer can act on. Anything else is reported as a failed request. */
-export type EventChangeOutcome =
-  | { event: OrganizerEvent }
-  | { problem: EventConflictCode | "EVENT_NOT_FOUND" | "INVALID_REQUEST" };
+export type EventOutcome = { event: OrganizerEvent } | { problem: EventProblem };
+export type PerformanceOutcome =
+  | { performance: OrganizerPerformance }
+  | { problem: PerformanceProblem };
 
-type EventChangeResult = {
-  data?: OrganizerEvent;
-  error?: { code: string };
+// Records make the type checker flag a contract code these lists miss.
+const eventProblems: Record<EventProblem, true> = {
+  EVENT_SLUG_IN_USE: true,
+  EVENT_COPY_REQUIRED: true,
+  EVENT_SLUG_OR_CURRENCY_LOCKED: true,
+  EVENT_NOT_FOUND: true,
+  INVALID_REQUEST: true,
 };
 
-function eventChangeOutcome(result: EventChangeResult, failure: string): EventChangeOutcome {
-  if (result.data) return { event: result.data };
-  const code = result.error?.code;
-  if (code === "EVENT_NOT_FOUND" || code === "INVALID_REQUEST" || isConflictCode(code)) {
-    return { problem: code };
-  }
+const performanceProblems: Record<PerformanceProblem, true> = {
+  EVENT_COPY_REQUIRED: true,
+  EVENT_NOT_FOUND: true,
+  PERFORMANCE_NOT_FOUND: true,
+  PERFORMANCE_NOT_PUBLISHED: true,
+  PERFORMANCE_HAS_BOOKINGS: true,
+  PERFORMANCE_PUBLISHED: true,
+  PERFORMANCE_LOCKED: true,
+  PERFORMANCE_ALREADY_STARTED: true,
+  PERFORMANCE_CAPACITY_BELOW_RESERVED: true,
+  INVALID_REQUEST: true,
+};
+
+function problemFrom<Code extends string>(
+  known: Record<Code, true>,
+  error: { code?: string } | undefined,
+  failure: string,
+): Code {
+  const code = error?.code;
+  if (code !== undefined && Object.hasOwn(known, code)) return code as Code;
   throw new Error(failure);
 }
 
-// A Record makes the type checker flag a contract code this list misses.
-const conflictCodes: Record<EventConflictCode, true> = {
-  EVENT_SLUG_IN_USE: true,
-  EVENT_COPY_REQUIRED: true,
-  EVENT_NOT_PUBLISHED: true,
-  EVENT_HAS_BOOKINGS: true,
-  EVENT_SLUG_OR_CURRENCY_LOCKED: true,
-  EVENT_PERFORMANCE_LOCKED: true,
-  EVENT_ALREADY_STARTED: true,
-  EVENT_CAPACITY_BELOW_RESERVED: true,
+export async function createEvent(body: OrganizerEventInput): Promise<EventOutcome> {
+  const result = await createOrganizerEvent({ client, body });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(eventProblems, result.error, "Could not create the Event") };
+}
+
+export async function saveEvent(eventId: string, body: OrganizerEventPatch): Promise<EventOutcome> {
+  const result = await updateOrganizerEvent({ client, path: { eventId }, body });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(eventProblems, result.error, "Could not save the Event") };
+}
+
+export async function addPerformance(
+  eventId: string,
+  body: PerformanceInput,
+): Promise<PerformanceOutcome> {
+  const result = await createPerformance({ client, path: { eventId }, body });
+  if (result.data) return { performance: result.data };
+  return {
+    problem: problemFrom(performanceProblems, result.error, "Could not add the Performance"),
+  };
+}
+
+export async function savePerformance(
+  performanceId: string,
+  body: PerformancePatch,
+): Promise<PerformanceOutcome> {
+  const result = await updatePerformance({ client, path: { performanceId }, body });
+  if (result.data) return { performance: result.data };
+  return {
+    problem: problemFrom(performanceProblems, result.error, "Could not save the Performance"),
+  };
+}
+
+export async function removePerformance(
+  performanceId: string,
+): Promise<{ deleted: true } | { problem: PerformanceProblem }> {
+  const result = await deletePerformance({ client, path: { performanceId } });
+  if (result.response?.status === 204) return { deleted: true };
+  return {
+    problem: problemFrom(performanceProblems, result.error, "Could not delete the Performance"),
+  };
+}
+
+export type PerformanceAction = "publish" | "unpublish" | "pause" | "resume";
+
+const performanceActions = {
+  publish: publishPerformance,
+  unpublish: unpublishPerformance,
+  pause: pausePerformanceBookings,
+  resume: resumePerformanceBookings,
 };
 
-function isConflictCode(code: string | undefined): code is EventConflictCode {
-  return code !== undefined && Object.hasOwn(conflictCodes, code);
+export async function changePerformance(
+  performanceId: string,
+  action: PerformanceAction,
+): Promise<PerformanceOutcome> {
+  const result = await performanceActions[action]({ client, path: { performanceId } });
+  if (result.data) return { performance: result.data };
+  return {
+    problem: problemFrom(performanceProblems, result.error, "Could not update the Performance"),
+  };
 }
 
-export async function createEventDraft(body: CreateOrganizerEventData["body"]) {
-  return eventChangeOutcome(
-    await createOrganizerEvent({ client, body }),
-    "Could not create the Event",
-  );
+export async function publishSelected(
+  eventId: string,
+  performanceIds: string[],
+): Promise<{ event: OrganizerEvent } | { problem: PerformanceProblem }> {
+  const result = await publishPerformances({ client, path: { eventId }, body: { performanceIds } });
+  if (result.data) return { event: result.data };
+  return {
+    problem: problemFrom(performanceProblems, result.error, "Could not publish the Performances"),
+  };
 }
 
-export async function saveEventDraft(eventId: string, body: UpdateOrganizerEventData["body"]) {
-  return eventChangeOutcome(
-    await updateOrganizerEvent({ client, path: { eventId }, body }),
-    "Could not save the Event",
-  );
-}
-
-export type EventAction = "publish" | "unpublish" | "pause" | "resume";
-
-const eventActions = {
-  publish: publishOrganizerEvent,
-  unpublish: unpublishOrganizerEvent,
-  pause: pauseOrganizerEventBookings,
-  resume: resumeOrganizerEventBookings,
+/** What each Organizer-facing problem means, in one place for every screen. */
+export const problemMessages: Record<EventProblem | PerformanceProblem | "failed", string> = {
+  EVENT_SLUG_IN_USE: "Another Event already uses this link.",
+  EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
+  EVENT_SLUG_OR_CURRENCY_LOCKED:
+    "The link and currency were fixed when the first performance was published. Your other changes weren’t saved.",
+  EVENT_NOT_FOUND: "This Event no longer exists.",
+  PERFORMANCE_NOT_FOUND: "This performance no longer exists.",
+  PERFORMANCE_NOT_PUBLISHED: "Publish the performance before pausing or resuming bookings.",
+  PERFORMANCE_HAS_BOOKINGS:
+    "This performance has bookings, so it stays public. Pause bookings to stop new ones.",
+  PERFORMANCE_PUBLISHED:
+    "This performance has been published, so it can’t be deleted. Unpublish it to hide it.",
+  PERFORMANCE_LOCKED:
+    "This performance has bookings, so its date, time, time zone and venue are fixed. Your changes weren’t saved.",
+  PERFORMANCE_ALREADY_STARTED:
+    "The performance has started, so it can’t be published and its capacity and booking window are fixed.",
+  PERFORMANCE_CAPACITY_BELOW_RESERVED:
+    "Capacity can’t go below the tickets already reserved. Existing bookings are unchanged.",
+  INVALID_REQUEST:
+    "The schedule was rejected. Booking must close no later than the start and open before it closes.",
+  failed: "The request failed. Check your connection and try again.",
 };
-
-export async function changeEventState(eventId: string, action: EventAction) {
-  return eventChangeOutcome(
-    await eventActions[action]({ client, path: { eventId } }),
-    "Could not update the Event",
-  );
-}

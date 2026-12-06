@@ -6,7 +6,14 @@ import type { TicketMailSettings } from "./email";
  */
 export function readTicketMailConfig(
   env: Record<string, string | undefined>,
-): (TicketMailSettings & { smtpHost: string; smtpPort: number; smtpUser?: string; smtpPassword?: string }) | null {
+):
+  | (TicketMailSettings & {
+      smtpHost: string;
+      smtpPort: number;
+      smtpUser?: string;
+      smtpPassword?: string;
+    })
+  | null {
   const smtpHost = env.SMTP_SERVER?.trim();
   const smtpUser = env.SMTP_USERNAME?.trim();
   const smtpPassword = env.SMTP_PASSWORD?.trim();

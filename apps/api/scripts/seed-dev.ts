@@ -1,4 +1,4 @@
-import { createStandalonePerformance } from "~/features/events/performance";
+import { insertEventWithPerformance } from "~/features/events/performance";
 import { localStaffEnabled, requireLocalDatabase, seedLocalStaff } from "~/auth/local-staff";
 import { connectDatabase } from "~/db/client";
 
@@ -10,7 +10,7 @@ requireLocalDatabase(databaseUrl);
 const { db, close } = connectDatabase(databaseUrl);
 
 try {
-  await createStandalonePerformance(db, {
+  await insertEventWithPerformance(db, {
     slug: "winter-concert",
     title: "CSK Winter Concert",
     description: "An evening of choral music with Chalmers Sångkör.",

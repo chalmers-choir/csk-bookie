@@ -139,7 +139,8 @@ export const issueDoorStaffGrantRoute = createRoute({
   method: "post",
   path: grantPath,
   operationId: "issueDoorStaffGrant",
-  description: "Issue a named Door Staff grant and its Volunteer sign-in code for one Event.",
+  description:
+    "Issue a named Door Staff grant and its Volunteer sign-in code for selected Performances of one Event.",
   request: {
     body: {
       required: true,
@@ -147,7 +148,7 @@ export const issueDoorStaffGrantRoute = createRoute({
         "application/json": {
           schema: z.strictObject({
             eventId: z.uuid(),
-            performanceIds: z.array(z.uuid()).min(1).optional(),
+            performanceIds: z.array(z.uuid()).min(1),
             displayName: z.string().trim().min(1).max(80),
           }),
         },
@@ -159,7 +160,7 @@ export const issueDoorStaffGrantRoute = createRoute({
     201: jsonResponse("Grant issued", issuedDoorStaffGrant),
     404: jsonResponse("Event not found", eventNotFound),
     409: jsonResponse(
-      "The Event's access cutoff has passed",
+      "Every selected Performance started more than six hours ago",
       z.object({ code: z.literal("EVENT_ACCESS_ENDED") }),
     ),
   },

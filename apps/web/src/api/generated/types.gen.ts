@@ -4,11 +4,45 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type PublicEventSummary = {
+    slug: string;
+    title: string;
+    /**
+     * Venue of the next Performance, or the last one when all are past
+     */
+    venue: string;
+    startsAt: string;
+    timeZone: string;
+    upcomingCount: number;
+};
+
+export type PublicEvent = {
+    slug: string;
+    title: string;
+    description: string;
+    priceClasses: Array<PriceClass>;
+    allowReservations: boolean;
+    currency: string;
+    mollieTestCheckout?: boolean;
+    performances: Array<PublicPerformance>;
+};
+
 export type PriceClass = {
     id: string;
     name: string;
     onlinePriceMinor: number;
     doorPriceMinor: number | null;
+};
+
+export type PublicPerformance = {
+    id: string;
+    venue: string;
+    startsAt: string;
+    timeZone: string;
+    bookingOpensAt: string | null;
+    bookingClosesAt: string | null;
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    started: boolean;
 };
 
 export type PublicBookingConfirmation = {
@@ -21,6 +55,10 @@ export type PublicBookingConfirmation = {
     email: string;
     event: {
         slug: string;
+        title: string;
+    };
+    performance: {
+        id: string;
         startsAt: string;
         timeZone: string;
         venue: string;
@@ -123,60 +161,51 @@ export type IssuedDoorStaffGrant = {
     code: string;
 };
 
-export type PublicConcert = {
+export type OrganizerEvent = {
+    id: string;
     slug: string;
     title: string;
     description: string;
-    performances: Array<{
-        slug: string;
-        title: string;
-        description: string;
-        venue: string;
-        startsAt: string;
-        timeZone: string;
-        bookingOpensAt: string | null;
-        bookingClosesAt: string | null;
-        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
-        mollieTestCheckout?: boolean;
-        priceClasses: Array<PriceClass>;
-        allowReservations: boolean;
-        currency: string;
-        started: boolean;
-    }>;
+    priceClasses: Array<PriceClass>;
+    allowReservations: boolean;
+    currency: string;
+    /**
+     * Set when any Performance is first published. Fixes the link and currency.
+     */
+    hasBeenPublished: boolean;
+    /**
+     * Null until a Performance is published
+     */
+    publicPath: string | null;
+    /**
+     * In start order
+     */
+    performances: Array<OrganizerPerformance>;
 };
 
-export type OrganizerEvent = {
-    slug: string;
-    title: string;
-    description: string;
+export type OrganizerPerformance = {
+    id: string;
+    eventId: string;
     venue: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
-    mollieTestCheckout?: boolean;
-    priceClasses: Array<PriceClass>;
-    allowReservations: boolean;
-    currency: string;
-    id: string;
-    concertId: string;
-    concertSlug: string;
-    concertHasBeenPublished: boolean;
+    schedule: PerformanceSchedule;
+    capacity: number;
     status: 'draft' | 'published';
     bookingsPaused: boolean;
-    capacity: number;
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    started: boolean;
     reservedTicketCount: number;
     hasBookings: boolean;
     hasBeenPublished: boolean;
-    publicPath: string | null;
-    schedule: OrganizerEventSchedule;
 };
 
 /**
- * The schedule as minute-precision wall times in the Event zone, as Organizers enter it.
+ * The schedule as minute-precision wall times in the Performance zone, as Organizers enter it.
  */
-export type OrganizerEventSchedule = {
+export type PerformanceSchedule = {
     timeZone: string;
     startsAtLocal: string;
     bookingOpensAtLocal: string | null;
@@ -184,10 +213,38 @@ export type OrganizerEventSchedule = {
 };
 
 export type OrganizerEventConflict = {
-    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_NOT_PUBLISHED' | 'EVENT_HAS_BOOKINGS' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_PERFORMANCE_LOCKED' | 'EVENT_ALREADY_STARTED' | 'EVENT_CAPACITY_BELOW_RESERVED';
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED';
 };
 
-export type OrganizerEventScheduleInput = {
+export type OrganizerEventInput = {
+    slug: string;
+    title: string;
+    description: string;
+    priceClasses: Array<PriceClass>;
+    allowReservations?: boolean;
+    currency: string;
+};
+
+export type OrganizerEventPatch = {
+    slug?: string;
+    title?: string;
+    description?: string;
+    priceClasses?: Array<PriceClass>;
+    allowReservations?: boolean;
+    currency?: string;
+};
+
+export type OrganizerPerformanceConflict = {
+    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
+};
+
+export type PerformanceInput = {
+    venue: string;
+    schedule: PerformanceScheduleInput;
+    capacity: number;
+};
+
+export type PerformanceScheduleInput = {
     timeZone: string;
     startsAtLocal: string;
     /**
@@ -198,6 +255,12 @@ export type OrganizerEventScheduleInput = {
      * Null closes booking at performance start.
      */
     bookingClosesAtLocal: string | null;
+};
+
+export type PerformancePatch = {
+    venue?: string;
+    schedule?: PerformanceScheduleInput;
+    capacity?: number;
 };
 
 export type TicketDeliverySummary = {
@@ -308,7 +371,7 @@ export type DiscountCodePatch = {
     disabled?: boolean;
 };
 
-export type DoorEvent = {
+export type DoorPerformance = {
     id: string;
     title: string;
     venue: string;
@@ -316,7 +379,7 @@ export type DoorEvent = {
     timeZone: string;
 };
 
-export type DoorEventStatus = {
+export type DoorPerformanceStatus = {
     title: string;
     startsAt: string;
     checkedInCount: number;
@@ -324,8 +387,8 @@ export type DoorEventStatus = {
     verifiedAt: string;
 };
 
-export type DoorEventNotFound = {
-    code: 'EVENT_NOT_FOUND';
+export type DoorPerformanceNotFound = {
+    code: 'PERFORMANCE_NOT_FOUND';
 };
 
 export type DoorBookingPage = {
@@ -388,8 +451,8 @@ export type DoorTicket = {
 };
 
 export type DoorBookingUnavailable = ({
-    code: 'EVENT_NOT_FOUND';
-} & DoorEventNotFound) | ({
+    code: 'PERFORMANCE_NOT_FOUND';
+} & DoorPerformanceNotFound) | ({
     code: 'BOOKING_NOT_FOUND';
 } & DoorBookingNotFound);
 
@@ -431,8 +494,8 @@ export type DoorCheckIn = {
 };
 
 export type CheckInNotFound = ({
-    code: 'EVENT_NOT_FOUND';
-} & DoorEventNotFound) | ({
+    code: 'PERFORMANCE_NOT_FOUND';
+} & DoorPerformanceNotFound) | ({
     code: 'TICKET_NOT_FOUND';
 } & CheckInTicketNotFound);
 
@@ -447,8 +510,8 @@ export type CheckInTicketNotFound = {
 export type CheckInConflict = ({
     code: 'PAYMENT_REQUIRED';
 } & CheckInPaymentRequired) | ({
-    code: 'WRONG_EVENT';
-} & CheckInWrongEvent) | ({
+    code: 'WRONG_PERFORMANCE';
+} & CheckInWrongPerformance) | ({
     code: 'IDEMPOTENCY_CONFLICT';
 } & DoorIdempotencyConflict);
 
@@ -463,8 +526,8 @@ export type CheckInPaymentRequired = {
     ticket: DoorTicket;
 };
 
-export type CheckInWrongEvent = {
-    code: 'WRONG_EVENT';
+export type CheckInWrongPerformance = {
+    code: 'WRONG_PERFORMANCE';
     /**
      * True when this repeats the stored outcome of an earlier request with the same key
      */
@@ -513,8 +576,8 @@ export type DoorCheckInRecord = {
 };
 
 export type UndoNotFound = ({
-    code: 'EVENT_NOT_FOUND';
-} & DoorEventNotFound) | ({
+    code: 'PERFORMANCE_NOT_FOUND';
+} & DoorPerformanceNotFound) | ({
     code: 'CHECK_IN_NOT_FOUND';
 } & UndoCheckInNotFound);
 
@@ -582,15 +645,9 @@ export type ListPublicEventsError = ListPublicEventsErrors[keyof ListPublicEvent
 
 export type ListPublicEventsResponses = {
     /**
-     * Published performances, with upcoming performances first
+     * Events ordered by their next Performance, followed by past Events
      */
-    200: Array<{
-        slug: string;
-        title: string;
-        venue: string;
-        startsAt: string;
-        timeZone: string;
-    }>;
+    200: Array<PublicEventSummary>;
 };
 
 export type ListPublicEventsResponse = ListPublicEventsResponses[keyof ListPublicEventsResponses];
@@ -606,7 +663,7 @@ export type GetPublicEventData = {
 
 export type GetPublicEventErrors = {
     /**
-     * Invalid event slug
+     * Invalid Event slug
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -629,23 +686,9 @@ export type GetPublicEventError = GetPublicEventErrors[keyof GetPublicEventError
 
 export type GetPublicEventResponses = {
     /**
-     * Published performance
+     * The Event and its published Performances
      */
-    200: {
-        slug: string;
-        title: string;
-        description: string;
-        venue: string;
-        startsAt: string;
-        timeZone: string;
-        bookingOpensAt: string | null;
-        bookingClosesAt: string | null;
-        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
-        mollieTestCheckout?: boolean;
-        priceClasses: Array<PriceClass>;
-        allowReservations: boolean;
-        currency: string;
-    };
+    200: PublicEvent;
 };
 
 export type GetPublicEventResponse = GetPublicEventResponses[keyof GetPublicEventResponses];
@@ -659,10 +702,10 @@ export type CreatePublicBookingData = {
         'idempotency-key': string;
     };
     path: {
-        slug: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/events/{slug}/bookings';
+    url: '/api/performances/{performanceId}/bookings';
 };
 
 export type CreatePublicBookingErrors = {
@@ -673,10 +716,10 @@ export type CreatePublicBookingErrors = {
         code: 'INVALID_REQUEST';
     };
     /**
-     * Event unavailable
+     * Performance unavailable
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
      * Booking rejected
@@ -714,10 +757,10 @@ export type StartTestCheckoutData = {
         'idempotency-key': string;
     };
     path: {
-        slug: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/events/{slug}/checkout';
+    url: '/api/performances/{performanceId}/checkout';
 };
 
 export type StartTestCheckoutErrors = {
@@ -731,7 +774,7 @@ export type StartTestCheckoutErrors = {
      * Checkout unavailable
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
      * Checkout rejected
@@ -762,11 +805,11 @@ export type StartTestCheckoutResponse = StartTestCheckoutResponses[keyof StartTe
 export type GetTestCheckoutData = {
     body?: never;
     path: {
-        slug: string;
+        performanceId: string;
         id: string;
     };
     query?: never;
-    url: '/api/events/{slug}/checkout/{id}';
+    url: '/api/performances/{performanceId}/checkout/{id}';
 };
 
 export type GetTestCheckoutErrors = {
@@ -1054,7 +1097,7 @@ export type ListDoorStaffGrantsResponse = ListDoorStaffGrantsResponses[keyof Lis
 export type IssueDoorStaffGrantData = {
     body: {
         eventId: string;
-        performanceIds?: Array<string>;
+        performanceIds: Array<string>;
         displayName: string;
     };
     path?: never;
@@ -1088,7 +1131,7 @@ export type IssueDoorStaffGrantErrors = {
         code: 'EVENT_NOT_FOUND';
     };
     /**
-     * The Event's access cutoff has passed
+     * Every selected Performance started more than six hours ago
      */
     409: {
         code: 'EVENT_ACCESS_ENDED';
@@ -1285,64 +1328,6 @@ export type RevokeDoorStaffGrantResponses = {
 
 export type RevokeDoorStaffGrantResponse = RevokeDoorStaffGrantResponses[keyof RevokeDoorStaffGrantResponses];
 
-export type ListPublicConcertsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/concerts';
-};
-
-export type ListPublicConcertsResponses = {
-    /**
-     * Concerts ordered by their next Performance, followed by past concerts
-     */
-    200: Array<{
-        slug: string;
-        title: string;
-        venue: string;
-        startsAt: string;
-        timeZone: string;
-        upcomingCount: number;
-    }>;
-};
-
-export type ListPublicConcertsResponse = ListPublicConcertsResponses[keyof ListPublicConcertsResponses];
-
-export type GetPublicConcertData = {
-    body?: never;
-    path: {
-        slug: string;
-    };
-    query?: never;
-    url: '/api/concerts/{slug}';
-};
-
-export type GetPublicConcertErrors = {
-    /**
-     * Invalid concert slug
-     */
-    400: {
-        code: 'INVALID_REQUEST';
-    };
-    /**
-     * Concert unavailable
-     */
-    404: {
-        code: 'EVENT_NOT_FOUND';
-    };
-};
-
-export type GetPublicConcertError = GetPublicConcertErrors[keyof GetPublicConcertErrors];
-
-export type GetPublicConcertResponses = {
-    /**
-     * Public concert and published Performances
-     */
-    200: PublicConcert;
-};
-
-export type GetPublicConcertResponse = GetPublicConcertResponses[keyof GetPublicConcertResponses];
-
 export type ListOrganizerEventsData = {
     body?: never;
     path?: never;
@@ -1352,7 +1337,7 @@ export type ListOrganizerEventsData = {
 
 export type ListOrganizerEventsErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1381,7 +1366,7 @@ export type ListOrganizerEventsError = ListOrganizerEventsErrors[keyof ListOrgan
 
 export type ListOrganizerEventsResponses = {
     /**
-     * Organizer Events
+     * Events with their Performances
      */
     200: Array<OrganizerEvent>;
 };
@@ -1389,22 +1374,7 @@ export type ListOrganizerEventsResponses = {
 export type ListOrganizerEventsResponse = ListOrganizerEventsResponses[keyof ListOrganizerEventsResponses];
 
 export type CreateOrganizerEventData = {
-    body: {
-        slug: string;
-        title: string;
-        description: string;
-        venue: string;
-        schedule: OrganizerEventScheduleInput;
-        capacity: number;
-        priceClasses: Array<PriceClass>;
-        allowReservations?: boolean;
-        currency: string;
-    } | {
-        venue: string;
-        schedule: OrganizerEventScheduleInput;
-        capacity: number;
-        concertId: string;
-    };
+    body: OrganizerEventInput;
     path?: never;
     query?: never;
     url: '/api/staff/events';
@@ -1412,7 +1382,7 @@ export type CreateOrganizerEventData = {
 
 export type CreateOrganizerEventErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1430,12 +1400,6 @@ export type CreateOrganizerEventErrors = {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable
-     */
-    404: {
-        code: 'EVENT_NOT_FOUND';
-    };
-    /**
      * The Event conflicts with the requested change
      */
     409: OrganizerEventConflict;
@@ -1451,7 +1415,7 @@ export type CreateOrganizerEventError = CreateOrganizerEventErrors[keyof CreateO
 
 export type CreateOrganizerEventResponses = {
     /**
-     * Created draft
+     * Created Event
      */
     201: OrganizerEvent;
 };
@@ -1469,7 +1433,7 @@ export type GetOrganizerEventData = {
 
 export type GetOrganizerEventErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1504,7 +1468,7 @@ export type GetOrganizerEventError = GetOrganizerEventErrors[keyof GetOrganizerE
 
 export type GetOrganizerEventResponses = {
     /**
-     * Organizer Event
+     * Event with its Performances
      */
     200: OrganizerEvent;
 };
@@ -1512,17 +1476,7 @@ export type GetOrganizerEventResponses = {
 export type GetOrganizerEventResponse = GetOrganizerEventResponses[keyof GetOrganizerEventResponses];
 
 export type UpdateOrganizerEventData = {
-    body: {
-        slug?: string;
-        title?: string;
-        description?: string;
-        venue?: string;
-        schedule?: OrganizerEventScheduleInput;
-        capacity?: number;
-        priceClasses?: Array<PriceClass>;
-        allowReservations?: boolean;
-        currency?: string;
-    };
+    body: OrganizerEventPatch;
     path: {
         eventId: string;
     };
@@ -1532,7 +1486,7 @@ export type UpdateOrganizerEventData = {
 
 export type UpdateOrganizerEventErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1589,7 +1543,7 @@ export type PreviewOrganizerEventData = {
 
 export type PreviewOrganizerEventErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1624,23 +1578,9 @@ export type PreviewOrganizerEventError = PreviewOrganizerEventErrors[keyof Previ
 
 export type PreviewOrganizerEventResponses = {
     /**
-     * Private guest-layout Event data
+     * The guest page data, including draft Performances
      */
-    200: {
-        slug: string;
-        title: string;
-        description: string;
-        venue: string;
-        startsAt: string;
-        timeZone: string;
-        bookingOpensAt: string | null;
-        bookingClosesAt: string | null;
-        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
-        mollieTestCheckout?: boolean;
-        priceClasses: Array<PriceClass>;
-        allowReservations: boolean;
-        currency: string;
-    };
+    200: PublicEvent;
 };
 
 export type PreviewOrganizerEventResponse = PreviewOrganizerEventResponses[keyof PreviewOrganizerEventResponses];
@@ -1650,15 +1590,15 @@ export type PublishPerformancesData = {
         performanceIds: Array<string>;
     };
     path: {
-        concertId: string;
+        eventId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/publish';
+    url: '/api/staff/events/{eventId}/publish';
 };
 
 export type PublishPerformancesErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1682,9 +1622,9 @@ export type PublishPerformancesErrors = {
         code: 'EVENT_NOT_FOUND';
     };
     /**
-     * The Event conflicts with the requested change
+     * The Performance conflicts with the requested change
      */
-    409: OrganizerEventConflict;
+    409: OrganizerPerformanceConflict;
     /**
      * The request failed
      */
@@ -1697,25 +1637,25 @@ export type PublishPerformancesError = PublishPerformancesErrors[keyof PublishPe
 
 export type PublishPerformancesResponses = {
     /**
-     * Published Performances
+     * Updated Event
      */
-    200: Array<OrganizerEvent>;
+    200: OrganizerEvent;
 };
 
 export type PublishPerformancesResponse = PublishPerformancesResponses[keyof PublishPerformancesResponses];
 
-export type PublishOrganizerEventData = {
-    body?: never;
+export type CreatePerformanceData = {
+    body: PerformanceInput;
     path: {
         eventId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/publish';
+    url: '/api/staff/events/{eventId}/performances';
 };
 
-export type PublishOrganizerEventErrors = {
+export type CreatePerformanceErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1739,10 +1679,6 @@ export type PublishOrganizerEventErrors = {
         code: 'EVENT_NOT_FOUND';
     };
     /**
-     * The Event conflicts with the requested change
-     */
-    409: OrganizerEventConflict;
-    /**
      * The request failed
      */
     500: {
@@ -1750,29 +1686,29 @@ export type PublishOrganizerEventErrors = {
     };
 };
 
-export type PublishOrganizerEventError = PublishOrganizerEventErrors[keyof PublishOrganizerEventErrors];
+export type CreatePerformanceError = CreatePerformanceErrors[keyof CreatePerformanceErrors];
 
-export type PublishOrganizerEventResponses = {
+export type CreatePerformanceResponses = {
     /**
-     * Updated Event
+     * Created draft Performance
      */
-    200: OrganizerEvent;
+    201: OrganizerPerformance;
 };
 
-export type PublishOrganizerEventResponse = PublishOrganizerEventResponses[keyof PublishOrganizerEventResponses];
+export type CreatePerformanceResponse = CreatePerformanceResponses[keyof CreatePerformanceResponses];
 
-export type UnpublishOrganizerEventData = {
+export type DeletePerformanceData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/unpublish';
+    url: '/api/staff/performances/{performanceId}';
 };
 
-export type UnpublishOrganizerEventErrors = {
+export type DeletePerformanceErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1790,15 +1726,15 @@ export type UnpublishOrganizerEventErrors = {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable
+     * Performance unavailable
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
-     * The Event conflicts with the requested change
+     * The Performance conflicts with the requested change
      */
-    409: OrganizerEventConflict;
+    409: OrganizerPerformanceConflict;
     /**
      * The request failed
      */
@@ -1807,29 +1743,29 @@ export type UnpublishOrganizerEventErrors = {
     };
 };
 
-export type UnpublishOrganizerEventError = UnpublishOrganizerEventErrors[keyof UnpublishOrganizerEventErrors];
+export type DeletePerformanceError = DeletePerformanceErrors[keyof DeletePerformanceErrors];
 
-export type UnpublishOrganizerEventResponses = {
+export type DeletePerformanceResponses = {
     /**
-     * Updated Event
+     * Deleted
      */
-    200: OrganizerEvent;
+    204: void;
 };
 
-export type UnpublishOrganizerEventResponse = UnpublishOrganizerEventResponses[keyof UnpublishOrganizerEventResponses];
+export type DeletePerformanceResponse = DeletePerformanceResponses[keyof DeletePerformanceResponses];
 
-export type PauseOrganizerEventBookingsData = {
-    body?: never;
+export type UpdatePerformanceData = {
+    body: PerformancePatch;
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/pause';
+    url: '/api/staff/performances/{performanceId}';
 };
 
-export type PauseOrganizerEventBookingsErrors = {
+export type UpdatePerformanceErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1847,15 +1783,15 @@ export type PauseOrganizerEventBookingsErrors = {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable
+     * Performance unavailable
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
-     * The Event conflicts with the requested change
+     * The Performance conflicts with the requested change
      */
-    409: OrganizerEventConflict;
+    409: OrganizerPerformanceConflict;
     /**
      * The request failed
      */
@@ -1864,29 +1800,29 @@ export type PauseOrganizerEventBookingsErrors = {
     };
 };
 
-export type PauseOrganizerEventBookingsError = PauseOrganizerEventBookingsErrors[keyof PauseOrganizerEventBookingsErrors];
+export type UpdatePerformanceError = UpdatePerformanceErrors[keyof UpdatePerformanceErrors];
 
-export type PauseOrganizerEventBookingsResponses = {
+export type UpdatePerformanceResponses = {
     /**
-     * Updated Event
+     * Updated Performance
      */
-    200: OrganizerEvent;
+    200: OrganizerPerformance;
 };
 
-export type PauseOrganizerEventBookingsResponse = PauseOrganizerEventBookingsResponses[keyof PauseOrganizerEventBookingsResponses];
+export type UpdatePerformanceResponse = UpdatePerformanceResponses[keyof UpdatePerformanceResponses];
 
-export type ResumeOrganizerEventBookingsData = {
+export type PublishPerformanceData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/resume';
+    url: '/api/staff/performances/{performanceId}/publish';
 };
 
-export type ResumeOrganizerEventBookingsErrors = {
+export type PublishPerformanceErrors = {
     /**
-     * Invalid request or Event schedule
+     * Invalid request or schedule
      */
     400: {
         code: 'INVALID_REQUEST';
@@ -1904,15 +1840,15 @@ export type ResumeOrganizerEventBookingsErrors = {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable
+     * Performance unavailable
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
-     * The Event conflicts with the requested change
+     * The Performance conflicts with the requested change
      */
-    409: OrganizerEventConflict;
+    409: OrganizerPerformanceConflict;
     /**
      * The request failed
      */
@@ -1921,16 +1857,187 @@ export type ResumeOrganizerEventBookingsErrors = {
     };
 };
 
-export type ResumeOrganizerEventBookingsError = ResumeOrganizerEventBookingsErrors[keyof ResumeOrganizerEventBookingsErrors];
+export type PublishPerformanceError = PublishPerformanceErrors[keyof PublishPerformanceErrors];
 
-export type ResumeOrganizerEventBookingsResponses = {
+export type PublishPerformanceResponses = {
     /**
-     * Updated Event
+     * Updated Performance
      */
-    200: OrganizerEvent;
+    200: OrganizerPerformance;
 };
 
-export type ResumeOrganizerEventBookingsResponse = ResumeOrganizerEventBookingsResponses[keyof ResumeOrganizerEventBookingsResponses];
+export type PublishPerformanceResponse = PublishPerformanceResponses[keyof PublishPerformanceResponses];
+
+export type UnpublishPerformanceData = {
+    body?: never;
+    path: {
+        performanceId: string;
+    };
+    query?: never;
+    url: '/api/staff/performances/{performanceId}/unpublish';
+};
+
+export type UnpublishPerformanceErrors = {
+    /**
+     * Invalid request or schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Performance unavailable
+     */
+    404: {
+        code: 'PERFORMANCE_NOT_FOUND';
+    };
+    /**
+     * The Performance conflicts with the requested change
+     */
+    409: OrganizerPerformanceConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UnpublishPerformanceError = UnpublishPerformanceErrors[keyof UnpublishPerformanceErrors];
+
+export type UnpublishPerformanceResponses = {
+    /**
+     * Updated Performance
+     */
+    200: OrganizerPerformance;
+};
+
+export type UnpublishPerformanceResponse = UnpublishPerformanceResponses[keyof UnpublishPerformanceResponses];
+
+export type PausePerformanceBookingsData = {
+    body?: never;
+    path: {
+        performanceId: string;
+    };
+    query?: never;
+    url: '/api/staff/performances/{performanceId}/pause';
+};
+
+export type PausePerformanceBookingsErrors = {
+    /**
+     * Invalid request or schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Performance unavailable
+     */
+    404: {
+        code: 'PERFORMANCE_NOT_FOUND';
+    };
+    /**
+     * The Performance conflicts with the requested change
+     */
+    409: OrganizerPerformanceConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type PausePerformanceBookingsError = PausePerformanceBookingsErrors[keyof PausePerformanceBookingsErrors];
+
+export type PausePerformanceBookingsResponses = {
+    /**
+     * Updated Performance
+     */
+    200: OrganizerPerformance;
+};
+
+export type PausePerformanceBookingsResponse = PausePerformanceBookingsResponses[keyof PausePerformanceBookingsResponses];
+
+export type ResumePerformanceBookingsData = {
+    body?: never;
+    path: {
+        performanceId: string;
+    };
+    query?: never;
+    url: '/api/staff/performances/{performanceId}/resume';
+};
+
+export type ResumePerformanceBookingsErrors = {
+    /**
+     * Invalid request or schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Performance unavailable
+     */
+    404: {
+        code: 'PERFORMANCE_NOT_FOUND';
+    };
+    /**
+     * The Performance conflicts with the requested change
+     */
+    409: OrganizerPerformanceConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ResumePerformanceBookingsError = ResumePerformanceBookingsErrors[keyof ResumePerformanceBookingsErrors];
+
+export type ResumePerformanceBookingsResponses = {
+    /**
+     * Updated Performance
+     */
+    200: OrganizerPerformance;
+};
+
+export type ResumePerformanceBookingsResponse = ResumePerformanceBookingsResponses[keyof ResumePerformanceBookingsResponses];
 
 export type GetTicketDeliveryData = {
     body?: never;
@@ -2041,10 +2148,10 @@ export type ResendTicketsResponse = ResendTicketsResponses[keyof ResendTicketsRe
 export type CreateDiscountCodeData = {
     body: DiscountCodeInput;
     path: {
-        concertId: string;
+        eventId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/discounts/codes';
+    url: '/api/staff/events/{eventId}/discounts/codes';
 };
 
 export type CreateDiscountCodeErrors = {
@@ -2104,10 +2211,10 @@ export type CreateDiscountCodeResponse = CreateDiscountCodeResponses[keyof Creat
 export type CreateDiscountPriceClassData = {
     body: DiscountPriceClassInput;
     path: {
-        concertId: string;
+        eventId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/discounts/price-classes';
+    url: '/api/staff/events/{eventId}/discounts/price-classes';
 };
 
 export type CreateDiscountPriceClassErrors = {
@@ -2159,10 +2266,10 @@ export type CreateDiscountPriceClassResponse = CreateDiscountPriceClassResponses
 export type ListOrganizerDiscountsData = {
     body?: never;
     path: {
-        concertId: string;
+        eventId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/discounts';
+    url: '/api/staff/events/{eventId}/discounts';
 };
 
 export type ListOrganizerDiscountsErrors = {
@@ -2216,10 +2323,10 @@ export type LookUpDiscountData = {
         code: string;
     };
     path: {
-        slug: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/events/{slug}/discount';
+    url: '/api/performances/{performanceId}/discount';
 };
 
 export type LookUpDiscountErrors = {
@@ -2233,7 +2340,7 @@ export type LookUpDiscountErrors = {
      * Performance not found
      */
     404: {
-        code: 'EVENT_NOT_FOUND';
+        code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
      * Code unavailable for this Performance
@@ -2261,11 +2368,11 @@ export type LookUpDiscountResponse = LookUpDiscountResponses[keyof LookUpDiscoun
 export type UpdateDiscountCodeData = {
     body: DiscountCodePatch;
     path: {
-        concertId: string;
+        eventId: string;
         codeId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/discounts/codes/{codeId}';
+    url: '/api/staff/events/{eventId}/discounts/codes/{codeId}';
 };
 
 export type UpdateDiscountCodeErrors = {
@@ -2325,11 +2432,11 @@ export type UpdateDiscountCodeResponse = UpdateDiscountCodeResponses[keyof Updat
 export type UpdateDiscountPriceClassData = {
     body: DiscountPriceClassInput;
     path: {
-        concertId: string;
+        eventId: string;
         priceClassId: string;
     };
     query?: never;
-    url: '/api/staff/concerts/{concertId}/discounts/price-classes/{priceClassId}';
+    url: '/api/staff/events/{eventId}/discounts/price-classes/{priceClassId}';
 };
 
 export type UpdateDiscountPriceClassErrors = {
@@ -2384,14 +2491,14 @@ export type UpdateDiscountPriceClassResponses = {
 
 export type UpdateDiscountPriceClassResponse = UpdateDiscountPriceClassResponses[keyof UpdateDiscountPriceClassResponses];
 
-export type ListDoorEventsData = {
+export type ListDoorPerformancesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/staff/door/events';
+    url: '/api/staff/door/performances';
 };
 
-export type ListDoorEventsErrors = {
+export type ListDoorPerformancesErrors = {
     /**
      * Invalid request
      */
@@ -2405,7 +2512,7 @@ export type ListDoorEventsErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
@@ -2418,27 +2525,27 @@ export type ListDoorEventsErrors = {
     };
 };
 
-export type ListDoorEventsError = ListDoorEventsErrors[keyof ListDoorEventsErrors];
+export type ListDoorPerformancesError = ListDoorPerformancesErrors[keyof ListDoorPerformancesErrors];
 
-export type ListDoorEventsResponses = {
+export type ListDoorPerformancesResponses = {
     /**
-     * Events available for door operations
+     * Performances available for door operations
      */
-    200: Array<DoorEvent>;
+    200: Array<DoorPerformance>;
 };
 
-export type ListDoorEventsResponse = ListDoorEventsResponses[keyof ListDoorEventsResponses];
+export type ListDoorPerformancesResponse = ListDoorPerformancesResponses[keyof ListDoorPerformancesResponses];
 
-export type GetDoorEventStatusData = {
+export type GetDoorPerformanceStatusData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/door-status';
+    url: '/api/staff/performances/{performanceId}/door-status';
 };
 
-export type GetDoorEventStatusErrors = {
+export type GetDoorPerformanceStatusErrors = {
     /**
      * Invalid request
      */
@@ -2452,15 +2559,15 @@ export type GetDoorEventStatusErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable for door operations
+     * Performance unavailable for door operations
      */
-    404: DoorEventNotFound;
+    404: DoorPerformanceNotFound;
     /**
      * The request failed
      */
@@ -2469,21 +2576,21 @@ export type GetDoorEventStatusErrors = {
     };
 };
 
-export type GetDoorEventStatusError = GetDoorEventStatusErrors[keyof GetDoorEventStatusErrors];
+export type GetDoorPerformanceStatusError = GetDoorPerformanceStatusErrors[keyof GetDoorPerformanceStatusErrors];
 
-export type GetDoorEventStatusResponses = {
+export type GetDoorPerformanceStatusResponses = {
     /**
-     * Event door status
+     * Performance door status
      */
-    200: DoorEventStatus;
+    200: DoorPerformanceStatus;
 };
 
-export type GetDoorEventStatusResponse = GetDoorEventStatusResponses[keyof GetDoorEventStatusResponses];
+export type GetDoorPerformanceStatusResponse = GetDoorPerformanceStatusResponses[keyof GetDoorPerformanceStatusResponses];
 
 export type SearchDoorBookingsData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: {
         query?: string;
@@ -2494,7 +2601,7 @@ export type SearchDoorBookingsData = {
          */
         after?: string;
     };
-    url: '/api/staff/events/{eventId}/bookings';
+    url: '/api/staff/performances/{performanceId}/bookings';
 };
 
 export type SearchDoorBookingsErrors = {
@@ -2511,15 +2618,15 @@ export type SearchDoorBookingsErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable for door operations
+     * Performance unavailable for door operations
      */
-    404: DoorEventNotFound;
+    404: DoorPerformanceNotFound;
     /**
      * The request failed
      */
@@ -2542,11 +2649,11 @@ export type SearchDoorBookingsResponse = SearchDoorBookingsResponses[keyof Searc
 export type GetDoorBookingData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
         bookingId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/bookings/{bookingId}';
+    url: '/api/staff/performances/{performanceId}/bookings/{bookingId}';
 };
 
 export type GetDoorBookingErrors = {
@@ -2563,13 +2670,13 @@ export type GetDoorBookingErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable or Booking not in this Event
+     * Performance unavailable or Booking not in this Performance
      */
     404: DoorBookingUnavailable;
     /**
@@ -2594,11 +2701,11 @@ export type GetDoorBookingResponse = GetDoorBookingResponses[keyof GetDoorBookin
 export type RecordDoorPaymentData = {
     body?: never;
     path: {
-        eventId: string;
+        performanceId: string;
         bookingId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/bookings/{bookingId}/door-payment';
+    url: '/api/staff/performances/{performanceId}/bookings/{bookingId}/door-payment';
 };
 
 export type RecordDoorPaymentErrors = {
@@ -2615,13 +2722,13 @@ export type RecordDoorPaymentErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable or Booking not in this Event
+     * Performance unavailable or Booking not in this Performance
      */
     404: DoorBookingUnavailable;
     /**
@@ -2656,10 +2763,10 @@ export type CheckInTicketData = {
         'idempotency-key': string;
     };
     path: {
-        eventId: string;
+        performanceId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/check-ins';
+    url: '/api/staff/performances/{performanceId}/check-ins';
 };
 
 export type CheckInTicketErrors = {
@@ -2676,13 +2783,13 @@ export type CheckInTicketErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable or unknown Ticket
+     * Performance unavailable or unknown Ticket
      */
     404: CheckInNotFound;
     /**
@@ -2717,11 +2824,11 @@ export type UndoCheckInData = {
         'idempotency-key': string;
     };
     path: {
-        eventId: string;
+        performanceId: string;
         checkInId: string;
     };
     query?: never;
-    url: '/api/staff/events/{eventId}/check-ins/{checkInId}/undo';
+    url: '/api/staff/performances/{performanceId}/check-ins/{checkInId}/undo';
 };
 
 export type UndoCheckInErrors = {
@@ -2738,13 +2845,13 @@ export type UndoCheckInErrors = {
         code: 'STAFF_SESSION_REQUIRED';
     };
     /**
-     * The Staff Actor has no access to this Event
+     * The Staff Actor has no access to this Performance
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
     };
     /**
-     * Event unavailable or check-in not in this Event
+     * Performance unavailable or check-in not in this Performance
      */
     404: UndoNotFound;
     /**

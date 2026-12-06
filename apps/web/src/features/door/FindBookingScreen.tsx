@@ -129,8 +129,8 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
                 className="bg-card px-4 py-3 text-foreground no-underline"
                 render={
                   <Link
-                    to="/staff/events/$eventId/bookings/$bookingId"
-                    params={{ eventId, bookingId: booking.id }}
+                    to="/staff/performances/$performanceId/bookings/$bookingId"
+                    params={{ performanceId: eventId, bookingId: booking.id }}
                   />
                 }
               >

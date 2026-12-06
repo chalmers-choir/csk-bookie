@@ -1,316 +1,396 @@
-import { and, inArray, sql, asc, DrizzleQueryError, eq } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq, inArray, sql } from "drizzle-orm";
 import postgres from "postgres";
-import type { Database } from "~/db/client";
+import { staffPerformanceAssignments } from "~/auth/tables";
+import type { Database, Transaction } from "~/db/client";
+import { getBookingState } from "./booking-state";
 import type {
   EventConflictCode,
   OrganizerEvent,
   OrganizerEventInput,
   OrganizerEventPatch,
-  organizerEventActionRoutes,
+  OrganizerPerformance,
+  PerformanceAction,
+  PerformanceConflictCode,
+  PerformanceInput,
+  PerformancePatch,
 } from "./organizer-contracts";
-import { eventHasBookings, eventCommittedAndHeldTicketCount, lockEvent } from "./reservations";
+import type { Event } from "./performance";
+import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
-import { toPublicEvent } from "./service";
-import {
-  createStandalonePerformance,
-  performanceConcertJoin,
-  performanceSelection,
-  withConcert,
-  type Performance,
-} from "./performance";
-import { concertEvents, events } from "./tables";
+import { findPublicEvent } from "./service";
+import { events, performances } from "./tables";
 
-type EventAction = keyof typeof organizerEventActionRoutes;
-type EventChanges = Partial<typeof events.$inferInsert> & {
-  shared?: Partial<typeof concertEvents.$inferInsert>;
-};
+type Connection = Database | Transaction;
+type PerformanceRow = typeof performances.$inferSelect;
 
-type EventWriteFailure =
-  | { status: 400; code: "INVALID_REQUEST" }
-  | { status: 404; code: "EVENT_NOT_FOUND" }
-  | { status: 409; code: EventConflictCode };
-
-const invalidSchedule = { status: 400, code: "INVALID_REQUEST" } as const;
+const invalidRequest = { status: 400, code: "INVALID_REQUEST" } as const;
 const missingEvent = { status: 404, code: "EVENT_NOT_FOUND" } as const;
+const missingPerformance = { status: 404, code: "PERFORMANCE_NOT_FOUND" } as const;
 
-function conflict(code: EventConflictCode) {
+function conflict<Code extends EventConflictCode | PerformanceConflictCode>(code: Code) {
   return { status: 409, code } as const;
 }
 
-const organizerSelection = {
-  ...performanceSelection,
-  hasBookings: eventHasBookings,
-  reservedTicketCount: eventCommittedAndHeldTicketCount,
+const performanceColumns = {
+  performance: performances,
+  hasBookings: performanceHasBookings,
+  reservedTicketCount: performanceCommittedAndHeldTicketCount,
 };
 
-type OrganizerRow = { event: Performance; hasBookings: boolean; reservedTicketCount: number };
+interface PerformanceState {
+  performance: PerformanceRow;
+  hasBookings: boolean;
+  reservedTicketCount: number;
+}
 
-function toOrganizerEvent(
-  { event, hasBookings, reservedTicketCount }: OrganizerRow,
+function toOrganizerPerformance(
+  { performance, hasBookings, reservedTicketCount }: PerformanceState,
   now: Date,
-): OrganizerEvent {
+): OrganizerPerformance {
   return {
-    ...toPublicEvent(event, reservedTicketCount, now),
-    id: event.id,
-    concertId: event.concertId,
-    concertSlug: event.concertSlug,
-    concertHasBeenPublished: event.concertFirstPublishedAt !== null,
-    status: event.status,
-    bookingsPaused: event.bookingsPaused,
-    capacity: event.capacity,
+    id: performance.id,
+    eventId: performance.eventId,
+    venue: performance.venue,
+    startsAt: performance.startsAt.toISOString(),
+    timeZone: performance.timeZone,
+    bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
+    bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
+    schedule: formatEventSchedule(performance),
+    capacity: performance.capacity,
+    status: performance.status,
+    bookingsPaused: performance.bookingsPaused,
+    bookingState: getBookingState(performance, reservedTicketCount, now),
+    started: performance.startsAt <= now,
     reservedTicketCount,
     hasBookings,
-    hasBeenPublished: event.firstPublishedAt !== null,
-    publicPath:
-      event.status === "published"
-        ? event.slug === event.concertSlug
-          ? `/events/${event.concertSlug}`
-          : `/events/${event.concertSlug}?performance=${event.slug}`
-        : null,
-    schedule: formatEventSchedule(event),
+    hasBeenPublished: performance.firstPublishedAt !== null,
   };
 }
 
-function hasEventCopy(title: string, description: string) {
+function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): OrganizerEvent {
+  return {
+    id: event.id,
+    slug: event.slug,
+    title: event.title,
+    description: event.description,
+    priceClasses: event.priceClasses,
+    allowReservations: event.allowReservations,
+    currency: event.currency,
+    hasBeenPublished: event.firstPublishedAt !== null,
+    publicPath: shows.some(({ performance }) => performance.status === "published")
+      ? `/events/${event.slug}`
+      : null,
+    performances: shows.map((show) => toOrganizerPerformance(show, now)),
+  };
+}
+
+function hasEventCopy({ title, description }: Pick<Event, "title" | "description">) {
   return Boolean(title.trim() && description.trim());
 }
 
-function updateEvent(
-  { event, hasBookings, reservedTicketCount }: OrganizerRow,
-  {
-    schedule,
-    slug,
-    title,
-    description,
-    priceClasses,
-    allowReservations,
-    currency,
-    ...input
-  }: OrganizerEventPatch,
-  now: Date,
-): EventChanges | EventWriteFailure {
-  const times = schedule && parseEventSchedule(schedule);
-  if (times === null) return invalidSchedule;
-
-  const startsAtChanged = times && times.startsAt.getTime() !== event.startsAt.getTime();
-  const timeZoneChanged = times && times.timeZone !== event.timeZone;
-  const venueChanged = input.venue !== undefined && input.venue !== event.venue;
-  const windowChanged =
-    times &&
-    (times.bookingOpensAt?.getTime() !== event.bookingOpensAt?.getTime() ||
-      times.bookingClosesAt?.getTime() !== event.bookingClosesAt?.getTime());
-  const { capacity } = input;
-  const capacityChanged = capacity !== undefined && capacity !== event.capacity;
-
-  if (
-    event.concertFirstPublishedAt &&
-    ((slug !== undefined && slug !== event.concertSlug && slug !== event.slug) ||
-      (currency !== undefined && currency !== event.currency))
-  ) {
-    return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
-  }
-  if (hasBookings && (startsAtChanged || timeZoneChanged || venueChanged)) {
-    return conflict("EVENT_PERFORMANCE_LOCKED");
-  }
-  if (event.status === "published" && (windowChanged || capacityChanged) && now >= event.startsAt) {
-    return conflict("EVENT_ALREADY_STARTED");
-  }
-  if (capacityChanged && capacity < reservedTicketCount) {
-    return conflict("EVENT_CAPACITY_BELOW_RESERVED");
-  }
-  if (
-    event.concertFirstPublishedAt &&
-    !hasEventCopy(title ?? event.title, description ?? event.description)
-  ) {
-    return conflict("EVENT_COPY_REQUIRED");
-  }
-  const nextSlug = slug === event.slug && event.slug !== event.concertSlug ? undefined : slug;
-  return {
-    ...input,
-    ...times,
-    ...(nextSlug && event.slug === event.concertSlug && { slug: nextSlug }),
-    shared: { slug: nextSlug, title, description, priceClasses, allowReservations, currency },
-  };
+function isSlugInUse(error: unknown) {
+  return (
+    error instanceof DrizzleQueryError &&
+    error.cause instanceof postgres.PostgresError &&
+    error.cause.code === "23505" &&
+    error.cause.constraint_name === "events_slug_unique"
+  );
 }
 
-function transitionEvent(
-  { event, hasBookings }: OrganizerRow,
-  action: EventAction,
+function decidePerformanceUpdate(
+  { performance, hasBookings, reservedTicketCount }: PerformanceState,
+  { schedule, venue, capacity }: PerformancePatch,
   now: Date,
-): EventChanges | EventWriteFailure {
+) {
+  const times = schedule && parseEventSchedule(schedule);
+  if (times === null) return invalidRequest;
+
+  const startsAtChanged = times && times.startsAt.getTime() !== performance.startsAt.getTime();
+  const timeZoneChanged = times && times.timeZone !== performance.timeZone;
+  const venueChanged = venue !== undefined && venue !== performance.venue;
+  const windowChanged =
+    times &&
+    (times.bookingOpensAt?.getTime() !== performance.bookingOpensAt?.getTime() ||
+      times.bookingClosesAt?.getTime() !== performance.bookingClosesAt?.getTime());
+  const capacityChanged = capacity !== undefined && capacity !== performance.capacity;
+
+  if (hasBookings && (startsAtChanged || timeZoneChanged || venueChanged)) {
+    return conflict("PERFORMANCE_LOCKED");
+  }
+  if (
+    performance.status === "published" &&
+    (windowChanged || capacityChanged) &&
+    now >= performance.startsAt
+  ) {
+    return conflict("PERFORMANCE_ALREADY_STARTED");
+  }
+  if (capacityChanged && capacity < reservedTicketCount) {
+    return conflict("PERFORMANCE_CAPACITY_BELOW_RESERVED");
+  }
+  return { changes: { venue, capacity, ...times } };
+}
+
+function decideTransition(
+  { performance, hasBookings }: PerformanceState,
+  event: Event,
+  action: PerformanceAction,
+  now: Date,
+) {
   switch (action) {
     case "publish":
-      if (!hasEventCopy(event.title, event.description)) return conflict("EVENT_COPY_REQUIRED");
+      if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+      if (performance.startsAt <= now) return conflict("PERFORMANCE_ALREADY_STARTED");
       return {
-        status: "published",
-        firstPublishedAt: event.firstPublishedAt ?? now,
-        shared: { firstPublishedAt: event.concertFirstPublishedAt ?? now },
+        changes: {
+          status: "published" as const,
+          firstPublishedAt: performance.firstPublishedAt ?? now,
+        },
       };
     case "unpublish":
-      if (hasBookings) return conflict("EVENT_HAS_BOOKINGS");
-      return { status: "draft" };
+      if (hasBookings) return conflict("PERFORMANCE_HAS_BOOKINGS");
+      return { changes: { status: "draft" as const } };
     case "pause":
     case "resume":
-      if (event.status !== "published") return conflict("EVENT_NOT_PUBLISHED");
-      return { bookingsPaused: action === "pause" };
+      if (performance.status !== "published") return conflict("PERFORMANCE_NOT_PUBLISHED");
+      return { changes: { bookingsPaused: action === "pause" } };
   }
 }
 
 export function createOrganizerEvents(db: Database, clock: () => Date = () => new Date()) {
-  async function find(id: string, connection: Pick<Database, "select"> = db) {
-    const [row] = await connection
-      .select(organizerSelection)
-      .from(events)
-      .innerJoin(concertEvents, performanceConcertJoin)
-      .where(eq(events.id, id));
-    return row && { ...row, event: withConcert(row) };
+  function readPerformances(connection: Connection, eventIds: string[]) {
+    return connection
+      .select(performanceColumns)
+      .from(performances)
+      .where(inArray(performances.eventId, eventIds))
+      .orderBy(asc(performances.startsAt), asc(performances.id));
   }
 
-  async function change(
+  async function readPerformance(connection: Connection, id: string) {
+    const [row] = await connection
+      .select(performanceColumns)
+      .from(performances)
+      .where(eq(performances.id, id));
+    return row;
+  }
+
+  async function readEvent(connection: Connection, id: string) {
+    const [event] = await connection.select().from(events).where(eq(events.id, id));
+    if (!event) return null;
+    return toOrganizerEvent(event, await readPerformances(connection, [id]), clock());
+  }
+
+  async function lockEvent(tx: Transaction, id: string) {
+    const [event] = await tx.select().from(events).where(eq(events.id, id)).for("update");
+    return event;
+  }
+
+  /**
+   * Locks the Event, then the Performance, the same order Event-wide publication uses. Bookings
+   * lock the Performance row, so a new statement afterwards sees their committed Tickets.
+   */
+  async function lockPerformanceWithEvent(tx: Transaction, id: string) {
+    const [owner] = await tx
+      .select({ eventId: performances.eventId })
+      .from(performances)
+      .where(eq(performances.id, id));
+    if (!owner) return null;
+    const event = await lockEvent(tx, owner.eventId);
+    await tx
+      .select({ id: performances.id })
+      .from(performances)
+      .where(eq(performances.id, id))
+      .for("update");
+    const state = await readPerformance(tx, id);
+    return event && state ? { event, state } : null;
+  }
+
+  async function changePerformance(
     id: string,
-    decide: (row: OrganizerRow, now: Date) => EventChanges | EventWriteFailure,
-  ): Promise<{ event: OrganizerEvent } | EventWriteFailure> {
-    try {
-      return await db.transaction(async (tx) => {
-        const [performance] = await tx
-          .select({ concertId: events.concertId })
-          .from(events)
-          .where(eq(events.id, id));
-        if (!performance) return missingEvent;
-        await tx
-          .select({ id: concertEvents.id })
-          .from(concertEvents)
-          .where(eq(concertEvents.id, performance.concertId))
-          .for("update");
-        if (!(await lockEvent(tx, { id }))) return missingEvent;
-        // After a lock wait, a new statement sees Bookings committed by the previous holder.
-        const row = await find(id, tx);
-        if (!row) return missingEvent;
-        const now = clock();
-        const changes = decide(row, now);
-        if ("code" in changes) return changes;
-        const { shared, ...performanceChanges } = changes;
-        if (shared && Object.values(shared).some((value) => value !== undefined)) {
-          await tx
-            .update(concertEvents)
-            .set(shared)
-            .where(eq(concertEvents.id, performance.concertId));
-        }
-        if (Object.values(performanceChanges).some((value) => value !== undefined)) {
-          await tx.update(events).set(performanceChanges).where(eq(events.id, id));
-        }
-        const updated = await find(id, tx);
-        return updated ? { event: toOrganizerEvent(updated, now) } : missingEvent;
-      });
-    } catch (error) {
-      if (
-        error instanceof DrizzleQueryError &&
-        error.cause instanceof postgres.PostgresError &&
-        error.cause.code === "23505" &&
-        ["events_slug_unique", "concert_events_slug_key"].includes(
-          error.cause.constraint_name ?? "",
-        )
-      ) {
-        return conflict("EVENT_SLUG_IN_USE");
+    decide: (
+      state: PerformanceState,
+      event: Event,
+      now: Date,
+    ) =>
+      | { changes: Partial<typeof performances.$inferInsert> }
+      | typeof invalidRequest
+      | { status: 409; code: PerformanceConflictCode },
+  ) {
+    return db.transaction(async (tx) => {
+      const locked = await lockPerformanceWithEvent(tx, id);
+      if (!locked) return missingPerformance;
+      const now = clock();
+      const decision = decide(locked.state, locked.event, now);
+      if ("code" in decision) return decision;
+      const changes = Object.fromEntries(
+        Object.entries(decision.changes).filter(([, value]) => value !== undefined),
+      );
+      if (Object.keys(changes).length) {
+        await tx.update(performances).set(changes).where(eq(performances.id, id));
       }
-      throw error;
-    }
+      if (changes.status === "published" && !locked.event.firstPublishedAt) {
+        await tx
+          .update(events)
+          .set({ firstPublishedAt: now })
+          .where(eq(events.id, locked.event.id));
+      }
+      const updated = await readPerformance(tx, id);
+      return updated ? { performance: toOrganizerPerformance(updated, now) } : missingPerformance;
+    });
   }
 
   return {
     async list() {
-      const rows = await db
-        .select(organizerSelection)
-        .from(events)
-        .innerJoin(concertEvents, performanceConcertJoin)
-        .orderBy(asc(events.startsAt), asc(events.id));
+      const rows = await db.select().from(events);
+      const shows = rows.length
+        ? await readPerformances(
+            db,
+            rows.map(({ id }) => id),
+          )
+        : [];
       const now = clock();
-      return rows.map((row) => toOrganizerEvent({ ...row, event: withConcert(row) }, now));
+      const listed = rows.map((event) =>
+        toOrganizerEvent(
+          event,
+          shows.filter(({ performance }) => performance.eventId === event.id),
+          now,
+        ),
+      );
+      // Next Performance first. Events without Performances are newest drafts and lead the list.
+      const order = (event: OrganizerEvent) =>
+        event.performances.find(({ started }) => !started)?.startsAt ??
+        (event.performances.length ? `~${event.performances.at(-1)!.startsAt}` : "");
+      return listed.sort(
+        (a, b) => order(a).localeCompare(order(b)) || a.title.localeCompare(b.title),
+      );
     },
-    async get(id: string) {
-      const row = await find(id);
-      return row ? toOrganizerEvent(row, clock()) : null;
-    },
-    async preview(id: string) {
-      const row = await find(id);
-      return row ? toPublicEvent(row.event, row.reservedTicketCount, clock()) : null;
-    },
-    async create({ schedule, ...input }: OrganizerEventInput) {
-      const times = parseEventSchedule(schedule);
-      if (!times) return invalidSchedule;
 
-      if ("concertId" in input) {
-        const [concert] = await db
-          .select()
-          .from(concertEvents)
-          .where(eq(concertEvents.id, input.concertId));
-        if (!concert) return missingEvent;
-        const [performance] = await db
-          .insert(events)
-          .values({ ...input, ...times, slug: crypto.randomUUID() })
-          .returning();
-        if (!performance) throw new Error("Performance creation did not return a row");
-        return {
-          event: toOrganizerEvent(
-            {
-              event: withConcert({ performance, concert }),
-              hasBookings: false,
-              reservedTicketCount: 0,
-            },
-            clock(),
-          ),
-        };
+    get(id: string) {
+      return readEvent(db, id);
+    },
+
+    preview(id: string) {
+      return findPublicEvent(db, { id }, { now: clock(), includeDrafts: true });
+    },
+
+    async create(input: OrganizerEventInput) {
+      try {
+        const [event] = await db.insert(events).values(input).returning();
+        if (!event) throw new Error("Event creation did not return a row");
+        return { event: toOrganizerEvent(event, [], clock()) };
+      } catch (error) {
+        if (isSlugInUse(error)) return conflict("EVENT_SLUG_IN_USE");
+        throw error;
       }
-      const event = await createStandalonePerformance(db, { ...input, ...times });
-      if (!event) return conflict("EVENT_SLUG_IN_USE");
+    },
+
+    async update(id: string, patch: OrganizerEventPatch) {
+      try {
+        return await db.transaction(async (tx) => {
+          const event = await lockEvent(tx, id);
+          if (!event) return missingEvent;
+          if (
+            event.firstPublishedAt &&
+            ((patch.slug !== undefined && patch.slug !== event.slug) ||
+              (patch.currency !== undefined && patch.currency !== event.currency))
+          ) {
+            return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
+          }
+          const next = { ...event, ...patch };
+          if (event.firstPublishedAt && !hasEventCopy(next)) return conflict("EVENT_COPY_REQUIRED");
+          const changes = Object.fromEntries(
+            Object.entries(patch).filter(([, value]) => value !== undefined),
+          );
+          if (Object.keys(changes).length) {
+            await tx.update(events).set(changes).where(eq(events.id, id));
+          }
+          const updated = await readEvent(tx, id);
+          return updated ? { event: updated } : missingEvent;
+        });
+      } catch (error) {
+        if (isSlugInUse(error)) return conflict("EVENT_SLUG_IN_USE");
+        throw error;
+      }
+    },
+
+    async createPerformance(eventId: string, { schedule, ...input }: PerformanceInput) {
+      const times = parseEventSchedule(schedule);
+      if (!times) return invalidRequest;
+      const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+      if (!event) return missingEvent;
+      const [performance] = await db
+        .insert(performances)
+        .values({ ...input, ...times, eventId })
+        .returning();
+      if (!performance) throw new Error("Performance creation did not return a row");
       return {
-        event: toOrganizerEvent({ event, hasBookings: false, reservedTicketCount: 0 }, clock()),
+        performance: toOrganizerPerformance(
+          { performance, hasBookings: false, reservedTicketCount: 0 },
+          clock(),
+        ),
       };
     },
-    update(id: string, input: OrganizerEventPatch) {
-      return change(id, (row, now) => updateEvent(row, input, now));
+
+    updatePerformance(id: string, patch: PerformancePatch) {
+      return changePerformance(id, (state, _event, now) =>
+        decidePerformanceUpdate(state, patch, now),
+      );
     },
-    publishPerformances(concertId: string, performanceIds: string[]) {
+
+    transition(id: string, action: PerformanceAction) {
+      return changePerformance(id, (state, event, now) =>
+        decideTransition(state, event, action, now),
+      );
+    },
+
+    deletePerformance(id: string) {
       return db.transaction(async (tx) => {
-        const [concert] = await tx
-          .select()
-          .from(concertEvents)
-          .where(eq(concertEvents.id, concertId))
-          .for("update");
-        if (!concert) return missingEvent;
-        const ids = Array.from(new Set(performanceIds));
-        const selection = and(eq(events.concertId, concertId), inArray(events.id, ids));
-        const count = await tx.$count(events, selection);
-        if (count !== ids.length) return missingEvent;
-        if (!hasEventCopy(concert.title, concert.description))
-          return conflict("EVENT_COPY_REQUIRED");
-        const now = clock();
+        const locked = await lockPerformanceWithEvent(tx, id);
+        if (!locked) return missingPerformance;
+        // Bookings, checkouts and check-ins need a published Performance, so a Performance that
+        // was never published has nothing that refers to it except volunteer assignments.
+        if (locked.state.performance.firstPublishedAt) return conflict("PERFORMANCE_PUBLISHED");
         await tx
-          .update(concertEvents)
-          .set({ firstPublishedAt: concert.firstPublishedAt ?? now })
-          .where(eq(concertEvents.id, concertId));
-        await tx
-          .update(events)
-          .set({
-            status: "published",
-            firstPublishedAt: sql`coalesce(${events.firstPublishedAt}, ${now.toISOString()}::timestamptz)`,
-          })
-          .where(selection);
-        const rows = await tx
-          .select(organizerSelection)
-          .from(events)
-          .innerJoin(concertEvents, performanceConcertJoin)
-          .where(selection)
-          .orderBy(events.startsAt, events.id);
-        return {
-          performances: rows.map((row) =>
-            toOrganizerEvent({ ...row, event: withConcert(row) }, now),
-          ),
-        };
+          .delete(staffPerformanceAssignments)
+          .where(eq(staffPerformanceAssignments.performanceId, id));
+        await tx.delete(performances).where(eq(performances.id, id));
+        return { deleted: true } as const;
       });
     },
-    transition(id: string, action: EventAction) {
-      return change(id, (row, now) => transitionEvent(row, action, now));
+
+    publishPerformances(eventId: string, performanceIds: string[]) {
+      return db.transaction(async (tx) => {
+        const event = await lockEvent(tx, eventId);
+        if (!event) return missingEvent;
+        const ids = Array.from(new Set(performanceIds));
+        const selection = and(eq(performances.eventId, eventId), inArray(performances.id, ids));
+        const selected = await tx
+          .select({ startsAt: performances.startsAt })
+          .from(performances)
+          .where(selection)
+          .for("update");
+        if (selected.length !== ids.length) return missingPerformance;
+        if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+        const now = clock();
+        if (selected.some(({ startsAt }) => startsAt <= now)) {
+          return conflict("PERFORMANCE_ALREADY_STARTED");
+        }
+        await tx
+          .update(events)
+          .set({ firstPublishedAt: event.firstPublishedAt ?? now })
+          .where(eq(events.id, eventId));
+        await tx
+          .update(performances)
+          .set({
+            status: "published",
+            firstPublishedAt: sql`coalesce(${performances.firstPublishedAt}, ${now.toISOString()}::timestamptz)`,
+          })
+          .where(selection);
+        const updated = await readEvent(tx, eventId);
+        return updated ? { event: updated } : missingEvent;
+      });
     },
   };
 }
+
+export type OrganizerEvents = ReturnType<typeof createOrganizerEvents>;
+export type PerformanceChange = Awaited<ReturnType<OrganizerEvents["transition"]>>;

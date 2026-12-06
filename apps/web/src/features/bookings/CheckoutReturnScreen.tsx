@@ -11,17 +11,24 @@ import { readCheckout, saveCheckout } from "./checkout-session";
 export function CheckoutReturnScreen({
   slug,
   id,
+  performance,
   locale,
 }: {
   slug: string;
   id: string;
+  /** The Performance the payment is for. Older return links leave it to the saved checkout. */
+  performance?: string;
   locale: GuestLocale;
 }) {
   const t = guestMessages[locale];
+  const saved = readCheckout(slug);
+  const performanceId =
+    performance ?? (saved && "draft" in saved ? saved.draft.performanceId : undefined);
   const checkout = useQuery({
-    queryKey: ["test-checkout", slug, id],
+    queryKey: ["test-checkout", performanceId, id],
     queryFn: async ({ signal }) => {
-      const result = await getTestCheckout({ client, path: { slug, id }, signal });
+      if (!performanceId) return null;
+      const result = await getTestCheckout({ client, path: { performanceId, id }, signal });
       if (result.response?.status === 404 || result.response?.status === 400) return null;
       if (!result.data) throw new Error("Could not load checkout");
       return result.data;

@@ -1,6 +1,6 @@
 import {
-  createStandalonePerformance,
-  type StandalonePerformanceInput,
+  type EventWithPerformanceInput,
+  insertEventWithPerformance,
 } from "~/features/events/performance";
 import type { Database } from "~/db/client";
 
@@ -14,10 +14,10 @@ export const browserEvent = {
 
 export async function insertEvent(
   db: Database,
-  event: Pick<StandalonePerformanceInput, "slug" | "title" | "venue" | "status"> &
-    Partial<StandalonePerformanceInput>,
+  event: Pick<EventWithPerformanceInput, "slug" | "title" | "venue" | "status"> &
+    Partial<EventWithPerformanceInput>,
 ) {
-  await createStandalonePerformance(db, {
+  return insertEventWithPerformance(db, {
     description: "A choral performance.",
     startsAt: new Date("2027-02-12T18:00:00.000Z"),
     timeZone: "Europe/Stockholm",

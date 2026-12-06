@@ -28,7 +28,7 @@ export function doorEventKey(eventId: string) {
 }
 
 function lostAccess(status: number | undefined, code: string | undefined) {
-  return status === 403 || code === "EVENT_NOT_FOUND";
+  return status === 403 || code === "PERFORMANCE_NOT_FOUND";
 }
 
 const searchPageSize = 20;
@@ -43,7 +43,7 @@ export function doorBookingSearchQuery(eventId: string, search: string) {
       const result = await searchDoorBookings({
         client,
         signal,
-        path: { eventId },
+        path: { performanceId: eventId },
         query: { query: search || undefined, limit: searchPageSize, after: pageParam },
       });
       if (result.data) return result.data;
@@ -59,7 +59,11 @@ export function doorBookingQuery(eventId: string, bookingId: string) {
     queryKey: [...doorEventKey(eventId), "bookings", bookingId],
     retry: false,
     queryFn: async ({ signal }) => {
-      const result = await getDoorBooking({ client, signal, path: { eventId, bookingId } });
+      const result = await getDoorBooking({
+        client,
+        signal,
+        path: { performanceId: eventId, bookingId },
+      });
       if (result.data) return result.data;
       if (result.error?.code === "BOOKING_NOT_FOUND") return null;
       if (lostAccess(result.response?.status, result.error?.code)) throw new DoorAccessLost();
@@ -136,7 +140,7 @@ function commonOutcome(status: number | undefined, code: string | undefined): Do
 }
 
 async function sendPayment(eventId: string, bookingId: string): Promise<DoorOutcome> {
-  const result = await recordDoorPayment({ client, path: { eventId, bookingId } });
+  const result = await recordDoorPayment({ client, path: { performanceId: eventId, bookingId } });
   if (result.data) {
     const kind = result.data.result === "PAYMENT_RECORDED" ? "payment_recorded" : "already_paid";
     return { kind, payment: result.data.payment };
@@ -155,7 +159,7 @@ async function sendCheckIn(
 ): Promise<DoorOutcome> {
   const result = await checkInTicket({
     client,
-    path: { eventId },
+    path: { performanceId: eventId },
     headers: { "idempotency-key": write.key },
     body: { ticketId: write.ticketId },
   });
@@ -165,7 +169,7 @@ async function sendCheckIn(
     case "PAYMENT_REQUIRED":
       return { kind: "payment_required", payment: error.payment };
     case "TICKET_NOT_FOUND":
-    case "WRONG_EVENT":
+    case "WRONG_PERFORMANCE":
       return { kind: "not_found" };
   }
   return commonOutcome(result.response?.status, error?.code) ?? { kind: "uncertain" };
@@ -187,7 +191,7 @@ async function sendUndo(
 ): Promise<DoorOutcome> {
   const result = await undoCheckIn({
     client,
-    path: { eventId, checkInId: write.checkInId },
+    path: { performanceId: eventId, checkInId: write.checkInId },
     headers: { "idempotency-key": write.key },
   });
   if (result.data) {

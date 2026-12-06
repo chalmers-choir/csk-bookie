@@ -1,0 +1,1808 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "036d282d-da11-4ed8-a9ea-4235a63bf140",
+  "prevIds": ["625f3b72-5fa9-4609-a78d-d9b5e2019966"],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": ["enum", "public", "performance_status"],
+      "writes": [
+        "s|enum|public.performance_status",
+        "n|enum|public.performance_status",
+        "e|enum|public.performance_status",
+        "n|type|public.performance_status"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "performances"],
+      "writes": [
+        "s|tbl|public.performances",
+        "n|tbl|public.performances",
+        "e|tbl|public.performances",
+        "n|rel|public.performances",
+        "n|type|public.performances",
+        "n|rel|public.performances_pkey"
+      ],
+      "reads": ["n|sch|public", "n|enum|public.performance_status"]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|fk|public.bookings.bookings_event_id_events_id_fk",
+        "n|fk|public.bookings.bookings_event_id_events_id_fk",
+        "e|fk|public.bookings.bookings_event_id_events_id_fk",
+        "n|con|public.bookings.bookings_event_id_events_id_fk"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "e|col|public.bookings.event_id"]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "discount_price_classes"],
+      "writes": [
+        "s|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "n|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "e|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "n|con|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "e|col|public.discount_price_classes.concert_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "door_command_receipts"],
+      "writes": [
+        "s|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "n|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "e|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "n|con|public.door_command_receipts.door_command_receipts_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "e|col|public.door_command_receipts.event_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": [
+        "s|fk|public.online_checkouts.online_checkouts_event_id_events_id_fk",
+        "n|fk|public.online_checkouts.online_checkouts_event_id_events_id_fk",
+        "e|fk|public.online_checkouts.online_checkouts_event_id_events_id_fk",
+        "n|con|public.online_checkouts.online_checkouts_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "e|col|public.online_checkouts.event_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "staff_performance_assignments"],
+      "writes": [
+        "s|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "n|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "e|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "n|con|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.staff_performance_assignments",
+        "n|sch|public",
+        "e|col|public.staff_performance_assignments.performance_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "ticket_check_ins"],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "e|col|public.ticket_check_ins.event_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "n|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "e|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "n|con|public.events.events_concert_id_concert_events_id_fkey"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public", "e|col|public.events.concert_id"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "concert_events"],
+      "writes": [
+        "s|tbl|public.concert_events",
+        "n|tbl|public.concert_events",
+        "e|tbl|public.concert_events",
+        "n|rel|public.concert_events",
+        "n|type|public.concert_events"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "n|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "e|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "n|con|public.bookings.bookings_event_idempotency_key_unique",
+        "n|rel|public.bookings_event_idempotency_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "e|col|public.bookings.event_id",
+        "e|col|public.bookings.idempotency_key"
+      ],
+      "sharedWrites": ["e|uniqueness|public.bookings.event_id.idempotency_key"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "discount_codes"],
+      "writes": [
+        "s|uq|public.discount_codes.discount_codes_concert_code_key",
+        "n|uq|public.discount_codes.discount_codes_concert_code_key",
+        "e|uq|public.discount_codes.discount_codes_concert_code_key",
+        "n|con|public.discount_codes.discount_codes_concert_code_key",
+        "n|rel|public.discount_codes_concert_code_key"
+      ],
+      "reads": [
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "e|col|public.discount_codes.concert_id",
+        "e|col|public.discount_codes.code"
+      ],
+      "sharedWrites": ["e|uniqueness|public.discount_codes.code.concert_id"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "discount_price_classes"],
+      "writes": [
+        "s|uq|public.discount_price_classes.discount_price_classes_concert_id_key",
+        "n|uq|public.discount_price_classes.discount_price_classes_concert_id_key",
+        "e|uq|public.discount_price_classes.discount_price_classes_concert_id_key",
+        "n|con|public.discount_price_classes.discount_price_classes_concert_id_key",
+        "n|rel|public.discount_price_classes_concert_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "e|col|public.discount_price_classes.concert_id",
+        "e|col|public.discount_price_classes.id"
+      ],
+      "sharedWrites": ["e|uniqueness|public.discount_price_classes.concert_id.id"]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": [
+        "s|uq|public.online_checkouts.online_checkouts_event_key_unique",
+        "n|uq|public.online_checkouts.online_checkouts_event_key_unique",
+        "e|uq|public.online_checkouts.online_checkouts_event_key_unique",
+        "n|con|public.online_checkouts.online_checkouts_event_key_unique",
+        "n|rel|public.online_checkouts_event_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "e|col|public.online_checkouts.event_id",
+        "e|col|public.online_checkouts.idempotency_key"
+      ],
+      "sharedWrites": ["e|uniqueness|public.online_checkouts.event_id.idempotency_key"]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_capacity_nonnegative",
+        "n|ck|public.events.events_capacity_nonnegative",
+        "e|ck|public.events.events_capacity_nonnegative",
+        "n|con|public.events.events_capacity_nonnegative"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public", "e|col|public.events.capacity"]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_booking_window_order",
+        "n|ck|public.events.events_booking_window_order",
+        "e|ck|public.events.events_booking_window_order",
+        "n|con|public.events.events_booking_window_order"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.booking_opens_at",
+        "e|col|public.events.booking_closes_at"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_publication_recorded",
+        "n|ck|public.events.events_publication_recorded",
+        "e|ck|public.events.events_publication_recorded",
+        "n|con|public.events.events_publication_recorded"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.status",
+        "e|col|public.events.first_published_at"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "bookings", "bookings_event_idx"],
+      "writes": [
+        "s|idx|public.bookings_event_idx",
+        "n|idx|public.bookings_event_idx",
+        "e|idx|public.bookings_event_idx",
+        "n|rel|public.bookings_event_idx"
+      ],
+      "reads": ["e|tbl|public.bookings", "n|sch|public", "e|col|public.bookings.event_id"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "online_checkouts",
+        "online_checkouts_active_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.online_checkouts_active_event_idx",
+        "n|idx|public.online_checkouts_active_event_idx",
+        "e|idx|public.online_checkouts_active_event_idx",
+        "n|rel|public.online_checkouts_active_event_idx"
+      ],
+      "reads": [
+        "e|tbl|public.online_checkouts",
+        "n|sch|public",
+        "e|col|public.online_checkouts.event_id",
+        "e|col|public.online_checkouts.expires_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ticket_check_ins", "ticket_check_ins_event_idx"],
+      "writes": [
+        "s|idx|public.ticket_check_ins_event_idx",
+        "n|idx|public.ticket_check_ins_event_idx",
+        "e|idx|public.ticket_check_ins_event_idx",
+        "n|rel|public.ticket_check_ins_event_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "e|col|public.ticket_check_ins.event_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "events", "events_concert_idx"],
+      "writes": [
+        "s|idx|public.events_concert_idx",
+        "n|idx|public.events_concert_idx",
+        "e|idx|public.events_concert_idx",
+        "n|rel|public.events_concert_idx"
+      ],
+      "reads": ["e|tbl|public.events", "n|sch|public", "e|col|public.events.concert_id"],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "performance_id"],
+      "writes": [
+        "s|col|public.bookings.performance_id",
+        "n|col|public.bookings.performance_id",
+        "e|col|public.bookings.performance_id"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "discount_codes", "event_id"],
+      "writes": [
+        "s|col|public.discount_codes.event_id",
+        "n|col|public.discount_codes.event_id",
+        "e|col|public.discount_codes.event_id"
+      ],
+      "reads": ["n|tbl|public.discount_codes", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "discount_price_classes", "event_id"],
+      "writes": [
+        "s|col|public.discount_price_classes.event_id",
+        "n|col|public.discount_price_classes.event_id",
+        "e|col|public.discount_price_classes.event_id"
+      ],
+      "reads": ["n|tbl|public.discount_price_classes", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "door_command_receipts", "performance_id"],
+      "writes": [
+        "s|col|public.door_command_receipts.performance_id",
+        "n|col|public.door_command_receipts.performance_id",
+        "e|col|public.door_command_receipts.performance_id"
+      ],
+      "reads": ["n|tbl|public.door_command_receipts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "title"],
+      "writes": [
+        "s|col|public.events.title",
+        "n|col|public.events.title",
+        "e|col|public.events.title"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "description"],
+      "writes": [
+        "s|col|public.events.description",
+        "n|col|public.events.description",
+        "e|col|public.events.description"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "price_classes"],
+      "writes": [
+        "s|col|public.events.price_classes",
+        "n|col|public.events.price_classes",
+        "e|col|public.events.price_classes"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "allow_reservations"],
+      "writes": [
+        "s|col|public.events.allow_reservations",
+        "n|col|public.events.allow_reservations",
+        "e|col|public.events.allow_reservations"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "currency"],
+      "writes": [
+        "s|col|public.events.currency",
+        "n|col|public.events.currency",
+        "e|col|public.events.currency"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "performance_id"],
+      "writes": [
+        "s|col|public.online_checkouts.performance_id",
+        "n|col|public.online_checkouts.performance_id",
+        "e|col|public.online_checkouts.performance_id"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "ticket_check_ins", "performance_id"],
+      "writes": [
+        "s|col|public.ticket_check_ins.performance_id",
+        "n|col|public.ticket_check_ins.performance_id",
+        "e|col|public.ticket_check_ins.performance_id"
+      ],
+      "reads": ["n|tbl|public.ticket_check_ins", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "bookings", "event_id"],
+      "writes": [
+        "s|col|public.bookings.event_id",
+        "n|col|public.bookings.event_id",
+        "e|col|public.bookings.event_id"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "discount_codes", "concert_id"],
+      "writes": [
+        "s|col|public.discount_codes.concert_id",
+        "n|col|public.discount_codes.concert_id",
+        "e|col|public.discount_codes.concert_id"
+      ],
+      "reads": ["n|tbl|public.discount_codes", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "discount_price_classes", "concert_id"],
+      "writes": [
+        "s|col|public.discount_price_classes.concert_id",
+        "n|col|public.discount_price_classes.concert_id",
+        "e|col|public.discount_price_classes.concert_id"
+      ],
+      "reads": ["n|tbl|public.discount_price_classes", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "door_command_receipts", "event_id"],
+      "writes": [
+        "s|col|public.door_command_receipts.event_id",
+        "n|col|public.door_command_receipts.event_id",
+        "e|col|public.door_command_receipts.event_id"
+      ],
+      "reads": ["n|tbl|public.door_command_receipts", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "venue"],
+      "writes": [
+        "s|col|public.events.venue",
+        "n|col|public.events.venue",
+        "e|col|public.events.venue"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "starts_at"],
+      "writes": [
+        "s|col|public.events.starts_at",
+        "n|col|public.events.starts_at",
+        "e|col|public.events.starts_at"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "time_zone"],
+      "writes": [
+        "s|col|public.events.time_zone",
+        "n|col|public.events.time_zone",
+        "e|col|public.events.time_zone"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "capacity"],
+      "writes": [
+        "s|col|public.events.capacity",
+        "n|col|public.events.capacity",
+        "e|col|public.events.capacity"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "status"],
+      "writes": [
+        "s|col|public.events.status",
+        "n|col|public.events.status",
+        "e|col|public.events.status"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "booking_opens_at"],
+      "writes": [
+        "s|col|public.events.booking_opens_at",
+        "n|col|public.events.booking_opens_at",
+        "e|col|public.events.booking_opens_at"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "booking_closes_at"],
+      "writes": [
+        "s|col|public.events.booking_closes_at",
+        "n|col|public.events.booking_closes_at",
+        "e|col|public.events.booking_closes_at"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "bookings_paused"],
+      "writes": [
+        "s|col|public.events.bookings_paused",
+        "n|col|public.events.bookings_paused",
+        "e|col|public.events.bookings_paused"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "concert_id"],
+      "writes": [
+        "s|col|public.events.concert_id",
+        "n|col|public.events.concert_id",
+        "e|col|public.events.concert_id"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "online_checkouts", "event_id"],
+      "writes": [
+        "s|col|public.online_checkouts.event_id",
+        "n|col|public.online_checkouts.event_id",
+        "e|col|public.online_checkouts.event_id"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "ticket_check_ins", "event_id"],
+      "writes": [
+        "s|col|public.ticket_check_ins.event_id",
+        "n|col|public.ticket_check_ins.event_id",
+        "e|col|public.ticket_check_ins.event_id"
+      ],
+      "reads": ["n|tbl|public.ticket_check_ins", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "staff_event_grants", "expires_at"],
+      "writes": [
+        "s|col|public.staff_event_grants.expires_at",
+        "n|col|public.staff_event_grants.expires_at",
+        "e|col|public.staff_event_grants.expires_at"
+      ],
+      "reads": ["n|tbl|public.staff_event_grants", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": ["table", "public", "door_command_receipts"],
+      "writes": ["s|pk|public.door_command_receipts"],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.performance_id",
+        "n|col|public.door_command_receipts.actor_id",
+        "n|col|public.door_command_receipts.idempotency_key"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.door_command_receipts.actor_id.event_id.idempotency_key"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|uq|public.bookings.bookings_performance_idempotency_key_unique",
+        "n|uq|public.bookings.bookings_performance_idempotency_key_unique",
+        "e|uq|public.bookings.bookings_performance_idempotency_key_unique",
+        "n|con|public.bookings.bookings_performance_idempotency_key_unique",
+        "n|rel|public.bookings_performance_idempotency_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.performance_id",
+        "n|col|public.bookings.idempotency_key"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "discount_codes"],
+      "writes": [
+        "s|uq|public.discount_codes.discount_codes_event_code_key",
+        "n|uq|public.discount_codes.discount_codes_event_code_key",
+        "e|uq|public.discount_codes.discount_codes_event_code_key",
+        "n|con|public.discount_codes.discount_codes_event_code_key",
+        "n|rel|public.discount_codes_event_code_key"
+      ],
+      "reads": [
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "n|col|public.discount_codes.event_id",
+        "n|col|public.discount_codes.code"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "discount_price_classes"],
+      "writes": [
+        "s|uq|public.discount_price_classes.discount_price_classes_event_id_key",
+        "n|uq|public.discount_price_classes.discount_price_classes_event_id_key",
+        "e|uq|public.discount_price_classes.discount_price_classes_event_id_key",
+        "n|con|public.discount_price_classes.discount_price_classes_event_id_key",
+        "n|rel|public.discount_price_classes_event_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "n|col|public.discount_price_classes.event_id",
+        "n|col|public.discount_price_classes.id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": [
+        "s|uq|public.online_checkouts.online_checkouts_performance_key_unique",
+        "n|uq|public.online_checkouts.online_checkouts_performance_key_unique",
+        "e|uq|public.online_checkouts.online_checkouts_performance_key_unique",
+        "n|con|public.online_checkouts.online_checkouts_performance_key_unique",
+        "n|rel|public.online_checkouts_performance_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.performance_id",
+        "n|col|public.online_checkouts.idempotency_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "bookings", "bookings_performance_idx"],
+      "writes": [
+        "s|idx|public.bookings_performance_idx",
+        "n|idx|public.bookings_performance_idx",
+        "e|idx|public.bookings_performance_idx",
+        "n|rel|public.bookings_performance_idx"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.performance_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "online_checkouts",
+        "online_checkouts_active_performance_idx"
+      ],
+      "writes": [
+        "s|idx|public.online_checkouts_active_performance_idx",
+        "n|idx|public.online_checkouts_active_performance_idx",
+        "e|idx|public.online_checkouts_active_performance_idx",
+        "n|rel|public.online_checkouts_active_performance_idx"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.performance_id",
+        "n|col|public.online_checkouts.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "performances", "performances_event_idx"],
+      "writes": [
+        "s|idx|public.performances_event_idx",
+        "n|idx|public.performances_event_idx",
+        "e|idx|public.performances_event_idx",
+        "n|rel|public.performances_event_idx"
+      ],
+      "reads": ["n|tbl|public.performances", "n|sch|public", "n|col|public.performances.event_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_check_ins",
+        "ticket_check_ins_performance_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_check_ins_performance_idx",
+        "n|idx|public.ticket_check_ins_performance_idx",
+        "e|idx|public.ticket_check_ins_performance_idx",
+        "n|rel|public.ticket_check_ins_performance_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.performance_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|fk|public.bookings.bookings_performance_id_performances_id_fkey",
+        "n|fk|public.bookings.bookings_performance_id_performances_id_fkey",
+        "e|fk|public.bookings.bookings_performance_id_performances_id_fkey",
+        "n|con|public.bookings.bookings_performance_id_performances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.bookings.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "discount_price_classes"],
+      "writes": [
+        "s|fk|public.discount_price_classes.discount_price_classes_event_id_events_id_fkey",
+        "n|fk|public.discount_price_classes.discount_price_classes_event_id_events_id_fkey",
+        "e|fk|public.discount_price_classes.discount_price_classes_event_id_events_id_fkey",
+        "n|con|public.discount_price_classes.discount_price_classes_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.discount_price_classes.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "door_command_receipts"],
+      "writes": [
+        "s|fk|public.door_command_receipts.door_command_receipts_performance_id_performances_id_fkey",
+        "n|fk|public.door_command_receipts.door_command_receipts_performance_id_performances_id_fkey",
+        "e|fk|public.door_command_receipts.door_command_receipts_performance_id_performances_id_fkey",
+        "n|con|public.door_command_receipts.door_command_receipts_performance_id_performances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": [
+        "s|fk|public.online_checkouts.online_checkouts_performance_id_performances_id_fkey",
+        "n|fk|public.online_checkouts.online_checkouts_performance_id_performances_id_fkey",
+        "e|fk|public.online_checkouts.online_checkouts_performance_id_performances_id_fkey",
+        "n|con|public.online_checkouts.online_checkouts_performance_id_performances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.online_checkouts.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "performances"],
+      "writes": [
+        "s|fk|public.performances.performances_event_id_events_id_fkey",
+        "n|fk|public.performances.performances_event_id_events_id_fkey",
+        "e|fk|public.performances.performances_event_id_events_id_fkey",
+        "n|con|public.performances.performances_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.performances.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "staff_performance_assignments"],
+      "writes": [
+        "s|fk|public.staff_performance_assignments.staff_performance_assignments_w4C0dhn7vj2z_fkey",
+        "n|fk|public.staff_performance_assignments.staff_performance_assignments_w4C0dhn7vj2z_fkey",
+        "e|fk|public.staff_performance_assignments.staff_performance_assignments_w4C0dhn7vj2z_fkey",
+        "n|con|public.staff_performance_assignments.staff_performance_assignments_w4C0dhn7vj2z_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.staff_performance_assignments",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.staff_performance_assignments.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ticket_check_ins"],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_performance_id_performances_id_fkey",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_performance_id_performances_id_fkey",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_performance_id_performances_id_fkey",
+        "n|con|public.ticket_check_ins.ticket_check_ins_performance_id_performances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": ["table", "public", "discount_codes"],
+      "writes": [
+        "s|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "n|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "e|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "n|con|public.discount_codes.discount_codes_scoped_price_class_fk"
+      ],
+      "reads": [
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "n|col|public.discount_codes.event_id",
+        "n|col|public.discount_codes.price_class_id",
+        "n|col|public.discount_price_classes.event_id",
+        "n|col|public.discount_price_classes.id",
+        "e|uniqueness|public.discount_price_classes.event_id.id"
+      ],
+      "sqlHash": "03a36ea92f005d3b"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_currency_code",
+        "n|ck|public.events.events_currency_code",
+        "e|ck|public.events.events_currency_code",
+        "n|con|public.events.events_currency_code"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.currency"]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": ["enum", "public", "event_status"],
+      "writes": [
+        "s|enum|public.event_status",
+        "n|enum|public.event_status",
+        "e|enum|public.event_status",
+        "n|type|public.event_status"
+      ],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "performances",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "performance_status",
+        "values": ["draft", "published"],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "price_classes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "allow_reservations",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "currency",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "venue",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "starts_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "time_zone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "capacity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "status",
+        "type": "performance_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "first_published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "bookings_paused",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "booking_opens_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "booking_closes_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_performance_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "performance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_active_performance_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "performance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_performance_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "performance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_performance_id_performances_id_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_event_id_events_id_fkey",
+        "nameExplicit": false,
+        "columns": ["event_id"],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_performance_id_performances_id_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_performance_id_performances_id_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_event_id_events_id_fkey",
+        "nameExplicit": false,
+        "columns": ["event_id"],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "staff_performance_assignments_w4C0dhn7vj2z_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_performance_id_performances_id_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_performance_idempotency_key_unique",
+        "nameExplicit": true,
+        "columns": ["performance_id", "idempotency_key"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_event_code_key",
+        "nameExplicit": true,
+        "columns": ["event_id", "code"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_event_id_key",
+        "nameExplicit": true,
+        "columns": ["event_id", "id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_performance_key_unique",
+        "nameExplicit": true,
+        "columns": ["performance_id", "idempotency_key"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_currency_code",
+        "value": "\"currency\" ~ '^[A-Z]{3}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_capacity_nonnegative",
+        "value": "\"capacity\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_publication_recorded",
+        "value": "\"status\" <> 'published' or \"first_published_at\" is not null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_booking_window_order",
+        "value": "\"booking_opens_at\" < \"booking_closes_at\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"concert_events\"]"
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"event_status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"bookings\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"venue\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"starts_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"time_zone\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"capacity\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"booking_opens_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"booking_closes_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"staff_event_grants\",\"expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"bookings_paused\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"door_command_receipts\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ticket_check_ins\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"online_checkouts\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"first_published_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"price_classes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"allow_reservations\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"concert_events\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"concert_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"discount_codes\",\"concert_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"discount_price_classes\",\"concert_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"bookings_event_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ticket_check_ins_event_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"online_checkouts_active_event_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"events_concert_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"bookings\",\"bookings_event_id_events_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"door_command_receipts\",\"door_command_receipts_event_id_events_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ticket_check_ins\",\"ticket_check_ins_event_id_events_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"online_checkouts\",\"online_checkouts_event_id_events_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"events\",\"events_concert_id_concert_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"staff_performance_assignments\",\"staff_performance_assignments_performance_id_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"discount_price_classes\",\"discount_price_classes_concert_id_concert_events_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"concert_events\",\"concert_events_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"bookings\",\"bookings_event_idempotency_key_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"online_checkouts\",\"online_checkouts_event_key_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"concert_events\",\"concert_events_slug_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"discount_codes\",\"discount_codes_concert_code_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"discount_price_classes\",\"discount_price_classes_concert_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"events\",\"events_capacity_nonnegative\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"events\",\"events_booking_window_order\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"events\",\"events_publication_recorded\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"concert_events\",\"concert_events_slug_format\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"concert_events\",\"concert_events_currency_code\"]"
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"discount_codes\",\"discount_codes_scoped_price_class_fk\"]",
+      "set": {
+        "columns": ["event_id", "price_class_id"],
+        "columnsTo": ["event_id", "id"]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"door_command_receipts\",\"door_command_receipts_pk\"]",
+      "set": {
+        "columns": ["performance_id", "actor_id", "idempotency_key"]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "uniques\u0000[\"public\",\"events\",\"events_slug_unique\"]",
+      "set": {
+        "nameExplicit": true
+      }
+    }
+  ]
+}

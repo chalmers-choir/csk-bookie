@@ -75,6 +75,6 @@ export function watchStaffSessionRejections(onRejected: () => void) {
 
 export class StaffAccessDenied extends Error {
   constructor(readonly scope: "event" | "organizer") {
-    super(scope === "event" ? "No access to this Event" : "Organizer access required");
+    super(scope === "event" ? "No access to this performance" : "Organizer access required");
   }
 }
