@@ -81,3 +81,53 @@ export const getPublicEventRoute = createRoute({
     },
   },
 });
+
+export const publicConcert = z
+  .object({
+    slug: z.string(),
+    title: z.string(),
+    description: z.string(),
+    performances: z.array(publicEvent.extend({ started: z.boolean() })),
+  })
+  .openapi("PublicConcert");
+
+export const listPublicConcertsRoute = createRoute({
+  method: "get",
+  path: "/api/concerts",
+  operationId: "listPublicConcerts",
+  responses: {
+    200: {
+      description: "Concerts ordered by their next Performance, followed by past concerts",
+      content: {
+        "application/json": {
+          schema: z.array(
+            publicEventSummary.extend({
+              upcomingCount: z.number().int().nonnegative(),
+            }),
+          ),
+        },
+      },
+    },
+  },
+});
+
+export const getPublicConcertRoute = createRoute({
+  method: "get",
+  path: "/api/concerts/{slug}",
+  operationId: "getPublicConcert",
+  request: { params: publicEventParams },
+  responses: {
+    200: {
+      description: "Public concert and published Performances",
+      content: { "application/json": { schema: publicConcert } },
+    },
+    400: {
+      description: "Invalid concert slug",
+      content: { "application/json": { schema: invalidRequest } },
+    },
+    404: {
+      description: "Concert unavailable",
+      content: { "application/json": { schema: eventNotFound } },
+    },
+  },
+});

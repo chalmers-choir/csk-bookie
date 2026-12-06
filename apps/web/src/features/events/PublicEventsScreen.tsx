@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownIcon, ChevronRightIcon } from "lucide-react";
 import { client } from "~/api/client";
-import { listPublicEvents } from "~/api/generated/sdk.gen";
+import { listPublicConcerts } from "~/api/generated/sdk.gen";
 import { formatEventDateTime, guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import detailPhoto from "./images/choir-detail.webp";
@@ -13,7 +13,7 @@ export function PublicEventsScreen({ locale }: { locale: GuestLocale }) {
   const eventsQuery = useQuery({
     queryKey: ["public-events"],
     queryFn: async ({ signal }) => {
-      const result = await listPublicEvents({ client, signal });
+      const result = await listPublicConcerts({ client, signal });
       if (!result.data) throw new Error("Could not load published events");
       return result.data;
     },
@@ -89,6 +89,9 @@ export function PublicEventsScreen({ locale }: { locale: GuestLocale }) {
                         {event.title}
                       </h3>
                       <div className="grid text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                        {event.upcomingCount > 1 && (
+                          <span>{t.upcomingPerformances(event.upcomingCount)}</span>
+                        )}
                         <time dateTime={event.startsAt}>
                           {formatEventDateTime(locale, event.startsAt, event.timeZone)}
                         </time>

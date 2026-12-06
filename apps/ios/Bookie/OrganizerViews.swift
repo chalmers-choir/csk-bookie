@@ -20,39 +20,49 @@ struct OrganizerHomeView: View {
                         Label(error, systemImage: "wifi.exclamationmark")
                         Button("Try again") { Task { await load() } }
                     }
-                    ForEach(events, id: \.id) { event in
-                        NavigationLink(value: OrganizerRoute.manage(event.id)) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(event.title.isEmpty ? "Untitled Event" : event.title)
-                                    .font(.headline)
+                } header: {
+                    Text("Your Events")
+                }
+                ForEach(concertIDs, id: \.self) { concertID in
+                    let performances = events.filter { $0.concertId == concertID }
+                    if let event = performances.first {
+                        Section(event.title.isEmpty ? "Untitled Event" : event.title) {
+                            ForEach(performances, id: \.id) { performance in
+                                NavigationLink(value: OrganizerRoute.manage(performance.id)) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(
+                                            organizerDate(
+                                                performance.startsAt, zone: performance.timeZone)
+                                        )
+                                        .font(.headline)
+                                        Text(performance.venue).font(.subheadline)
+                                        Text(
+                                            performance.status == .published
+                                                ? bookingLabel(performance) : "Draft"
+                                        ).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    if let doorEvent = store.events.first(where: {
+                                        $0.id == performance.id
+                                    }) {
+                                        Button("Door", systemImage: "qrcode.viewfinder") {
+                                            store.select(doorEvent)
+                                        }.tint(.blue)
+                                    }
+                                }
+                            }
+                            let published = performances.filter { $0.status == .published }
+                            if published.count > 1 {
+                                let reserved = published.reduce(0) { $0 + $1.reservedTicketCount }
+                                let capacity = published.reduce(0) { $0 + $1.capacity }
                                 Text(
-                                    "\(event.venue) · \(organizerDate(event.startsAt, zone: event.timeZone))"
+                                    "\(reserved) of \(capacity) reserved across published Performances"
                                 )
-                                .font(.subheadline).foregroundStyle(.secondary)
-                                HStack {
-                                    Label(
-                                        event.status == .published
-                                            ? "Published"
-                                            : (event.hasBeenPublished ? "Unpublished" : "Draft"),
-                                        systemImage: "circle.fill")
-                                    Text(
-                                        event.bookingsPaused
-                                            ? "Bookings paused" : bookingLabel(event))
-                                }
                                 .font(.caption).foregroundStyle(.secondary)
-                            }.padding(.vertical, 4)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            if let doorEvent = store.events.first(where: { $0.id == event.id }) {
-                                Button("Door", systemImage: "qrcode.viewfinder") {
-                                    store.select(doorEvent)
-                                }
-                                .tint(.blue)
                             }
                         }
                     }
-                } header: {
-                    Text("Your Events")
                 }
 
                 Section {
@@ -79,11 +89,19 @@ struct OrganizerHomeView: View {
                     }
                 case .manage(let id):
                     if let event = events.first(where: { $0.id == id }) {
-                        OrganizerEventManageView(store: store, event: event) { updated in
-                            if let index = events.firstIndex(where: { $0.id == updated.id }) {
-                                events[index] = updated
+                        OrganizerEventManageView(
+                            store: store,
+                            event: event,
+                            performances: events.filter { $0.concertId == event.concertId },
+                            onChanged: { updated in
+                                if let index = events.firstIndex(where: { $0.id == updated.id }) {
+                                    events[index] = updated
+                                } else {
+                                    events.append(updated)
+                                }
+                                Task { await load() }
                             }
-                        }
+                        )
                     } else {
                         ContentUnavailableView(
                             "Event not found", systemImage: "calendar.badge.exclamationmark")
@@ -95,6 +113,11 @@ struct OrganizerHomeView: View {
             .task { await load() }
             .refreshable { await load() }
         }
+    }
+
+    private var concertIDs: [String] {
+        var seen = Set<String>()
+        return events.map(\.concertId).filter { seen.insert($0).inserted }
     }
 
     private func load() async {
@@ -128,6 +151,7 @@ private enum OrganizerRoute: Hashable {
 private struct OrganizerEventManageView: View {
     let store: DoorStore
     let event: OrganizerEvent
+    let performances: [OrganizerEvent]
     let onChanged: (OrganizerEvent) -> Void
     @State private var current: OrganizerEvent
     @State private var message: String?
@@ -135,9 +159,13 @@ private struct OrganizerEventManageView: View {
     @State private var confirmsPublish = false
     @State private var confirmsUnpublish = false
 
-    init(store: DoorStore, event: OrganizerEvent, onChanged: @escaping (OrganizerEvent) -> Void) {
+    init(
+        store: DoorStore, event: OrganizerEvent, performances: [OrganizerEvent],
+        onChanged: @escaping (OrganizerEvent) -> Void
+    ) {
         self.store = store
         self.event = event
+        self.performances = performances
         self.onChanged = onChanged
         _current = State(initialValue: event)
     }
@@ -155,11 +183,19 @@ private struct OrganizerEventManageView: View {
                     "Tickets reserved",
                     value: "\(current.reservedTicketCount) of \(current.capacity)")
                 if let path = current.publicPath { LabeledContent("Public link", value: path) }
-                if current.status == .published, let path = current.publicPath,
-                    let url = store.publicEventURL(path: path)
+                if performances.contains(where: { $0.status == .published }),
+                    let url = store.publicEventURL(path: "/events/\(current.concertSlug)")
                 {
                     ShareLink(item: url) {
                         Label("Share Event link", systemImage: "square.and.arrow.up")
+                    }
+                }
+                if performances.count > 1, current.status == .published,
+                    let url = store.publicEventURL(
+                        path: "/events/\(current.concertSlug)?performance=\(current.slug)")
+                {
+                    ShareLink(item: url) {
+                        Label("Share Performance link", systemImage: "square.and.arrow.up")
                     }
                 }
             }
@@ -175,31 +211,52 @@ private struct OrganizerEventManageView: View {
                     "Price classes", value: current.priceClasses.map(\.name).joined(separator: ", ")
                 )
             }
+            Section("Performances") {
+                ForEach(performances.filter { $0.id != current.id }, id: \.id) { show in
+                    NavigationLink(value: OrganizerRoute.manage(show.id)) {
+                        Text("\(organizerDate(show.startsAt, zone: show.timeZone)) · \(show.venue)")
+                    }
+                }
+                NavigationLink("Add Performance") {
+                    OrganizerEventForm(store: store, performanceSource: current, onSaved: onChanged)
+                }
+                NavigationLink("Duplicate Performance") {
+                    OrganizerEventForm(
+                        store: store, performanceSource: current, copyPerformanceSettings: true,
+                        onSaved: onChanged)
+                }
+            }
             Section("Manage") {
                 NavigationLink("Preview guest Event page") {
-                    OrganizerPreviewView(store: store, event: current)
+                    OrganizerPreviewView(store: store, event: current, performances: performances) {
+                        updated in
+                        if updated.id == current.id { current = updated }
+                        onChanged(updated)
+                    }
                 }
-                NavigationLink("Edit all Event settings") {
+                NavigationLink("Edit Event and Performance settings") {
                     OrganizerEventForm(store: store, event: current) { updated in
                         current = updated
                         onChanged(updated)
                     }
                 }
                 NavigationLink("Door Staff access") {
-                    DoorStaffGrantsView(store: store, event: current)
+                    DoorStaffGrantsView(store: store, event: current, performances: performances)
                 }
                 if current.status == .published {
                     Button(current.bookingsPaused ? "Resume bookings" : "Pause bookings") {
                         Task { await change(current.bookingsPaused ? .resume : .pause) }
                     }.disabled(isWorking)
                 } else {
-                    Button(current.hasBeenPublished ? "Republish Event" : "Publish Event") {
+                    Button(
+                        current.hasBeenPublished ? "Republish Performance" : "Publish Performance"
+                    ) {
                         confirmsPublish = true
                     }
                     .disabled(isWorking)
                 }
                 if current.status == .published && !current.hasBookings {
-                    Button("Unpublish Event", role: .destructive) { confirmsUnpublish = true }
+                    Button("Unpublish Performance", role: .destructive) { confirmsUnpublish = true }
                         .disabled(isWorking)
                 }
                 if let doorEvent = store.events.first(where: { $0.id == current.id }) {
@@ -214,7 +271,8 @@ private struct OrganizerEventManageView: View {
         }
         .navigationTitle(current.title.isEmpty ? "Event" : current.title)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Publish this Event?", isPresented: $confirmsPublish) {
+        .onChange(of: event) { _, updated in current = updated }
+        .confirmationDialog("Publish this Performance?", isPresented: $confirmsPublish) {
             Button(current.hasBeenPublished ? "Republish" : "Publish") {
                 Task { await change(.publish) }
             }
@@ -222,11 +280,11 @@ private struct OrganizerEventManageView: View {
         } message: {
             Text("Guests will be able to open the public Event page.")
         }
-        .confirmationDialog("Unpublish this Event?", isPresented: $confirmsUnpublish) {
+        .confirmationDialog("Unpublish this Performance?", isPresented: $confirmsUnpublish) {
             Button("Unpublish", role: .destructive) { Task { await change(.unpublish) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Guests opening this Event link will see that it is unavailable.")
+            Text("Guests can still see any other published Performances.")
         }
     }
 
@@ -290,6 +348,13 @@ private struct OrganizerEventManageView: View {
 private struct OrganizerPreviewView: View {
     let store: DoorStore
     let event: OrganizerEvent
+    let performances: [OrganizerEvent]
+    let onPublished: (OrganizerEvent) -> Void
+    @State private var selection: String?
+    @State private var ready = Set<String>()
+    @State private var published = Set<String>()
+    @State private var isPublishing = false
+    @State private var publishMessage: String?
     @State private var preview: Operations.previewOrganizerEvent.Output.Ok.Body.jsonPayload?
     @State private var message: String?
 
@@ -298,6 +363,31 @@ private struct OrganizerPreviewView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Label("Private preview", systemImage: "eye")
                     .font(.headline).foregroundStyle(.secondary)
+                if performances.count > 1 {
+                    Picker("Preview Performance", selection: $selection) {
+                        ForEach(performances, id: \.id) { show in
+                            Text(organizerDate(show.startsAt, zone: show.timeZone)).tag(
+                                Optional(show.id))
+                        }
+                    }
+                    .onAppear { if selection == nil { selection = event.id } }
+                    ForEach(
+                        performances.filter { $0.status == .draft && !published.contains($0.id) },
+                        id: \.id
+                    ) { show in
+                        Toggle(
+                            "Publish \(organizerDate(show.startsAt, zone: show.timeZone))",
+                            isOn: Binding(
+                                get: { ready.contains(show.id) },
+                                set: {
+                                    if $0 { ready.insert(show.id) } else { ready.remove(show.id) }
+                                }
+                            ))
+                    }
+                    Button("Publish selected Performances") { Task { await publish() } }
+                        .disabled(ready.isEmpty || isPublishing)
+                    if let publishMessage { Text(publishMessage).foregroundStyle(.secondary) }
+                }
                 if let preview {
                     Text(preview.title.isEmpty ? "Untitled Event" : preview.title).font(
                         .largeTitle.bold())
@@ -332,17 +422,55 @@ private struct OrganizerPreviewView: View {
         }
         .navigationTitle("Event preview")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard let client = store.managementClient else {
-                message = "Your session has ended."
-                return
+        .task(id: selection) { await loadPreview() }
+    }
+
+    private func loadPreview() async {
+        guard let client = store.managementClient else {
+            message = "Your session has ended."
+            return
+        }
+        let requestedID = selection ?? event.id
+        do {
+            let result = try await client.previewOrganizerEvent(path: .init(eventId: requestedID))
+            guard !Task.isCancelled, requestedID == (selection ?? event.id) else { return }
+            switch result {
+            case .ok(let response):
+                preview = try response.body.json
+                message = nil
+            default:
+                preview = nil
+                message = "Couldn’t load the Event preview."
             }
-            do {
-                switch try await client.previewOrganizerEvent(path: .init(eventId: event.id)) {
-                case .ok(let response): preview = try response.body.json
-                default: message = "Couldn’t load the Event preview."
+        } catch {
+            if !Task.isCancelled && requestedID == (selection ?? event.id) {
+                preview = nil
+                message = "Couldn’t reach Bookie. Check your connection and try again."
+            }
+        }
+    }
+
+    private func publish() async {
+        guard let client = store.managementClient else { return }
+        isPublishing = true
+        defer { isPublishing = false }
+        do {
+            let response = try await client.publishPerformances(
+                path: .init(concertId: event.concertId),
+                body: .json(.init(performanceIds: Array(ready))))
+            if case .ok(let result) = response {
+                for show in try result.body.json {
+                    published.insert(show.id)
+                    onPublished(show)
                 }
-            } catch { message = "Couldn’t reach Bookie. Check your connection and try again." }
+                ready.removeAll()
+                publishMessage = "Selected Performances published."
+                await loadPreview()
+            } else {
+                publishMessage = "Couldn’t publish. Check the Event title and description."
+            }
+        } catch {
+            publishMessage = "Couldn’t publish the selected Performances. Try again."
         }
     }
 }
@@ -350,6 +478,10 @@ private struct OrganizerPreviewView: View {
 private struct DoorStaffGrantsView: View {
     let store: DoorStore
     let event: OrganizerEvent
+    let performances: [OrganizerEvent]
+    @State private var assignments = Set<String>()
+    @State private var editingGrantID: String?
+    @State private var editedAssignments = Set<String>()
     @State private var grants: [Components.Schemas.DoorStaffGrant] = []
     @State private var name = ""
     @State private var revealedCode: String?
@@ -360,11 +492,13 @@ private struct DoorStaffGrantsView: View {
         List {
             Section("Issue access") {
                 Text(
-                    "Each volunteer gets an Event-specific sign-in code. Access ends six hours after the scheduled start."
+                    "One code covers the selected Performances. Access to each ends six hours after its start."
                 )
                 .font(.footnote).foregroundStyle(.secondary)
                 TextField("Volunteer name", text: $name).textContentType(.name)
-                Button("Issue sign-in code") { Task { await issue() } }.disabled(isWorking)
+                assignmentToggles($assignments)
+                Button("Issue sign-in code") { Task { await issue() } }
+                    .disabled(isWorking || assignments.isEmpty)
                 if let revealedCode {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Show this code to the volunteer. It is only displayed now.").font(
@@ -383,13 +517,31 @@ private struct DoorStaffGrantsView: View {
                             "\(grant.status.rawValue.capitalized) · until \(organizerDate(grant.expiresAt, zone: event.timeZone))"
                         )
                         .font(.caption).foregroundStyle(.secondary)
-                        if grant.status == .active {
-                            HStack {
-                                Button("Rotate code") { Task { await rotate(grant) } }
+                        ForEach(
+                            performances.filter { grant.performanceIds.contains($0.id) }, id: \.id
+                        ) { show in
+                            Text(organizerDate(show.startsAt, zone: show.timeZone)).font(.caption)
+                        }
+                        if grant.status != .revoked {
+                            if editingGrantID == grant.id {
+                                assignmentToggles($editedAssignments)
+                                Button("Save assignments") {
+                                    Task { await updateAssignments(grant) }
+                                }
+                                .disabled(isWorking || editedAssignments.isEmpty)
+                                Button("Cancel") { editingGrantID = nil }
+                            } else {
+                                Button("Edit Performances") {
+                                    editedAssignments = Set(grant.performanceIds)
+                                    editingGrantID = grant.id
+                                }
+                                if grant.status == .active {
+                                    Button("Rotate code") { Task { await rotate(grant) } }
+                                }
                                 Button("Revoke", role: .destructive) {
                                     Task { await revoke(grant) }
                                 }
-                            }.font(.subheadline)
+                            }
                         }
                     }.padding(.vertical, 3)
                 }
@@ -398,8 +550,44 @@ private struct DoorStaffGrantsView: View {
         }
         .navigationTitle("Door Staff access")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            if assignments.isEmpty { assignments = [event.id] }
+            await load()
+        }
         .refreshable { await load() }
+    }
+
+    private func assignmentToggles(_ selection: Binding<Set<String>>) -> some View {
+        ForEach(performances, id: \.id) { show in
+            Toggle(
+                "\(organizerDate(show.startsAt, zone: show.timeZone)) · \(show.venue)",
+                isOn: Binding(
+                    get: { selection.wrappedValue.contains(show.id) },
+                    set: { enabled in
+                        if enabled {
+                            selection.wrappedValue.insert(show.id)
+                        } else {
+                            selection.wrappedValue.remove(show.id)
+                        }
+                    }))
+        }
+    }
+
+    private func updateAssignments(_ grant: Components.Schemas.DoorStaffGrant) async {
+        guard let client = store.managementClient else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            if case .ok = try await client.updateDoorStaffAssignments(
+                path: .init(grantId: grant.id),
+                body: .json(.init(performanceIds: Array(editedAssignments))))
+            {
+                editingGrantID = nil
+                await load()
+                return
+            }
+            message = "Couldn’t update the Performance assignments."
+        } catch { message = "Couldn’t update the Performance assignments." }
     }
 
     private func load() async {
@@ -428,6 +616,7 @@ private struct DoorStaffGrantsView: View {
             let body = Operations.issueDoorStaffGrant.Input.Body.json(
                 .init(
                     eventId: event.id,
+                    performanceIds: Array(assignments),
                     displayName: name.trimmingCharacters(in: .whitespacesAndNewlines)))
             if case .created(let response) = try await client.issueDoorStaffGrant(body: body) {
                 let issued = try response.body.json
@@ -475,6 +664,8 @@ private struct DoorStaffGrantsView: View {
 private struct OrganizerEventForm: View {
     let store: DoorStore
     var event: OrganizerEvent? = nil
+    var performanceSource: OrganizerEvent? = nil
+    var copyPerformanceSettings = false
     let onSaved: (OrganizerEvent) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var slug = ""
@@ -494,20 +685,23 @@ private struct OrganizerEventForm: View {
     @State private var isSaving = false
     @State private var message: String?
 
-    private var fieldsLocked: Bool { event?.hasBeenPublished == true }
+    private var fieldsLocked: Bool { event?.concertHasBeenPublished == true }
     private var performanceLocked: Bool { event?.hasBookings == true }
     private var scheduleLocked: Bool { performanceLocked && event != nil }
 
     var body: some View {
         Form {
-            Section("Event details") {
-                TextField("Event link (slug)", text: $slug).textInputAutocapitalization(.never)
-                    .disabled(fieldsLocked)
-                TextField("Title", text: $title)
-                TextField("Description", text: $description, axis: .vertical).lineLimit(3...8)
-                TextField("Venue", text: $venue).disabled(scheduleLocked)
+            if performanceSource == nil {
+                Section("Shared Event details") {
+                    TextField("Event link (slug)", text: $slug).textInputAutocapitalization(.never)
+                        .disabled(fieldsLocked)
+                    TextField("Title", text: $title)
+                    TextField("Description", text: $description, axis: .vertical).lineLimit(3...8)
+                }
             }
             Section("Performance schedule") {
+                TextField("Venue", text: $venue).disabled(scheduleLocked)
+                TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(started)
                 TextField("Time zone", text: $timeZone).disabled(scheduleLocked)
                 TextField("Starts at · YYYY-MM-DDTHH:mm", text: $startsAt)
                     .textInputAutocapitalization(.never).disabled(scheduleLocked)
@@ -521,33 +715,34 @@ private struct OrganizerEventForm: View {
                     "Times use the Event time zone. Leave booking times blank to use the defaults."
                 ).font(.caption).foregroundStyle(.secondary)
             }
-            Section("Tickets and prices") {
-                TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(started)
-                TextField("Currency", text: $currency).textInputAutocapitalization(.characters)
-                    .disabled(fieldsLocked)
-                ForEach($priceClasses) { $price in
-                    VStack(alignment: .leading) {
-                        HStack {
-                            TextField("Price class name", text: $price.name)
-                            Button(role: .destructive) {
-                                priceClasses.removeAll { $0.id == price.id }
-                            } label: {
-                                Image(systemName: "minus.circle")
+            if performanceSource == nil {
+                Section("Shared ticket settings") {
+                    TextField("Currency", text: $currency).textInputAutocapitalization(.characters)
+                        .disabled(fieldsLocked)
+                    ForEach($priceClasses) { $price in
+                        VStack(alignment: .leading) {
+                            HStack {
+                                TextField("Price class name", text: $price.name)
+                                Button(role: .destructive) {
+                                    priceClasses.removeAll { $0.id == price.id }
+                                } label: {
+                                    Image(systemName: "minus.circle")
+                                }
+                                .accessibilityLabel("Remove \(price.name)")
                             }
-                            .accessibilityLabel("Remove \(price.name)")
+                            TextField("Online price", text: $price.online).keyboardType(.decimalPad)
+                            TextField("Door price · optional", text: $price.door).keyboardType(
+                                .decimalPad)
                         }
-                        TextField("Online price", text: $price.online).keyboardType(.decimalPad)
-                        TextField("Door price · optional", text: $price.door).keyboardType(
-                            .decimalPad)
                     }
+                    Button {
+                        priceClasses.append(
+                            .init(id: UUID().uuidString, name: "", online: "", door: ""))
+                    } label: {
+                        Label("Add price class", systemImage: "plus")
+                    }
+                    Toggle("Allow reservations", isOn: $allowReservations)
                 }
-                Button {
-                    priceClasses.append(
-                        .init(id: UUID().uuidString, name: "", online: "", door: ""))
-                } label: {
-                    Label("Add price class", systemImage: "plus")
-                }
-                Toggle("Allow reservations", isOn: $allowReservations)
             }
             if let message { Section { Text(message).foregroundStyle(.red) } }
             Section {
@@ -562,9 +757,16 @@ private struct OrganizerEventForm: View {
                 }.disabled(isSaving)
             }
         }
-        .navigationTitle(event == nil ? "New Event" : "Event settings")
+        .navigationTitle(formTitle)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: populate)
+    }
+
+    private var formTitle: String {
+        if performanceSource != nil {
+            return copyPerformanceSettings ? "Duplicate Performance" : "Add Performance"
+        }
+        return event == nil ? "New Event" : "Event settings"
     }
 
     private var started: Bool {
@@ -573,16 +775,22 @@ private struct OrganizerEventForm: View {
     }
 
     private func populate() {
-        guard let event else { return }
-        slug = event.slug
+        guard let event = event ?? performanceSource else { return }
+        slug = event.concertSlug
         title = event.title
         description = event.description
         venue = event.venue
         timeZone = event.schedule.timeZone
-        startsAt = event.schedule.startsAtLocal
+        startsAt = performanceSource == nil ? event.schedule.startsAtLocal : ""
         opensAt = event.schedule.bookingOpensAtLocal ?? ""
         closesAt = event.schedule.bookingClosesAtLocal ?? ""
         capacity = String(event.capacity)
+        if performanceSource != nil && !copyPerformanceSettings {
+            venue = ""
+            capacity = ""
+            opensAt = ""
+            closesAt = ""
+        }
         currency = event.currency
         allowReservations = event.allowReservations
         priceClasses = event.priceClasses.map { price in
@@ -637,7 +845,7 @@ private struct OrganizerEventForm: View {
                 "doorPriceMinor": prices[index].doorPriceMinor.map { $0 as Any } ?? NSNull(),
             ]
         }
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "slug": slug,
             "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
             "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -648,6 +856,13 @@ private struct OrganizerEventForm: View {
             "allowReservations": allowReservations,
             "currency": currency,
         ]
+        if let performanceSource {
+            payload = [
+                "concertId": performanceSource.concertId,
+                "venue": venue.trimmingCharacters(in: .whitespacesAndNewlines),
+                "schedule": schedule, "capacity": places,
+            ]
+        }
         isSaving = true
         defer { isSaving = false }
         do {
@@ -656,7 +871,7 @@ private struct OrganizerEventForm: View {
             switch try await client.getOrganizerEvent(path: .init(eventId: savedID)) {
             case .ok(let response):
                 onSaved(try response.body.json)
-                if event != nil { dismiss() }
+                if event != nil || performanceSource != nil { dismiss() }
             case .unauthorized:
                 message = "Your session has ended. Sign in again."
             default:

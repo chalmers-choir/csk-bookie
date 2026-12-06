@@ -1,3 +1,7 @@
+import {
+  createStandalonePerformance,
+  type StandalonePerformanceInput,
+} from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -11,7 +15,6 @@ import { publicEvent } from "~/features/events/contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { lockEvent } from "~/features/events/reservations";
 import { findPublishedEvent } from "~/features/events/service";
-import { events } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -45,25 +48,22 @@ function appFor(db: Database, clock: () => Date = () => now) {
   });
 }
 
-async function seedEvent(slug: string, overrides: Partial<typeof events.$inferInsert> = {}) {
-  const [event] = await database.db
-    .insert(events)
-    .values({
-      slug,
-      title: "Vårkonsert",
-      description: "Sånger om våren",
-      venue: "Concert Hall",
-      capacity: 10,
-      startsAt,
-      timeZone: "Europe/Stockholm",
-      status: "published",
-      firstPublishedAt: now,
-      priceClasses: [ordinaryPrice()],
-      allowReservations: true,
-      currency: quote.currency,
-      ...overrides,
-    })
-    .returning();
+async function seedEvent(slug: string, overrides: Partial<StandalonePerformanceInput> = {}) {
+  const event = await createStandalonePerformance(database.db, {
+    slug,
+    title: "Vårkonsert",
+    description: "Sånger om våren",
+    venue: "Concert Hall",
+    capacity: 10,
+    startsAt,
+    timeZone: "Europe/Stockholm",
+    status: "published",
+    firstPublishedAt: now,
+    priceClasses: [ordinaryPrice()],
+    allowReservations: true,
+    currency: quote.currency,
+    ...overrides,
+  });
   if (!event) throw new Error("Missing Event fixture");
   return event;
 }

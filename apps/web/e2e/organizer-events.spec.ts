@@ -325,3 +325,42 @@ test("Organizer validates, reorders and retires price classes", async ({ page })
   await expect(names).toHaveCount(1);
   await expect(names.first()).toHaveValue("Ordinary");
 });
+
+test("publishes two Performances from one preview and routes guests to the chosen show", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await createDraft(page, { slug: "org-two-performances", title: "Two Evenings" });
+
+  await page.getByRole("button", { name: "Duplicate Performance" }).click();
+  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
+  await expect(page.getByLabel("Capacity")).toHaveValue("40");
+  await page.getByLabel("Venue").fill("Second Hall");
+  await pickDate(page, "Performance start", 5, 18);
+  await page.getByLabel("Performance start time").fill("19:00");
+  await page.getByRole("button", { name: "Create draft" }).click();
+
+  await page.getByRole("link", { name: "Preview guest page" }).click();
+  const preview = page.getByRole("region", { name: "Preview Performances" });
+  await expect(preview.getByRole("checkbox")).toHaveCount(2);
+  for (const checkbox of await preview.getByRole("checkbox").all()) await checkbox.check();
+  await preview.getByRole("button", { name: "Publish selected Performances" }).click();
+  await expect(preview.getByRole("status")).toHaveText("Selected Performances published.");
+
+  const guest = await guestPage(browser, baseURL, "org-two-performances?lang=en");
+  await expect(guest.getByRole("heading", { name: "Two Evenings" })).toBeVisible();
+  await expect(guest.getByLabel("Ordinary", { exact: true })).toHaveCount(0);
+  await guest.getByRole("link", { name: /Chalmers Kårhus/ }).click();
+  await guest.getByLabel("Ordinary", { exact: true }).fill("3");
+  await guest.getByRole("link", { name: /Second Hall/ }).click();
+  await expect(guest.getByLabel("Ordinary", { exact: true })).toHaveValue("0");
+  await expect(guest).toHaveURL(/\?performance=/);
+  await guest.getByLabel("Ordinary", { exact: true }).fill("2");
+  await guest.getByRole("button", { name: "Continue to checkout" }).click();
+  await expect(guest.getByText("Second Hall", { exact: false })).toBeVisible();
+
+  await guest.goto("/?lang=en");
+  await expect(guest.getByRole("link", { name: /Two Evenings/ })).toHaveCount(1);
+});

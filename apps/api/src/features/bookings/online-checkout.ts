@@ -32,7 +32,7 @@ type StartFailure = { status: 404 } | { status: 409; conflict: PublicBookingConf
 
 type StartResult = { status: 200; checkoutId: string; checkoutUrl: string | null } | StartFailure;
 
-export function offersTestCheckout(event: Pick<typeof events.$inferSelect, "currency">) {
+export function offersTestCheckout(event: { currency: string }) {
   return event.currency === "SEK";
 }
 

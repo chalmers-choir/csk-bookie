@@ -12,7 +12,12 @@ import { createPublicBooking } from "./features/bookings/public-service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
-import { findPublishedEvent, listPublishedEvents } from "./features/events/service";
+import {
+  findPublicConcert,
+  findPublishedEvent,
+  listPublicConcerts,
+  listPublishedEvents,
+} from "./features/events/service";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
@@ -56,6 +61,19 @@ export function createRuntime(
   const reserveBooking = createPublicBooking(db);
 
   const app = createApp({
+    concerts: {
+      list: () => listPublicConcerts(db),
+      async get(slug) {
+        const concert = await findPublicConcert(db, slug);
+        if (!concert || !mollie) return concert;
+        return {
+          ...concert,
+          performances: concert.performances.map((show) =>
+            offersTestCheckout(show) ? { ...show, mollieTestCheckout: true } : show,
+          ),
+        };
+      },
+    },
     getPublishedEvents: () => listPublishedEvents(db),
     async getPublishedEvent(slug) {
       const event = await findPublishedEvent(db, slug);

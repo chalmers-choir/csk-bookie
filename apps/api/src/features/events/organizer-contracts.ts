@@ -41,11 +41,20 @@ export const organizerEventInput = z.strictObject({
   allowReservations: z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
+const addPerformance = organizerEventInput
+  .pick({ venue: true, schedule: true, capacity: true })
+  .extend({
+    concertId: z.uuid(),
+  });
+const createOrganizerEventInput = z.union([organizerEventInput, addPerformance]);
 export const organizerEventPatch = organizerEventInput.partial();
 
 export const organizerEvent = publicEvent
   .extend({
     id: z.uuid(),
+    concertId: z.uuid(),
+    concertSlug: z.string(),
+    concertHasBeenPublished: z.boolean(),
     status: z.enum(["draft", "published"]),
     bookingsPaused: z.boolean(),
     capacity: nonnegativeInt,
@@ -58,7 +67,7 @@ export const organizerEvent = publicEvent
   .openapi("OrganizerEvent");
 
 export type OrganizerEvent = z.infer<typeof organizerEvent>;
-export type OrganizerEventInput = z.infer<typeof organizerEventInput>;
+export type OrganizerEventInput = z.infer<typeof createOrganizerEventInput>;
 export type OrganizerEventPatch = z.infer<typeof organizerEventPatch>;
 
 const eventConflict = z
@@ -141,9 +150,12 @@ export const createOrganizerEventRoute = createRoute({
   path: listPath,
   operationId: "createOrganizerEvent",
   request: {
-    body: { required: true, content: { "application/json": { schema: organizerEventInput } } },
+    body: {
+      required: true,
+      content: { "application/json": { schema: createOrganizerEventInput } },
+    },
   },
-  responses: { ...staffErrors, 201: jsonResponse("Created draft", organizerEvent), 409: conflict },
+  responses: { ...detailErrors, 201: jsonResponse("Created draft", organizerEvent), 409: conflict },
 });
 
 export const updateOrganizerEventRoute = createRoute({
@@ -179,3 +191,26 @@ export const organizerEventActionRoutes = {
   pause: organizerActionRoute("pause", "pauseOrganizerEventBookings"),
   resume: organizerActionRoute("resume", "resumeOrganizerEventBookings"),
 };
+
+export const publishPerformancesRoute = createRoute({
+  ...staffRoute,
+  method: "post",
+  path: "/api/staff/concerts/{concertId}/publish",
+  operationId: "publishPerformances",
+  request: {
+    params: z.object({ concertId: z.uuid() }),
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: z.strictObject({ performanceIds: z.array(z.uuid()).min(1) }),
+        },
+      },
+    },
+  },
+  responses: {
+    ...detailErrors,
+    200: jsonResponse("Published Performances", z.array(organizerEvent)),
+    409: conflict,
+  },
+});

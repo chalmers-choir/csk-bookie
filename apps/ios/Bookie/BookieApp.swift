@@ -71,6 +71,7 @@ private struct RootView: View {
             #if os(iOS)
                 await doorActivity.restore()
             #endif
+            store.openOnlyAssignedPerformance()
             isRestoring = false
         }
         #if os(iOS)

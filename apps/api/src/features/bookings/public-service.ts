@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { getEventBookingWindow } from "~/features/events/booking-state";
 import { eventCommittedAndHeldTicketCount, lockEvent } from "~/features/events/reservations";
+import type { Performance } from "~/features/events/performance";
 import { events } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { type BookingLine, bookingTicketCount, bookingTotalDue } from "./price";
@@ -32,7 +33,7 @@ function reject(conflict: PublicBookingConflict): BookingResult {
 
 function bookingConfirmation(
   booking: typeof bookings.$inferSelect,
-  event: typeof events.$inferSelect,
+  event: Performance,
 ): PublicBookingConfirmation {
   const totalDueMinor = bookingTotalDue(booking.lines);
   return {
@@ -111,7 +112,7 @@ export function bookingFingerprint(input: PublicBookingInput) {
 
 export async function prepareBooking(
   tx: Transaction,
-  event: typeof events.$inferSelect,
+  event: Performance,
   { payment, quote }: PublicBookingInput,
   now: Date,
 ): Promise<PublicBookingConflict | { lines: BookingLine[] }> {

@@ -8,6 +8,7 @@ import {
   listOrganizerEventsRoute,
   organizerEventActionRoutes,
   previewOrganizerEventRoute,
+  publishPerformancesRoute,
   updateOrganizerEventRoute,
 } from "./organizer-contracts";
 import type { createOrganizerEvents } from "./organizer-service";
@@ -34,6 +35,7 @@ export function registerOrganizerEventRoutes(
       previewOrganizerEventRoute,
       createOrganizerEventRoute,
       updateOrganizerEventRoute,
+      publishPerformancesRoute,
       ...Object.values(organizerEventActionRoutes),
     ]) {
       app.openAPIRegistry.registerPath(route);
@@ -76,12 +78,23 @@ export function registerOrganizerEventRoutes(
     const result = await organizerEvents.create(c.req.valid("json"));
     if ("event" in result) return c.json(result.event, 201);
     if (result.status === 400) return c.json({ code: result.code }, 400);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
     return c.json({ code: result.code }, 409);
   });
 
   app.openapi({ ...updateOrganizerEventRoute, middleware: organizerWrite }, async (c) => {
     const { eventId } = c.req.valid("param");
     return eventUpdateResponse(c, await organizerEvents.update(eventId, c.req.valid("json")));
+  });
+
+  app.openapi({ ...publishPerformancesRoute, middleware: organizerWrite }, async (c) => {
+    const result = await organizerEvents.publishPerformances(
+      c.req.valid("param").concertId,
+      c.req.valid("json").performanceIds,
+    );
+    if ("performances" in result) return c.json(result.performances, 200);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
   });
 
   for (const action of ["publish", "unpublish", "pause", "resume"] as const) {

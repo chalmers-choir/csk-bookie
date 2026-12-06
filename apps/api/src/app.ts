@@ -16,7 +16,11 @@ import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
 import type { PublicEvent, PublicEventSummary } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
-import { registerEventRoutes } from "./features/events/routes";
+import {
+  registerConcertRoutes,
+  registerEventRoutes,
+  type ConcertReadModel,
+} from "./features/events/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
 
@@ -42,6 +46,7 @@ interface AppDependencies {
   getPublishedEvents?: () => Promise<PublicEventSummary[]>;
   reserveBooking: ReturnType<typeof createPublicBooking>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
+  concerts?: ConcertReadModel;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   ticketDeliveries?: TicketDeliveries;
   door?: DoorServices;
@@ -58,6 +63,7 @@ export function createApp({
   getPublishedEvents = async () => [],
   reserveBooking,
   onlineCheckout,
+  concerts,
   organizerEvents,
   ticketDeliveries,
   door,
@@ -95,6 +101,7 @@ export function createApp({
     signInLimit,
     secureCookie: hubSignIn?.secure,
   });
+  registerConcertRoutes(app, concerts);
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

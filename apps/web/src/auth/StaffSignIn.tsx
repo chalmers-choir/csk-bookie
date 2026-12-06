@@ -5,6 +5,7 @@ import { client } from "~/api/client";
 import {
   getHubSignInAvailability,
   getStaffSession,
+  listDoorEvents,
   signInLocalStaff,
   signInVolunteer,
 } from "~/api/generated/sdk.gen";
@@ -117,12 +118,27 @@ export function StaffSignIn({
     mutationFn: sendSignIn,
     retry: false,
     onMutate: () => setProblem(null),
-    onSuccess: (result) => {
+    onSuccess: async (result, request) => {
       if ("problem" in result) {
         setProblem(result.problem);
         return;
       }
+      const events =
+        request.kind === "code" && result.session.role === "door"
+          ? await listDoorEvents({ client })
+              .then(({ data }) => data ?? [])
+              .catch(() => [])
+          : [];
       replaceStaffSession(queryClient, result.session);
+      const [only] = events;
+      if (events.length === 1 && only) {
+        void navigate({
+          to: "/staff/events/$eventId/bookings",
+          params: { eventId: only.id },
+          replace: true,
+        });
+        return;
+      }
       void navigate({ to: "/staff", search: {}, replace: true });
     },
     onError: () => setProblem("failed"),

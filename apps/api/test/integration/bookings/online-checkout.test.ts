@@ -1,3 +1,7 @@
+import {
+  createStandalonePerformance,
+  type StandalonePerformanceInput,
+} from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -10,7 +14,7 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
 import { createDoorLookup } from "~/features/door/lookup";
 import { findPublishedEvent } from "~/features/events/service";
-import { events } from "~/features/events/tables";
+import { concertEvents } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import {
   createTicketDeliveryWorker,
@@ -35,26 +39,23 @@ afterAll(async () => await database?.close());
 
 async function fixture(
   slug: string,
-  priceClasses: (typeof events.$inferSelect)["priceClasses"] = [ordinaryPrice(13500)],
+  priceClasses: StandalonePerformanceInput["priceClasses"] = [ordinaryPrice(13500)],
 ) {
   const { db } = database;
-  const [event] = await db
-    .insert(events)
-    .values({
-      slug,
-      title: "Spring concert",
-      description: "Songs of spring",
-      venue: "Concert Hall",
-      startsAt: new Date(Date.now() + 60 * 60_000),
-      capacity: 2,
-      status: "published",
-      firstPublishedAt: new Date(),
-      timeZone: "Europe/Stockholm",
-      priceClasses,
-      allowReservations: true,
-      currency: input.quote.currency,
-    })
-    .returning();
+  const event = await createStandalonePerformance(db, {
+    slug,
+    title: "Spring concert",
+    description: "Songs of spring",
+    venue: "Concert Hall",
+    startsAt: new Date(Date.now() + 60 * 60_000),
+    capacity: 2,
+    status: "published",
+    firstPublishedAt: new Date(),
+    timeZone: "Europe/Stockholm",
+    priceClasses,
+    allowReservations: true,
+    currency: input.quote.currency,
+  });
   if (!event) throw new Error("Missing Event fixture");
   const eventId = event.id;
   let payment: CheckoutPayment | undefined;
@@ -178,6 +179,7 @@ async function fixture(
   return {
     appFor,
     eventId,
+    concertId: event.concertId,
     start,
     callback,
     status,
@@ -241,9 +243,9 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   expect(await checkout.issued()).toEqual([]);
 
   await database.db
-    .update(events)
+    .update(concertEvents)
     .set({ priceClasses: [{ ...ordinary, name: "General", onlinePriceMinor: 19000 }] })
-    .where(eq(events.id, checkout.eventId));
+    .where(eq(concertEvents.id, checkout.concertId));
 
   checkout.updatePayment({ mode: "test" });
   const other = database.connect();

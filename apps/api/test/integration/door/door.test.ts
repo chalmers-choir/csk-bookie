@@ -1,3 +1,7 @@
+import {
+  createStandalonePerformance,
+  type StandalonePerformanceInput,
+} from "~/features/events/performance";
 import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -13,7 +17,7 @@ import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { events } from "~/features/events/tables";
+import { concertEvents, events } from "~/features/events/tables";
 import { findPublishedEvent } from "~/features/events/service";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -46,24 +50,21 @@ function appFor(db: Database) {
   });
 }
 
-async function insertEvent(values: Partial<typeof events.$inferInsert> & { slug: string }) {
-  const [event] = await database.db
-    .insert(events)
-    .values({
-      title: values.slug,
-      description: "A choral performance.",
-      venue: "Konserthuset",
-      capacity: 200,
-      startsAt: new Date("2027-12-04T18:00:00Z"),
-      timeZone: "Europe/Stockholm",
-      status: "published",
-      firstPublishedAt: new Date("2027-01-01T00:00:00Z"),
-      bookingClosesAt: null,
-      priceClasses: [ordinaryPrice(15000)],
-      currency: "SEK",
-      ...values,
-    })
-    .returning();
+async function insertEvent(values: Partial<StandalonePerformanceInput> & { slug: string }) {
+  const event = await createStandalonePerformance(database.db, {
+    title: values.slug,
+    description: "A choral performance.",
+    venue: "Konserthuset",
+    capacity: 200,
+    startsAt: new Date("2027-12-04T18:00:00Z"),
+    timeZone: "Europe/Stockholm",
+    status: "published",
+    firstPublishedAt: new Date("2027-01-01T00:00:00Z"),
+    bookingClosesAt: null,
+    priceClasses: [ordinaryPrice(15000)],
+    currency: "SEK",
+    ...values,
+  });
   return event!.id;
 }
 
@@ -133,7 +134,11 @@ let bookingCount = 0;
 
 /** Insert a Booking with its Tickets directly, as the public booking command would. */
 async function book(eventId: string, quantity: number, name = `Guest ${++bookingCount}`) {
-  const [event] = await database.db.select().from(events).where(eq(events.id, eventId));
+  const [event] = await database.db
+    .select({ priceClasses: concertEvents.priceClasses, currency: concertEvents.currency })
+    .from(events)
+    .innerJoin(concertEvents, eq(events.concertId, concertEvents.id))
+    .where(eq(events.id, eventId));
   const [booking] = await database.db
     .insert(bookings)
     .values({

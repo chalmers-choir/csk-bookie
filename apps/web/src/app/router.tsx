@@ -72,7 +72,13 @@ const eventRoute = createRoute({
 function EventPage() {
   const { slug } = eventRoute.useParams();
   const search = eventRoute.useSearch();
-  return <PublicEventScreen slug={slug} locale={guestLocaleFrom(search)} />;
+  return (
+    <PublicEventScreen
+      slug={slug}
+      performance={search.performance}
+      locale={guestLocaleFrom(search)}
+    />
+  );
 }
 
 const checkoutRoute = createRoute({
@@ -198,7 +204,7 @@ const staffEventManage = createRoute({
   errorComponent: StaffAccessError,
   component: function EventManagePage() {
     const { eventId } = staffEventManage.useParams();
-    return <OrganizerEventScreen eventId={eventId} />;
+    return <OrganizerEventScreen key={eventId} eventId={eventId} />;
   },
 });
 
@@ -247,7 +253,7 @@ const staffVolunteers = createRoute({
 
 function VolunteersPage() {
   const { eventId } = staffVolunteers.useParams();
-  return <VolunteerAccessScreen eventId={eventId} />;
+  return <VolunteerAccessScreen key={eventId} eventId={eventId} />;
 }
 
 const routeTree = rootRoute.addChildren([

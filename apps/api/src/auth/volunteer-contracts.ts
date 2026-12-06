@@ -16,12 +16,11 @@ const doorStaffGrant = z
   .strictObject({
     id: z.uuid(),
     eventId: z.uuid(),
+    performanceIds: z.array(z.uuid()),
     displayName: z.string(),
     status: z.enum(["active", "expired", "revoked"]),
     issuedAt: z.iso.datetime(),
-    expiresAt: z.iso
-      .datetime()
-      .describe("Fixed cutoff: the Event's scheduled start at issuance plus six hours"),
+    expiresAt: z.iso.datetime().describe("Latest assigned Performance start plus six hours"),
     revokedAt: z.iso.datetime().nullable(),
   })
   .openapi("DoorStaffGrant");
@@ -148,6 +147,7 @@ export const issueDoorStaffGrantRoute = createRoute({
         "application/json": {
           schema: z.strictObject({
             eventId: z.uuid(),
+            performanceIds: z.array(z.uuid()).min(1).optional(),
             displayName: z.string().trim().min(1).max(80),
           }),
         },
@@ -196,5 +196,32 @@ export const revokeDoorStaffGrantRoute = createRoute({
     ...organizerErrors,
     200: jsonResponse("Grant revoked", doorStaffGrant),
     404: grantNotFound,
+  },
+});
+
+export const updateDoorStaffAssignmentsRoute = createRoute({
+  ...organizerRoute,
+  method: "patch",
+  path: `${grantPath}/{grantId}`,
+  operationId: "updateDoorStaffAssignments",
+  request: {
+    ...grantParams,
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: z.strictObject({ performanceIds: z.array(z.uuid()).min(1) }),
+        },
+      },
+    },
+  },
+  responses: {
+    ...organizerErrors,
+    200: jsonResponse("Performance assignments updated", doorStaffGrant),
+    404: grantNotFound,
+    409: jsonResponse(
+      "The code has been revoked",
+      z.object({ code: z.literal("DOOR_STAFF_GRANT_INACTIVE") }),
+    ),
   },
 });

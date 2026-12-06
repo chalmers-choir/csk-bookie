@@ -7,7 +7,12 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { findPublishedEvent, listPublishedEvents } from "~/features/events/service";
+import {
+  findPublicConcert,
+  findPublishedEvent,
+  listPublicConcerts,
+  listPublishedEvents,
+} from "~/features/events/service";
 import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "~/features/ticket-delivery/worker";
 import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
@@ -31,6 +36,10 @@ try {
   });
   const reserveBooking = createPublicBooking(database.db);
   const app = createApp({
+    concerts: {
+      list: () => listPublicConcerts(database.db),
+      get: (slug) => findPublicConcert(database.db, slug),
+    },
     getPublishedEvent: (slug) => findPublishedEvent(database.db, slug),
     getPublishedEvents: () => listPublishedEvents(database.db),
     async reserveBooking(...request) {

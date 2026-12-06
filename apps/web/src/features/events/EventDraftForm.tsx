@@ -88,17 +88,39 @@ interface EventDraftFormProps {
   /** The saved Event, or null to create a new draft. */
   event: OrganizerEvent | null;
   onSaved: (event: OrganizerEvent) => void;
+  performanceSource?: OrganizerEvent;
+  copyPerformanceSettings?: boolean;
   /** Reloads the saved Event after the server reports it changed meanwhile. */
   onStale?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: EventDraftFormProps) {
+export function EventDraftForm({
+  event,
+  onSaved,
+  onStale,
+  onDirtyChange,
+  performanceSource,
+  copyPerformanceSettings,
+}: EventDraftFormProps) {
   const id = useId();
-  const [initialDraft] = useState(() => ({
-    ...newEventDraft,
-    priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "0", door: "" }],
-  }));
+  const [initialDraft] = useState(() =>
+    performanceSource
+      ? {
+          ...draftValuesFrom(performanceSource),
+          startsAt: "",
+          ...(!copyPerformanceSettings && {
+            venue: "",
+            capacity: "",
+            bookingOpensAt: "",
+            bookingClosesAt: "",
+          }),
+        }
+      : {
+          ...newEventDraft,
+          priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "0", door: "" }],
+        },
+  );
   const savedValues = event ? draftValuesFrom(event) : initialDraft;
   const [now] = useState(() => new Date());
   const locked = lockedDraftFields(event, now);
@@ -108,10 +130,20 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
   const [savedNotice, setSavedNotice] = useState(false);
 
   const save = useMutation({
-    mutationFn: (values: EventDraftValues) =>
-      event
-        ? saveEventDraft(event.id, draftPatch(event, values))
-        : createEventDraft(draftInput(values)),
+    mutationFn: (values: EventDraftValues) => {
+      if (event) return saveEventDraft(event.id, draftPatch(event, values));
+      const input = draftInput(values);
+      return createEventDraft(
+        performanceSource
+          ? {
+              concertId: performanceSource.concertId,
+              venue: input.venue,
+              schedule: input.schedule,
+              capacity: input.capacity,
+            }
+          : input,
+      );
+    },
     retry: false,
   });
 
@@ -121,7 +153,7 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
     validators: {
       onDynamic: ({ value }) => {
         const problems = validateDraft(value, {
-          published: event?.status === "published",
+          published: event?.concertHasBeenPublished ?? false,
           reservedTicketCount: event?.reservedTicketCount ?? 0,
         });
         for (const field of locked) delete problems[field];
@@ -340,16 +372,18 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
       </form.Subscribe>
 
       <FieldGroup className="gap-4">
-        <FormPanel>
-          <FieldSet>
-            <FieldLegend>Event copy</FieldLegend>
-            <FieldDescription className="-mt-4">
-              Guests see this text in both Swedish and English.
-            </FieldDescription>
-            {renderText("title", "Title")}
-            {renderText("description", "Description", { multiline: true })}
-          </FieldSet>
-        </FormPanel>
+        {!performanceSource && (
+          <FormPanel>
+            <FieldSet>
+              <FieldLegend>Shared Event copy</FieldLegend>
+              <FieldDescription className="-mt-4">
+                Guests see this text in both Swedish and English.
+              </FieldDescription>
+              {renderText("title", "Title")}
+              {renderText("description", "Description", { multiline: true })}
+            </FieldSet>
+          </FormPanel>
+        )}
 
         <FormPanel>
           <FieldSet>
@@ -379,120 +413,7 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
                 min: event?.reservedTicketCount ?? 0,
                 step: 1,
               })}
-              {renderText("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
             </div>
-            <form.Field name="priceClasses">
-              {(field) => {
-                const classes = field.state.value;
-                const error = fieldError("priceClasses", field.state.meta.errors);
-                return (
-                  <FieldSet>
-                    <FieldLegend>Price classes</FieldLegend>
-                    <FieldDescription>
-                      Leave a door price blank to use the online price. Existing Bookings and Seat
-                      holds keep their quoted prices.
-                    </FieldDescription>
-                    {classes.map((priceClass, index) => (
-                      <div className="grid gap-3 rounded-lg border p-3" key={priceClass.id}>
-                        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                          {(
-                            [
-                              ["name", "Class name"],
-                              ["online", "Online price"],
-                              ["door", "Door price"],
-                            ] as const
-                          ).map(([key, label]) => (
-                            <Field key={key}>
-                              <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>
-                                {label}
-                              </FieldLabel>
-                              <Input
-                                id={`${id}-${priceClass.id}-${key}`}
-                                value={priceClass[key]}
-                                ref={
-                                  index === 0 && key === "name"
-                                    ? (element) => {
-                                        inputs.current.priceClasses = element;
-                                      }
-                                    : undefined
-                                }
-                                maxLength={key === "name" ? 80 : undefined}
-                                inputMode={key === "name" ? undefined : "decimal"}
-                                onChange={(change) => {
-                                  field.replaceValue(index, {
-                                    ...priceClass,
-                                    [key]: change.target.value,
-                                  });
-                                  clearFieldProblem("priceClasses");
-                                }}
-                              />
-                            </Field>
-                          ))}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={index === 0}
-                            onClick={() => field.moveValue(index, index - 1)}
-                          >
-                            Move up
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={index === classes.length - 1}
-                            onClick={() => field.moveValue(index, index + 1)}
-                          >
-                            Move down
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={classes.length === 1}
-                            onClick={() => field.removeValue(index)}
-                          >
-                            {event?.priceClasses.some(({ id }) => id === priceClass.id)
-                              ? "Retire"
-                              : "Remove"}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {error && <FieldError>{error}</FieldError>}
-                    <Button
-                      className="self-start"
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        field.pushValue({ id: crypto.randomUUID(), name: "", online: "", door: "" })
-                      }
-                    >
-                      Add price class
-                    </Button>
-                  </FieldSet>
-                );
-              }}
-            </form.Field>
-            <form.Field name="allowReservations">
-              {(field) => (
-                <label className="flex items-start gap-2 text-sm font-medium">
-                  <input
-                    className="mt-0.5 size-4"
-                    type="checkbox"
-                    checked={field.state.value}
-                    onChange={(change) => {
-                      field.handleChange(change.target.checked);
-                      clearFieldProblem("allowReservations");
-                    }}
-                  />
-                  Allow guests to reserve and pay at the door
-                </label>
-              )}
-            </form.Field>
             {renderDateTime(
               "bookingOpensAt",
               "Booking opens",
@@ -507,17 +428,144 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
             )}
           </FieldSet>
         </FormPanel>
+        {!performanceSource && (
+          <FormPanel>
+            <FieldSet>
+              <FieldLegend>Shared ticket settings</FieldLegend>
+              {renderText("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
+              <form.Field name="priceClasses">
+                {(field) => {
+                  const classes = field.state.value;
+                  const error = fieldError("priceClasses", field.state.meta.errors);
+                  return (
+                    <FieldSet>
+                      <FieldLegend>Price classes</FieldLegend>
+                      <FieldDescription>
+                        Leave a door price blank to use the online price. Existing Bookings and Seat
+                        holds keep their quoted prices.
+                      </FieldDescription>
+                      {classes.map((priceClass, index) => (
+                        <div className="grid gap-3 rounded-lg border p-3" key={priceClass.id}>
+                          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+                            {(
+                              [
+                                ["name", "Class name"],
+                                ["online", "Online price"],
+                                ["door", "Door price"],
+                              ] as const
+                            ).map(([key, label]) => (
+                              <Field key={key}>
+                                <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>
+                                  {label}
+                                </FieldLabel>
+                                <Input
+                                  id={`${id}-${priceClass.id}-${key}`}
+                                  value={priceClass[key]}
+                                  ref={
+                                    index === 0 && key === "name"
+                                      ? (element) => {
+                                          inputs.current.priceClasses = element;
+                                        }
+                                      : undefined
+                                  }
+                                  maxLength={key === "name" ? 80 : undefined}
+                                  inputMode={key === "name" ? undefined : "decimal"}
+                                  onChange={(change) => {
+                                    field.replaceValue(index, {
+                                      ...priceClass,
+                                      [key]: change.target.value,
+                                    });
+                                    clearFieldProblem("priceClasses");
+                                  }}
+                                />
+                              </Field>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={index === 0}
+                              onClick={() => field.moveValue(index, index - 1)}
+                            >
+                              Move up
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={index === classes.length - 1}
+                              onClick={() => field.moveValue(index, index + 1)}
+                            >
+                              Move down
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={classes.length === 1}
+                              onClick={() => field.removeValue(index)}
+                            >
+                              {event?.priceClasses.some(({ id }) => id === priceClass.id)
+                                ? "Retire"
+                                : "Remove"}
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                      {error && <FieldError>{error}</FieldError>}
+                      <Button
+                        className="self-start"
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          field.pushValue({
+                            id: crypto.randomUUID(),
+                            name: "",
+                            online: "",
+                            door: "",
+                          })
+                        }
+                      >
+                        Add price class
+                      </Button>
+                    </FieldSet>
+                  );
+                }}
+              </form.Field>
+              <form.Field name="allowReservations">
+                {(field) => (
+                  <label className="flex items-start gap-2 text-sm font-medium">
+                    <input
+                      className="mt-0.5 size-4"
+                      type="checkbox"
+                      checked={field.state.value}
+                      onChange={(change) => {
+                        field.handleChange(change.target.checked);
+                        clearFieldProblem("allowReservations");
+                      }}
+                    />
+                    Allow guests to reserve and pay at the door
+                  </label>
+                )}
+              </form.Field>
+            </FieldSet>
+          </FormPanel>
+        )}
 
-        <FormPanel>
-          <FieldSet>
-            <FieldLegend>Link</FieldLegend>
-            {renderText("slug", "Link name", {
-              prefix: "/events/",
-              hint: "Fixed at the first publication.",
-              autoComplete: "off",
-            })}
-          </FieldSet>
-        </FormPanel>
+        {!performanceSource && (
+          <FormPanel>
+            <FieldSet>
+              <FieldLegend>Event link</FieldLegend>
+              {renderText("slug", "Link name", {
+                prefix: "/events/",
+                hint: "Fixed at the first publication.",
+                autoComplete: "off",
+              })}
+            </FieldSet>
+          </FormPanel>
+        )}
       </FieldGroup>
 
       <Reveal show={problem !== null}>

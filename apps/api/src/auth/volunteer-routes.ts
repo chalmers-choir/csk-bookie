@@ -11,6 +11,7 @@ import {
   revokeDoorStaffGrantRoute,
   rotateDoorStaffGrantRoute,
   staffSignOutRoute,
+  updateDoorStaffAssignmentsRoute,
   volunteerSignInRoute,
 } from "./volunteer-contracts";
 
@@ -57,6 +58,7 @@ export function registerVolunteerRoutes(
       staffSignOutRoute,
       listDoorStaffGrantsRoute,
       issueDoorStaffGrantRoute,
+      updateDoorStaffAssignmentsRoute,
       rotateDoorStaffGrantRoute,
       revokeDoorStaffGrantRoute,
     ]) {
@@ -122,9 +124,22 @@ export function registerVolunteerRoutes(
   });
 
   app.openapi(issueDoorStaffGrantRoute, async (c) => {
-    const { eventId, displayName } = c.req.valid("json");
-    const result = await volunteerAccess.issue(eventId, displayName);
+    const { eventId, displayName, performanceIds } = c.req.valid("json");
+    const result = await volunteerAccess.issue(eventId, displayName, performanceIds);
     if (result.status === 201) return c.json({ grant: result.grant, code: result.code }, 201);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+
+  app.openapi(updateDoorStaffAssignmentsRoute, async (c) => {
+    if (!isJsonRequest(c)) return c.json({ code: "INVALID_REQUEST" }, 400);
+    const result = await volunteerAccess.updateAssignments(
+      c.req.valid("param").grantId,
+      c.req.valid("json").performanceIds,
+    );
+    if (result.status === 200) return c.json(result.grant, 200);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
     if (result.status === 404) return c.json({ code: result.code }, 404);
     return c.json({ code: result.code }, 409);
   });

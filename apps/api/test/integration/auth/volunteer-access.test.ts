@@ -474,3 +474,50 @@ test("failed sign-ins are rate limited without logging the submitted code", asyn
     for (const spy of logs) spy.mockRestore();
   }
 });
+
+test("assignment changes affect the signed-in volunteer and each Performance uses its live cutoff", async () => {
+  const { db } = database;
+  const [first] = await db.select().from(events).where(eq(events.id, assignedEventId));
+  const [second] = await db
+    .insert(events)
+    .values({
+      concertId: first!.concertId,
+      slug: "winter-encore",
+      venue: "Second hall",
+      startsAt: new Date("2027-02-13T18:00:00Z"),
+      timeZone: first!.timeZone,
+      capacity: 10,
+      status: "published",
+      firstPublishedAt: now,
+    })
+    .returning();
+  const issue = await post("/api/staff/door-staff-grants", organizer, {
+    eventId: assignedEventId,
+    displayName: "Multi Performance",
+    performanceIds: [assignedEventId, second!.id],
+  });
+  expect(issue.status).toBe(201);
+  const { grant, code } = await issue.json();
+  const login = await post("/api/staff/sign-in", {}, { code, transport: "bearer" });
+  const { token } = await login.json();
+  const access = (id: string) =>
+    app.request(`/test/events/${id}`, { headers: { authorization: `Bearer ${token}` } });
+  const edit = (performanceIds: string[]) =>
+    app.request(`/api/staff/door-staff-grants/${grant.id}`, {
+      method: "PATCH",
+      headers: { ...organizer, "content-type": "application/json" },
+      body: JSON.stringify({ performanceIds }),
+    });
+  expect((await access(assignedEventId)).status).toBe(200);
+  expect((await access(second!.id)).status).toBe(200);
+  expect((await edit([otherEventId])).status).toBe(400);
+  expect((await edit([second!.id])).status).toBe(200);
+  expect((await access(assignedEventId)).status).toBe(403);
+  expect((await access(second!.id)).status).toBe(200);
+  expect((await edit([assignedEventId, second!.id])).status).toBe(200);
+  now = cutoff;
+  expect((await access(assignedEventId)).status).toBe(403);
+  expect((await access(second!.id)).status).toBe(200);
+  await db.update(events).set({ startsAt: now }).where(eq(events.id, assignedEventId));
+  expect((await access(assignedEventId)).status).toBe(200);
+});

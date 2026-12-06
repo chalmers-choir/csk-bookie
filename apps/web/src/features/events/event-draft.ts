@@ -4,7 +4,7 @@ import type {
   UpdateOrganizerEventData,
 } from "~/api/generated/types.gen";
 
-type OrganizerEventInput = CreateOrganizerEventData["body"];
+type OrganizerEventInput = Extract<CreateOrganizerEventData["body"], { slug: string }>;
 type OrganizerEventPatch = UpdateOrganizerEventData["body"];
 
 /**
@@ -91,7 +91,7 @@ export function draftValuesFrom(event: OrganizerEvent): EventDraftValues {
   return {
     title: event.title,
     description: event.description,
-    slug: event.slug,
+    slug: event.concertSlug,
     venue: event.venue,
     timeZone: event.schedule.timeZone,
     startsAt: event.schedule.startsAtLocal,
@@ -113,7 +113,7 @@ export function draftValuesFrom(event: OrganizerEvent): EventDraftValues {
 export function lockedDraftFields(event: OrganizerEvent | null, now: Date) {
   const locked = new Set<EventDraftField>();
   if (!event) return locked;
-  if (event.hasBeenPublished) {
+  if (event.concertHasBeenPublished) {
     locked.add("slug");
     locked.add("currency");
   }

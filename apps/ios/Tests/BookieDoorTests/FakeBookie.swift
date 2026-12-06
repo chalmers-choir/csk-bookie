@@ -145,7 +145,7 @@ enum Fixture {
     }
 
     static func ticket(number: Int = 2, checkIn: String? = nil) -> String {
-        #"{"id":"\#(ticketId)","number":\#(number),"checkIn":\#(checkIn ?? "null")}"#
+        #"{"id":"\#(ticketId)","number":\#(number),"priceClassName":"Ordinary","checkIn":\#(checkIn ?? "null")}"#
     }
 
     static func checkedIn(
@@ -166,7 +166,7 @@ enum Fixture {
     static func booking(payment: String = Fixture.payment(), ticket: String = Fixture.ticket())
         -> String
     {
-        #"{"id":"\#(bookingId)","reference":"CSK-7Q4M","contactName":"Ada Lindqvist","ticketCount":3,"checkedInCount":0,"payment":\#(payment),"tickets":[\#(ticket)]}"#
+        #"{"id":"\#(bookingId)","reference":"CSK-7Q4M","contactName":"Ada Lindqvist","ticketCount":3,"checkedInCount":0,"payment":\#(payment),"lines":[],"tickets":[\#(ticket)]}"#
     }
 
     static let paymentRecorded =
