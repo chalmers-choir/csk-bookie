@@ -1,3 +1,4 @@
+import { ordinaryPrice } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
@@ -84,7 +85,8 @@ test("returns the documented public projection for a published performance", asy
     bookingOpensAt: null,
     bookingClosesAt: null,
     bookingState: "open",
-    doorPriceMinor: 12500,
+    priceClasses: [ordinaryPrice()],
+    allowReservations: true,
     currency: "SEK",
   });
 });

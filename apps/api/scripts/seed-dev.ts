@@ -24,7 +24,14 @@ try {
       firstPublishedAt: new Date(),
       bookingOpensAt: new Date("2027-11-01T08:00:00Z"),
       bookingClosesAt: new Date("2027-12-04T16:00:00Z"),
-      doorPriceMinor: 15000,
+      priceClasses: [
+        {
+          id: crypto.randomUUID(),
+          name: "Ordinary",
+          onlinePriceMinor: 15000,
+          doorPriceMinor: null,
+        },
+      ],
       currency: "SEK",
     })
     .onConflictDoNothing({ target: events.slug });

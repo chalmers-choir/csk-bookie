@@ -1,3 +1,4 @@
+import { ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { createApp } from "~/app";
@@ -211,7 +212,7 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
       reference: "AUTH-TEST",
       bookerName: "Test Contact",
       bookerEmail: "test@example.com",
-      unitPriceMinor: 12500,
+      lines: [ordinaryLine()],
       currency: "SEK",
       paidAt: now,
       paidByUserId: actorId,
@@ -223,6 +224,7 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
       bookingId: booking!.id,
       scanCode: "test-scan-code",
       number: 1,
+      priceClassName: "Ordinary",
     })
     .returning();
   await db.insert(ticketCheckIns).values({

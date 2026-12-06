@@ -4,12 +4,20 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type PriceClass = {
+    id: string;
+    name: string;
+    onlinePriceMinor: number;
+    doorPriceMinor: number | null;
+};
+
 export type PublicBookingConfirmation = {
     bookingReference: string;
     ticketCount: number;
-    unitPriceMinor: number;
     currency: string;
+    lines: Array<BookingLine>;
     totalDueMinor: number;
+    paymentState: 'not_required' | 'due' | 'paid';
     email: string;
     event: {
         slug: string;
@@ -17,6 +25,13 @@ export type PublicBookingConfirmation = {
         timeZone: string;
         venue: string;
     };
+};
+
+export type BookingLine = {
+    classId: string;
+    name: string;
+    quantity: number;
+    unitPriceMinor: number;
 };
 
 export type PublicBookingConflict = ({
@@ -31,7 +46,9 @@ export type PublicBookingConflict = ({
     code: 'INSUFFICIENT_CAPACITY';
 } & BookingInsufficientCapacity) | ({
     code: 'PRICE_CHANGED';
-} & BookingPriceChanged);
+} & BookingPriceChanged) | ({
+    code: 'PAYMENT_UNAVAILABLE';
+} & BookingPaymentUnavailable);
 
 export type BookingIdempotencyConflict = {
     code: 'IDEMPOTENCY_CONFLICT';
@@ -56,18 +73,22 @@ export type BookingInsufficientCapacity = {
 
 export type BookingPriceChanged = {
     code: 'PRICE_CHANGED';
-    unitPriceMinor: number;
+    priceClasses: Array<PriceClass>;
     currency: string;
-    totalDueMinor: number;
+    allowReservations: boolean;
+};
+
+export type BookingPaymentUnavailable = {
+    code: 'PAYMENT_UNAVAILABLE';
 };
 
 export type PublicBookingInput = {
     name: string;
     email: string;
-    quantity: number;
+    payment: 'online' | 'door';
     quote: {
-        unitPriceMinor: number;
         currency: string;
+        lines: Array<BookingLine>;
     };
     deliveryLocale?: 'sv' | 'en';
 };
@@ -104,7 +125,8 @@ export type OrganizerEvent = {
     bookingClosesAt: string | null;
     bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
     mollieTestCheckout?: boolean;
-    doorPriceMinor: number;
+    priceClasses: Array<PriceClass>;
+    allowReservations: boolean;
     currency: string;
     id: string;
     status: 'draft' | 'published';
@@ -245,6 +267,7 @@ export type DoorBooking = {
     ticketCount: number;
     checkedInCount: number;
     payment: DoorPayment;
+    lines: Array<BookingLine>;
     tickets: Array<DoorTicket>;
 };
 
@@ -257,6 +280,7 @@ export type DoorTicket = {
      */
     id: string;
     number: number;
+    priceClassName: string;
     /**
      * The active check-in
      */
@@ -523,7 +547,8 @@ export type GetPublicEventResponses = {
         bookingClosesAt: string | null;
         bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
         mollieTestCheckout?: boolean;
-        doorPriceMinor: number;
+        priceClasses: Array<PriceClass>;
+        allowReservations: boolean;
         currency: string;
     };
 };
@@ -679,6 +704,11 @@ export type GetTestCheckoutResponses = {
     200: {
         status: 'pending' | 'confirmed' | 'failed' | 'expired' | 'needs_review';
         bookingReference: string | null;
+        payment?: {
+            currency: string;
+            lines: Array<BookingLine>;
+            totalDueMinor: number;
+        };
     };
 };
 
@@ -1151,7 +1181,8 @@ export type CreateOrganizerEventData = {
         venue: string;
         schedule: OrganizerEventScheduleInput;
         capacity: number;
-        doorPriceMinor: number;
+        priceClasses: Array<PriceClass>;
+        allowReservations?: boolean;
         currency: string;
     };
     path?: never;
@@ -1262,7 +1293,8 @@ export type UpdateOrganizerEventData = {
         venue?: string;
         schedule?: OrganizerEventScheduleInput;
         capacity?: number;
-        doorPriceMinor?: number;
+        priceClasses?: Array<PriceClass>;
+        allowReservations?: boolean;
         currency?: string;
     };
     path: {
@@ -1379,7 +1411,8 @@ export type PreviewOrganizerEventResponses = {
         bookingClosesAt: string | null;
         bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
         mollieTestCheckout?: boolean;
-        doorPriceMinor: number;
+        priceClasses: Array<PriceClass>;
+        allowReservations: boolean;
         currency: string;
     };
 };

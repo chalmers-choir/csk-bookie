@@ -1,3 +1,4 @@
+import { ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { createApp } from "~/app";
@@ -308,7 +309,7 @@ test("revocation denies the next request and keeps past payment and check-in att
       reference: "VOLUNTEER-1",
       bookerName: "Guest",
       bookerEmail: "guest@example.com",
-      unitPriceMinor: 12500,
+      lines: [ordinaryLine()],
       currency: "SEK",
       paidAt: now,
       paidByUserId: actorId,
@@ -316,7 +317,12 @@ test("revocation denies the next request and keeps past payment and check-in att
     .returning();
   const [ticket] = await db
     .insert(tickets)
-    .values({ bookingId: booking!.id, scanCode: "volunteer-scan", number: 1 })
+    .values({
+      bookingId: booking!.id,
+      priceClassName: "Ordinary",
+      scanCode: "volunteer-scan",
+      number: 1,
+    })
     .returning();
   await db.insert(ticketCheckIns).values({
     eventId: assignedEventId,

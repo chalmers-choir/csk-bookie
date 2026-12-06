@@ -8,6 +8,7 @@ import {
   type createOnlineCheckout,
 } from "./online-checkout";
 import { bookingRequest, bookingResponse, publicBookingConflict } from "./public-contracts";
+import { bookingLine } from "./price";
 
 const checkoutNotFound = z.object({ code: z.literal("CHECKOUT_NOT_FOUND") });
 const checkoutId = z.uuid();
@@ -47,6 +48,13 @@ const getCheckout = createRoute({
       z.object({
         status: z.enum(checkoutStatuses),
         bookingReference: z.string().nullable(),
+        payment: z
+          .object({
+            currency: z.string(),
+            lines: z.array(bookingLine),
+            totalDueMinor: z.number().int().nonnegative(),
+          })
+          .optional(),
       }),
     ),
     400: bookingResponse("Invalid request", invalidRequest),

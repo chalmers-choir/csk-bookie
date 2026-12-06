@@ -95,7 +95,11 @@ interface EventDraftFormProps {
 
 export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: EventDraftFormProps) {
   const id = useId();
-  const savedValues = event ? draftValuesFrom(event) : newEventDraft;
+  const [initialDraft] = useState(() => ({
+    ...newEventDraft,
+    priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "0", door: "" }],
+  }));
+  const savedValues = event ? draftValuesFrom(event) : initialDraft;
   const [now] = useState(() => new Date());
   const locked = lockedDraftFields(event, now);
   const inputs = useRef<Partial<Record<EventDraftField, HTMLElement | null>>>({});
@@ -186,7 +190,10 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
   }
 
   function renderText(
-    name: Exclude<EventDraftField, "startsAt" | "bookingOpensAt" | "bookingClosesAt">,
+    name: Exclude<
+      EventDraftField,
+      "startsAt" | "bookingOpensAt" | "bookingClosesAt" | "priceClasses" | "allowReservations"
+    >,
     label: string,
     options: {
       hint?: string;
@@ -362,7 +369,7 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
         <FormPanel>
           <FieldSet>
             <FieldLegend>Booking</FieldLegend>
-            <div className="grid gap-6 sm:grid-cols-[1fr_1fr_7rem] sm:gap-4">
+            <div className="grid gap-6 sm:grid-cols-[1fr_7rem] sm:gap-4">
               {renderText("capacity", "Capacity", {
                 hint: event
                   ? `${event.reservedTicketCount} Tickets reserved so far. Capacity can’t go below that.`
@@ -372,13 +379,120 @@ export function EventDraftForm({ event, onSaved, onStale, onDirtyChange }: Event
                 min: event?.reservedTicketCount ?? 0,
                 step: 1,
               })}
-              {renderText("price", "Door price", {
-                hint: "Per Ticket, paid at the door. Use 0 for free admission. Existing Bookings keep their price.",
-                inputMode: "decimal",
-                autoComplete: "off",
-              })}
               {renderText("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
             </div>
+            <form.Field name="priceClasses">
+              {(field) => {
+                const classes = field.state.value;
+                const error = fieldError("priceClasses", field.state.meta.errors);
+                return (
+                  <FieldSet>
+                    <FieldLegend>Price classes</FieldLegend>
+                    <FieldDescription>
+                      Leave a door price blank to use the online price. Existing Bookings and Seat
+                      holds keep their quoted prices.
+                    </FieldDescription>
+                    {classes.map((priceClass, index) => (
+                      <div className="grid gap-3 rounded-lg border p-3" key={priceClass.id}>
+                        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+                          {(
+                            [
+                              ["name", "Class name"],
+                              ["online", "Online price"],
+                              ["door", "Door price"],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <Field key={key}>
+                              <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>
+                                {label}
+                              </FieldLabel>
+                              <Input
+                                id={`${id}-${priceClass.id}-${key}`}
+                                value={priceClass[key]}
+                                ref={
+                                  index === 0 && key === "name"
+                                    ? (element) => {
+                                        inputs.current.priceClasses = element;
+                                      }
+                                    : undefined
+                                }
+                                maxLength={key === "name" ? 80 : undefined}
+                                inputMode={key === "name" ? undefined : "decimal"}
+                                onChange={(change) => {
+                                  field.replaceValue(index, {
+                                    ...priceClass,
+                                    [key]: change.target.value,
+                                  });
+                                  clearFieldProblem("priceClasses");
+                                }}
+                              />
+                            </Field>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={index === 0}
+                            onClick={() => field.moveValue(index, index - 1)}
+                          >
+                            Move up
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={index === classes.length - 1}
+                            onClick={() => field.moveValue(index, index + 1)}
+                          >
+                            Move down
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={classes.length === 1}
+                            onClick={() => field.removeValue(index)}
+                          >
+                            {event?.priceClasses.some(({ id }) => id === priceClass.id)
+                              ? "Retire"
+                              : "Remove"}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {error && <FieldError>{error}</FieldError>}
+                    <Button
+                      className="self-start"
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        field.pushValue({ id: crypto.randomUUID(), name: "", online: "", door: "" })
+                      }
+                    >
+                      Add price class
+                    </Button>
+                  </FieldSet>
+                );
+              }}
+            </form.Field>
+            <form.Field name="allowReservations">
+              {(field) => (
+                <label className="flex items-start gap-2 text-sm font-medium">
+                  <input
+                    className="mt-0.5 size-4"
+                    type="checkbox"
+                    checked={field.state.value}
+                    onChange={(change) => {
+                      field.handleChange(change.target.checked);
+                      clearFieldProblem("allowReservations");
+                    }}
+                  />
+                  Allow guests to reserve and pay at the door
+                </label>
+              )}
+            </form.Field>
             {renderDateTime(
               "bookingOpensAt",
               "Booking opens",

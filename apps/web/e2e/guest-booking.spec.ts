@@ -1,3 +1,4 @@
+import { ordinaryQuote } from "../../api/test/support/pricing-fixtures";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 const eventTitle = "Choral evening from the test database";
@@ -14,11 +15,11 @@ function bookingRequests(page: Page) {
 async function fillBooking(page: Page, labels: { name: string; email: string; quantity: string }) {
   await page.getByLabel(labels.name).fill("Ada Lovelace");
   await page.getByLabel(labels.email).fill("ada@example.com");
-  await page.getByLabel(labels.quantity).fill("3");
+  await page.getByLabel(labels.quantity, { exact: true }).fill("3");
 }
 
-const sv = { name: "Namn", email: "E-post", quantity: "Antal biljetter" };
-const en = { name: "Name", email: "Email", quantity: "Number of tickets" };
+const sv = { name: "Namn", email: "E-post", quantity: "Ordinary" };
+const en = { name: "Name", email: "Email", quantity: "Ordinary" };
 
 test("defaults to Swedish and books a paid party with a Swedish receipt", async ({ page }) => {
   const requests = bookingRequests(page);
@@ -29,7 +30,7 @@ test("defaults to Swedish and books a paid party with a Swedish receipt", async 
   await expect(page.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
   await fillBooking(page, sv);
   await expect(page.getByRole("status").filter({ hasText: "i dörren" })).toContainText(/375\s*kr/);
-  await page.getByRole("button", { name: "Boka" }).click();
+  await page.getByRole("button", { name: "Reservera och betala i dörren" }).click();
 
   const receipt = page.getByRole("region", { name: "Bokningen är klar" });
   await expect(receipt).toBeVisible();
@@ -43,8 +44,8 @@ test("defaults to Swedish and books a paid party with a Swedish receipt", async 
   expect(requests[0]?.postDataJSON()).toMatchObject({
     name: "Ada Lovelace",
     email: "ada@example.com",
-    quantity: 3,
-    quote: { unitPriceMinor: 12500, currency: "SEK" },
+    payment: "door",
+    quote: ordinaryQuote(3),
     deliveryLocale: "sv",
   });
 });
@@ -65,11 +66,11 @@ test("switches to English on the same Event link without changing Event copy", a
   await expect(page.getByLabel(en.name)).toHaveValue("Grace Hopper");
 
   await page.getByLabel(en.email).fill("grace@example.com");
-  await page.getByLabel(en.quantity).fill("2");
+  await page.getByLabel(en.quantity, { exact: true }).fill("2");
   await expect(page.getByRole("status").filter({ hasText: "at the door" })).toContainText(
     "SEK 250",
   );
-  await page.getByRole("button", { name: "Book" }).click();
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
 
   const receipt = page.getByRole("region", { name: "You’re booked" });
   await expect(receipt).toContainText("grace@example.com");
@@ -126,11 +127,11 @@ test("retries a lost response with the same key and recovers the original Bookin
   );
   await page.goto("/events/lost-response-concert?lang=en");
   await fillBooking(page, en);
-  await page.getByRole("button", { name: "Book" }).click();
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
 
   await expect(page.getByRole("alert")).toContainText("couldn’t confirm");
-  await expect(page.getByLabel(en.quantity)).toHaveValue("3");
-  await expect(page.getByLabel(en.quantity)).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel(en.quantity, { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel(en.quantity, { exact: true })).toHaveAttribute("readonly", "");
   const replay = page.waitForResponse((response) => response.url().endsWith("/bookings"));
   await page.getByRole("button", { name: "Try again" }).click();
 
@@ -145,27 +146,34 @@ test("requires explicit review of a changed price before a new attempt", async (
   const requests = bookingRequests(page);
   await page.route("**/api/events/price-review-concert", async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), doorPriceMinor: 10000 } });
+    const event = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...event,
+        priceClasses: [{ ...event.priceClasses[0], onlinePriceMinor: 10000 }],
+      },
+    });
   });
   await page.goto("/events/price-review-concert?lang=en");
   await fillBooking(page, en);
   await expect(page.getByRole("status").filter({ hasText: "at the door" })).toContainText(
     "SEK 300",
   );
-  await page.getByRole("button", { name: "Book" }).click();
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("SEK 125");
-  await expect(page.getByRole("alert")).toContainText("SEK 375");
+  await expect(page.getByRole("alert")).toContainText("Ticket options have changed");
+  await expect(page.getByRole("button", { name: "Reserve and pay at the door" })).toBeDisabled();
   await expect(page.getByRole("region", { name: "You’re booked" })).toHaveCount(0);
   await page.getByRole("button", { name: "Use the new price" }).click();
   await expect(page.getByRole("status").filter({ hasText: "at the door" })).toContainText(
     "SEK 375",
   );
-  await page.getByRole("button", { name: "Book" }).click();
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
 
   await expect(page.getByRole("region", { name: "You’re booked" })).toContainText("SEK 375");
   expect(requests).toHaveLength(2);
-  expect(requests[1]?.postDataJSON().quote).toEqual({ unitPriceMinor: 12500, currency: "SEK" });
+  expect(requests[1]?.postDataJSON().quote).toEqual(ordinaryQuote(3));
   expect(requests[1]?.headers()["idempotency-key"]).not.toBe(
     requests[0]?.headers()["idempotency-key"],
   );
@@ -174,13 +182,13 @@ test("requires explicit review of a changed price before a new attempt", async (
 test("never shrinks a Booking when capacity is insufficient", async ({ page }) => {
   await page.goto("/events/last-seats-concert?lang=en");
   await fillBooking(page, en);
-  await page.getByLabel(en.quantity).fill("5");
-  await page.getByRole("button", { name: "Book" }).click();
+  await page.getByLabel(en.quantity, { exact: true }).fill("5");
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
 
   await expect(page.getByRole("alert")).toContainText("Choose fewer tickets");
-  await expect(page.getByLabel(en.quantity)).toHaveValue("5");
-  await page.getByLabel(en.quantity).fill("3");
-  await page.getByRole("button", { name: "Book" }).click();
+  await expect(page.getByLabel(en.quantity, { exact: true })).toHaveValue("5");
+  await page.getByLabel(en.quantity, { exact: true }).fill("3");
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
   await expect(page.getByRole("region", { name: "You’re booked" })).toBeVisible();
 });
 
@@ -199,7 +207,7 @@ test("books with the keyboard on a narrow screen and announces changes", async (
   await page.keyboard.type("Alan Turing");
   await page.keyboard.press("Tab");
   await page.keyboard.type("alan@example.com");
-  await page.keyboard.press("Tab");
+  await page.getByLabel(en.quantity, { exact: true }).focus();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("4");
   await expect(page.getByRole("status").filter({ hasText: "at the door" })).toContainText(
@@ -213,4 +221,34 @@ test("books with the keyboard on a narrow screen and announces changes", async (
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("defaults to test checkout and reserves a mixed selection at door prices when requested", async ({
+  page,
+}) => {
+  await page.route("**/api/events/mixed-prices", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), mollieTestCheckout: true },
+    });
+  });
+  await page.goto("/events/mixed-prices?lang=en");
+  await page.getByLabel("Ordinary", { exact: true }).fill("2");
+  await page.getByLabel("Student", { exact: true }).fill("1");
+  await expect(page.getByRole("radio", { name: /pay online with Mollie/i })).toBeChecked();
+  await expect(page.getByText("Save SEK 25 per ticket online")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("SEK 330");
+  await expect(page.getByRole("status")).toContainText("Save SEK 70 online on your selection");
+
+  await page.getByRole("radio", { name: "Reserve and pay at the door" }).check();
+  await expect(page.getByRole("status")).toContainText("SEK 400");
+  await page.getByLabel(en.name).fill("Ada Lind");
+  await page.getByLabel(en.email).fill("ada@example.com");
+  await page.getByRole("button", { name: "Reserve and pay at the door" }).click();
+
+  const receipt = page.getByRole("region", { name: "You’re booked" });
+  await expect(receipt).toContainText("2 × Ordinary");
+  await expect(receipt).toContainText("1 × Student");
+  await expect(receipt).toContainText("SEK 400");
 });

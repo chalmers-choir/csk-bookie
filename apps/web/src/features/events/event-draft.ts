@@ -21,8 +21,16 @@ export interface EventDraftValues {
   bookingOpensAt: string;
   bookingClosesAt: string;
   capacity: string;
-  price: string;
+  priceClasses: PriceClassDraft[];
+  allowReservations: boolean;
   currency: string;
+}
+
+export interface PriceClassDraft {
+  id: string;
+  name: string;
+  online: string;
+  door: string;
 }
 
 export type EventDraftField = keyof EventDraftValues;
@@ -37,7 +45,8 @@ export const newEventDraft: EventDraftValues = {
   bookingOpensAt: "",
   bookingClosesAt: "",
   capacity: "",
-  price: "0",
+  priceClasses: [],
+  allowReservations: false,
   currency: "SEK",
 };
 
@@ -89,7 +98,13 @@ export function draftValuesFrom(event: OrganizerEvent): EventDraftValues {
     bookingOpensAt: event.schedule.bookingOpensAtLocal ?? "",
     bookingClosesAt: event.schedule.bookingClosesAtLocal ?? "",
     capacity: String(event.capacity),
-    price: formatPrice(event.doorPriceMinor, event.currency),
+    priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
+      id,
+      name,
+      online: formatPrice(onlinePriceMinor, event.currency),
+      door: doorPriceMinor === null ? "" : formatPrice(doorPriceMinor, event.currency),
+    })),
+    allowReservations: event.allowReservations,
     currency: event.currency,
   };
 }
@@ -124,6 +139,8 @@ export type DraftProblem =
   | "capacityInvalid"
   | "capacityBelowReserved"
   | "priceInvalid"
+  | "priceClassRequired"
+  | "doorPriceInvalid"
   | "currencyInvalid";
 
 export const draftProblemMessages: Record<DraftProblem, string> = {
@@ -136,7 +153,9 @@ export const draftProblemMessages: Record<DraftProblem, string> = {
   opensAfterClose: "Booking must open before it closes.",
   capacityInvalid: "Enter a whole number of places.",
   capacityBelowReserved: "Capacity can’t go below the Tickets already reserved.",
-  priceInvalid: "Enter a price such as 150 or 150.50. Use 0 for free admission.",
+  priceInvalid: "Enter an online price for each class. Use 0 for free admission.",
+  priceClassRequired: "Add at least one price class and give each class a name.",
+  doorPriceInvalid: "Leave the door price blank or enter a price higher than the online price.",
   currencyInvalid: "Enter a three-letter currency code, such as SEK.",
 };
 
@@ -183,8 +202,17 @@ export function validateDraft(
   else if (capacity < reservedTicketCount) problems.capacity = "capacityBelowReserved";
   if (!/^[A-Z]{3}$/.test(values.currency) || currencyFractionDigits(values.currency) === null) {
     problems.currency = "currencyInvalid";
-  } else if (parsePrice(values.price, values.currency) === null) {
-    problems.price = "priceInvalid";
+  } else if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
+    problems.priceClasses = "priceClassRequired";
+  } else {
+    for (const { online, door } of values.priceClasses) {
+      const onlinePrice = parsePrice(online, values.currency);
+      const doorPrice = parsePrice(door, values.currency);
+      if (onlinePrice === null) problems.priceClasses = "priceInvalid";
+      else if (door.trim() && (doorPrice === null || doorPrice <= onlinePrice)) {
+        problems.priceClasses = "doorPriceInvalid";
+      }
+    }
   }
   return problems;
 }
@@ -203,7 +231,13 @@ export function draftInput(values: EventDraftValues): OrganizerEventInput {
       bookingClosesAtLocal: values.bookingClosesAt || null,
     },
     capacity: parseCapacity(values.capacity) ?? 0,
-    doorPriceMinor: parsePrice(values.price, values.currency) ?? 0,
+    priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
+      id,
+      name: name.trim(),
+      onlinePriceMinor: parsePrice(online, values.currency) ?? 0,
+      doorPriceMinor: parsePrice(door, values.currency),
+    })),
+    allowReservations: values.allowReservations,
     currency: values.currency,
   };
 }

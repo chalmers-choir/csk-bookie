@@ -44,7 +44,8 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await pickDate(page, "Performance start", 5, 17);
   await page.getByLabel("Performance start time").fill("19:00");
   await page.getByLabel("Capacity").fill(String(capacity));
-  await page.getByLabel("Door price").fill("120");
+  await page.getByLabel("Online price").fill("120");
+  await page.getByLabel("Allow guests to reserve and pay at the door").check();
   await page.getByLabel("Link name").fill(slug);
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
@@ -72,8 +73,8 @@ async function guestPage(browser: Browser, baseURL: string | undefined, slug: st
 async function book(page: Page, quantity: number) {
   await page.getByLabel("Namn").fill("Ada Lovelace");
   await page.getByLabel("E-post").fill("ada@example.com");
-  await page.getByLabel("Antal biljetter").fill(String(quantity));
-  await page.getByRole("button", { name: "Boka", exact: true }).click();
+  await page.getByLabel("Ordinary", { exact: true }).fill(String(quantity));
+  await page.getByRole("button", { name: "Reservera och betala i dörren", exact: true }).click();
   await expect(page.getByRole("region", { name: "Bokningen är klar" })).toBeVisible();
 }
 
@@ -254,7 +255,9 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   const guest = await guestPage(browser, baseURL, "org-paused-concert");
   await expect(guest.getByRole("heading", { name: "Paused concert" })).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Bokningen är stängd" })).toBeVisible();
-  await expect(guest.getByRole("button", { name: "Boka", exact: true })).toHaveCount(0);
+  await expect(
+    guest.getByRole("button", { name: "Reservera och betala i dörren", exact: true }),
+  ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Resume bookings" }).click();
   await expect(status(page).filter({ hasText: "Booking open" })).toBeVisible();
@@ -287,4 +290,37 @@ test("a venue edit rejected by a first Booking resets the locked field so other 
   await expect(page.getByText("Changes saved.").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Relocated concert, corrected" })).toBeVisible();
   await expect(status(page).filter({ hasText: "1 of 40" })).toBeVisible();
+});
+
+test("Organizer validates, reorders and retires price classes", async ({ page }) => {
+  await signInAsOrganizer(page);
+  await createDraft(page, { slug: "org-ticket-prices", title: "Ticket prices concert" });
+  await page.getByRole("button", { name: "Add price class" }).click();
+
+  const names = page.getByLabel("Class name", { exact: true });
+  const onlinePrices = page.getByLabel("Online price", { exact: true });
+  const doorPrices = page.getByLabel("Door price", { exact: true });
+  await names.nth(1).fill("Student");
+  await onlinePrices.nth(1).fill("90");
+  await doorPrices.nth(1).fill("80");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByText("Leave the door price blank or enter a price higher than the online price."),
+  ).toBeVisible();
+
+  await doorPrices.nth(1).fill("100");
+  await page.getByRole("button", { name: "Move up" }).nth(1).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved.").first()).toBeVisible();
+  await page.reload();
+  await expect(names.first()).toHaveValue("Student");
+  await expect(onlinePrices.first()).toHaveValue("90");
+  await expect(doorPrices.first()).toHaveValue("100");
+
+  await page.getByRole("button", { name: "Retire", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved.").first()).toBeVisible();
+  await page.reload();
+  await expect(names).toHaveCount(1);
+  await expect(names.first()).toHaveValue("Ordinary");
 });

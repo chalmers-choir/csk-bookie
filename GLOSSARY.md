@@ -11,7 +11,10 @@ One bookable performance with its own venue, start time, and ticket capacity. Re
 The person whose name and email are associated with a booking and who receives the tickets for everyone in it.
 
 **Booking**:
-A confirmed reservation of one or more places for the same Event. Its Tickets share one price per place, and a single payment covers the Booking when payment is due.
+A confirmed reservation of one or more places for the same Event. Its Tickets may belong to different Price classes. A single payment covers the Booking when payment is due.
+
+**Price class**:
+An Organizer-named ticket option for an Event with an online price and an optional higher door price. Classes share the Event’s capacity. A Booking or Seat hold records the selected class names, prices, and quantities.
 
 **Seat hold**:
 A temporary reservation of places for a guest during online checkout. A confirmed payment converts the hold to a Booking while the hold is active.

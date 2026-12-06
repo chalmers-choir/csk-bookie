@@ -3,12 +3,14 @@ import {
   boolean,
   check,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { PriceClass } from "./price-classes";
 
 export const eventStatus = pgEnum("event_status", ["draft", "published"]);
 
@@ -28,12 +30,12 @@ export const events = pgTable(
     bookingsPaused: boolean().notNull().default(false),
     bookingOpensAt: timestamp({ withTimezone: true }),
     bookingClosesAt: timestamp({ withTimezone: true }),
-    doorPriceMinor: integer().notNull(),
+    priceClasses: jsonb().$type<PriceClass[]>().notNull(),
+    allowReservations: boolean().notNull().default(false),
     currency: text().notNull(),
   },
   (table) => [
     check("events_capacity_nonnegative", sql`${table.capacity} >= 0`),
-    check("events_door_price_nonnegative", sql`${table.doorPriceMinor} >= 0`),
     check("events_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check(

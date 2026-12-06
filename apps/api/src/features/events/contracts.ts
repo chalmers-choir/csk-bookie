@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { eventBookingStates } from "./booking-state";
+import { priceClass } from "./price-classes";
 
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
@@ -23,7 +24,8 @@ export const publicEvent = z.strictObject({
   bookingClosesAt: z.iso.datetime().nullable(),
   bookingState: z.enum(eventBookingStates),
   mollieTestCheckout: z.boolean().optional(),
-  doorPriceMinor: z.number().int().nonnegative(),
+  priceClasses: z.array(priceClass),
+  allowReservations: z.boolean(),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
 

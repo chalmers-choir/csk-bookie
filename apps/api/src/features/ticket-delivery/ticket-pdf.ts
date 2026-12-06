@@ -83,7 +83,7 @@ function drawQr(page: PDFPage, scanCode: string, left: number, top: number) {
 /** Render one printable Ticket that the guest can share on its own. */
 export async function renderTicketPdf(
   content: TicketDeliveryContent,
-  ticket: { number: number; scanCode: string },
+  ticket: TicketDeliveryContent["tickets"][number],
   supportEmail: string,
 ) {
   const copy = ticketCopy(content.locale);
@@ -109,7 +109,7 @@ export async function renderTicketPdf(
     }
   }
 
-  write(label, bold, 14, muted, 14);
+  write(`${label} · ${ticket.priceClassName}`, bold, 14, muted, 14);
   write(content.event.title, bold, 26, ink, 12);
   write(`${copy.when}: ${formatEventStart(content)}`, regular, 13);
   write(`${copy.where}: ${content.event.venue}`, regular, 13, ink, 24);

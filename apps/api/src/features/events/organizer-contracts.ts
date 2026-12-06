@@ -1,6 +1,7 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { eventNotFound, eventSlugPattern, publicEvent } from "./contracts";
+import { priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
 
 const localTime = z.string().regex(eventLocalTimePattern).openapi({ example: "2027-04-02T19:00" });
@@ -36,7 +37,8 @@ export const organizerEventInput = z.strictObject({
   venue: z.string().trim().min(1),
   schedule: eventScheduleInput,
   capacity: nonnegativeInt,
-  doorPriceMinor: nonnegativeInt,
+  priceClasses,
+  allowReservations: z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
 export const organizerEventPatch = organizerEventInput.partial();

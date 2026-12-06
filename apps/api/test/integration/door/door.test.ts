@@ -1,3 +1,4 @@
+import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, isNull } from "drizzle-orm";
@@ -58,7 +59,7 @@ async function insertEvent(values: Partial<typeof events.$inferInsert> & { slug:
       status: "published",
       firstPublishedAt: new Date("2027-01-01T00:00:00Z"),
       bookingClosesAt: null,
-      doorPriceMinor: 15000,
+      priceClasses: [ordinaryPrice(15000)],
       currency: "SEK",
       ...values,
     })
@@ -88,7 +89,7 @@ beforeAll(async () => {
   });
   ids.freeEvent = await insertEvent({
     slug: "open-rehearsal",
-    doorPriceMinor: 0,
+    priceClasses: [ordinaryPrice(0)],
     startsAt: new Date("2027-12-06T18:00:00Z"),
   });
   await insertEvent({ slug: "last-spring", startsAt: new Date("2027-05-01T18:00:00Z") });
@@ -140,7 +141,7 @@ async function book(eventId: string, quantity: number, name = `Guest ${++booking
       reference: `REF${String(++bookingCount).padStart(7, "0")}`,
       bookerName: name,
       bookerEmail: `guest-${bookingCount}@example.com`,
-      unitPriceMinor: event!.doorPriceMinor,
+      lines: [ordinaryLine(quantity, event!.priceClasses[0]!.onlinePriceMinor)],
       currency: event!.currency,
     })
     .returning();
@@ -151,6 +152,7 @@ async function book(eventId: string, quantity: number, name = `Guest ${++booking
         bookingId: booking!.id,
         number: index + 1,
         scanCode: randomUUID(),
+        priceClassName: "Ordinary",
       })),
     )
     .returning();
@@ -386,9 +388,9 @@ describe("Booking lookup", () => {
     expect(detail.status).toBe(200);
     expect(detail.body.checkedInCount).toBe(1);
     expect(detail.body.tickets).toEqual([
-      { id: issued[0]!.id, number: 1, checkIn: null },
-      { id: issued[1]!.id, number: 2, checkIn: admitted.body.checkIn },
-      { id: issued[2]!.id, number: 3, checkIn: null },
+      { id: issued[0]!.id, number: 1, priceClassName: "Ordinary", checkIn: null },
+      { id: issued[1]!.id, number: 2, priceClassName: "Ordinary", checkIn: admitted.body.checkIn },
+      { id: issued[2]!.id, number: 3, priceClassName: "Ordinary", checkIn: null },
     ]);
     for (const response of [detail, admitted]) {
       expect(response.text).not.toContain(booking.bookerEmail);
@@ -460,7 +462,7 @@ describe("Check-in", () => {
       replayed: false,
       bookingId: booking.id,
       payment: { state: "due", amountDueMinor: 45000 },
-      ticket: { id: issued[0]!.id, number: 1, checkIn: null },
+      ticket: { id: issued[0]!.id, number: 1, priceClassName: "Ordinary", checkIn: null },
     });
 
     await pay(ids.concert, booking.id);
@@ -481,6 +483,7 @@ describe("Check-in", () => {
     expect(first.body.ticket).toEqual({
       id: issued[0]!.id,
       number: 1,
+      priceClassName: "Ordinary",
       checkIn: first.body.checkIn,
     });
 
@@ -647,7 +650,7 @@ describe("Undo", () => {
         undoneAt: "2027-12-04T17:51:00.000Z",
         undoneByStaffId: ids.organizer,
       },
-      ticket: { id: issued[0]!.id, number: 1, checkIn: null },
+      ticket: { id: issued[0]!.id, number: 1, priceClassName: "Ordinary", checkIn: null },
     });
 
     const repeat = await undo(ids.concert, admitted.body.checkIn.id);
@@ -678,7 +681,12 @@ describe("Undo", () => {
     expect(stale.body).toEqual({
       code: "STALE_CHECK_IN",
       replayed: false,
-      ticket: { id: issued[0]!.id, number: 1, checkIn: newer.body.checkIn },
+      ticket: {
+        id: issued[0]!.id,
+        number: 1,
+        priceClassName: "Ordinary",
+        checkIn: newer.body.checkIn,
+      },
     });
 
     const replay = await undo(ids.concert, older.body.checkIn.id, { key: undoKey });

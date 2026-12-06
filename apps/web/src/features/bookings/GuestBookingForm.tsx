@@ -1,11 +1,24 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import type { PublicBookingConfirmation } from "~/api/generated/types.gen";
+import type {
+  GetPublicEventResponse,
+  PublicBookingConfirmation,
+  PublicBookingInput,
+} from "~/api/generated/types.gen";
 import { formatMoney, type GuestLocale, type GuestMessages } from "~/shared/guest-locale";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import {
   InputGroup,
@@ -14,52 +27,36 @@ import {
   InputGroupInput,
 } from "~/shared/ui/input-group";
 import { Spinner } from "~/shared/ui/spinner";
-import { Reveal } from "~/shared/motion";
-import { MinusIcon, PlusIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   newBookingAttempt,
   sendBookingAttempt,
   type BookingAttempt,
   type BookingOutcome,
-  type BookingQuote,
 } from "./booking-attempt";
 
-type FieldName = "name" | "email" | "quantity";
-type ErrorKey = "nameRequired" | "emailInvalid" | "quantityRange";
-
-/** Outcomes that keep the guest on the form with an explanation. */
-type FormNotice =
-  | Extract<BookingOutcome, { kind: "uncertain" | "price_changed" | "invalid" }>
-  | { kind: "insufficient_capacity"; quantity: number };
+type Catalog = Pick<GetPublicEventResponse, "priceClasses" | "currency" | "allowReservations">;
+type FieldName = "name" | "email";
+type Notice =
+  | Exclude<BookingOutcome["kind"], "checkout" | "confirmed" | "unavailable">
+  | "quantity";
 
 interface GuestBookingFormProps {
-  slug: string;
-  quote: BookingQuote;
-  mollieTestCheckout?: boolean;
+  event: GetPublicEventResponse;
   locale: GuestLocale;
   t: GuestMessages;
   onConfirmed: (confirmation: PublicBookingConfirmation) => void;
   onUnavailable: () => void;
-  /** Reports whether an uncertain attempt is held, so the form stays mounted until it resolves. */
   onRetryPendingChange: (pending: boolean) => void;
 }
 
-function parseQuantity(value: string) {
-  const quantity = Number(value);
-  return Number.isInteger(quantity) && quantity >= 1 && quantity <= 10 ? quantity : null;
-}
-
-const validate: Record<FieldName, (value: string) => ErrorKey | undefined> = {
-  name: (value) => (value.trim() ? undefined : "nameRequired"),
-  email: (value) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? undefined : "emailInvalid"),
-  quantity: (value) => (parseQuantity(value) === null ? "quantityRange" : undefined),
-};
+const validate = {
+  name: (value: string) => (value.trim() ? undefined : "nameRequired"),
+  email: (value: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? undefined : "emailInvalid",
+} as const;
 
 export function GuestBookingForm({
-  slug,
-  quote: eventQuote,
-  mollieTestCheckout,
+  event,
   locale,
   t,
   onConfirmed,
@@ -68,43 +65,100 @@ export function GuestBookingForm({
 }: GuestBookingFormProps) {
   const id = useId();
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({});
-  const submitButton = useRef<HTMLButtonElement>(null);
-  // A quote the guest explicitly accepted after a PRICE_CHANGED reply.
-  const [reviewedQuote, setReviewedQuote] = useState<BookingQuote | null>(null);
-  const [payOnline, setPayOnline] = useState(false);
-  const [notice, setNotice] = useState<FormNotice | null>(null);
-  // Held only while the outcome is unknown, so a retry resends the identical request.
+  const [catalog, setCatalog] = useState<Catalog>(event);
+  const [quantities, setQuantities] = useState<Record<string, string>>(() => {
+    const [first, ...others] = event.priceClasses;
+    return first && others.length === 0 ? { [first.id]: "1" } : {};
+  });
+  const [paymentChoice, setPaymentChoice] = useState<PublicBookingInput["payment"]>();
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [uncertainAttempt, setUncertainAttempt] = useState<BookingAttempt | null>(null);
-  // While a retry is held, show exactly the quote that will be resent.
-  const quote = uncertainAttempt?.body.quote ?? reviewedQuote ?? eventQuote;
-
-  const online = uncertainAttempt?.online ?? (mollieTestCheckout === true && payOnline);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
+  const locked = uncertainAttempt !== null || booking.isPending;
+
+  const counts = catalog.priceClasses.map(({ id }) => Number(quantities[id] ?? 0));
+  const quantity = counts.reduce((sum, count) => sum + count, 0);
+  const validCounts = counts.every((count) => Number.isInteger(count) && count >= 0 && count <= 10);
+  const validSelection = validCounts && quantity >= 1 && quantity <= 10;
+  const onlineTotal = catalog.priceClasses.reduce(
+    (sum, priceClass, index) => sum + priceClass.onlinePriceMinor * counts[index]!,
+    0,
+  );
+  const doorTotal = catalog.priceClasses.reduce(
+    (sum, priceClass, index) =>
+      sum + (priceClass.doorPriceMinor ?? priceClass.onlinePriceMinor) * counts[index]!,
+    0,
+  );
+  const canPayOnline = onlineTotal === 0 || Boolean(event.mollieTestCheckout);
+  const payment =
+    paymentChoice === "door" && catalog.allowReservations && doorTotal > 0
+      ? "door"
+      : canPayOnline || !catalog.allowReservations
+        ? "online"
+        : "door";
+  const online = payment === "online" && canPayOnline && onlineTotal > 0;
+  const noPaymentOption = validSelection && payment === "online" && !canPayOnline;
+  const savings = doorTotal - onlineTotal;
+  const money = (amount: number) => formatMoney(locale, amount, catalog.currency);
+
+  function changeQuantity(classId: string, value: string) {
+    setQuantities((current) => ({ ...current, [classId]: value }));
+    if (notice === "quantity" || notice === "insufficient_capacity") setNotice(null);
+  }
 
   const form = useForm({
-    defaultValues: { name: "", email: "", quantity: "1" },
+    defaultValues: { name: "", email: "" },
     validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
     onSubmitInvalid: ({ formApi }) => {
-      const firstInvalid = (["name", "email", "quantity"] as const).find(
-        (name) => formApi.getFieldMeta(name)?.errors.length,
+      const first = (["name", "email"] as const).find(
+        (field) => formApi.getFieldMeta(field)?.errors.length,
       );
-      if (firstInvalid) inputs.current[firstInvalid]?.focus();
+      if (first) inputs.current[first]?.focus();
     },
     onSubmit: async ({ value }) => {
+      if (!uncertainAttempt && !validSelection) {
+        setNotice("quantity");
+        return;
+      }
+      if (!uncertainAttempt && (notice === "price_changed" || noPaymentOption)) return;
+
       const attempt =
         uncertainAttempt ??
         newBookingAttempt(
-          slug,
+          event.slug,
           {
             name: value.name.trim(),
             email: value.email.trim(),
-            quantity: parseQuantity(value.quantity) ?? 1,
-            quote,
             deliveryLocale: locale,
+            payment,
+            quote: {
+              currency: catalog.currency,
+              lines: catalog.priceClasses.flatMap(
+                ({ id, name, onlinePriceMinor, doorPriceMinor }, index) =>
+                  counts[index]! > 0
+                    ? [
+                        {
+                          classId: id,
+                          name,
+                          quantity: counts[index]!,
+                          unitPriceMinor:
+                            payment === "door"
+                              ? (doorPriceMinor ?? onlinePriceMinor)
+                              : onlinePriceMinor,
+                        },
+                      ]
+                    : [],
+              ),
+            },
           },
           online,
         );
-      const outcome = await booking.mutateAsync(attempt);
+      let outcome: BookingOutcome;
+      try {
+        outcome = await booking.mutateAsync(attempt);
+      } catch {
+        outcome = { kind: "uncertain" };
+      }
 
       setUncertainAttempt(outcome.kind === "uncertain" ? attempt : null);
       onRetryPendingChange(outcome.kind === "uncertain");
@@ -113,99 +167,55 @@ export function GuestBookingForm({
           window.location.assign(outcome.url);
           return;
         case "confirmed":
-          setNotice(null);
           onConfirmed(outcome.confirmation);
           return;
         case "unavailable":
           setNotice(null);
           onUnavailable();
           return;
-        case "insufficient_capacity":
-          setNotice({ kind: outcome.kind, quantity: attempt.body.quantity });
-          return;
-        default:
-          setNotice(outcome);
+        case "price_changed":
+          setCatalog(outcome.catalog);
+          setQuantities((current) =>
+            Object.fromEntries(
+              outcome.catalog.priceClasses.map(({ id }) => [id, current[id] ?? "0"]),
+            ),
+          );
+          break;
+        case "payment_unavailable":
+          onUnavailable();
+          break;
       }
+      setNotice(outcome.kind);
     },
   });
 
-  const locked = uncertainAttempt !== null || booking.isPending;
-
-  function acceptReviewedPrice(next: BookingQuote) {
-    setReviewedQuote(next);
-    setNotice(null);
-    submitButton.current?.focus();
-  }
-
-  function renderInput(
-    name: FieldName,
-    props: { label: string; hint?: string } & React.ComponentProps<"input">,
-  ) {
-    const { label, hint, ...inputProps } = props;
+  function contactInput(name: FieldName, label: string, hint?: string) {
+    const inputId = `${id}-${name}`;
     return (
       <form.Field name={name} validators={{ onDynamic: ({ value }) => validate[name](value) }}>
         {(field) => {
-          const error = field.state.meta.errors[0] as ErrorKey | undefined;
-          const inputId = `${id}-${name}`;
+          const error = field.state.meta.errors[0];
           const describedBy = [hint && `${inputId}-hint`, error && `${inputId}-error`]
             .filter(Boolean)
             .join(" ");
-          const change = (value: string) => {
-            field.handleChange(value);
-            if (name === "quantity") {
-              setNotice((current) => (current?.kind === "insufficient_capacity" ? null : current));
-            }
-          };
-          const control = {
-            ...inputProps,
-            ref: (element: HTMLInputElement | null) => {
-              inputs.current[name] = element;
-            },
-            id: inputId,
-            name,
-            value: field.state.value,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => change(event.target.value),
-            onBlur: field.handleBlur,
-            readOnly: locked,
-            "aria-invalid": Boolean(error),
-            "aria-describedby": describedBy || undefined,
-          };
-          const current = parseQuantity(field.state.value);
-          const step = (by: number) =>
-            change(String(Math.min(10, Math.max(1, (current ?? (by > 0 ? 0 : 2)) + by))));
           return (
             <Field data-invalid={Boolean(error)}>
               <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-              {name === "quantity" ? (
-                <InputGroup className="w-36">
-                  <InputGroupAddon>
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label={t.fewerTickets}
-                      disabled={locked || (current ?? 1) <= 1}
-                      onClick={() => step(-1)}
-                    >
-                      <MinusIcon aria-hidden="true" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    {...control}
-                    className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label={t.moreTickets}
-                      disabled={locked || (current ?? 0) >= 10}
-                      onClick={() => step(1)}
-                    >
-                      <PlusIcon aria-hidden="true" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
-              ) : (
-                <Input {...control} />
-              )}
+              <Input
+                ref={(element) => {
+                  inputs.current[name] = element;
+                }}
+                id={inputId}
+                name={name}
+                type={name === "email" ? "email" : "text"}
+                autoComplete={name}
+                value={field.state.value}
+                onChange={(change) => field.handleChange(change.target.value)}
+                onBlur={field.handleBlur}
+                readOnly={locked}
+                aria-invalid={Boolean(error)}
+                aria-describedby={describedBy || undefined}
+              />
               {hint && <FieldDescription id={`${inputId}-hint`}>{hint}</FieldDescription>}
               {error && <FieldError id={`${inputId}-error`}>{t[error]}</FieldError>}
             </Field>
@@ -215,93 +225,155 @@ export function GuestBookingForm({
     );
   }
 
+  const total = payment === "door" ? doorTotal : onlineTotal;
   return (
     <form
       className="grid gap-5"
       noValidate
       aria-busy={booking.isPending}
-      onSubmit={(event) => {
-        event.preventDefault();
+      onSubmit={(submit) => {
+        submit.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <FieldGroup className="gap-5">
-        {renderInput("name", { label: t.name, autoComplete: "name", type: "text" })}
-        {renderInput("email", {
-          label: t.email,
-          hint: t.emailHint,
-          autoComplete: "email",
-          type: "email",
-          inputMode: "email",
+      <FieldSet className="gap-3">
+        <FieldLegend>{t.quantity}</FieldLegend>
+        <FieldDescription>{t.quantityHint}</FieldDescription>
+        {catalog.priceClasses.map((priceClass, index) => {
+          const { id: classId, name, onlinePriceMinor, doorPriceMinor } = priceClass;
+          const count = counts[index]!;
+          const label = `${id}-${classId}`;
+          return (
+            <Field key={classId} className="rounded-lg border p-3">
+              <FieldLabel htmlFor={label}>{name}</FieldLabel>
+              <FieldDescription>
+                {t.onlinePrice} {money(onlinePriceMinor)}
+                {doorPriceMinor !== null && (
+                  <>
+                    {" · "}
+                    {t.doorPrice} {money(doorPriceMinor)}
+                    {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
+                      <span className="block text-foreground">
+                        {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </FieldDescription>
+              <InputGroup className="w-32">
+                <InputGroupAddon>
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label={`${t.fewerTickets} · ${name}`}
+                    disabled={locked || count <= 0}
+                    onClick={() => changeQuantity(classId, String(Math.max(0, count - 1)))}
+                  >
+                    <MinusIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+                <InputGroupInput
+                  id={label}
+                  type="number"
+                  min={0}
+                  max={10}
+                  step={1}
+                  inputMode="numeric"
+                  value={quantities[classId] ?? "0"}
+                  readOnly={locked}
+                  onChange={(change) => changeQuantity(classId, change.target.value)}
+                  className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label={`${t.moreTickets} · ${name}`}
+                    disabled={locked || quantity >= 10}
+                    onClick={() => changeQuantity(classId, String(Math.min(10, count + 1)))}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
+          );
         })}
-        {renderInput("quantity", {
-          label: t.quantity,
-          hint: t.quantityHint,
-          type: "number",
-          inputMode: "numeric",
-          min: 1,
-          max: 10,
-          step: 1,
-        })}
-        {mollieTestCheckout && quote.unitPriceMinor > 0 && (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4"
-              checked={online}
-              disabled={locked}
-              onChange={(event) => setPayOnline(event.target.checked)}
-            />
-            {t.mollieTestOption}
-          </label>
-        )}
+      </FieldSet>
+      <FieldGroup className="gap-4">
+        {contactInput("name", t.name)}
+        {contactInput("email", t.email, t.emailHint)}
       </FieldGroup>
 
-      <form.Subscribe selector={(state) => parseQuantity(state.values.quantity)}>
-        {(quantity) => (
-          <p
-            className="min-h-[1.5em] rounded-lg bg-accent/60 px-3 py-2 text-sm font-medium text-accent-foreground tabular empty:hidden"
-            role="status"
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {quantity !== null && (
-                <motion.span
-                  key={`${quantity}-${quote.unitPriceMinor}`}
-                  className="block"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  {quote.unitPriceMinor === 0
-                    ? t.freeTotal
-                    : (online ? t.onlineTotal : t.dueAtDoor)(
-                        formatMoney(locale, quote.unitPriceMinor * quantity, quote.currency),
-                        quantity,
-                      )}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </p>
-        )}
-      </form.Subscribe>
+      {validSelection && catalog.allowReservations && canPayOnline && doorTotal > 0 && (
+        <fieldset disabled={locked} className="grid gap-2 text-sm" aria-label={t.paymentMethod}>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name={`${id}-payment`}
+              checked={payment === "online"}
+              onChange={() => setPaymentChoice("online")}
+            />
+            {onlineTotal === 0 ? t.freeTotal : t.mollieTestOption}
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name={`${id}-payment`}
+              checked={payment === "door"}
+              onChange={() => setPaymentChoice("door")}
+            />
+            {t.reserveAtDoor}
+          </label>
+        </fieldset>
+      )}
 
-      <p className="sr-only" role="status">
-        {booking.isPending ? t.submitting : ""}
-      </p>
+      {validSelection && (
+        <div
+          className="rounded-lg bg-accent/60 px-3 py-2 text-sm font-medium text-accent-foreground"
+          role="status"
+        >
+          {noPaymentOption
+            ? t.paidUnavailable
+            : total === 0
+              ? t.freeTotal
+              : payment === "online"
+                ? t.onlineTotal(money(total))
+                : t.dueAtDoor(money(total), quantity)}
+          {canPayOnline && savings > 0 && <p>{t.saveOnSelection(money(savings))}</p>}
+        </div>
+      )}
 
-      <Reveal show={notice !== null}>
-        {notice && (
-          <BookingNotice notice={notice} locale={locale} t={t} onAccept={acceptReviewedPrice} />
-        )}
-      </Reveal>
+      {notice && (
+        <Alert variant={notice === "uncertain" || notice === "invalid" ? "destructive" : "default"}>
+          {notice === "uncertain" && <AlertTitle>{t.uncertainTitle}</AlertTitle>}
+          <AlertDescription>
+            {notice === "uncertain" && t.uncertainBody}
+            {notice === "quantity" && t.quantityRange}
+            {notice === "insufficient_capacity" && t.insufficientCapacity(quantity)}
+            {notice === "invalid" && t.invalidRequest}
+            {notice === "payment_unavailable" && t.paidUnavailable}
+            {notice === "price_changed" && t.reviewSelection}
+          </AlertDescription>
+          {notice === "price_changed" && (
+            <Button
+              className="mt-2 justify-self-start"
+              type="button"
+              variant="outline"
+              onClick={() => setNotice(null)}
+            >
+              {t.acceptPrice}
+            </Button>
+          )}
+        </Alert>
+      )}
 
       <Button
-        ref={submitButton}
         type="submit"
         size="lg"
-        className="h-11 w-full text-[0.9375rem]"
-        disabled={booking.isPending}
+        className="h-11 w-full"
+        disabled={
+          booking.isPending ||
+          (!uncertainAttempt && (noPaymentOption || notice === "price_changed"))
+        }
       >
         {booking.isPending && (
           <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
@@ -312,61 +384,10 @@ export function GuestBookingForm({
             ? t.retry
             : online
               ? t.mollieContinue
-              : t.submit}
+              : payment === "door"
+                ? t.reserveAtDoor
+                : t.submit}
       </Button>
     </form>
   );
-}
-
-function BookingNotice({
-  notice,
-  locale,
-  t,
-  onAccept,
-}: {
-  notice: FormNotice;
-  locale: GuestLocale;
-  t: GuestMessages;
-  onAccept: (quote: BookingQuote) => void;
-}) {
-  switch (notice.kind) {
-    case "uncertain":
-      return (
-        <Alert variant="destructive">
-          <AlertTitle>{t.uncertainTitle}</AlertTitle>
-          <AlertDescription>{t.uncertainBody}</AlertDescription>
-        </Alert>
-      );
-    case "price_changed":
-      return (
-        <Alert>
-          <AlertDescription>
-            {t.priceChanged(
-              formatMoney(locale, notice.quote.unitPriceMinor, notice.quote.currency),
-              formatMoney(locale, notice.totalDueMinor, notice.quote.currency),
-            )}
-          </AlertDescription>
-          <Button
-            className="mt-3 justify-self-start"
-            type="button"
-            variant="outline"
-            onClick={() => onAccept(notice.quote)}
-          >
-            {t.acceptPrice}
-          </Button>
-        </Alert>
-      );
-    case "insufficient_capacity":
-      return (
-        <Alert>
-          <AlertDescription>{t.insufficientCapacity(notice.quantity)}</AlertDescription>
-        </Alert>
-      );
-    case "invalid":
-      return (
-        <Alert variant="destructive">
-          <AlertDescription>{t.invalidRequest}</AlertDescription>
-        </Alert>
-      );
-  }
 }

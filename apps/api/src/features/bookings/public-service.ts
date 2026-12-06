@@ -5,7 +5,7 @@ import { getEventBookingWindow } from "~/features/events/booking-state";
 import { eventCommittedAndHeldTicketCount, lockEvent } from "~/features/events/reservations";
 import { events } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
-import { bookingTotalDue } from "./price";
+import { type BookingLine, bookingTicketCount, bookingTotalDue } from "./price";
 import type {
   PublicBookingConfirmation,
   PublicBookingConflict,
@@ -30,16 +30,17 @@ function reject(conflict: PublicBookingConflict): BookingResult {
   return { status: 409, conflict };
 }
 
-function confirmation(
+function bookingConfirmation(
   booking: typeof bookings.$inferSelect,
   event: typeof events.$inferSelect,
-  ticketCount: number,
 ): PublicBookingConfirmation {
+  const totalDueMinor = bookingTotalDue(booking.lines);
   return {
     bookingReference: booking.reference,
-    ticketCount,
-    unitPriceMinor: booking.unitPriceMinor,
-    totalDueMinor: bookingTotalDue(booking.unitPriceMinor, ticketCount),
+    ticketCount: bookingTicketCount(booking.lines),
+    lines: booking.lines,
+    totalDueMinor,
+    paymentState: totalDueMinor === 0 ? "not_required" : booking.paidAt ? "paid" : "due",
     currency: booking.currency,
     email: booking.bookerEmail,
     event: {
@@ -57,7 +58,7 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
     idempotencyKey: string,
     input: PublicBookingInput,
   ): Promise<BookingResult> => {
-    const { name, email, quantity, deliveryLocale } = input;
+    const { name, email, deliveryLocale } = input;
     const requestFingerprint = bookingFingerprint(input);
 
     return db.transaction(async (tx) => {
@@ -72,31 +73,28 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
         if (previous.requestFingerprint !== requestFingerprint) {
           return reject({ code: "IDEMPOTENCY_CONFLICT" });
         }
-        const ticketCount = await tx.$count(tickets, eq(tickets.bookingId, previous.id));
-        return { status: 200, confirmation: confirmation(previous, event, ticketCount) };
+        return { status: 200, confirmation: bookingConfirmation(previous, event) };
       }
 
       if (event.status !== "published") return { status: 404 };
-      const conflict = await checkBookingAvailability(tx, event, input, clock());
-      if (conflict) return reject(conflict);
-      const { currency, doorPriceMinor: unitPriceMinor } = event;
+      const quote = await prepareBooking(tx, event, input, clock());
+      if ("code" in quote) return reject(quote);
+      if (input.payment === "online" && bookingTotalDue(quote.lines) > 0) {
+        return reject({ code: "PAYMENT_UNAVAILABLE" });
+      }
 
-      const booking = await issueBooking(
-        tx,
-        {
-          eventId: event.id,
-          bookerName: name,
-          bookerEmail: email,
-          unitPriceMinor,
-          currency,
-          idempotencyKey,
-          requestFingerprint,
-          deliveryLocale,
-        },
-        quantity,
-      );
+      const booking = await issueBooking(tx, {
+        eventId: event.id,
+        bookerName: name,
+        bookerEmail: email,
+        lines: quote.lines,
+        currency: event.currency,
+        idempotencyKey,
+        requestFingerprint,
+        deliveryLocale,
+      });
 
-      return { status: 201, confirmation: confirmation(booking, event, quantity) };
+      return { status: 201, confirmation: bookingConfirmation(booking, event) };
     });
   };
 }
@@ -106,24 +104,17 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export function bookingFingerprint(input: PublicBookingInput) {
   return createHash("sha256")
     .update(
-      JSON.stringify([
-        input.name,
-        input.email,
-        input.quantity,
-        input.quote.unitPriceMinor,
-        input.quote.currency,
-        input.deliveryLocale,
-      ]),
+      JSON.stringify([input.name, input.email, input.payment, input.quote, input.deliveryLocale]),
     )
     .digest("hex");
 }
 
-export async function checkBookingAvailability(
+export async function prepareBooking(
   tx: Transaction,
   event: typeof events.$inferSelect,
-  { quantity, quote }: PublicBookingInput,
+  { payment, quote }: PublicBookingInput,
   now: Date,
-): Promise<PublicBookingConflict | undefined> {
+): Promise<PublicBookingConflict | { lines: BookingLine[] }> {
   const window = getEventBookingWindow(event, now);
   if (window.state === "closed") return { code: "BOOKING_CLOSED" };
   if (window.state === "not_yet_open") {
@@ -141,23 +132,43 @@ export async function checkBookingAvailability(
   if (!inventory) throw new Error("Missing inventory for locked Event");
   const available = event.capacity - inventory.reservedTicketCount;
   if (available <= 0) return { code: "SOLD_OUT" };
-  if (quantity > available) return { code: "INSUFFICIENT_CAPACITY" };
+  if (bookingTicketCount(quote.lines) > available) return { code: "INSUFFICIENT_CAPACITY" };
 
-  const { currency, doorPriceMinor: unitPriceMinor } = event;
-  if (quote.unitPriceMinor !== unitPriceMinor || quote.currency !== currency) {
+  const classes = new Map(event.priceClasses.map((priceClass) => [priceClass.id, priceClass]));
+  const lines: BookingLine[] = [];
+  for (const requested of quote.lines) {
+    const priceClass = classes.get(requested.classId);
+    if (!priceClass) continue;
+    const { id, name, onlinePriceMinor, doorPriceMinor } = priceClass;
+    lines.push({
+      classId: id,
+      name,
+      quantity: requested.quantity,
+      unitPriceMinor: payment === "door" ? (doorPriceMinor ?? onlinePriceMinor) : onlinePriceMinor,
+    });
+  }
+  if (
+    (payment === "door" && !event.allowReservations) ||
+    quote.currency !== event.currency ||
+    lines.length !== quote.lines.length ||
+    lines.some((line, index) => {
+      const requested = quote.lines[index]!;
+      return line.name !== requested.name || line.unitPriceMinor !== requested.unitPriceMinor;
+    })
+  ) {
     return {
       code: "PRICE_CHANGED",
-      unitPriceMinor,
-      currency,
-      totalDueMinor: bookingTotalDue(unitPriceMinor, quantity),
+      priceClasses: event.priceClasses,
+      currency: event.currency,
+      allowReservations: event.allowReservations,
     };
   }
+  return { lines };
 }
 
 export async function issueBooking(
   tx: Transaction,
   values: Omit<typeof bookings.$inferInsert, "reference">,
-  quantity: number,
 ) {
   let booking: typeof bookings.$inferSelect | undefined;
   for (let attempt = 0; !booking && attempt < 3; attempt++) {
@@ -170,11 +181,14 @@ export async function issueBooking(
   if (!booking) throw new Error("Could not allocate a unique Booking reference");
 
   await tx.insert(tickets).values(
-    Array.from({ length: quantity }, (_, index) => ({
-      bookingId: booking.id,
-      number: index + 1,
-      scanCode: randomUUID(),
-    })),
+    values.lines
+      .flatMap((line) => Array.from({ length: line.quantity }, () => line.name))
+      .map((priceClassName, index) => ({
+        bookingId: booking.id,
+        number: index + 1,
+        scanCode: randomUUID(),
+        priceClassName,
+      })),
   );
   await tx.insert(ticketDeliveries).values({ bookingId: booking.id });
 

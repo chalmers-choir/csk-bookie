@@ -59,7 +59,7 @@ export function createRuntime(
     getPublishedEvents: () => listPublishedEvents(db),
     async getPublishedEvent(slug) {
       const event = await findPublishedEvent(db, slug);
-      return event && mollie && offersTestCheckout(event, mollie.eventSlug)
+      return event && mollie && offersTestCheckout(event)
         ? { ...event, mollieTestCheckout: true }
         : event;
     },

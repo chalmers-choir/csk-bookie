@@ -31,7 +31,9 @@ try {
         status: "published",
         firstPublishedAt: now,
         bookingsPaused: true,
-        doorPriceMinor: 0,
+        priceClasses: [
+          { id: crypto.randomUUID(), name: "Ordinary", onlinePriceMinor: 0, doorPriceMinor: null },
+        ],
         currency: "SEK",
       })
       .returning({ id: events.id });

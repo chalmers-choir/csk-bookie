@@ -1,3 +1,4 @@
+import { ordinaryLine } from "../../support/pricing-fixtures";
 import { expect, test } from "bun:test";
 import type { TicketDeliveryContent } from "~/features/ticket-delivery/copy";
 import { composeTicketEmail } from "~/features/ticket-delivery/email";
@@ -10,7 +11,7 @@ function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDelivery
   return {
     locale: "sv",
     recipient: { name: "Ada Lind", email: "ada@example.com" },
-    booking: { reference: "ABCDEFGH23", unitPriceMinor: 12500, currency: "SEK" },
+    booking: { reference: "ABCDEFGH23", lines: [ordinaryLine(3)], currency: "SEK" },
     event: {
       title: "Vårkonsert",
       description: "Sånger om våren <och> sommaren",
@@ -19,9 +20,9 @@ function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDelivery
       timeZone: "Europe/Stockholm",
     },
     tickets: [
-      { number: 1, scanCode: "1d3b7a2e-0000-4000-8000-000000000001" },
-      { number: 2, scanCode: "1d3b7a2e-0000-4000-8000-000000000002" },
-      { number: 3, scanCode: "1d3b7a2e-0000-4000-8000-000000000003" },
+      { number: 1, priceClassName: "Ordinary", scanCode: "1d3b7a2e-0000-4000-8000-000000000001" },
+      { number: 2, priceClassName: "Ordinary", scanCode: "1d3b7a2e-0000-4000-8000-000000000002" },
+      { number: 3, priceClassName: "Ordinary", scanCode: "1d3b7a2e-0000-4000-8000-000000000003" },
     ],
     ...overrides,
   };
@@ -35,7 +36,7 @@ test("renders a Swedish Ticket whose QR holds only the scan code", async () => {
   expect(pdf.pageCount).toBe(1);
   expect(pdf.title).toBe("Biljett 2 av 3 · Vårkonsert");
   expect(pdf.text).toEqual([
-    "Biljett 2 av 3",
+    "Biljett 2 av 3 · Ordinary",
     "Vårkonsert",
     "Tid: fredag 12 februari 2027 19:00",
     "Plats: Konserthuset",
@@ -51,14 +52,14 @@ test("renders a Swedish Ticket whose QR holds only the scan code", async () => {
 test("renders an English Ticket with free admission", async () => {
   const delivery = content({
     locale: "en",
-    booking: { reference: "ABCDEFGH23", unitPriceMinor: 0, currency: "SEK" },
+    booking: { reference: "ABCDEFGH23", lines: [ordinaryLine(3, 0)], currency: "SEK" },
   });
   const pdf = await readTicketPdf(
     await renderTicketPdf(delivery, delivery.tickets[0]!, settings.supportEmail),
   );
 
   expect(pdf.text).toEqual([
-    "Ticket 1 of 3",
+    "Ticket 1 of 3 · Ordinary",
     "Vårkonsert",
     "When: Friday, 12 February 2027 at 19:00",
     "Where: Konserthuset",
@@ -105,7 +106,7 @@ test("composes one Swedish email with a separate PDF per Ticket", async () => {
   for (const [index, attachment] of email.attachments.entries()) {
     const pdf = await readTicketPdf(attachment.content);
     expect(attachment.contentType).toBe("application/pdf");
-    expect(pdf.text[0]).toBe(`Biljett ${index + 1} av 3`);
+    expect(pdf.text[0]).toBe(`Biljett ${index + 1} av 3 · Ordinary`);
     expect(pdf.qr).toEqual(expectedQr(content().tickets[index]!.scanCode));
   }
 });

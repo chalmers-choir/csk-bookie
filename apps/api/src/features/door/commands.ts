@@ -200,8 +200,7 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
           .for("update");
         if (!booking) return { status: 404 } as const;
 
-        const ticketCount = await tx.$count(tickets, eq(tickets.bookingId, booking.id));
-        const payment = toDoorPayment(booking, ticketCount);
+        const payment = toDoorPayment(booking);
         if (payment.state === "not_required") {
           return { status: 409, code: "PAYMENT_NOT_REQUIRED", bookingId, payment } as const;
         }
@@ -219,7 +218,7 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
           status: 200,
           result: "PAYMENT_RECORDED",
           bookingId,
-          payment: toDoorPayment(paid, ticketCount),
+          payment: toDoorPayment(paid),
         } as const;
       });
     },
@@ -248,8 +247,7 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
 
         const booking = await lockBooking(tx, found.bookingId);
         await lockTicket(tx, found.id);
-        const ticketCount = await tx.$count(tickets, eq(tickets.bookingId, booking.id));
-        const payment = toDoorPayment(booking, ticketCount);
+        const payment = toDoorPayment(booking);
         if (payment.state === "due") {
           return {
             status: 409,

@@ -92,32 +92,12 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
   }
 
   const heading = showForm ? t.bookTickets : bookingStateHeading(event.bookingState, t);
-  const price =
-    event.doorPriceMinor === 0
-      ? t.freeAdmission
-      : formatMoney(locale, event.doorPriceMinor, event.currency);
-
   return (
     <section aria-labelledby={headingId}>
-      <BookingStateTicket
-        headingId={headingId}
-        heading={heading}
-        aside={
-          showForm && (
-            <p className="text-right text-sm leading-tight">
-              <span className="block font-semibold text-foreground tabular">{price}</span>
-              {event.doorPriceMinor > 0 && (
-                <span className="text-xs text-muted-foreground">{t.perTicket}</span>
-              )}
-            </p>
-          )
-        }
-      >
+      <BookingStateTicket headingId={headingId} heading={heading}>
         {showForm ? (
           <GuestBookingForm
-            slug={event.slug}
-            mollieTestCheckout={event.mollieTestCheckout}
-            quote={{ unitPriceMinor: event.doorPriceMinor, currency: event.currency }}
+            event={event}
             locale={locale}
             t={t}
             onConfirmed={setConfirmation}
@@ -135,17 +115,15 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
 function BookingStateTicket({
   headingId,
   heading,
-  aside,
   children,
 }: {
   headingId: string;
   heading: string;
-  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <Ticket notch={STUB_HEIGHT}>
-      <TicketStub headingId={headingId} heading={heading} aside={aside} />
+      <TicketStub headingId={headingId} heading={heading} />
       <TicketTear />
       <div className="px-6 pt-5 pb-6">{children}</div>
     </Ticket>
@@ -253,11 +231,23 @@ function BookingReceipt({
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-1">
                   <dt className="text-xs font-medium text-muted-foreground">{t.tickets}</dt>
-                  <dd className="text-sm font-medium tabular">{confirmation.ticketCount}</dd>
+                  <dd>
+                    <ul className="text-sm font-medium tabular">
+                      {confirmation.lines.map((line) => (
+                        <li key={line.classId}>
+                          {line.quantity} × {line.name} ·{" "}
+                          {formatMoney(locale, line.unitPriceMinor, confirmation.currency)}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
                 </div>
                 <div className="grid gap-1">
                   <dt className="text-xs font-medium text-muted-foreground">{t.total}</dt>
                   <dd className="text-sm font-medium tabular">{total}</dd>
+                  {confirmation.paymentState === "due" && (
+                    <dd className="text-xs">{t.paymentDueAtDoor}</dd>
+                  )}
                 </div>
               </div>
               <div className="grid gap-1">

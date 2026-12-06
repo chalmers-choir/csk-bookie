@@ -1,3 +1,4 @@
+import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "~/app";
@@ -33,7 +34,8 @@ const draftInput: OrganizerEventInput = {
     bookingClosesAtLocal: null,
   },
   capacity: 4,
-  doorPriceMinor: 12500,
+  priceClasses: [ordinaryPrice()],
+  allowReservations: true,
   currency: "SEK",
 };
 
@@ -272,7 +274,7 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
       reference: "price-snapshot",
       bookerName: "Test Booking contact",
       bookerEmail: "guest@example.test",
-      unitPriceMinor: draft.doorPriceMinor,
+      lines: [ordinaryLine(2, draft.priceClasses[0]!.onlinePriceMinor)],
       currency: draft.currency,
     })
     .returning();
@@ -280,8 +282,18 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
   const issuedTickets = await db
     .insert(tickets)
     .values([
-      { bookingId: booking.id, scanCode: "first-reserved-ticket", number: 1 },
-      { bookingId: booking.id, scanCode: "second-reserved-ticket", number: 2 },
+      {
+        bookingId: booking.id,
+        scanCode: "first-reserved-ticket",
+        priceClassName: "Ordinary",
+        number: 1,
+      },
+      {
+        bookingId: booking.id,
+        scanCode: "second-reserved-ticket",
+        priceClassName: "Ordinary",
+        number: 2,
+      },
     ])
     .returning();
 
@@ -299,7 +311,7 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
     await edit(draft.id, {
       title: "Corrected title",
       description: "Corrected description.",
-      doorPriceMinor: 15000,
+      priceClasses: [ordinaryPrice(15000)],
       capacity: 2,
       schedule: { ...draftInput.schedule, bookingClosesAtLocal: "2027-04-02T18:30" },
     }),
@@ -308,7 +320,7 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
     title: "Corrected title",
     description: "Corrected description.",
     hasBookings: true,
-    doorPriceMinor: 15000,
+    priceClasses: [ordinaryPrice(15000)],
     venue: draft.venue,
     startsAt: draft.startsAt,
     timeZone: draft.timeZone,
@@ -323,7 +335,10 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
   const guestPage = await app.request("/api/events/reserved-performance");
   expect(guestPage.status).toBe(200);
   const guestEvent = await guestPage.json();
-  expect(guestEvent).toMatchObject({ title: "Corrected title", doorPriceMinor: 15000 });
+  expect(guestEvent).toMatchObject({
+    title: "Corrected title",
+    priceClasses: [ordinaryPrice(15000)],
+  });
   expect(guestEvent).not.toHaveProperty("reservedTicketCount");
 
   expect(await updated(await action(draft.id, "resume"))).toEqual(changed);
@@ -338,7 +353,7 @@ test("preserves the performance, Ticket inventory and snapshotted price after a 
   expect(storedBooking).toEqual(booking);
   expect(storedTickets).toHaveLength(issuedTickets.length);
   expect(storedTickets).toEqual(expect.arrayContaining(issuedTickets));
-  expect(bookingTotalDue(booking.unitPriceMinor, storedTickets.length)).toBe(25000);
+  expect(bookingTotalDue(booking.lines)).toBe(25000);
 });
 
 test("resume respects the inclusive opening and exclusive closing and start", async () => {
@@ -414,14 +429,17 @@ test("a capacity edit waits for the Event lock and counts a newly committed Tick
         reference: "competing-booking",
         bookerName: "Test Booking contact",
         bookerEmail: "guest@example.test",
-        unitPriceMinor: draft.doorPriceMinor,
+        lines: [ordinaryLine(1, draft.priceClasses[0]!.onlinePriceMinor)],
         currency: draft.currency,
       })
       .returning();
     if (!holder || !booking) throw new Error("Missing reservation fixture");
-    await tx
-      .insert(tickets)
-      .values({ bookingId: booking.id, scanCode: "competing-ticket", number: 1 });
+    await tx.insert(tickets).values({
+      bookingId: booking.id,
+      scanCode: "competing-ticket",
+      priceClassName: "Ordinary",
+      number: 1,
+    });
 
     editResponse = edit(draft.id, { capacity: 0 });
     const deadline = performance.now() + 2000;

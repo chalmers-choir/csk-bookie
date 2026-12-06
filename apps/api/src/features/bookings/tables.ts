@@ -1,7 +1,18 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { staffActors } from "~/auth/tables";
 import { events } from "~/features/events/tables";
+import type { BookingLine } from "./price";
 
 export const bookings = pgTable(
   "bookings",
@@ -13,7 +24,7 @@ export const bookings = pgTable(
     reference: text().notNull().unique(),
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
-    unitPriceMinor: integer().notNull(),
+    lines: jsonb().$type<BookingLine[]>().notNull(),
     currency: text().notNull(),
     idempotencyKey: uuid(),
     requestFingerprint: text(),
@@ -33,7 +44,6 @@ export const bookings = pgTable(
       sql`(${table.idempotencyKey} is null) = (${table.requestFingerprint} is null)`,
     ),
     check("bookings_delivery_locale", sql`${table.deliveryLocale} in ('sv', 'en')`),
-    check("bookings_unit_price_nonnegative", sql`${table.unitPriceMinor} >= 0`),
     check("bookings_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
     check(
       "bookings_payment_attribution",
@@ -51,6 +61,7 @@ export const tickets = pgTable(
       .references(() => bookings.id),
     scanCode: text().notNull().unique("tickets_scan_code_unique"),
     number: integer().notNull(),
+    priceClassName: text().notNull(),
   },
   (table) => [
     index("tickets_booking_idx").on(table.bookingId),
@@ -71,7 +82,7 @@ export const onlineCheckouts = pgTable(
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
     quantity: integer().notNull(),
-    unitPriceMinor: integer().notNull(),
+    lines: jsonb().$type<BookingLine[]>().notNull(),
     currency: text().notNull(),
     deliveryLocale: text({ enum: ["sv", "en"] }).notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
@@ -89,7 +100,7 @@ export const onlineCheckouts = pgTable(
     index("online_checkouts_active_event_idx")
       .on(table.eventId, table.expiresAt)
       .where(sql`${table.status} = 'pending'`),
-    check("online_checkouts_price", sql`${table.currency} = 'SEK' and ${table.unitPriceMinor} > 0`),
+    check("online_checkouts_price", sql`${table.currency} = 'SEK'`),
     check("online_checkouts_quantity", sql`${table.quantity} between 1 and 10`),
     check(
       "online_checkouts_status",
