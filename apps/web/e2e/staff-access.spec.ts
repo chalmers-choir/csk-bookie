@@ -6,7 +6,9 @@ const codePattern = /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){3}$/;
 async function signInAsFixture(page: Page, role: "Organizer" | "Door Staff") {
   await page.goto("/staff");
   await page.getByRole("button", { name: `Sign in as ${role}` }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: role === "Organizer" ? "Events" : "Door", exact: true }),
+  ).toBeVisible();
 }
 
 async function signInWithCode(page: Page, code: string) {
@@ -18,16 +20,24 @@ function eventRow(page: Page, slug: string) {
   return page.getByRole("listitem").filter({ hasText: `/events/${slug}` });
 }
 
-/** Opens Volunteer access for the Event and returns its staff path. */
+/** Opens the Event's Door volunteers tab and returns the Event's staff path. */
 async function openVolunteerAccess(page: Page, slug: string) {
-  await eventRow(page, slug).getByRole("link", { name: "Volunteer access" }).click();
-  await expect(page.getByRole("heading", { name: "Volunteer access" })).toBeVisible();
+  await eventRow(page, slug).getByRole("link").click();
+  await page.getByRole("link", { name: "Door volunteers" }).click();
+  await expect(page.getByRole("heading", { name: "Add a volunteer" })).toBeVisible();
   return new URL(page.url()).pathname.replace(/\/volunteers$/, "");
+}
+
+/** The door list of the Event's first Performance. */
+async function doorListPath(page: Page, slug: string) {
+  const response = await page.request.get(`/api/events/${slug}`);
+  const { performances } = (await response.json()) as { performances: { id: string }[] };
+  return `/staff/performances/${performances[0]!.id}/bookings`;
 }
 
 async function issueCode(page: Page, displayName: string) {
   await page.getByLabel("Volunteer name").fill(displayName);
-  await page.getByRole("button", { name: "Issue sign-in code" }).click();
+  await page.getByRole("button", { name: "Create sign-in code" }).click();
   const issued = page.getByRole("region", { name: `Sign-in code for ${displayName}` });
   await expect(issued).toBeVisible();
   const code = (await issued.getByTestId("sign-in-code").textContent()) ?? "";
@@ -47,11 +57,9 @@ test("Organizer issues a named code and the volunteer signs in to that Event onl
   page,
 }) => {
   await signInAsFixture(page, "Organizer");
-  const otherEventPath = await eventRow(page, "lost-response-concert")
-    .getByRole("link", { name: "Volunteer access" })
-    .getAttribute("href");
+  const otherDoorList = await doorListPath(page, "lost-response-concert");
   const eventPath = await openVolunteerAccess(page, "spring-concert");
-  await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
+  await expect(page.getByRole("heading", { name: eventTitle, level: 1 })).toBeVisible();
 
   const { issued, code } = await issueCode(page, "Alex Volunteer");
   await expect(issued).toContainText(/13 Feb 2027, 01:00/);
@@ -68,21 +76,21 @@ test("Organizer issues a named code and the volunteer signs in to that Event onl
   await signInWithCode(page, code.toLowerCase().replaceAll("-", " "));
   await expect(page.getByRole("heading", { name: "Find Booking" })).toBeVisible();
   await expect(page.getByText(eventTitle)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Volunteer access" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Door volunteers" })).toHaveCount(0);
 
   await page.goto(`${eventPath}/volunteers`);
   await expect(page.getByRole("heading", { name: "Organizer access required" })).toBeVisible();
 
-  await page.goto(`${otherEventPath?.replace(/\/volunteers$/, "")}/bookings`);
-  await expect(page.getByRole("heading", { name: "No access to this Event" })).toBeVisible();
-  await page.getByRole("link", { name: "Choose an Event" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await page.goto(otherDoorList);
+  await expect(page.getByRole("heading", { name: "No access to this performance" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to staff home" }).click();
+  await expect(page.getByRole("heading", { name: "Door", exact: true })).toBeVisible();
 });
 
 test("the seeded Door Staff identity reaches only its fixture Event", async ({ page }) => {
   await signInAsFixture(page, "Door Staff");
   await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Volunteer access" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Door volunteers" })).toHaveCount(0);
   await expect(page.getByRole("banner")).toContainText("Door Staff");
 });
 
@@ -140,10 +148,10 @@ test("rotating a code signs the volunteer out and only the new code works", asyn
   await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
   await expect(volunteer.getByText(eventTitle)).toBeVisible();
 
-  await page.getByRole("button", { name: "Rotate code for Sam Rotated" }).click();
+  await page.getByRole("button", { name: "Replace code for Sam Rotated" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("signed out");
-  await dialog.getByRole("button", { name: "Rotate code" }).click();
+  await dialog.getByRole("button", { name: "Replace code" }).click();
   const rotated = page.getByRole("region", { name: "Sign-in code for Sam Rotated" });
   await expect(rotated.getByTestId("sign-in-code")).not.toHaveText(oldCode);
   const newCode = (await rotated.getByTestId("sign-in-code").textContent()) ?? "";
@@ -175,10 +183,10 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
   await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
 
   await page.bringToFront();
-  await page.getByRole("button", { name: "Revoke access for Kim Revoked" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Revoke access" }).click();
+  await page.getByRole("button", { name: "Remove access for Kim Revoked" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove access" }).click();
   const grant = page.getByRole("row").filter({ hasText: "Kim Revoked" });
-  await expect(grant).toContainText("Revoked");
+  await expect(grant).toContainText("Removed");
   await expect(grant.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("region", { name: /Sign-in code for/ })).toHaveCount(0);
 

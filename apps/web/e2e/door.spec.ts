@@ -8,9 +8,17 @@ interface GuestBooking {
   unitPriceMinor?: number;
 }
 
+/** The id of the Event's first Performance, as guests reach it. */
+async function performanceOf(request: APIRequestContext, slug: string) {
+  const response = await request.get(`/api/events/${slug}`);
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { performances: { id: string }[] }).performances[0]!.id;
+}
+
 /** Books through the public API so each test owns its Booking. Returns the Booking reference. */
 async function book(request: APIRequestContext, slug: string, guest: GuestBooking) {
-  const response = await request.post(`/api/events/${slug}/bookings`, {
+  const performanceId = await performanceOf(request, slug);
+  const response = await request.post(`/api/performances/${performanceId}/bookings`, {
     headers: { "idempotency-key": crypto.randomUUID() },
     data: {
       name: guest.name,
@@ -26,14 +34,18 @@ async function book(request: APIRequestContext, slug: string, guest: GuestBookin
 async function signInAsFixture(page: Page, role: "Organizer" | "Door Staff") {
   await page.goto("/staff");
   await page.getByRole("button", { name: `Sign in as ${role}` }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: role === "Organizer" ? "Events" : "Door", exact: true }),
+  ).toBeVisible();
 }
 
+/** Opens the door list for the Event's Performance, or the only one Door Staff can work. */
 async function openBookings(page: Page, slug?: string) {
-  const row = slug
-    ? page.getByRole("listitem").filter({ hasText: `/events/${slug}` })
-    : page.getByRole("listitem");
-  await row.getByRole("link", { name: "Bookings" }).click();
+  if (slug) {
+    await page.goto(`/staff/performances/${await performanceOf(page.request, slug)}/bookings`);
+  } else {
+    await page.getByRole("link").filter({ hasText: "Open door list" }).first().click();
+  }
   await expect(page.getByRole("heading", { name: "Find Booking" })).toBeVisible();
 }
 
@@ -141,17 +153,10 @@ test("Door Staff find a Booking, record payment, admit one Ticket and undo it", 
 });
 
 test("Door Staff cannot open another Event's Bookings", async ({ page }) => {
-  await signInAsFixture(page, "Organizer");
-  const otherPath = await page
-    .getByRole("listitem")
-    .filter({ hasText: "/events/door-concert" })
-    .getByRole("link", { name: "Bookings" })
-    .getAttribute("href");
-  await page.getByRole("button", { name: "Sign out" }).click();
-
+  const otherPath = `/staff/performances/${await performanceOf(page.request, "door-concert")}/bookings`;
   await signInAsFixture(page, "Door Staff");
-  await page.goto(otherPath ?? "/");
-  await expect(page.getByRole("heading", { name: "No access to this Event" })).toBeVisible();
+  await page.goto(otherPath);
+  await expect(page.getByRole("heading", { name: "No access to this performance" })).toBeVisible();
 });
 
 test("an uncertain check-in retries with its original key and shows the server state", async ({
@@ -214,7 +219,7 @@ test("ending the session or losing Event access hides guest details", async ({ p
     { times: 1 },
   );
   await page.getByRole("button", { name: "Record payment" }).click();
-  await expect(page.getByRole("heading", { name: "No access to this Event" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No access to this performance" })).toBeVisible();
   await expect(page.getByText("Hidden Guest Turing")).toHaveCount(0);
 
   await page.reload();
