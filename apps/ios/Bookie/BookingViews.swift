@@ -1,3 +1,4 @@
+import BookieAPI
 import BookieDoor
 import SwiftUI
 
@@ -230,6 +231,9 @@ struct BookingDetailView: View {
                     paymentSummary(booking)
                         .id("payment")
                     tickets(booking)
+                    if store.identity?.role == .organizer {
+                        OrganizerTicketDeliveryView(store: store, bookingId: booking.id)
+                    }
                 } else {
                     Text("Booking")
                         .font(.largeTitle.weight(.bold))
@@ -377,6 +381,75 @@ private struct TicketRow: View {
             .buttonStyle(.borderedProminent)
             .tint(palette.indigo)
             .accessibilityLabel("Check in Ticket \(ticket.number)")
+        }
+    }
+}
+
+private struct OrganizerTicketDeliveryView: View {
+    let store: DoorStore
+    let bookingId: String
+    @State private var delivery: Components.Schemas.TicketDeliverySummary?
+    @State private var message: String?
+    @State private var isWorking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ticket delivery").font(.headline)
+            if let delivery {
+                Text(
+                    "\(delivery.recipientEmail) · \(delivery.deliveryLocale.rawValue.uppercased())"
+                )
+                .font(.subheadline)
+                Text(statusText(delivery.status)).font(.caption).foregroundStyle(.secondary)
+            }
+            if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+            Button("Resend Tickets") { Task { await resend() } }
+                .disabled(isWorking || delivery?.status == .queued)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .task {
+            await load()
+            while !Task.isCancelled && delivery?.status == .queued {
+                try? await Task.sleep(for: .seconds(2))
+                await load()
+            }
+        }
+    }
+
+    private func load() async {
+        guard let client = store.managementClient else { return }
+        do {
+            if case .ok(let response) = try await client.getTicketDelivery(
+                path: .init(bookingId: bookingId))
+            {
+                delivery = try response.body.json
+            }
+        } catch { message = "Couldn’t load Ticket delivery status." }
+    }
+
+    private func resend() async {
+        guard let client = store.managementClient else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            switch try await client.resendTickets(path: .init(bookingId: bookingId)) {
+            case .ok(let response):
+                delivery = try response.body.json
+                message = "Tickets queued for delivery."
+            default: message = "Couldn’t resend Tickets. Try again."
+            }
+        } catch { message = "Couldn’t resend Tickets. Check your connection and try again." }
+    }
+
+    private func statusText(_ status: Components.Schemas.TicketDeliverySummary.statusPayload)
+        -> String
+    {
+        switch status {
+        case .queued: "Delivery queued"
+        case .accepted: "Mail service accepted the delivery"
+        case .needs_attention: "Delivery needs attention"
         }
     }
 }

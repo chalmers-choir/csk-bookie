@@ -167,7 +167,11 @@ private struct RootView: View {
             case .signedOut:
                 SignInView(store: store, serverURL: serverURL)
             case .choosingEvent:
-                EventPickerView(store: store)
+                if store.identity?.role == .organizer {
+                    OrganizerHomeView(store: store)
+                } else {
+                    EventPickerView(store: store)
+                }
             case .atDoor:
                 DoorView(
                     store: store,

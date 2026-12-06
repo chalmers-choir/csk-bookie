@@ -624,6 +624,46 @@ extension DoorStore {
             serverURL: serverURL, transport: transport, middlewares: [session])
     }
 
+    /// Authenticated API access for Organizer screens while this staff session is active.
+    public var managementClient: Client? { authorizedClient }
+
+    public func publicEventURL(path: String) -> URL? {
+        URL(string: path, relativeTo: serverURL)?.absoluteURL
+    }
+
+    /// Saves an Organizer Event payload with explicit JSON nulls for nullable schedule and price fields.
+    /// Swift OpenAPI's generated optional payloads omit nil keys, while the API requires these keys.
+    public func saveOrganizerEvent(json: Data, eventID: String?) async throws -> String {
+        guard let token else { throw OrganizerRequestError.sessionEnded }
+        let path = eventID.map { "api/staff/events/\($0)" } ?? "api/staff/events"
+        var request = URLRequest(url: serverURL.appending(path: path))
+        request.httpMethod = eventID == nil ? "POST" : "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = json
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else {
+            throw OrganizerRequestError.invalidResponse
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            let code =
+                (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"]
+                as? String
+            throw OrganizerRequestError.rejected(code ?? "unknown")
+        }
+        if let eventID { return eventID }
+        guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let createdID = payload["id"] as? String
+        else { throw OrganizerRequestError.invalidResponse }
+        return createdID
+    }
+
+    public enum OrganizerRequestError: Error {
+        case sessionEnded
+        case rejected(String)
+        case invalidResponse
+    }
+
     private func signIn(_ attempt: (Client) async throws -> SignInAttempt) async {
         guard !isSigningIn else { return }
         isSigningIn = true
