@@ -1,13 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, gt, ne, isNotNull, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
+import { events } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
-import { previewOrganizerIssuer, staffActors, staffEventGrants, staffSessions } from "./tables";
+import {
+  previewOrganizerIssuer,
+  staffActors,
+  staffEventGrants,
+  staffPerformanceAssignments,
+  staffSessions,
+} from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
+export const volunteerGrantLifetimeMs = 6 * 60 * 60 * 1000;
 export const organizerSessionLifetimeMs = 4 * 60 * 60 * 1000;
 
 /** Stored form of a staff credential. Raw tokens and codes are never persisted. */
@@ -82,6 +90,15 @@ export function createStaffResolver(
         id: staffActors.id,
         role: staffActors.role,
         grantId: staffSessions.grantId,
+        volunteer: isNotNull(staffEventGrants.codeDigest),
+        assigned: sql<string[]>`array(
+          select staff_performance_assignments.performance_id
+          from ${staffPerformanceAssignments}
+          join ${events} on events.id = staff_performance_assignments.performance_id
+          where staff_performance_assignments.grant_id = staff_sessions.grant_id
+            and events.starts_at > ${new Date(now.getTime() - volunteerGrantLifetimeMs).toISOString()}::timestamptz
+          order by events.starts_at, events.id
+        )`,
         grant: {
           eventId: staffEventGrants.eventId,
           expiresAt: staffEventGrants.expiresAt,
@@ -112,7 +129,12 @@ export function createStaffResolver(
       return { id: session.id, role: "organizer" };
     }
     const grant = session.grant;
-    if (!grant || grant.revokedAt || (grant.expiresAt && grant.expiresAt <= now)) return null;
+    if (!grant || grant.revokedAt) return null;
+    if (session.volunteer) {
+      const [eventId] = session.assigned;
+      return eventId ? { id: session.id, role: "door", eventId, eventIds: session.assigned } : null;
+    }
+    if (grant.expiresAt && grant.expiresAt <= now) return null;
     return { id: session.id, role: "door", eventId: grant.eventId };
   };
 }

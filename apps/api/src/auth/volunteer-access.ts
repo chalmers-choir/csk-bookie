@@ -1,13 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, inArray } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
 import { events } from "~/features/events/tables";
-import { credentialDigest, endStaffSession, issueStaffSession } from "./sessions";
-import { staffActors, staffEventGrants, staffSessions } from "./tables";
+import {
+  credentialDigest,
+  endStaffSession,
+  issueStaffSession,
+  volunteerGrantLifetimeMs,
+} from "./sessions";
+import {
+  staffActors,
+  staffEventGrants,
+  staffPerformanceAssignments,
+  staffSessions,
+} from "./tables";
 
 const volunteerIssuer = "bookie:volunteer";
-/** A Door Staff grant ends this long after its Event's scheduled start, fixed at issuance. */
-export const volunteerGrantLifetimeMs = 6 * 60 * 60 * 1000;
+export { volunteerGrantLifetimeMs } from "./sessions";
+const volunteerSessionBufferMs = 30 * 24 * 60 * 60 * 1000;
 
 // Crockford base32: no I, L, O or U, so a code survives being read aloud or retyped.
 const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -67,18 +77,51 @@ export function createVolunteerAccess(
   db: Database | Transaction,
   { now = () => new Date() }: { now?: () => Date } = {},
 ) {
-  function present(row: GrantRow, at = now()) {
+  async function assigned(db: Database | Transaction, grantId: string) {
+    return db
+      .select({ id: events.id, startsAt: events.startsAt })
+      .from(staffPerformanceAssignments)
+      .innerJoin(events, eq(events.id, staffPerformanceAssignments.performanceId))
+      .where(eq(staffPerformanceAssignments.grantId, grantId))
+      .orderBy(events.startsAt, events.id);
+  }
+
+  function cutoff(performances: { startsAt: Date }[]) {
+    return performances.length === 0
+      ? null
+      : new Date(
+          Math.max(...performances.map(({ startsAt }) => startsAt.getTime())) +
+            volunteerGrantLifetimeMs,
+        );
+  }
+
+  async function selectPerformances(tx: Transaction, anchorId: string, ids: string[]) {
+    const [anchor] = await tx
+      .select({ concertId: events.concertId })
+      .from(events)
+      .where(eq(events.id, anchorId));
+    if (!anchor) return null;
+    return tx
+      .select({ id: events.id, startsAt: events.startsAt })
+      .from(events)
+      .where(and(eq(events.concertId, anchor.concertId), inArray(events.id, ids)))
+      .orderBy(events.startsAt, events.id);
+  }
+
+  function present(row: GrantRow, performances: { id: string; startsAt: Date }[], at = now()) {
+    const expiresAt = cutoff(performances);
     return {
       id: row.id,
       eventId: row.eventId,
+      performanceIds: performances.map(({ id }) => id),
       displayName: row.displayName ?? "",
       status: row.revokedAt
         ? ("revoked" as const)
-        : row.expiresAt && row.expiresAt <= at
+        : !expiresAt || expiresAt <= at
           ? ("expired" as const)
           : ("active" as const),
       issuedAt: row.issuedAt.toISOString(),
-      expiresAt: row.expiresAt!.toISOString(),
+      expiresAt: (expiresAt ?? row.issuedAt).toISOString(),
       revokedAt: row.revokedAt?.toISOString() ?? null,
     };
   }
@@ -89,38 +132,43 @@ export function createVolunteerAccess(
         and(
           eq(staffEventGrants.id, grantId),
           eq(staffActors.providerIssuer, volunteerIssuer),
-          isNotNull(staffEventGrants.expiresAt),
+          isNotNull(staffEventGrants.codeDigest),
         ),
       )
       .for("update", { of: staffEventGrants });
     return grant;
   }
 
-  /** Volunteer grants for an Event, newest first, or null when the Event does not exist. */
   async function list(eventId: string) {
-    const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+    const [event] = await db
+      .select({ concertId: events.concertId })
+      .from(events)
+      .where(eq(events.id, eventId));
     if (!event) return null;
     const rows = await selectGrants(db)
+      .innerJoin(events, eq(events.id, staffEventGrants.eventId))
       .where(
-        and(eq(staffEventGrants.eventId, eventId), eq(staffActors.providerIssuer, volunteerIssuer)),
+        and(eq(events.concertId, event.concertId), eq(staffActors.providerIssuer, volunteerIssuer)),
       )
       .orderBy(desc(staffEventGrants.issuedAt), desc(staffEventGrants.id));
     const at = now();
-    return rows.map((row) => present(row, at));
+    return Promise.all(rows.map(async (row) => present(row, await assigned(db, row.id), at)));
   }
 
-  async function issue(eventId: string, displayName: string) {
-    const [event] = await db
-      .select({ startsAt: events.startsAt })
-      .from(events)
-      .where(eq(events.id, eventId));
-    if (!event) return { status: 404 as const, code: "EVENT_NOT_FOUND" as const };
-    const issuedAt = now();
-    const expiresAt = new Date(event.startsAt.getTime() + volunteerGrantLifetimeMs);
-    if (expiresAt <= issuedAt) return { status: 409 as const, code: "EVENT_ACCESS_ENDED" as const };
+  function issue(eventId: string, displayName: string, performanceIds = [eventId]) {
+    return db.transaction(async (tx) => {
+      const ids = Array.from(new Set(performanceIds));
+      const performances = await selectPerformances(tx, eventId, ids);
+      if (!performances) return { status: 404 as const, code: "EVENT_NOT_FOUND" as const };
+      if (!ids.length || performances.length !== ids.length) {
+        return { status: 400 as const, code: "INVALID_REQUEST" as const };
+      }
+      const issuedAt = now();
+      const expiresAt = cutoff(performances);
+      if (!expiresAt || expiresAt <= issuedAt)
+        return { status: 409 as const, code: "EVENT_ACCESS_ENDED" as const };
 
-    const code = generateSignInCode();
-    const row = await db.transaction(async (tx) => {
+      const code = generateSignInCode();
       const [actor] = await tx
         .insert(staffActors)
         .values({
@@ -132,11 +180,38 @@ export function createVolunteerAccess(
         .returning({ id: staffActors.id, displayName: staffActors.displayName });
       const [grant] = await tx
         .insert(staffEventGrants)
-        .values({ actorId: actor!.id, eventId, expiresAt, issuedAt, codeDigest: codeDigest(code) })
+        .values({ actorId: actor!.id, eventId, issuedAt, codeDigest: codeDigest(code) })
         .returning();
-      return { ...grant!, displayName: actor!.displayName };
+      await tx
+        .insert(staffPerformanceAssignments)
+        .values(performances.map(({ id }) => ({ grantId: grant!.id, performanceId: id })));
+      return {
+        status: 201 as const,
+        grant: present({ ...grant!, displayName: actor!.displayName }, performances, issuedAt),
+        code,
+      };
     });
-    return { status: 201 as const, grant: present(row, issuedAt), code };
+  }
+
+  function updateAssignments(grantId: string, performanceIds: string[]) {
+    return db.transaction(async (tx) => {
+      const grant = await lockGrant(tx, grantId);
+      if (!grant) return { status: 404 as const, code: "DOOR_STAFF_GRANT_NOT_FOUND" as const };
+      if (grant.revokedAt)
+        return { status: 409 as const, code: "DOOR_STAFF_GRANT_INACTIVE" as const };
+      const ids = Array.from(new Set(performanceIds));
+      const performances = await selectPerformances(tx, grant.eventId, ids);
+      if (performances?.length !== ids.length || !ids.length) {
+        return { status: 400 as const, code: "INVALID_REQUEST" as const };
+      }
+      await tx
+        .delete(staffPerformanceAssignments)
+        .where(eq(staffPerformanceAssignments.grantId, grantId));
+      await tx
+        .insert(staffPerformanceAssignments)
+        .values(performances.map(({ id }) => ({ grantId, performanceId: id })));
+      return { status: 200 as const, grant: present(grant, performances) };
+    });
   }
 
   /** Replace the code and end the active session. The grant, cutoff and Staff Actor stay. */
@@ -144,7 +219,8 @@ export function createVolunteerAccess(
     return db.transaction(async (tx) => {
       const grant = await lockGrant(tx, grantId);
       if (!grant) return { status: 404 as const, code: "DOOR_STAFF_GRANT_NOT_FOUND" as const };
-      if (present(grant).status !== "active") {
+      const performances = await assigned(tx, grantId);
+      if (present(grant, performances).status !== "active") {
         return { status: 409 as const, code: "DOOR_STAFF_GRANT_INACTIVE" as const };
       }
       const code = generateSignInCode();
@@ -153,7 +229,7 @@ export function createVolunteerAccess(
         .set({ codeDigest: codeDigest(code) })
         .where(eq(staffEventGrants.id, grantId));
       await tx.delete(staffSessions).where(eq(staffSessions.grantId, grantId));
-      return { status: 200 as const, grant: present(grant), code };
+      return { status: 200 as const, grant: present(grant, performances), code };
     });
   }
 
@@ -170,7 +246,7 @@ export function createVolunteerAccess(
           .where(eq(staffEventGrants.id, grantId));
       }
       await tx.delete(staffSessions).where(eq(staffSessions.grantId, grantId));
-      return { status: 200 as const, grant: present(grant) };
+      return { status: 200 as const, grant: present(grant, await assigned(tx, grantId)) };
     });
   }
 
@@ -183,21 +259,24 @@ export function createVolunteerAccess(
         .select({
           id: staffEventGrants.id,
           actorId: staffEventGrants.actorId,
-          expiresAt: staffEventGrants.expiresAt,
           revokedAt: staffEventGrants.revokedAt,
         })
         .from(staffEventGrants)
         .where(eq(staffEventGrants.codeDigest, codeDigest(code)))
         .for("update");
-      if (!grant?.expiresAt || grant.revokedAt || grant.expiresAt <= now()) return null;
+      if (!grant || grant.revokedAt) return null;
+      const expiresAt = cutoff(await assigned(tx, grant.id));
+      if (!expiresAt || expiresAt <= now()) return null;
+      // The credential stays usable as assignments change. Each request checks the live cutoff.
+      const sessionExpiresAt = new Date(expiresAt.getTime() + volunteerSessionBufferMs);
 
       await tx.delete(staffSessions).where(eq(staffSessions.grantId, grant.id));
       const token = await issueStaffSession(tx, {
         actorId: grant.actorId,
         grantId: grant.id,
-        expiresAt: grant.expiresAt,
+        expiresAt: sessionExpiresAt,
       });
-      return { token, expiresAt: grant.expiresAt };
+      return { token, expiresAt: sessionExpiresAt };
     });
   }
 
@@ -206,7 +285,7 @@ export function createVolunteerAccess(
     return endStaffSession(db, headers);
   }
 
-  return { list, issue, rotate, revoke, signIn, signOut };
+  return { list, issue, updateAssignments, rotate, revoke, signIn, signOut };
 }
 
 export type VolunteerAccess = ReturnType<typeof createVolunteerAccess>;

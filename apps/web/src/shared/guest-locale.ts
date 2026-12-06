@@ -5,11 +5,15 @@ export type GuestLocale = "sv" | "en";
 
 export interface GuestSearch {
   lang?: "en";
+  performance?: string;
 }
 
 /** Keeps the shared Event link Swedish and carries English as `?lang=en`. */
 export function parseGuestSearch(search: Record<string, unknown>): GuestSearch {
-  return search.lang === "en" ? { lang: "en" } : {};
+  return {
+    ...(search.lang === "en" && { lang: "en" as const }),
+    ...(typeof search.performance === "string" && { performance: search.performance }),
+  };
 }
 
 export function guestLocaleFrom(search: GuestSearch): GuestLocale {
@@ -80,6 +84,10 @@ const sv = {
   bookingOpensAt: (when: string) => `Bokningen öppnar ${when}.`,
   bookingClosed: "Bokningen är stängd",
   bookingClosedBody: "Det går inte att boka biljetter till det här evenemanget just nu.",
+  choosePerformance: "Välj föreställning",
+  upcomingPerformances: (count: number) => `${count} föreställningar`,
+  pastEvent: "Evenemanget har ägt rum",
+  performanceUnavailable: "Den valda föreställningen är inte längre tillgänglig.",
   soldOut: "Slutsålt",
   soldOutBody: "Alla biljetter till det här evenemanget är bokade.",
   name: "Namn",
@@ -176,6 +184,10 @@ const en: GuestMessages = {
   bookingOpensAt: (when) => `Booking opens ${when}.`,
   bookingClosed: "Booking is closed",
   bookingClosedBody: "Tickets for this event can’t be booked right now.",
+  choosePerformance: "Choose a performance",
+  upcomingPerformances: (count) => `${count} performances`,
+  pastEvent: "This event has ended",
+  performanceUnavailable: "The selected performance is no longer available.",
   soldOut: "Sold out",
   soldOutBody: "Every ticket for this event has been booked.",
   name: "Name",

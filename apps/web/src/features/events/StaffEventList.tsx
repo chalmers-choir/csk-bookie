@@ -29,6 +29,8 @@ interface StaffEventRow {
   timeZone: string;
   slug?: string;
   draft?: boolean;
+  concertId?: string;
+  concertSlug?: string;
   /** Publication and booking states, shown to Organizers. */
   status?: [publication: string, booking: string];
 }
@@ -49,6 +51,13 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
   const doorEvents = useQuery({ ...doorEventsQuery, enabled: !organizer });
   const events: UseQueryResult<StaffEventRow[]> = organizer ? organizerEvents : doorEvents;
 
+  const groups = new Map<string, StaffEventRow[]>();
+  for (const row of events.data ?? []) {
+    const key = row.concertId ?? row.id;
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
   return (
     <section>
       <PageHeader
@@ -93,7 +102,43 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
       )}
       {events.data && events.data.length > 0 && (
         <ItemGroup className="gap-2">
-          {events.data.map((event) => {
+          {Array.from(groups.values(), (performances) => {
+            const [event] = performances;
+            if (!event) return null;
+            if (performances.length > 1) {
+              return (
+                <Item
+                  key={event.concertId}
+                  role="listitem"
+                  variant="outline"
+                  className="grid bg-card"
+                >
+                  <h2 className="font-semibold">
+                    <Link
+                      to="/staff/events/$eventId"
+                      params={{ eventId: event.id }}
+                      className="underline"
+                    >
+                      {event.title || "Untitled Event"}
+                    </Link>
+                  </h2>
+                  <ul className="grid w-full gap-2 text-sm">
+                    {performances.map((show) => (
+                      <li key={show.id} className="flex flex-wrap justify-between gap-2">
+                        <Link
+                          to="/staff/events/$eventId"
+                          params={{ eventId: show.id }}
+                          className="underline"
+                        >
+                          {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+                        </Link>
+                        <span>{show.status?.join(" · ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Item>
+              );
+            }
             const eventId = event.id;
             const title = event.title || "Untitled Event";
             const { day, month } = eventDayParts(event.startsAt, event.timeZone);

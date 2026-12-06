@@ -169,12 +169,20 @@ test("retries a lost response with the same key and recovers the original Bookin
 
 test("requires explicit review of a changed price before a new attempt", async ({ page }) => {
   const requests = bookingRequests(page);
-  await page.route("**/api/events/price-review-concert", async (route) => {
+  await page.route("**/api/concerts/price-review-concert", async (route) => {
     const response = await route.fetch();
     const event = await response.json();
     await route.fulfill({
       response,
-      json: { ...event, priceClasses: [{ ...event.priceClasses[0], onlinePriceMinor: 10000 }] },
+      json: {
+        ...event,
+        performances: [
+          {
+            ...event.performances[0],
+            priceClasses: [{ ...event.performances[0].priceClasses[0], onlinePriceMinor: 10000 }],
+          },
+        ],
+      },
     });
   });
   await page.goto("/events/price-review-concert?lang=en");
@@ -273,17 +281,35 @@ test("restores the draft after browser back and refresh", async ({ page }) => {
   expect(requests).toHaveLength(0);
 });
 
+async function enableTestCheckout(page: Page, slug: string) {
+  await page.route(`**/api/concerts/${slug}`, async (route) => {
+    const response = await route.fetch();
+    const concert = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...concert,
+        performances: concert.performances.map((show: object) => ({
+          ...show,
+          mollieTestCheckout: true,
+        })),
+      },
+    });
+  });
+  await page.route(`**/api/events/${slug}`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), mollieTestCheckout: true },
+    });
+  });
+}
+
 for (const status of ["failed", "expired"] as const) {
   test(`recovers the draft after an online payment is ${status}`, async ({ page }) => {
     const slug = "spring-concert";
     const checkoutId = "81969a80-4119-400f-8000-be2ec29a4051";
-    await page.route(`**/api/events/${slug}`, async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), mollieTestCheckout: true },
-      });
-    });
+    await enableTestCheckout(page, slug);
     await page.route(`**/api/events/${slug}/checkout`, (route) =>
       route.fulfill({ json: { checkoutId, checkoutUrl: null } }),
     );
@@ -311,13 +337,7 @@ for (const status of ["failed", "expired"] as const) {
 test("defaults to test checkout and reserves a mixed selection at door prices when requested", async ({
   page,
 }) => {
-  await page.route("**/api/events/mixed-prices", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: { ...(await response.json()), mollieTestCheckout: true },
-    });
-  });
+  await enableTestCheckout(page, "mixed-prices");
   await page.goto("/events/mixed-prices?lang=en");
   await page.getByLabel("Ordinary", { exact: true }).fill("2");
   await page.getByLabel("Student", { exact: true }).fill("1");

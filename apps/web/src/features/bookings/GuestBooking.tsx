@@ -87,11 +87,12 @@ function TicketStub({
 
 interface GuestBookingProps {
   event: GetPublicEventResponse;
+  freshSelection?: boolean;
   locale: GuestLocale;
   t: GuestMessages;
 }
 
-export function GuestBooking({ event, locale, t }: GuestBookingProps) {
+export function GuestBooking({ event, locale, t, freshSelection }: GuestBookingProps) {
   const headingId = useId();
   const session = readCheckout(event.slug);
   const draft = session && "draft" in session ? session.draft : null;
@@ -115,7 +116,7 @@ export function GuestBooking({ event, locale, t }: GuestBookingProps) {
             {t.returnToCheckout}
           </Link>
         ) : showForm ? (
-          <TicketQuantity event={event} locale={locale} t={t} />
+          <TicketQuantity event={event} locale={locale} t={t} freshSelection={freshSelection} />
         ) : (
           <ClosedState event={event} locale={locale} t={t} />
         )}
@@ -124,11 +125,12 @@ export function GuestBooking({ event, locale, t }: GuestBookingProps) {
   );
 }
 
-function TicketQuantity({ event, locale, t }: GuestBookingProps) {
+function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps) {
   const navigate = useNavigate();
   const id = useId();
   const [quantities, setQuantities] = useState(() => {
     const session = readCheckout(event.slug);
+    if (freshSelection) return {};
     if (session && "draft" in session) return session.draft.quantities;
     const [only] = event.priceClasses;
     return only && event.priceClasses.length === 1 ? { [only.id]: "1" } : {};

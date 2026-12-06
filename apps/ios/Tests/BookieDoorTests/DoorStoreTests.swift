@@ -38,7 +38,7 @@ private func storeAtDoor(
 
 @MainActor
 @Suite struct SessionAndEvents {
-    @Test func restoresAStoredSessionButWaitsForAnExplicitEventChoice() async throws {
+    @Test func restoresAStoredSessionAndOpensItsOnlyPerformanceAfterAppRestoration() async throws {
         let bookie = FakeBookie()
         let store = makeStore(bookie)
 
@@ -48,6 +48,9 @@ private func storeAtDoor(
         #expect(store.identity == StaffIdentity(staffId: volunteerId, role: .door))
         #expect(store.events.map(\.title) == ["Winter Concert"])
         #expect(store.selectedEvent == nil)
+        store.openOnlyAssignedPerformance()
+        #expect(store.phase == .atDoor)
+        #expect(store.selectedEvent?.id == eventId)
         #expect(bookie.requests("listDoorEvents").first?.authorization == "Bearer stored-token")
     }
 
@@ -95,7 +98,8 @@ private func storeAtDoor(
         await store.signIn(code: "  K7QM-2XRP-9DTW-HC4N \n")
 
         #expect(credentials.stored == "fresh-token")
-        #expect(store.phase == .choosingEvent)
+        #expect(store.phase == .atDoor)
+        #expect(store.selectedEvent?.id == eventId)
         let body = try #require(bookie.requests("signInVolunteer").first?.body)
         #expect(body.contains(#""code":"K7QM-2XRP-9DTW-HC4N""#))
         #expect(body.contains(#""transport":"bearer""#))

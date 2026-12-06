@@ -1,4 +1,13 @@
-import { index, pgEnum, snakeCase, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  index,
+  pgEnum,
+  primaryKey,
+  snakeCase,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { events } from "~/features/events/tables";
 import { staffRoles } from "./staff";
 
@@ -38,6 +47,19 @@ export const staffEventGrants = snakeCase.table(
     issuedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique("staff_event_grant_actor_event_unique").on(table.actorId, table.eventId)],
+);
+
+export const staffPerformanceAssignments = snakeCase.table(
+  "staff_performance_assignments",
+  {
+    grantId: uuid()
+      .notNull()
+      .references(() => staffEventGrants.id),
+    performanceId: uuid()
+      .notNull()
+      .references(() => events.id),
+  },
+  (table) => [primaryKey({ columns: [table.grantId, table.performanceId] })],
 );
 
 export const staffSessions = snakeCase.table(

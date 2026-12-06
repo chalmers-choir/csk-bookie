@@ -66,11 +66,9 @@ test("Organizer issues a named code and the volunteer signs in to that Event onl
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await signInWithCode(page, code.toLowerCase().replaceAll("-", " "));
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("listitem")).toContainText(eventTitle);
+  await expect(page.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(page.getByText(eventTitle)).toBeVisible();
   await expect(page.getByRole("link", { name: "Volunteer access" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Bookings" })).toBeVisible();
 
   await page.goto(`${eventPath}/volunteers`);
   await expect(page.getByRole("heading", { name: "Organizer access required" })).toBeVisible();
@@ -107,20 +105,23 @@ test("a sign-in on another client ends the earlier session and clears its Events
   const first = await newPage(browser, baseURL);
   await first.goto("/staff");
   await signInWithCode(first, code);
-  await expect(first.getByRole("listitem")).toContainText(eventTitle);
+  await expect(first.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(first.getByText(eventTitle)).toBeVisible();
 
   const second = await newPage(browser, baseURL);
   await second.goto("/staff");
   await signInWithCode(second, code);
-  await expect(second.getByRole("listitem")).toContainText(eventTitle);
+  await expect(second.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(second.getByText(eventTitle)).toBeVisible();
 
-  await first.getByRole("link", { name: "Bookings" }).click();
+  await first.getByRole("link", { name: "CSK Staff" }).click();
   await expect(first.getByRole("alert")).toContainText(sessionEnded);
   await expect(first.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
   await expect(first.getByText(eventTitle)).toHaveCount(0);
 
   await signInWithCode(first, code);
-  await expect(first.getByRole("listitem")).toContainText(eventTitle);
+  await expect(first.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(first.getByText(eventTitle)).toBeVisible();
   await expect(first.getByRole("alert")).toHaveCount(0);
 });
 
@@ -136,7 +137,8 @@ test("rotating a code signs the volunteer out and only the new code works", asyn
   const volunteer = await newPage(browser, baseURL);
   await volunteer.goto("/staff");
   await signInWithCode(volunteer, oldCode);
-  await expect(volunteer.getByRole("listitem")).toContainText(eventTitle);
+  await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(volunteer.getByText(eventTitle)).toBeVisible();
 
   await page.getByRole("button", { name: "Rotate code for Sam Rotated" }).click();
   const dialog = page.getByRole("alertdialog");
@@ -149,12 +151,13 @@ test("rotating a code signs the volunteer out and only the new code works", asyn
   expect(newCode).not.toBe(oldCode);
   await expect(rotated).toContainText(/13 Feb 2027, 01:00/);
 
-  await volunteer.getByRole("link", { name: "Bookings" }).click();
+  await volunteer.getByRole("link", { name: "CSK Staff" }).click();
   await expect(volunteer.getByRole("alert")).toContainText(sessionEnded);
   await signInWithCode(volunteer, oldCode);
   await expect(volunteer.getByRole("alert")).toContainText(codeRejected);
   await signInWithCode(volunteer, newCode);
-  await expect(volunteer.getByRole("listitem")).toContainText(eventTitle);
+  await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
+  await expect(volunteer.getByText(eventTitle)).toBeVisible();
 });
 
 test("revoking a grant ends the volunteer's open session and rejects the code", async ({
@@ -169,7 +172,6 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
   const volunteer = await newPage(browser, baseURL);
   await volunteer.goto("/staff");
   await signInWithCode(volunteer, code);
-  await volunteer.getByRole("link", { name: "Bookings" }).click();
   await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
 
   await page.getByRole("button", { name: "Revoke access for Kim Revoked" }).click();

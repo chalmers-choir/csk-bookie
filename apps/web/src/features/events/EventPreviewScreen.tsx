@@ -1,18 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { client } from "~/api/client";
+import { publishPerformances } from "~/api/generated/sdk.gen";
+import type { OrganizerEvent } from "~/api/generated/types.gen";
+import { formatInEventTime } from "~/shared/event-time";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, EyeIcon, LanguagesIcon, TriangleAlertIcon } from "lucide-react";
 import { type GuestLocale, guestMessages } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { Ticket, TicketTear } from "~/shared/ticket";
-import { buttonVariants } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
 import { bookingStateHeading } from "~/features/bookings/GuestBooking";
 import { EventDetails, GuestEventLayout } from "./EventDetails";
 import { GuestEventSkeleton } from "./PublicEventScreen";
-import { organizerEventPreviewQuery } from "./staff-events";
+import { organizerEventPreviewQuery, organizerEventsQuery } from "./staff-events";
 
 /** The guest layout for an Event in any state, visible only to signed-in Organizers. */
 export function EventPreviewScreen({ eventId, locale }: { eventId: string; locale: GuestLocale }) {
   const preview = useQuery(organizerEventPreviewQuery(eventId));
+  const events = useQuery(organizerEventsQuery);
   const t = guestMessages[locale];
 
   if (preview.isPending) return <GuestEventSkeleton label="Loading preview…" />;
@@ -35,6 +41,9 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
   }
 
   const event = preview.data;
+  const concertId = events.data?.find((show) => show.id === eventId)?.concertId;
+  const performances = events.data?.filter((show) => show.concertId === concertId) ?? [];
+
   const bookingHeading = bookingStateHeading(event.bookingState, t);
   const target = locale === "sv" ? "en" : "sv";
 
@@ -61,6 +70,14 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
           Back to the Event
         </Link>
       </div>
+      {concertId && performances.length > 1 && (
+        <PreviewPerformances
+          concertId={concertId}
+          performances={performances}
+          eventId={eventId}
+          locale={locale}
+        />
+      )}
       <div lang={locale}>
         <GuestEventLayout
           toolbar={
@@ -99,5 +116,90 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
         />
       </div>
     </>
+  );
+}
+
+function PreviewPerformances({
+  concertId,
+  performances,
+  eventId,
+  locale,
+}: {
+  concertId: string;
+  performances: OrganizerEvent[];
+  eventId: string;
+  locale: GuestLocale;
+}) {
+  const [checked, setChecked] = useState<string[]>([]);
+  const queryClient = useQueryClient();
+  const ready = checked.filter((id) =>
+    performances.some((show) => show.id === id && show.status === "draft"),
+  );
+  const publish = useMutation({
+    mutationFn: async () => {
+      const result = await publishPerformances({
+        client,
+        path: { concertId },
+        body: { performanceIds: ready },
+      });
+      if (!result.data) {
+        throw new Error(
+          result.error?.code === "EVENT_COPY_REQUIRED"
+            ? "Add a title and description before publishing."
+            : "Couldn’t publish the selected Performances. Try again.",
+        );
+      }
+    },
+    onSuccess: async () => {
+      setChecked([]);
+      await queryClient.invalidateQueries({ queryKey: organizerEventsQuery.queryKey });
+    },
+  });
+  return (
+    <section className="mt-5 grid gap-3 rounded-xl border p-4" aria-label="Preview Performances">
+      <h2 className="font-semibold">Performances</h2>
+      <ul className="grid gap-2 text-sm">
+        {performances.map((show) => (
+          <li key={show.id} className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/staff/events/$eventId/preview"
+              params={{ eventId: show.id }}
+              search={{ lang: locale === "en" ? "en" : undefined }}
+              aria-current={show.id === eventId ? "page" : undefined}
+              className="underline"
+            >
+              {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+            </Link>
+            {show.status === "published" ? (
+              "Published"
+            ) : (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={checked.includes(show.id)}
+                  onChange={({ target }) =>
+                    setChecked((ids) =>
+                      target.checked ? [...ids, show.id] : ids.filter((id) => id !== show.id),
+                    )
+                  }
+                />
+                Publish
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+      {performances.some((show) => show.status === "draft") && (
+        <Button
+          className="justify-self-start"
+          disabled={!ready.length || publish.isPending}
+          onClick={() => publish.mutate()}
+        >
+          Publish selected Performances
+        </Button>
+      )}
+      {publish.isError && <p role="alert">{publish.error.message}</p>}
+      {publish.isSuccess && <p role="status">Selected Performances published.</p>}
+    </section>
   );
 }

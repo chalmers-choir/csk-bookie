@@ -45,7 +45,8 @@ private struct PublicEventTransport: ClientTransport {
                     "bookingOpensAt": null,
                     "bookingClosesAt": null,
                     "bookingState": "open",
-                    "doorPriceMinor": 0,
+                    "priceClasses": [{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}],
+                    "allowReservations": false,
                     "currency": "SEK"
                 }
                 """

@@ -20,19 +20,31 @@ export const programmeEntrance = {
 };
 
 /** The guest-facing Event article, shared by the public page and the Organizer preview. */
-export function EventDetails({ event, locale }: { event: PublicEvent; locale: GuestLocale }) {
+export function EventDetails({
+  event,
+  locale,
+  showPerformance = true,
+}: {
+  event: PublicEvent;
+  locale: GuestLocale;
+  showPerformance?: boolean;
+}) {
   const t = guestMessages[locale];
   const facts = [
-    {
-      icon: CalendarDaysIcon,
-      label: t.when,
-      value: (
-        <time dateTime={event.startsAt}>
-          {formatEventDateTime(locale, event.startsAt, event.timeZone)}
-        </time>
-      ),
-    },
-    { icon: MapPinIcon, label: t.where, value: event.venue },
+    ...(showPerformance
+      ? [
+          {
+            icon: CalendarDaysIcon,
+            label: t.when,
+            value: (
+              <time dateTime={event.startsAt}>
+                {formatEventDateTime(locale, event.startsAt, event.timeZone)}
+              </time>
+            ),
+          },
+          { icon: MapPinIcon, label: t.where, value: event.venue },
+        ]
+      : []),
     {
       icon: TicketIcon,
       label: t.tickets,
@@ -73,7 +85,11 @@ export function EventDetails({ event, locale }: { event: PublicEvent; locale: Gu
         </motion.p>
       </div>
       <motion.dl
-        className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3"
+        className={
+          showPerformance
+            ? "grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3"
+            : "grid overflow-hidden rounded-xl border"
+        }
         variants={programmeEntrance}
         custom={2}
       >

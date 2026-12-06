@@ -23,7 +23,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
                     "replayed": true,
                     "bookingId": "\(bookingId)",
                     "checkIn": {"id": "\(checkInId)", "checkedInAt": "2027-12-04T17:40:00.000Z", "checkedInByStaffId": "\(staffId)"},
-                    "ticket": {"id": "\(ticketId)", "number": 2, "checkIn": null}
+                    "ticket": {"id": "\(ticketId)", "number": 2, "priceClassName": "Ordinary", "checkIn": null}
                 }
                 """
         )
@@ -54,7 +54,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
                     "replayed": false,
                     "bookingId": "\(bookingId)",
                     "payment": {"state": "due", "totalDueMinor": 30000, "amountDueMinor": 30000, "currency": "SEK", "paidAt": null, "paidByStaffId": null},
-                    "ticket": {"id": "\(ticketId)", "number": 1, "checkIn": null}
+                    "ticket": {"id": "\(ticketId)", "number": 1, "priceClassName": "Ordinary", "checkIn": null}
                 }
                 """
         )
@@ -86,6 +86,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
                     "ticket": {
                         "id": "\(ticketId)",
                         "number": 1,
+                        "priceClassName": "Ordinary",
                         "checkIn": {"id": "\(staffId)", "checkedInAt": "2027-12-04T17:45:00Z", "checkedInByStaffId": "\(staffId)"}
                     }
                 }

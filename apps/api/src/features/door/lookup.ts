@@ -1,11 +1,12 @@
-import { and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { inArray, and, asc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { StaffActor } from "~/auth/staff";
 import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { eventReservedTicketCount } from "~/features/events/reservations";
-import { events } from "~/features/events/tables";
+import { performanceConcertJoin } from "~/features/events/performance";
+import { concertEvents, events } from "~/features/events/tables";
 import type {
   DoorBooking,
   DoorBookingSummary,
@@ -103,16 +104,19 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       const rows = await db
         .select({
           id: events.id,
-          title: events.title,
+          title: concertEvents.title,
           venue: events.venue,
           startsAt: events.startsAt,
           timeZone: events.timeZone,
         })
         .from(events)
+        .innerJoin(concertEvents, performanceConcertJoin)
         .where(
           and(
             eq(events.status, "published"),
-            actor.role === "door" ? eq(events.id, actor.eventId) : undefined,
+            actor.role === "door"
+              ? inArray(events.id, actor.eventIds ?? [actor.eventId])
+              : undefined,
           ),
         );
       return orderDoorEvents(rows, clock()).map((event) => ({
@@ -133,7 +137,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
     async getEventStatus(eventId: string) {
       const [event] = await db
         .select({
-          title: events.title,
+          title: concertEvents.title,
           startsAt: events.startsAt,
           reservedTicketCount: eventReservedTicketCount,
           checkedInCount: db.$count(
@@ -142,6 +146,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
           ),
         })
         .from(events)
+        .innerJoin(concertEvents, performanceConcertJoin)
         .where(and(eq(events.id, eventId), eq(events.status, "published")));
       if (!event) return null;
       return {

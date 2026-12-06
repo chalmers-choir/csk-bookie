@@ -96,11 +96,12 @@ export type PublicBookingInput = {
 export type DoorStaffGrant = {
     id: string;
     eventId: string;
+    performanceIds: Array<string>;
     displayName: string;
     status: 'active' | 'expired' | 'revoked';
     issuedAt: string;
     /**
-     * Fixed cutoff: the Event's scheduled start at issuance plus six hours
+     * Latest assigned Performance start plus six hours
      */
     expiresAt: string;
     revokedAt: string | null;
@@ -112,6 +113,28 @@ export type IssuedDoorStaffGrant = {
      * Shown only in this response. Bookie stores a digest.
      */
     code: string;
+};
+
+export type PublicConcert = {
+    slug: string;
+    title: string;
+    description: string;
+    performances: Array<{
+        slug: string;
+        title: string;
+        description: string;
+        venue: string;
+        startsAt: string;
+        timeZone: string;
+        bookingOpensAt: string | null;
+        bookingClosesAt: string | null;
+        bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+        mollieTestCheckout?: boolean;
+        priceClasses: Array<PriceClass>;
+        allowReservations: boolean;
+        currency: string;
+        started: boolean;
+    }>;
 };
 
 export type OrganizerEvent = {
@@ -129,6 +152,9 @@ export type OrganizerEvent = {
     allowReservations: boolean;
     currency: string;
     id: string;
+    concertId: string;
+    concertSlug: string;
+    concertHasBeenPublished: boolean;
     status: 'draft' | 'published';
     bookingsPaused: boolean;
     capacity: number;
@@ -959,6 +985,7 @@ export type ListDoorStaffGrantsResponse = ListDoorStaffGrantsResponses[keyof Lis
 export type IssueDoorStaffGrantData = {
     body: {
         eventId: string;
+        performanceIds?: Array<string>;
         displayName: string;
     };
     path?: never;
@@ -1015,6 +1042,67 @@ export type IssueDoorStaffGrantResponses = {
 };
 
 export type IssueDoorStaffGrantResponse = IssueDoorStaffGrantResponses[keyof IssueDoorStaffGrantResponses];
+
+export type UpdateDoorStaffAssignmentsData = {
+    body: {
+        performanceIds: Array<string>;
+    };
+    path: {
+        grantId: string;
+    };
+    query?: never;
+    url: '/api/staff/door-staff-grants/{grantId}';
+};
+
+export type UpdateDoorStaffAssignmentsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Door Staff grant not found
+     */
+    404: {
+        code: 'DOOR_STAFF_GRANT_NOT_FOUND';
+    };
+    /**
+     * The code has been revoked
+     */
+    409: {
+        code: 'DOOR_STAFF_GRANT_INACTIVE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UpdateDoorStaffAssignmentsError = UpdateDoorStaffAssignmentsErrors[keyof UpdateDoorStaffAssignmentsErrors];
+
+export type UpdateDoorStaffAssignmentsResponses = {
+    /**
+     * Performance assignments updated
+     */
+    200: DoorStaffGrant;
+};
+
+export type UpdateDoorStaffAssignmentsResponse = UpdateDoorStaffAssignmentsResponses[keyof UpdateDoorStaffAssignmentsResponses];
 
 export type RotateDoorStaffGrantCodeData = {
     body?: never;
@@ -1128,6 +1216,64 @@ export type RevokeDoorStaffGrantResponses = {
 
 export type RevokeDoorStaffGrantResponse = RevokeDoorStaffGrantResponses[keyof RevokeDoorStaffGrantResponses];
 
+export type ListPublicConcertsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/concerts';
+};
+
+export type ListPublicConcertsResponses = {
+    /**
+     * Concerts ordered by their next Performance, followed by past concerts
+     */
+    200: Array<{
+        slug: string;
+        title: string;
+        venue: string;
+        startsAt: string;
+        timeZone: string;
+        upcomingCount: number;
+    }>;
+};
+
+export type ListPublicConcertsResponse = ListPublicConcertsResponses[keyof ListPublicConcertsResponses];
+
+export type GetPublicConcertData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/concerts/{slug}';
+};
+
+export type GetPublicConcertErrors = {
+    /**
+     * Invalid concert slug
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Concert unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+};
+
+export type GetPublicConcertError = GetPublicConcertErrors[keyof GetPublicConcertErrors];
+
+export type GetPublicConcertResponses = {
+    /**
+     * Public concert and published Performances
+     */
+    200: PublicConcert;
+};
+
+export type GetPublicConcertResponse = GetPublicConcertResponses[keyof GetPublicConcertResponses];
+
 export type ListOrganizerEventsData = {
     body?: never;
     path?: never;
@@ -1184,6 +1330,11 @@ export type CreateOrganizerEventData = {
         priceClasses: Array<PriceClass>;
         allowReservations?: boolean;
         currency: string;
+    } | {
+        venue: string;
+        schedule: OrganizerEventScheduleInput;
+        capacity: number;
+        concertId: string;
     };
     path?: never;
     query?: never;
@@ -1208,6 +1359,12 @@ export type CreateOrganizerEventErrors = {
      */
     403: {
         code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
     };
     /**
      * The Event conflicts with the requested change
@@ -1418,6 +1575,65 @@ export type PreviewOrganizerEventResponses = {
 };
 
 export type PreviewOrganizerEventResponse = PreviewOrganizerEventResponses[keyof PreviewOrganizerEventResponses];
+
+export type PublishPerformancesData = {
+    body: {
+        performanceIds: Array<string>;
+    };
+    path: {
+        concertId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/publish';
+};
+
+export type PublishPerformancesErrors = {
+    /**
+     * Invalid request or Event schedule
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The Event conflicts with the requested change
+     */
+    409: OrganizerEventConflict;
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type PublishPerformancesError = PublishPerformancesErrors[keyof PublishPerformancesErrors];
+
+export type PublishPerformancesResponses = {
+    /**
+     * Published Performances
+     */
+    200: Array<OrganizerEvent>;
+};
+
+export type PublishPerformancesResponse = PublishPerformancesResponses[keyof PublishPerformancesResponses];
 
 export type PublishOrganizerEventData = {
     body?: never;

@@ -383,6 +383,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "performanceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "displayName": {
             "type": "string"
           },
@@ -401,7 +408,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Fixed cutoff: the Event's scheduled start at issuance plus six hours"
+            "description": "Latest assigned Performance start plus six hours"
           },
           "revokedAt": {
             "type": "string",
@@ -412,6 +419,7 @@
         "required": [
           "id",
           "eventId",
+          "performanceIds",
           "displayName",
           "status",
           "issuedAt",
@@ -438,6 +446,108 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "PublicConcert": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "performances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "venue": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "timeZone": {
+                  "type": "string",
+                  "example": "Europe/Stockholm"
+                },
+                "bookingOpensAt": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "date-time"
+                },
+                "bookingClosesAt": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "date-time"
+                },
+                "bookingState": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "not_yet_open",
+                    "closed",
+                    "sold_out"
+                  ]
+                },
+                "mollieTestCheckout": {
+                  "type": "boolean"
+                },
+                "priceClasses": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceClass"
+                  }
+                },
+                "allowReservations": {
+                  "type": "boolean"
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "started": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "slug",
+                "title",
+                "description",
+                "venue",
+                "startsAt",
+                "timeZone",
+                "bookingOpensAt",
+                "bookingClosesAt",
+                "bookingState",
+                "priceClasses",
+                "allowReservations",
+                "currency",
+                "started"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "description",
+          "performances"
+        ]
       },
       "OrganizerEvent": {
         "type": "object",
@@ -501,6 +611,16 @@
             "type": "string",
             "format": "uuid"
           },
+          "concertId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "concertSlug": {
+            "type": "string"
+          },
+          "concertHasBeenPublished": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -549,6 +669,9 @@
           "allowReservations",
           "currency",
           "id",
+          "concertId",
+          "concertSlug",
+          "concertHasBeenPublished",
           "status",
           "bookingsPaused",
           "capacity",
@@ -2956,6 +3079,14 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "performanceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  },
                   "displayName": {
                     "type": "string",
                     "minLength": 1,
@@ -3077,6 +3208,195 @@
                       "type": "string",
                       "enum": [
                         "EVENT_ACCESS_ENDED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/door-staff-grants/{grantId}": {
+      "patch": {
+        "tags": [
+          "Door Staff grants"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "updateDoorStaffAssignments",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "grantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performanceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "performanceIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Performance assignments updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoorStaffGrant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Door Staff grant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DOOR_STAFF_GRANT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The code has been revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DOOR_STAFF_GRANT_INACTIVE"
                       ]
                     }
                   },
@@ -3422,6 +3742,129 @@
         }
       }
     },
+    "/api/concerts": {
+      "get": {
+        "operationId": "listPublicConcerts",
+        "responses": {
+          "200": {
+            "description": "Concerts ordered by their next Performance, followed by past concerts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "venue": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "example": "Europe/Stockholm"
+                      },
+                      "upcomingCount": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title",
+                      "venue",
+                      "startsAt",
+                      "timeZone",
+                      "upcomingCount"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/concerts/{slug}": {
+      "get": {
+        "operationId": "getPublicConcert",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "example": "winter-concert"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public concert and published Performances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConcert"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid concert slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Concert unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/staff/events": {
       "get": {
         "tags": [
@@ -3554,56 +3997,88 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "slug": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "venue": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "schedule": {
-                    "$ref": "#/components/schemas/OrganizerEventScheduleInput"
-                  },
-                  "capacity": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 2147483647
-                  },
-                  "priceClasses": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/PriceClass"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "venue": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "schedule": {
+                        "$ref": "#/components/schemas/OrganizerEventScheduleInput"
+                      },
+                      "capacity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "priceClasses": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/PriceClass"
+                        },
+                        "minItems": 1
+                      },
+                      "allowReservations": {
+                        "type": "boolean"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      }
                     },
-                    "minItems": 1
+                    "required": [
+                      "slug",
+                      "title",
+                      "description",
+                      "venue",
+                      "schedule",
+                      "capacity",
+                      "priceClasses",
+                      "currency"
+                    ],
+                    "additionalProperties": false
                   },
-                  "allowReservations": {
-                    "type": "boolean"
-                  },
-                  "currency": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{3}$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "venue": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "schedule": {
+                        "$ref": "#/components/schemas/OrganizerEventScheduleInput"
+                      },
+                      "capacity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "concertId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "venue",
+                      "schedule",
+                      "capacity",
+                      "concertId"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "slug",
-                  "title",
-                  "description",
-                  "venue",
-                  "schedule",
-                  "capacity",
-                  "priceClasses",
-                  "currency"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -3672,6 +4147,27 @@
                       "type": "string",
                       "enum": [
                         "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
                       ]
                     }
                   },
@@ -4249,6 +4745,187 @@
                   "required": [
                     "code"
                   ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/concerts/{concertId}/publish": {
+      "post": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "publishPerformances",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "concertId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performanceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "performanceIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published Performances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizerEvent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or Event schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Event conflicts with the requested change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEventConflict"
                 }
               }
             }

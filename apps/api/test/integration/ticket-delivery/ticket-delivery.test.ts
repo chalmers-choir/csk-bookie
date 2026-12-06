@@ -1,3 +1,4 @@
+import { createStandalonePerformance } from "~/features/events/performance";
 import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -10,7 +11,6 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { events } from "~/features/events/tables";
 import { findPublishedEvent } from "~/features/events/service";
 import type { TicketEmail } from "~/features/ticket-delivery/email";
 import { TicketDeliveryError } from "~/features/ticket-delivery/mail-transport";
@@ -40,7 +40,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   otherConnection = database.connect();
   const { db } = database;
-  await db.insert(events).values({
+  await createStandalonePerformance(db, {
     slug: "winter-concert",
     title: "Vinterkonsert",
     description: "Julsånger med Chalmers Sångkör.",

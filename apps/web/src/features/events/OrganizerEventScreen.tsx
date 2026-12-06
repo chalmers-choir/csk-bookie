@@ -59,7 +59,7 @@ const actionProblemMessages: Partial<Record<ActionProblem, string>> = {
 
 const actionDone: Record<EventAction, string> = {
   publish: "Published.",
-  unpublish: "Unpublished. Guests opening the link see that the Event is unavailable.",
+  unpublish: "Unpublished. Guests opening the link can see any other published Performances.",
   pause: "Bookings paused. The Event page stays public and shows that booking is closed.",
   resume: "Bookings resumed.",
 };
@@ -70,7 +70,7 @@ function useStoreEvent() {
   return useCallback(
     (event: OrganizerEvent) => {
       queryClient.setQueryData(organizerEventQuery(event.id).queryKey, event);
-      void queryClient.invalidateQueries({ queryKey: organizerEventsQuery.queryKey, exact: true });
+      void queryClient.invalidateQueries({ queryKey: organizerEventsQuery.queryKey });
     },
     [queryClient],
   );
@@ -100,6 +100,9 @@ export function NewEventScreen() {
 export function OrganizerEventScreen({ eventId }: { eventId: string }) {
   const event = useQuery(organizerEventQuery(eventId));
   const storeEvent = useStoreEvent();
+  const navigate = useNavigate();
+  const events = useQuery(organizerEventsQuery);
+  const [adding, setAdding] = useState<"new" | "copy" | null>(null);
   const [dirty, setDirty] = useState(false);
 
   if (event.isPending) return <LoadingRows label="Loading Event…" />;
@@ -122,6 +125,30 @@ export function OrganizerEventScreen({ eventId }: { eventId: string }) {
   }
 
   const saved = event.data;
+  const performances = events.data?.filter((show) => show.concertId === saved.concertId) ?? [saved];
+  const published = performances.filter((show) => show.status === "published");
+  if (adding)
+    return (
+      <section>
+        <PageHeader
+          title={adding === "copy" ? "Duplicate Performance" : "Add Performance"}
+          meta={saved.title}
+        />
+        <Button className="mb-4" variant="outline" onClick={() => setAdding(null)}>
+          Cancel
+        </Button>
+        <EventDraftForm
+          event={null}
+          performanceSource={saved}
+          copyPerformanceSettings={adding === "copy"}
+          onSaved={(created) => {
+            storeEvent(created);
+            setAdding(null);
+            void navigate({ to: "/staff/events/$eventId", params: { eventId: created.id } });
+          }}
+        />
+      </section>
+    );
   return (
     <section>
       <PageHeader
@@ -133,12 +160,82 @@ export function OrganizerEventScreen({ eventId }: { eventId: string }) {
           </>
         }
       />
+      <section className="mb-6 grid gap-3 rounded-2xl border bg-card p-4" aria-label="Performances">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Performances</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setAdding("new")} disabled={dirty}>
+              Add Performance
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAdding("copy")} disabled={dirty}>
+              Duplicate Performance
+            </Button>
+          </div>
+        </div>
+        {performances.length > 1 && (
+          <ul className="divide-y">
+            {performances.map((show) => (
+              <li
+                key={show.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 text-sm"
+              >
+                <Link
+                  to="/staff/events/$eventId"
+                  params={{ eventId: show.id }}
+                  aria-current={show.id === saved.id ? "page" : undefined}
+                  className="font-medium underline"
+                >
+                  {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+                </Link>
+                <span>
+                  {publicationLabel(show)} · {bookingStateLabel(show)}
+                </span>
+                <span>
+                  {show.reservedTicketCount} of {show.capacity} reserved
+                </span>
+                {show.status === "published" && (
+                  <Link
+                    to="/staff/events/$eventId/bookings"
+                    params={{ eventId: show.id }}
+                    className="underline"
+                  >
+                    Bookings
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {published.length > 1 && (
+          <p className="text-sm">
+            {published.reduce((total, show) => total + show.reservedTicketCount, 0)} of{" "}
+            {published.reduce((total, show) => total + show.capacity, 0)} reserved across published
+            Performances
+          </p>
+        )}
+        <Link
+          to="/staff/events/$eventId/volunteers"
+          params={{ eventId: saved.id }}
+          className="text-sm underline"
+        >
+          Volunteer access
+        </Link>
+        {published.length > 0 && (performances.length > 1 || saved.publicPath === null) && (
+          <ShareLink path={`/events/${saved.concertSlug}`} label="Event link" />
+        )}
+      </section>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <EventControls event={saved} dirty={dirty} onChanged={storeEvent} />
+        <EventControls
+          event={saved}
+          dirty={dirty}
+          onChanged={storeEvent}
+          multiplePerformances={performances.length > 1}
+        />
         <EventStatus event={saved} />
       </div>
       <SectionHeading className="mt-10 mb-4 border-t pt-8">Edit Event</SectionHeading>
       <EventDraftForm
+        key={saved.id}
         event={saved}
         onSaved={storeEvent}
         onStale={() => void event.refetch()}
@@ -189,10 +286,12 @@ function EventControls({
   event,
   dirty,
   onChanged,
+  multiplePerformances,
 }: {
   event: OrganizerEvent;
   dirty: boolean;
   onChanged: (event: OrganizerEvent) => void;
+  multiplePerformances: boolean;
 }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<"publish" | "unpublish" | null>(null);
@@ -277,7 +376,16 @@ function EventControls({
         )}
       </div>
 
-      {published && event.publicPath && <ShareLink path={event.publicPath} />}
+      {published && event.publicPath && (
+        <ShareLink
+          path={
+            multiplePerformances
+              ? `/events/${event.concertSlug}?performance=${event.slug}`
+              : event.publicPath
+          }
+          label={multiplePerformances ? "Performance link" : "Public link"}
+        />
+      )}
 
       {!published && dirty && (
         <p className="text-sm text-muted-foreground">Save your changes before publishing.</p>
@@ -329,17 +437,17 @@ function EventControls({
               <AlertDialogTitle>Publish {event.title || "this Event"}?</AlertDialogTitle>
               <AlertDialogDescription>
                 Anyone with the link can view and book it.
-                {event.hasBeenPublished
-                  ? ` It returns at the same link, /events/${event.slug}.`
-                  : ` The link /events/${event.slug} and the currency ${event.currency} are fixed from now on.`}
+                {event.concertHasBeenPublished
+                  ? ` Guests can find this Performance at /events/${event.concertSlug}.`
+                  : ` The link /events/${event.concertSlug} and the currency ${event.currency} are fixed from now on.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
           ) : (
             <AlertDialogHeader>
               <AlertDialogTitle>Unpublish {event.title}?</AlertDialogTitle>
               <AlertDialogDescription>
-                It returns to draft. Guests opening the link see that the Event is unavailable. You
-                can republish it at the same link.
+                It returns to draft. Guests opening the link can see any other published
+                Performances. You can republish it at the same link.
               </AlertDialogDescription>
             </AlertDialogHeader>
           )}
@@ -362,14 +470,14 @@ function EventControls({
   );
 }
 
-function ShareLink({ path }: { path: string }) {
+function ShareLink({ path, label = "Public link" }: { path: string; label?: string }) {
   const id = useId();
   const url = `${window.location.origin}${path}`;
   const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <div className="grid gap-1.5">
       <label htmlFor={`${id}-link`} className="text-xs font-medium text-muted-foreground">
-        Public link
+        {label}
       </label>
       <div className="flex gap-2">
         <InputGroup className="min-w-0 flex-1">

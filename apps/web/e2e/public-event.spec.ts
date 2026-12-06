@@ -25,7 +25,7 @@ test("lists published events on the front page and opens the selected performanc
 
 test("renders the event returned by the seeded API through the web origin", async ({ page }) => {
   const apiResponse = page.waitForResponse((response) =>
-    response.url().endsWith("/api/events/test-choral-evening"),
+    response.url().endsWith("/api/concerts/test-choral-evening"),
   );
   await page.goto("/events/test-choral-evening");
   const response = await apiResponse;
@@ -49,7 +49,7 @@ test("shows loading and lets the guest retry after a failed request", async ({ p
     releaseRequest = resolve;
   });
   await page.route(
-    "**/api/events/test-choral-evening",
+    "**/api/concerts/test-choral-evening",
     async (route) => {
       await waitForLoading;
       await route.abort("failed");

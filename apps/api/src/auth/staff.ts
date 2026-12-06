@@ -3,7 +3,7 @@ export type StaffRole = (typeof staffRoles)[number];
 
 export type StaffActor =
   | { id: string; role: "organizer" }
-  | { id: string; role: "door"; eventId: string };
+  | { id: string; role: "door"; eventId: string; eventIds?: string[] };
 
 type StaffScope = "staff" | "organizer" | { eventId: string };
 
@@ -16,7 +16,8 @@ export function authorizeStaff(actor: StaffActor | null, scope: StaffScope): Sta
   if (!actor) return { status: 401, code: "STAFF_SESSION_REQUIRED" };
   if (
     actor.role === "door" &&
-    (scope === "organizer" || (typeof scope === "object" && scope.eventId !== actor.eventId))
+    (scope === "organizer" ||
+      (typeof scope === "object" && !(actor.eventIds ?? [actor.eventId]).includes(scope.eventId)))
   ) {
     return { status: 403, code: "STAFF_ACCESS_DENIED" };
   }

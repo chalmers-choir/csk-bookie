@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
-import type { DoorStaffGrant, IssuedDoorStaffGrant } from "~/api/generated/types.gen";
-import { organizerEventQuery } from "~/features/events/staff-events";
+import type {
+  DoorStaffGrant,
+  IssuedDoorStaffGrant,
+  OrganizerEvent,
+} from "~/api/generated/types.gen";
+import { organizerEventQuery, organizerEventsQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import {
@@ -41,12 +45,14 @@ import {
   issueCode,
   revokeGrant,
   rotateCode,
+  saveAssignments,
 } from "./door-staff-grants";
 
 const problemMessages: Record<GrantProblem | "failed", string> = {
   event_access_ended: "Volunteer access for this Event has ended. Its cutoff has passed.",
   event_missing: "This Event no longer exists.",
   grant_inactive: "That grant is no longer active, so its code can’t be rotated.",
+  invalid_assignments: "Choose at least one Performance from this Event.",
   grant_missing: "That grant no longer exists.",
   failed: "The request failed. Check your connection and try again.",
 };
@@ -63,6 +69,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const id = useId();
   const queryClient = useQueryClient();
   const event = useQuery(organizerEventQuery(eventId));
+  const organizerEvents = useQuery(organizerEventsQuery);
   const grantsQuery = doorStaffGrantsQuery(eventId);
   const grants = useQuery(grantsQuery);
 
@@ -70,6 +77,8 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const [revealed, setRevealed] = useState<IssuedDoorStaffGrant | null>(null);
   const [problem, setProblem] = useState<GrantProblem | "failed" | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
+  const [assignments, setAssignments] = useState([eventId]);
+  const [editing, setEditing] = useState<{ grant: DoorStaffGrant; ids: string[] } | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [nameError, setNameError] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -86,7 +95,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   }
 
   const issue = useMutation({
-    mutationFn: (name: string) => issueCode(eventId, name),
+    mutationFn: (name: string) => issueCode(eventId, name, assignments),
     gcTime: 0,
     retry: false,
     onSuccess: (outcome) => {
@@ -104,6 +113,17 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
     onSuccess: settle,
     onError: () => setProblem("failed"),
     onSettled: () => setPending(null),
+  });
+
+  const editAssignments = useMutation({
+    mutationFn: ({ grant, ids }: NonNullable<typeof editing>) => saveAssignments(grant.id, ids),
+    onSuccess: (grant) => {
+      if (revealed?.grant.id === grant.id) setRevealed({ ...revealed, grant });
+      void queryClient.invalidateQueries({ queryKey: grantsQuery.queryKey });
+      setEditing(null);
+      setProblem(null);
+    },
+    onError: () => setProblem("failed"),
   });
 
   if (event.isPending) return <LoadingRows label="Loading Event…" />;
@@ -125,7 +145,10 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
     );
   }
 
-  const { timeZone } = event.data;
+  const { timeZone, concertId } = event.data;
+  const performances = organizerEvents.data?.filter((show) => show.concertId === concertId) ?? [
+    event.data,
+  ];
   const cutoff = (grant: DoorStaffGrant) => formatInEventTime(grant.expiresAt, timeZone);
 
   return (
@@ -136,9 +159,6 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         meta={
           <>
             <h2 className="font-medium text-foreground">{event.data.title}</h2>
-            <p>
-              {formatInEventTime(event.data.startsAt, timeZone)} · {event.data.venue}
-            </p>
           </>
         }
       />
@@ -162,8 +182,8 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
             }}
           >
             <p className="text-sm text-muted-foreground">
-              Each named volunteer gets a Door Staff code for this Event only. Codes stop working
-              six hours after the scheduled start.
+              One code covers the selected Performances. Access to each ends six hours after its
+              start.
             </p>
             <Field data-invalid={nameError}>
               <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
@@ -184,7 +204,12 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                 <FieldError id={`${id}-name-error`}>Enter the volunteer’s name.</FieldError>
               )}
             </Field>
-            <Button type="submit" disabled={issue.isPending}>
+            <AssignmentPicker
+              performances={performances}
+              ids={assignments}
+              onChange={setAssignments}
+            />
+            <Button type="submit" disabled={issue.isPending || !assignments.length}>
               <UserPlusIcon aria-hidden="true" />
               Issue sign-in code
             </Button>
@@ -254,6 +279,13 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                     <TableRow key={grant.id}>
                       <TableCell className="pl-4 whitespace-normal">
                         <span className="font-medium">{grant.displayName}</span>
+                        {performances
+                          .filter((show) => grant.performanceIds.includes(show.id))
+                          .map((show) => (
+                            <span key={show.id} className="block text-xs text-muted-foreground">
+                              {formatInEventTime(show.startsAt, show.timeZone)}
+                            </span>
+                          ))}
                         <span className="block text-xs text-muted-foreground sm:hidden">
                           Until {cutoff(grant)}
                         </span>
@@ -275,17 +307,29 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                         {cutoff(grant)}
                       </TableCell>
                       <TableCell className="pr-4">
-                        {grant.status === "active" && (
-                          <div className="flex justify-end gap-1">
+                        {grant.status !== "revoked" && (
+                          <div className="flex flex-wrap justify-end gap-1">
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              aria-label={`Rotate code for ${grant.displayName}`}
-                              onClick={() => setPending({ kind: "rotate", grant })}
+                              onClick={() => {
+                                setProblem(null);
+                                setEditing({ grant, ids: grant.performanceIds });
+                              }}
                             >
-                              <RefreshCwIcon aria-hidden="true" />
-                              <span className="hidden md:inline">Rotate code</span>
+                              Edit Performances
                             </Button>
+                            {grant.status === "active" && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Rotate code for ${grant.displayName}`}
+                                onClick={() => setPending({ kind: "rotate", grant })}
+                              >
+                                <RefreshCwIcon aria-hidden="true" />
+                                <span className="hidden md:inline">Rotate code</span>
+                              </Button>
+                            )}
                             <Button
                               variant="destructive"
                               size="sm"
@@ -308,6 +352,39 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
       </div>
 
       <AlertDialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open && !editAssignments.isPending) setEditing(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Edit Performances for {editing?.grant.displayName}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Changes apply to the existing code and session.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {editing && (
+            <AssignmentPicker
+              performances={performances}
+              ids={editing.ids}
+              onChange={(ids) => setEditing({ ...editing, ids })}
+            />
+          )}
+          {editAssignments.isError && <p role="alert">Couldn’t save the assignments. Try again.</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={editAssignments.isPending}>Cancel</AlertDialogCancel>
+            <Button
+              disabled={!editing?.ids.length || editAssignments.isPending}
+              onClick={() => editing && editAssignments.mutate(editing)}
+            >
+              Save assignments
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !change.isPending) setPending(null);
@@ -328,6 +405,35 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+function AssignmentPicker({
+  performances,
+  ids,
+  onChange,
+}: {
+  performances: OrganizerEvent[];
+  ids: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">Performances</legend>
+      {performances.map((show) => (
+        <label key={show.id} className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4"
+            checked={ids.includes(show.id)}
+            onChange={({ target }) =>
+              onChange(target.checked ? [...ids, show.id] : ids.filter((id) => id !== show.id))
+            }
+          />
+          {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

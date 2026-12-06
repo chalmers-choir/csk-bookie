@@ -152,7 +152,7 @@ public final class DoorStore {
 
     // MARK: - Session
 
-    /// Restores a stored session. Staff still choose the Event explicitly.
+    /// Restores a stored session so the app can restore a prior door visit.
     public func start() async {
         guard let stored = credentials.loadToken() else {
             phase = .signedOut
@@ -301,6 +301,14 @@ public final class DoorStore {
         case .badRequest, .internalServerError, .undocumented:
             eventsError = "Bookie couldn't load Events. Try again."
         }
+    }
+
+    /// After restoring any prior door visit, enter directly when there is only one assignment.
+    public func openOnlyAssignedPerformance() {
+        guard phase == .choosingEvent, identity?.role == .door, notice == nil,
+            events.count == 1, let performance = events.first
+        else { return }
+        enter(performance)
     }
 
     public func select(_ event: DoorEvent) {
@@ -687,6 +695,7 @@ extension DoorStore {
         switch await readIdentity() {
         case .identity(let identity):
             await beginSession(as: identity)
+            openOnlyAssignedPerformance()
         case .rejected:
             endSession()
             signInError = "Bookie rejected the new session. Try again."

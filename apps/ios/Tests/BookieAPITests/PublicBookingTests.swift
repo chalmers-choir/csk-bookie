@@ -4,6 +4,8 @@ import HTTPTypes
 import OpenAPIRuntime
 import Testing
 
+private let classID = "11111111-1111-4111-8111-111111111111"
+
 @Test(arguments: [201, 200, 409])
 func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) async throws {
     let key = UUID().uuidString
@@ -18,8 +20,13 @@ func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) asy
             .init(
                 name: "Ada Lind",
                 email: "ada@example.com",
-                quantity: 2,
-                quote: .init(unitPriceMinor: 12500, currency: "SEK"),
+                payment: .door,
+                quote: .init(
+                    currency: "SEK",
+                    lines: [
+                        .init(
+                            classId: classID, name: "Ordinary", quantity: 2, unitPriceMinor: 12500)
+                    ]),
                 deliveryLocale: .en
             )
         )
@@ -31,8 +38,8 @@ func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) asy
             Issue.record("Expected the current quote on a price conflict")
             return
         }
-        #expect(quote.unitPriceMinor == 15000)
-        #expect(quote.totalDueMinor == 30000)
+        #expect(quote.priceClasses.first?.onlinePriceMinor == 15000)
+        #expect(quote.allowReservations)
         #expect(quote.currency == "SEK")
     } else {
         let receipt = try status == 201 ? output.created.body.json : output.ok.body.json
@@ -62,15 +69,15 @@ private struct PublicBookingTransport: ClientTransport {
         let body = try #require(body)
         let data = try await Data(collecting: body, upTo: 1024)
         let input = try JSONDecoder().decode(Components.Schemas.PublicBookingInput.self, from: data)
-        #expect(input.quantity == 2)
-        #expect(input.quote.unitPriceMinor == 12500)
+        #expect(input.quote.lines.first?.quantity == 2)
+        #expect(input.quote.lines.first?.unitPriceMinor == 12500)
         #expect(input.deliveryLocale == .en)
 
         let payload: HTTPBody
         if status == 409 {
             payload = HTTPBody(
                 """
-                {"code":"PRICE_CHANGED","unitPriceMinor":15000,"totalDueMinor":30000,"currency":"SEK"}
+                {"code":"PRICE_CHANGED","priceClasses":[{"id":"\(classID)","name":"Ordinary","onlinePriceMinor":15000,"doorPriceMinor":null}],"allowReservations":true,"currency":"SEK"}
                 """
             )
         } else {
@@ -79,7 +86,8 @@ private struct PublicBookingTransport: ClientTransport {
                 {
                     "bookingReference": "4BQX8JKMY7",
                     "ticketCount": 2,
-                    "unitPriceMinor": 12500,
+                    "lines": [{"classId":"\(classID)","name":"Ordinary","quantity":2,"unitPriceMinor":12500}],
+                    "paymentState": "due",
                     "totalDueMinor": 25000,
                     "currency": "SEK",
                     "email": "ada@example.com",

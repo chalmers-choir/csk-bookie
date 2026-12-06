@@ -15,14 +15,18 @@ import {
 } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { lockEvent } from "~/features/events/reservations";
-import { findPublishedEvent } from "~/features/events/service";
+import {
+  findPublicConcert,
+  findPublishedEvent,
+  listPublicConcerts,
+} from "~/features/events/service";
 import { events } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
 const staffEvents = "/api/staff/events";
 const currentTime = "2027-04-01T12:00:00Z";
-const draftInput: OrganizerEventInput = {
+const draftInput: Extract<OrganizerEventInput, { slug: string }> = {
   slug: "spring-concert",
   title: "Spring concert",
   description: "Music for spring.",
@@ -60,6 +64,10 @@ beforeAll(async () => {
   assignedEventId = assignedEvent.id;
   await seedLocalStaff(db);
   app = createApp({
+    concerts: {
+      get: (slug) => findPublicConcert(db, slug, now),
+      list: () => listPublicConcerts(db, now),
+    },
     getPublishedEvent: (slug) => findPublishedEvent(db, slug, () => now),
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents: createOrganizerEvents(db, () => now),
@@ -460,4 +468,61 @@ test("a capacity edit waits for the Event lock and counts a newly committed Tick
   await expectError(await editResponse, 409, "EVENT_CAPACITY_BELOW_RESERVED");
   const detail = await app.request(`${staffEvents}/${draft.id}`, { headers: organizerAuth });
   expect(await updated(detail)).toMatchObject({ capacity: 1, reservedTicketCount: 1 });
+});
+
+test("publishes selected Performances together and shares prices while availability stays independent", async () => {
+  now = new Date(currentTime);
+  const first = await newDraft({ slug: "three-evenings" });
+  const createSibling = async (day: number) => {
+    const response = await app.request(staffEvents, {
+      method: "POST",
+      headers: { ...organizerAuth, "content-type": "application/json" },
+      body: JSON.stringify({
+        concertId: first.concertId,
+        capacity: 10,
+        venue: "Second hall",
+        schedule: { ...draftInput.schedule, startsAtLocal: `2027-04-0${day}T19:00` },
+      }),
+    });
+    expect(response.status).toBe(201);
+    return organizerEvent.parse(await response.json());
+  };
+  const second = await createSibling(3);
+  const third = await createSibling(4);
+  const path = "/api/concerts/three-evenings";
+  const batch = (performanceIds: string[]) =>
+    app.request(`/api/staff/concerts/${first.concertId}/publish`, {
+      method: "POST",
+      headers: { ...organizerAuth, "content-type": "application/json" },
+      body: JSON.stringify({ performanceIds }),
+    });
+
+  expect((await app.request(path)).status).toBe(404);
+  expect((await batch([first.id, assignedEventId])).status).toBe(404);
+  expect((await app.request(path)).status).toBe(404);
+  expect((await batch([first.id, second.id])).status).toBe(200);
+  const list = await (await app.request("/api/concerts")).json();
+  expect(list.filter(({ slug }: { slug: string }) => slug === first.slug)).toMatchObject([
+    { upcomingCount: 2 },
+  ]);
+
+  await updated(await edit(second.id, { priceClasses: [ordinaryPrice(15000)] }));
+  await updated(await action(first.id, "pause"));
+  const concert = await (await app.request(path)).json();
+  expect(concert.performances).toMatchObject([
+    { slug: first.slug, bookingState: "closed", priceClasses: [ordinaryPrice(15000)] },
+    { slug: second.slug, bookingState: "open", priceClasses: [ordinaryPrice(15000)] },
+  ]);
+  expect((await app.request(`/api/events/${third.slug}`)).status).toBe(404);
+  expect((await app.request(`/api/concerts/${second.slug}`)).status).toBe(200);
+
+  now = new Date("2027-04-03T09:00:00Z");
+  const overnight = await (await app.request(path)).json();
+  expect(overnight.performances.map(({ started }: { started: boolean }) => started)).toEqual([
+    true,
+    false,
+  ]);
+  await updated(await action(first.id, "unpublish"));
+  await updated(await action(second.id, "unpublish"));
+  expect((await app.request(path)).status).toBe(404);
 });

@@ -182,6 +182,9 @@ struct DoorView: View {
                 Text(DoorFormat.eventDate(event))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Text(event.venue)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.trailing)
             .padding(.horizontal, 12)

@@ -1,0 +1,1355 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d5ddf520-6bce-451c-86c8-33f585524e47",
+  "prevIds": [
+    "1e053084-7de8-40e9-852c-ad61f1830061"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "concert_events"
+      ],
+      "writes": [
+        "s|tbl|public.concert_events",
+        "n|tbl|public.concert_events",
+        "e|tbl|public.concert_events",
+        "n|rel|public.concert_events",
+        "n|type|public.concert_events",
+        "n|rel|public.concert_events_pkey",
+        "n|rel|public.concert_events_slug_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_performance_assignments"
+      ],
+      "writes": [
+        "s|tbl|public.staff_performance_assignments",
+        "n|tbl|public.staff_performance_assignments",
+        "e|tbl|public.staff_performance_assignments",
+        "n|rel|public.staff_performance_assignments",
+        "n|type|public.staff_performance_assignments",
+        "n|rel|public.staff_performance_assignments_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_currency_code",
+        "n|ck|public.events.events_currency_code",
+        "e|ck|public.events.events_currency_code",
+        "n|con|public.events.events_currency_code"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.currency"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "concert_id"
+      ],
+      "writes": [
+        "s|col|public.events.concert_id",
+        "n|col|public.events.concert_id",
+        "e|col|public.events.concert_id"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "title"
+      ],
+      "writes": [
+        "s|col|public.events.title",
+        "n|col|public.events.title",
+        "e|col|public.events.title"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "description"
+      ],
+      "writes": [
+        "s|col|public.events.description",
+        "n|col|public.events.description",
+        "e|col|public.events.description"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.events.currency",
+        "n|col|public.events.currency",
+        "e|col|public.events.currency"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "price_classes"
+      ],
+      "writes": [
+        "s|col|public.events.price_classes",
+        "n|col|public.events.price_classes",
+        "e|col|public.events.price_classes"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "allow_reservations"
+      ],
+      "writes": [
+        "s|col|public.events.allow_reservations",
+        "n|col|public.events.allow_reservations",
+        "e|col|public.events.allow_reservations"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_deliveries",
+        "ticket_deliveries_initial_booking_unique"
+      ],
+      "writes": [
+        "s|idx|public.ticket_deliveries_initial_booking_unique",
+        "n|idx|public.ticket_deliveries_initial_booking_unique",
+        "e|idx|public.ticket_deliveries_initial_booking_unique",
+        "n|rel|public.ticket_deliveries_initial_booking_unique"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.booking_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "594dc350f9e8f8fc"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_deliveries",
+        "ticket_deliveries_queued_resend_unique"
+      ],
+      "writes": [
+        "s|idx|public.ticket_deliveries_queued_resend_unique",
+        "n|idx|public.ticket_deliveries_queued_resend_unique",
+        "e|idx|public.ticket_deliveries_queued_resend_unique",
+        "n|rel|public.ticket_deliveries_queued_resend_unique"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.booking_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "ae2926f67c84e79a"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_deliveries",
+        "ticket_deliveries_due_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_deliveries_due_idx",
+        "n|idx|public.ticket_deliveries_due_idx",
+        "e|idx|public.ticket_deliveries_due_idx",
+        "n|rel|public.ticket_deliveries_due_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.next_attempt_at"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "e173c3a52f8bd7d3"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_check_ins",
+        "ticket_check_ins_active_ticket_unique"
+      ],
+      "writes": [
+        "s|idx|public.ticket_check_ins_active_ticket_unique",
+        "n|idx|public.ticket_check_ins_active_ticket_unique",
+        "e|idx|public.ticket_check_ins_active_ticket_unique",
+        "n|rel|public.ticket_check_ins_active_ticket_unique"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.ticket_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "bc319f41c74fe07f"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "online_checkouts",
+        "online_checkouts_active_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.online_checkouts_active_event_idx",
+        "n|idx|public.online_checkouts_active_event_idx",
+        "e|idx|public.online_checkouts_active_event_idx",
+        "n|rel|public.online_checkouts_active_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.event_id",
+        "n|col|public.online_checkouts.expires_at"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "570868c0ff45613f"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "events",
+        "events_concert_idx"
+      ],
+      "writes": [
+        "s|idx|public.events_concert_idx",
+        "n|idx|public.events_concert_idx",
+        "e|idx|public.events_concert_idx",
+        "n|rel|public.events_concert_idx"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.concert_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "n|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "e|fk|public.events.events_concert_id_concert_events_id_fkey",
+        "n|con|public.events.events_concert_id_concert_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|tbl|public.concert_events",
+        "n|sch|public",
+        "n|col|public.events.concert_id",
+        "n|col|public.concert_events.id",
+        "e|uniqueness|public.concert_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_performance_assignments"
+      ],
+      "writes": [
+        "s|fk|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey",
+        "n|fk|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey",
+        "e|fk|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey",
+        "n|con|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.staff_performance_assignments",
+        "n|sch|public",
+        "n|tbl|public.staff_event_grants",
+        "n|sch|public",
+        "n|col|public.staff_performance_assignments.grant_id",
+        "n|col|public.staff_event_grants.id",
+        "e|uniqueness|public.staff_event_grants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_performance_assignments"
+      ],
+      "writes": [
+        "s|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "n|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "e|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
+        "n|con|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.staff_performance_assignments",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.staff_performance_assignments.performance_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_currency_code"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.currency",
+        "e|col|public.bookings.currency"
+      ],
+      "sqlHash": "f1c0e3d80af400bb"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_payment_attribution"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.paid_by_user_id",
+        "n|col|public.bookings.mollie_payment_id",
+        "n|col|public.bookings.paid_at",
+        "e|col|public.bookings.paid_by_user_id",
+        "e|col|public.bookings.mollie_payment_id",
+        "e|col|public.bookings.paid_at"
+      ],
+      "sqlHash": "4f841c7e91b0b373"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_capacity_nonnegative"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.capacity",
+        "e|col|public.events.capacity"
+      ],
+      "sqlHash": "177763730d2a4d41"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_slug_format"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.slug",
+        "e|col|public.events.slug"
+      ],
+      "sqlHash": "df2a44bdc030d3ee"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_booking_window_order"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.booking_opens_at",
+        "n|col|public.events.booking_closes_at",
+        "e|col|public.events.booking_opens_at",
+        "e|col|public.events.booking_closes_at"
+      ],
+      "sqlHash": "25da54a156b6d2af"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "events"
+      ],
+      "writes": [
+        "s|ck|public.events.events_publication_recorded"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.status",
+        "n|col|public.events.first_published_at",
+        "e|col|public.events.status",
+        "e|col|public.events.first_published_at"
+      ],
+      "sqlHash": "c94ac0f99d3a5ce3"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_idempotency_pair"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.idempotency_key",
+        "n|col|public.bookings.request_fingerprint",
+        "e|col|public.bookings.idempotency_key",
+        "e|col|public.bookings.request_fingerprint"
+      ],
+      "sqlHash": "8081d10af2e518fe"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_delivery_locale"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.delivery_locale",
+        "e|col|public.bookings.delivery_locale"
+      ],
+      "sqlHash": "fcdd771635a0caa0"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tickets"
+      ],
+      "writes": [
+        "s|ck|public.tickets.tickets_number_positive"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.tickets.number",
+        "e|col|public.tickets.number"
+      ],
+      "sqlHash": "0c12d8b7b591a4ef"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_kind"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.kind",
+        "e|col|public.ticket_deliveries.kind"
+      ],
+      "sqlHash": "270670b4da157c58"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_status"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.status",
+        "e|col|public.ticket_deliveries.status"
+      ],
+      "sqlHash": "11bb56d33218fdc4"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_requester"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.kind",
+        "n|col|public.ticket_deliveries.requested_by_user_id",
+        "e|col|public.ticket_deliveries.kind",
+        "e|col|public.ticket_deliveries.requested_by_user_id"
+      ],
+      "sqlHash": "4c14cc080cf33b08"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_accepted_recorded"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.status",
+        "n|col|public.ticket_deliveries.accepted_at",
+        "e|col|public.ticket_deliveries.status",
+        "e|col|public.ticket_deliveries.accepted_at"
+      ],
+      "sqlHash": "0068fc77ee153177"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_claim_pair"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.claim_token",
+        "n|col|public.ticket_deliveries.claimed_until",
+        "e|col|public.ticket_deliveries.claim_token",
+        "e|col|public.ticket_deliveries.claimed_until"
+      ],
+      "sqlHash": "0fc33abaf708225b"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|ck|public.ticket_deliveries.ticket_deliveries_attempts_nonnegative"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.attempts",
+        "e|col|public.ticket_deliveries.attempts"
+      ],
+      "sqlHash": "07e8405f90257081"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|ck|public.door_command_receipts.door_command_receipts_kind"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.kind",
+        "e|col|public.door_command_receipts.kind"
+      ],
+      "sqlHash": "6d250090646206b9"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|ck|public.door_command_receipts.door_command_receipts_outcome_pair"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.response_status",
+        "n|col|public.door_command_receipts.response_body",
+        "e|col|public.door_command_receipts.response_status",
+        "e|col|public.door_command_receipts.response_body"
+      ],
+      "sqlHash": "5f8ec0a184b91984"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|ck|public.ticket_check_ins.ticket_check_ins_undo_attribution"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.undone_at",
+        "n|col|public.ticket_check_ins.undone_by_user_id",
+        "e|col|public.ticket_check_ins.undone_at",
+        "e|col|public.ticket_check_ins.undone_by_user_id"
+      ],
+      "sqlHash": "0dfbca1ee4d43bb0"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_price"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.currency",
+        "e|col|public.online_checkouts.currency"
+      ],
+      "sqlHash": "8a092355933ec592"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_quantity"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.quantity",
+        "e|col|public.online_checkouts.quantity"
+      ],
+      "sqlHash": "8838d9e1cdf82c31"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_status"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.status",
+        "e|col|public.online_checkouts.status"
+      ],
+      "sqlHash": "ca4925ef44400c9e"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_confirmation"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.booking_id",
+        "n|col|public.online_checkouts.status",
+        "e|col|public.online_checkouts.booking_id",
+        "e|col|public.online_checkouts.status"
+      ],
+      "sqlHash": "79216d99063d644b"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "concert_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "staff_performance_assignments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "first_published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "price_classes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "allow_reservations",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "currency",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "concert_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "grant_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_concert_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "concert_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_concert_id_concert_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "concert_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "concert_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "staff_performance_assignments_V817BWS7XjM7_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "grant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_event_grants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "staff_performance_assignments_performance_id_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "performance_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_performance_assignments",
+        "name": "staff_performance_assignments_pkey",
+        "columns": [
+          "grant_id",
+          "performance_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "concert_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "concert_events_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "concert_events_slug_format",
+        "value": "\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "concert_events",
+        "name": "concert_events_currency_code",
+        "value": "\"currency\" ~ '^[A-Z]{3}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"price_classes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"allow_reservations\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"events\",\"events_currency_code\"]"
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_deliveries_initial_booking_unique\"]",
+      "set": {
+        "where": "\"kind\" = 'initial'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_deliveries_queued_resend_unique\"]",
+      "set": {
+        "where": "\"kind\" = 'resend' and \"status\" = 'queued'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_deliveries_due_idx\"]",
+      "set": {
+        "where": "\"status\" = 'queued'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_check_ins_active_ticket_unique\"]",
+      "set": {
+        "where": "\"undone_at\" is null"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"online_checkouts_active_event_idx\"]",
+      "set": {
+        "where": "\"status\" = 'pending'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "uniques\u0000[\"public\",\"tickets\",\"tickets_scan_code_unique\"]",
+      "set": {
+        "nameExplicit": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"bookings\",\"bookings_currency_code\"]",
+      "set": {
+        "value": "\"currency\" ~ '^[A-Z]{3}$'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"bookings\",\"bookings_payment_attribution\"]",
+      "set": {
+        "value": "num_nonnulls(\"paid_by_user_id\", \"mollie_payment_id\") = case when \"paid_at\" is null then 0 else 1 end"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"events\",\"events_capacity_nonnegative\"]",
+      "set": {
+        "value": "\"capacity\" >= 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"events\",\"events_slug_format\"]",
+      "set": {
+        "value": "\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"events\",\"events_booking_window_order\"]",
+      "set": {
+        "value": "\"booking_opens_at\" < \"booking_closes_at\""
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"events\",\"events_publication_recorded\"]",
+      "set": {
+        "value": "\"status\" <> 'published' or \"first_published_at\" is not null"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"bookings\",\"bookings_idempotency_pair\"]",
+      "set": {
+        "value": "(\"idempotency_key\" is null) = (\"request_fingerprint\" is null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"bookings\",\"bookings_delivery_locale\"]",
+      "set": {
+        "value": "\"delivery_locale\" in ('sv', 'en')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"tickets\",\"tickets_number_positive\"]",
+      "set": {
+        "value": "\"number\" > 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_kind\"]",
+      "set": {
+        "value": "\"kind\" in ('initial', 'resend')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_status\"]",
+      "set": {
+        "value": "\"status\" in ('queued', 'accepted', 'needs_attention')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_requester\"]",
+      "set": {
+        "value": "(\"kind\" = 'resend') = (\"requested_by_user_id\" is not null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_accepted_recorded\"]",
+      "set": {
+        "value": "(\"status\" = 'accepted') = (\"accepted_at\" is not null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_claim_pair\"]",
+      "set": {
+        "value": "(\"claim_token\" is null) = (\"claimed_until\" is null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_deliveries\",\"ticket_deliveries_attempts_nonnegative\"]",
+      "set": {
+        "value": "\"attempts\" >= 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"door_command_receipts\",\"door_command_receipts_kind\"]",
+      "set": {
+        "value": "\"kind\" in ('check_in', 'undo_check_in')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"door_command_receipts\",\"door_command_receipts_outcome_pair\"]",
+      "set": {
+        "value": "(\"response_status\" is null) = (\"response_body\" is null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ticket_check_ins\",\"ticket_check_ins_undo_attribution\"]",
+      "set": {
+        "value": "(\"undone_at\" is null) = (\"undone_by_user_id\" is null)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"online_checkouts\",\"online_checkouts_price\"]",
+      "set": {
+        "value": "\"currency\" = 'SEK'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"online_checkouts\",\"online_checkouts_quantity\"]",
+      "set": {
+        "value": "\"quantity\" between 1 and 10"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"online_checkouts\",\"online_checkouts_status\"]",
+      "set": {
+        "value": "\"status\" in ('pending', 'failed', 'confirmed', 'needs_review')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"online_checkouts\",\"online_checkouts_confirmation\"]",
+      "set": {
+        "value": "(\"booking_id\" is not null) = (\"status\" = 'confirmed')"
+      }
+    }
+  ]
+}
