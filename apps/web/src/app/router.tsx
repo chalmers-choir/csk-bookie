@@ -11,6 +11,7 @@ import {
 import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
 import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { CheckoutReturnScreen } from "~/features/bookings/CheckoutReturnScreen";
+import { GuestCheckoutScreen } from "~/features/bookings/GuestCheckoutScreen";
 import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
 import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
@@ -73,6 +74,21 @@ function EventPage() {
   const search = eventRoute.useSearch();
   return <PublicEventScreen slug={slug} locale={guestLocaleFrom(search)} />;
 }
+
+const checkoutRoute = createRoute({
+  getParentRoute: () => publicLayout,
+  path: "events/$slug/checkout",
+  component: function CheckoutPage() {
+    const { slug } = checkoutRoute.useParams();
+    return (
+      <GuestCheckoutScreen
+        key={slug}
+        slug={slug}
+        locale={guestLocaleFrom(checkoutRoute.useSearch())}
+      />
+    );
+  },
+});
 
 const checkoutReturnRoute = createRoute({
   getParentRoute: () => publicLayout,
@@ -235,7 +251,7 @@ function VolunteersPage() {
 }
 
 const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([homeRoute, eventRoute, checkoutReturnRoute]),
+  publicLayout.addChildren([homeRoute, eventRoute, checkoutRoute, checkoutReturnRoute]),
   staffRoute.addChildren([
     staffHome,
     staffNewEvent,

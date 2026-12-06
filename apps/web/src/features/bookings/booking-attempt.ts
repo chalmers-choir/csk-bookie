@@ -17,7 +17,7 @@ export type BookingQuote = PublicBookingInput["quote"];
 
 export type BookingOutcome =
   | { kind: "confirmed"; confirmation: PublicBookingConfirmation }
-  | { kind: "checkout"; url: string }
+  | { kind: "checkout"; id: string; url: string }
   /** The request may or may not have committed. Retry the same attempt. */
   | { kind: "uncertain" }
   | { kind: "price_changed"; quote: BookingQuote; totalDueMinor: number }
@@ -50,6 +50,7 @@ export async function sendBookingAttempt(attempt: BookingAttempt): Promise<Booki
       const search = attempt.body.deliveryLocale === "en" ? "?lang=en" : "";
       return {
         kind: "checkout",
+        id: result.data.checkoutId,
         url:
           result.data.checkoutUrl ??
           `/events/${attempt.slug}/checkout/${result.data.checkoutId}${search}`,

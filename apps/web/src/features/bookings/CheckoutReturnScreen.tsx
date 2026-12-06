@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client } from "~/api/client";
@@ -5,6 +6,7 @@ import { getTestCheckout } from "~/api/generated/sdk.gen";
 import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { Button, buttonVariants } from "~/shared/ui/button";
+import { readCheckout, saveCheckout } from "./checkout-session";
 
 export function CheckoutReturnScreen({
   slug,
@@ -27,6 +29,24 @@ export function CheckoutReturnScreen({
     refetchInterval: (query) => (query.state.data?.status === "pending" ? 2_000 : false),
   });
   const data = checkout.data;
+  const status = data?.status;
+  useEffect(() => {
+    if (status !== "confirmed" && status !== "failed" && status !== "expired") return;
+    const session = readCheckout(slug);
+    if (!session || !("draft" in session) || session.draft.paymentId !== id) return;
+    saveCheckout(
+      slug,
+      status === "confirmed" ? null : { draft: { ...session.draft, paymentId: undefined } },
+    );
+  }, [status, slug, id]);
+
+  const session = readCheckout(slug);
+  const draft = session && "draft" in session ? session.draft : null;
+  const canRetryPayment =
+    (status === "failed" || status === "expired") &&
+    draft &&
+    (!draft.paymentId || draft.paymentId === id);
+  const search = { lang: locale === "en" ? ("en" as const) : undefined };
   const message = {
     pending: t.molliePending,
     confirmed: t.mollieConfirmed,
@@ -43,12 +63,21 @@ export function CheckoutReturnScreen({
           <Button variant="outline" onClick={() => void checkout.refetch()}>
             {t.retry}
           </Button>
-        ) : (
+        ) : canRetryPayment ? (
+          <Link
+            className={buttonVariants({ variant: "outline" })}
+            to="/events/$slug/checkout"
+            params={{ slug }}
+            search={search}
+          >
+            {t.returnToCheckout}
+          </Link>
+        ) : checkout.isPending || status === "pending" || status === "needs_review" ? null : (
           <Link
             className={buttonVariants({ variant: "outline" })}
             to="/events/$slug"
             params={{ slug }}
-            search={locale === "en" ? { lang: "en" } : {}}
+            search={search}
           >
             {t.backToEvent}
           </Link>
