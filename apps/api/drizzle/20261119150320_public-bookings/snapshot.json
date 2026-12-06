@@ -1,0 +1,516 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "60825341-317d-487e-aabd-f803e5462523",
+  "prevIds": [
+    "78b70f15-452b-4614-9067-1f6ab67bcb73"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|tbl|public.ticket_deliveries",
+        "n|tbl|public.ticket_deliveries",
+        "e|tbl|public.ticket_deliveries",
+        "n|rel|public.ticket_deliveries",
+        "n|type|public.ticket_deliveries",
+        "n|rel|public.ticket_deliveries_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "idempotency_key"
+      ],
+      "writes": [
+        "s|col|public.bookings.idempotency_key",
+        "n|col|public.bookings.idempotency_key",
+        "e|col|public.bookings.idempotency_key"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "request_fingerprint"
+      ],
+      "writes": [
+        "s|col|public.bookings.request_fingerprint",
+        "n|col|public.bookings.request_fingerprint",
+        "e|col|public.bookings.request_fingerprint"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "delivery_locale"
+      ],
+      "writes": [
+        "s|col|public.bookings.delivery_locale",
+        "n|col|public.bookings.delivery_locale",
+        "e|col|public.bookings.delivery_locale"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tickets",
+        "number"
+      ],
+      "writes": [
+        "s|col|public.tickets.number",
+        "n|col|public.tickets.number",
+        "e|col|public.tickets.number"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "n|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "e|uq|public.bookings.bookings_event_idempotency_key_unique",
+        "n|con|public.bookings.bookings_event_idempotency_key_unique",
+        "n|rel|public.bookings_event_idempotency_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.event_id",
+        "n|col|public.bookings.idempotency_key"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tickets"
+      ],
+      "writes": [
+        "s|uq|public.tickets.tickets_booking_number_unique",
+        "n|uq|public.tickets.tickets_booking_number_unique",
+        "e|uq|public.tickets.tickets_booking_number_unique",
+        "n|con|public.tickets.tickets_booking_number_unique",
+        "n|rel|public.tickets_booking_number_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.tickets.booking_id",
+        "n|col|public.tickets.number"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_deliveries",
+        "ticket_deliveries_initial_booking_unique"
+      ],
+      "writes": [
+        "s|idx|public.ticket_deliveries_initial_booking_unique",
+        "n|idx|public.ticket_deliveries_initial_booking_unique",
+        "e|idx|public.ticket_deliveries_initial_booking_unique",
+        "n|rel|public.ticket_deliveries_initial_booking_unique"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.booking_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_deliveries"
+      ],
+      "writes": [
+        "s|fk|public.ticket_deliveries.ticket_deliveries_booking_id_bookings_id_fk",
+        "n|fk|public.ticket_deliveries.ticket_deliveries_booking_id_bookings_id_fk",
+        "e|fk|public.ticket_deliveries.ticket_deliveries_booking_id_bookings_id_fk",
+        "n|con|public.ticket_deliveries.ticket_deliveries_booking_id_bookings_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_deliveries",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.ticket_deliveries.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_idempotency_pair",
+        "n|ck|public.bookings.bookings_idempotency_pair",
+        "e|ck|public.bookings.bookings_idempotency_pair",
+        "n|con|public.bookings.bookings_idempotency_pair"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.idempotency_key",
+        "n|col|public.bookings.request_fingerprint"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_delivery_locale",
+        "n|ck|public.bookings.bookings_delivery_locale",
+        "e|ck|public.bookings.bookings_delivery_locale",
+        "n|con|public.bookings.bookings_delivery_locale"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.delivery_locale"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tickets"
+      ],
+      "writes": [
+        "s|ck|public.tickets.tickets_number_positive",
+        "n|ck|public.tickets.tickets_number_positive",
+        "e|ck|public.tickets.tickets_number_positive",
+        "n|con|public.tickets.tickets_number_positive"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.tickets.number"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ticket_deliveries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "idempotency_key",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "request_fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "delivery_locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'sv'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'initial'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "ticket_deliveries_initial_booking_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"ticket_deliveries\".\"kind\" = 'initial'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "ticket_deliveries_booking_id_bookings_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_deliveries",
+        "name": "ticket_deliveries_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_event_idempotency_key_unique",
+        "nameExplicit": true,
+        "columns": [
+          "event_id",
+          "idempotency_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "tickets_booking_number_unique",
+        "nameExplicit": true,
+        "columns": [
+          "booking_id",
+          "number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_idempotency_pair",
+        "value": "(\"bookings\".\"idempotency_key\" is null) = (\"bookings\".\"request_fingerprint\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_delivery_locale",
+        "value": "\"bookings\".\"delivery_locale\" in ('sv', 'en')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "tickets_number_positive",
+        "value": "\"tickets\".\"number\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import {
   check,
   index,
   integer,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   uniqueIndex,
@@ -33,7 +33,7 @@ export type TicketDeliveryErrorCategory = (typeof ticketDeliveryErrorCategories)
  * and a lease in `claimedUntil`. If the worker stops before recording the outcome, the lease
  * expires and another worker recovers the delivery.
  */
-export const ticketDeliveries = pgTable(
+export const ticketDeliveries = snakeCase.table(
   "ticket_deliveries",
   {
     id: uuid().defaultRandom().primaryKey(),

@@ -1,0 +1,470 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8c878934-adb1-4b0c-90e0-9483ff26b651",
+  "prevIds": [
+    "da918287-57c6-4808-be02-0a57f69b1704"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_event_grants"
+      ],
+      "writes": [
+        "s|tbl|public.staff_event_grants",
+        "n|tbl|public.staff_event_grants",
+        "e|tbl|public.staff_event_grants",
+        "n|rel|public.staff_event_grants",
+        "n|type|public.staff_event_grants",
+        "n|rel|public.staff_event_grants_pkey",
+        "n|rel|public.staff_event_grant_actor_event_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.staff_sessions",
+        "n|tbl|public.staff_sessions",
+        "e|tbl|public.staff_sessions",
+        "n|rel|public.staff_sessions",
+        "n|type|public.staff_sessions",
+        "n|rel|public.staff_sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "staff_sessions",
+        "staff_sessions_grant_idx"
+      ],
+      "writes": [
+        "s|idx|public.staff_sessions_grant_idx",
+        "n|idx|public.staff_sessions_grant_idx",
+        "e|idx|public.staff_sessions_grant_idx",
+        "n|rel|public.staff_sessions_grant_idx"
+      ],
+      "reads": [
+        "n|tbl|public.staff_sessions",
+        "n|sch|public",
+        "n|col|public.staff_sessions.grant_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_event_grants"
+      ],
+      "writes": [
+        "s|fk|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk",
+        "n|fk|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk",
+        "e|fk|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk",
+        "n|con|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.staff_event_grants",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.staff_event_grants.actor_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_event_grants"
+      ],
+      "writes": [
+        "s|fk|public.staff_event_grants.staff_event_grants_event_id_events_id_fk",
+        "n|fk|public.staff_event_grants.staff_event_grants_event_id_events_id_fk",
+        "e|fk|public.staff_event_grants.staff_event_grants_event_id_events_id_fk",
+        "n|con|public.staff_event_grants.staff_event_grants_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.staff_event_grants",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.staff_event_grants.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_sessions"
+      ],
+      "writes": [
+        "s|fk|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk",
+        "n|fk|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk",
+        "e|fk|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk",
+        "n|con|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.staff_sessions",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.staff_sessions.actor_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "staff_sessions"
+      ],
+      "writes": [
+        "s|fk|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk",
+        "n|fk|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk",
+        "e|fk|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk",
+        "n|con|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.staff_sessions",
+        "n|sch|public",
+        "n|tbl|public.staff_event_grants",
+        "n|sch|public",
+        "n|col|public.staff_sessions.grant_id",
+        "n|col|public.staff_event_grants.id",
+        "e|uniqueness|public.staff_event_grants.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "staff_event_grants",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "staff_sessions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "actor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "token_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "actor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "grant_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "staff_sessions_grant_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "grant_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "staff_event_grants_actor_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "staff_event_grants_event_id_events_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "staff_sessions_actor_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "staff_sessions_grant_id_staff_event_grants_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "grant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_event_grants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "staff_event_grants_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "staff_sessions_pkey",
+        "columns": [
+          "token_digest"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_event_grants",
+        "name": "staff_event_grant_actor_event_unique",
+        "nameExplicit": true,
+        "columns": [
+          "actor_id",
+          "event_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

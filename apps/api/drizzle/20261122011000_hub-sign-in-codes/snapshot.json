@@ -1,0 +1,228 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a91606f3-6345-4317-99e4-1c124ef9531f",
+  "prevIds": [
+    "84893338-de94-41e8-aada-f63340cb6d4c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "hub_sign_in_codes"
+      ],
+      "writes": [
+        "s|tbl|public.hub_sign_in_codes",
+        "n|tbl|public.hub_sign_in_codes",
+        "e|tbl|public.hub_sign_in_codes",
+        "n|rel|public.hub_sign_in_codes",
+        "n|type|public.hub_sign_in_codes",
+        "n|rel|public.hub_sign_in_codes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|ck|public.ticket_check_ins.ticket_check_ins_undo_order",
+        "n|ck|public.ticket_check_ins.ticket_check_ins_undo_order",
+        "e|ck|public.ticket_check_ins.ticket_check_ins_undo_order",
+        "n|con|public.ticket_check_ins.ticket_check_ins_undo_order"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "e|col|public.ticket_check_ins.undone_at",
+        "e|col|public.ticket_check_ins.checked_in_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "hub_sign_in_codes",
+        "hub_sign_in_codes_expires_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.hub_sign_in_codes_expires_at_idx",
+        "n|idx|public.hub_sign_in_codes_expires_at_idx",
+        "e|idx|public.hub_sign_in_codes_expires_at_idx",
+        "n|rel|public.hub_sign_in_codes_expires_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.hub_sign_in_codes",
+        "n|sch|public",
+        "n|col|public.hub_sign_in_codes.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "hub_sign_in_codes"
+      ],
+      "writes": [
+        "s|fk|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk",
+        "n|fk|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk",
+        "e|fk|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk",
+        "n|con|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.hub_sign_in_codes",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.hub_sign_in_codes.actor_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "hub_sign_in_codes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "actor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "challenge",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "hub_sign_in_codes_expires_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "hub_sign_in_codes_actor_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "hub_sign_in_codes_pkey",
+        "columns": [
+          "digest"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ticket_check_ins\",\"ticket_check_ins_undo_order\"]"
+    }
+  ]
+}

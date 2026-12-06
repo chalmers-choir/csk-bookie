@@ -4,7 +4,7 @@ import {
   index,
   integer,
   jsonb,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   unique,
@@ -14,7 +14,7 @@ import { staffActors } from "~/auth/tables";
 import { events } from "~/features/events/tables";
 import type { BookingLine } from "./price";
 
-export const bookings = pgTable(
+export const bookings = snakeCase.table(
   "bookings",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -32,7 +32,7 @@ export const bookings = pgTable(
       .notNull()
       .default("sv"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    molliePaymentId: text().unique(),
+    molliePaymentId: text().unique("bookings_molliePaymentId_unique"),
     paidAt: timestamp({ withTimezone: true }),
     paidByUserId: uuid().references(() => staffActors.id),
   },
@@ -52,7 +52,7 @@ export const bookings = pgTable(
   ],
 );
 
-export const tickets = pgTable(
+export const tickets = snakeCase.table(
   "tickets",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -70,7 +70,7 @@ export const tickets = pgTable(
   ],
 );
 
-export const onlineCheckouts = pgTable(
+export const onlineCheckouts = snakeCase.table(
   "online_checkouts",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -89,10 +89,10 @@ export const onlineCheckouts = pgTable(
     status: text({ enum: ["pending", "failed", "confirmed", "needs_review"] })
       .notNull()
       .default("pending"),
-    molliePaymentId: text().unique(),
+    molliePaymentId: text().unique("online_checkouts_molliePaymentId_unique"),
     checkoutUrl: text(),
     bookingId: uuid()
-      .unique()
+      .unique("online_checkouts_bookingId_unique")
       .references(() => bookings.id),
   },
   (table) => [

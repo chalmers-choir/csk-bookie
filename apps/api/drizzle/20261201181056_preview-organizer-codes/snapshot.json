@@ -1,0 +1,129 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "524ed2b5-197a-4413-b1b1-4f7d6d47ee1f",
+  "prevIds": [
+    "a91606f3-6345-4317-99e4-1c124ef9531f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "preview_organizer_codes"
+      ],
+      "writes": [
+        "s|tbl|public.preview_organizer_codes",
+        "n|tbl|public.preview_organizer_codes",
+        "e|tbl|public.preview_organizer_codes",
+        "n|rel|public.preview_organizer_codes",
+        "n|type|public.preview_organizer_codes",
+        "n|rel|public.preview_organizer_codes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "preview_organizer_codes",
+        "preview_organizer_codes_expires_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.preview_organizer_codes_expires_at_idx",
+        "n|idx|public.preview_organizer_codes_expires_at_idx",
+        "e|idx|public.preview_organizer_codes_expires_at_idx",
+        "n|rel|public.preview_organizer_codes_expires_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.preview_organizer_codes",
+        "n|sch|public",
+        "n|col|public.preview_organizer_codes.expires_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "preview_organizer_codes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preview_organizer_codes",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preview_organizer_codes",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preview_organizer_codes",
+        "name": "preview_organizer_codes_expires_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preview_organizer_codes",
+        "name": "preview_organizer_codes_pkey",
+        "columns": [
+          "digest"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

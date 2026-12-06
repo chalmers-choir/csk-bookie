@@ -4,7 +4,7 @@ import {
   index,
   integer,
   jsonb,
-  pgTable,
+  snakeCase,
   primaryKey,
   text,
   timestamp,
@@ -20,7 +20,7 @@ import { events } from "~/features/events/tables";
  * `undoneByUserId` once, so the row keeps both the original admission and its reversal. At most
  * one check-in per Ticket is active.
  */
-export const ticketCheckIns = pgTable(
+export const ticketCheckIns = snakeCase.table(
   "ticket_check_ins",
   {
     id: uuid().defaultRandom().primaryKey(),
@@ -61,7 +61,7 @@ export type DoorCommandKind = (typeof doorCommandKinds)[number];
  * Actor and the client's `Idempotency-Key`. A retry with the same key replays the stored outcome
  * without writing again.
  */
-export const doorCommandReceipts = pgTable(
+export const doorCommandReceipts = snakeCase.table(
   "door_command_receipts",
   {
     eventId: uuid()

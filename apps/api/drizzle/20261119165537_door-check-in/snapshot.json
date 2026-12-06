@@ -1,0 +1,973 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cde1e458-8f71-4b45-8eae-dc3e467709fa",
+  "prevIds": [
+    "39c67f17-3690-4ef2-9fb7-38e53e1c5f13"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|tbl|public.door_command_receipts",
+        "n|tbl|public.door_command_receipts",
+        "e|tbl|public.door_command_receipts",
+        "n|rel|public.door_command_receipts",
+        "n|type|public.door_command_receipts",
+        "n|rel|public.door_command_receipts_pk"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|tbl|public.ticket_check_ins",
+        "n|tbl|public.ticket_check_ins",
+        "e|tbl|public.ticket_check_ins",
+        "n|rel|public.ticket_check_ins",
+        "n|type|public.ticket_check_ins",
+        "n|rel|public.ticket_check_ins_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tickets"
+      ],
+      "writes": [
+        "s|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
+        "n|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
+        "e|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
+        "n|con|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "e|col|public.tickets.checked_in_by_user_id"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tickets"
+      ],
+      "writes": [
+        "s|ck|public.tickets.tickets_check_in_attribution",
+        "n|ck|public.tickets.tickets_check_in_attribution",
+        "e|ck|public.tickets.tickets_check_in_attribution",
+        "n|con|public.tickets.tickets_check_in_attribution"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "e|col|public.tickets.checked_in_at",
+        "e|col|public.tickets.checked_in_by_user_id"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tickets",
+        "checked_in_at"
+      ],
+      "writes": [
+        "s|col|public.tickets.checked_in_at",
+        "n|col|public.tickets.checked_in_at",
+        "e|col|public.tickets.checked_in_at"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tickets",
+        "checked_in_by_user_id"
+      ],
+      "writes": [
+        "s|col|public.tickets.checked_in_by_user_id",
+        "n|col|public.tickets.checked_in_by_user_id",
+        "e|col|public.tickets.checked_in_by_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_check_ins",
+        "ticket_check_ins_active_ticket_unique"
+      ],
+      "writes": [
+        "s|idx|public.ticket_check_ins_active_ticket_unique",
+        "n|idx|public.ticket_check_ins_active_ticket_unique",
+        "e|idx|public.ticket_check_ins_active_ticket_unique",
+        "n|rel|public.ticket_check_ins_active_ticket_unique"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_check_ins",
+        "ticket_check_ins_booking_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_check_ins_booking_idx",
+        "n|idx|public.ticket_check_ins_booking_idx",
+        "e|idx|public.ticket_check_ins_booking_idx",
+        "n|rel|public.ticket_check_ins_booking_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.booking_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_check_ins",
+        "ticket_check_ins_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_check_ins_event_idx",
+        "n|idx|public.ticket_check_ins_event_idx",
+        "e|idx|public.ticket_check_ins_event_idx",
+        "n|rel|public.ticket_check_ins_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.event_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "n|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "e|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
+        "n|con|public.door_command_receipts.door_command_receipts_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|fk|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk",
+        "n|fk|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk",
+        "e|fk|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk",
+        "n|con|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.actor_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "door_command_receipts"
+      ],
+      "writes": [
+        "s|fk|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk",
+        "n|fk|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk",
+        "e|fk|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk",
+        "n|con|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.door_command_receipts",
+        "n|sch|public",
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.door_command_receipts.ticket_id",
+        "n|col|public.tickets.id",
+        "e|uniqueness|public.tickets.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.ticket_id",
+        "n|col|public.tickets.id",
+        "e|uniqueness|public.tickets.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.checked_in_by_user_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_check_ins"
+      ],
+      "writes": [
+        "s|fk|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
+        "n|fk|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
+        "e|fk|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
+        "n|con|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_check_ins",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.ticket_check_ins.undone_by_user_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "door_command_receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ticket_check_ins",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "actor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "idempotency_key",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "request_fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "ticket_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "response_status",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "response_body",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "checked_in_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "checked_in_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "undone_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "undone_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_active_ticket_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"ticket_check_ins\".\"undone_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_booking_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_event_id_events_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_actor_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_ticket_id_tickets_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "ticket_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tickets",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_event_id_events_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_booking_id_bookings_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_ticket_id_tickets_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "ticket_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tickets",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "checked_in_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "undone_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_pk",
+        "columns": [
+          "event_id",
+          "actor_id",
+          "idempotency_key"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_kind",
+        "value": "\"door_command_receipts\".\"kind\" in ('check_in', 'undo_check_in')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "door_command_receipts",
+        "name": "door_command_receipts_outcome_pair",
+        "value": "(\"door_command_receipts\".\"response_status\" is null) = (\"door_command_receipts\".\"response_body\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_undo_attribution",
+        "value": "(\"ticket_check_ins\".\"undone_at\" is null) = (\"ticket_check_ins\".\"undone_by_user_id\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_check_ins",
+        "name": "ticket_check_ins_undo_order",
+        "value": "\"ticket_check_ins\".\"undone_at\" >= \"ticket_check_ins\".\"checked_in_at\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tickets\",\"checked_in_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tickets\",\"checked_in_by_user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"tickets\",\"tickets_checked_in_by_user_id_staff_actors_id_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"tickets\",\"tickets_check_in_attribution\"]"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import {
   integer,
   jsonb,
   pgEnum,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   uuid,
@@ -14,7 +14,7 @@ import type { PriceClass } from "./price-classes";
 
 export const eventStatus = pgEnum("event_status", ["draft", "published"]);
 
-export const events = pgTable(
+export const events = snakeCase.table(
   "events",
   {
     id: uuid().defaultRandom().primaryKey(),
