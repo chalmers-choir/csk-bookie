@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
+import { readDiscountOffer } from "~/features/discounts/redemption";
 import { getEventBookingWindow } from "~/features/events/booking-state";
 import { eventCommittedAndHeldTicketCount, lockEvent } from "~/features/events/reservations";
 import type { Performance } from "~/features/events/performance";
@@ -78,7 +79,7 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
       }
 
       if (event.status !== "published") return { status: 404 };
-      const quote = await prepareBooking(tx, event, input, clock());
+      const quote = await prepareBooking(tx, event, input, clock);
       if ("code" in quote) return reject(quote);
       if (input.payment === "online" && bookingTotalDue(quote.lines) > 0) {
         return reject({ code: "PAYMENT_UNAVAILABLE" });
@@ -89,6 +90,7 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
         bookerName: name,
         bookerEmail: email,
         lines: quote.lines,
+        ...quote.discount,
         currency: event.currency,
         idempotencyKey,
         requestFingerprint,
@@ -103,19 +105,18 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export function bookingFingerprint(input: PublicBookingInput) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify([input.name, input.email, input.payment, input.quote, input.deliveryLocale]),
-    )
-    .digest("hex");
+  const fields: unknown[] = [
+    input.name,
+    input.email,
+    input.payment,
+    input.quote,
+    input.deliveryLocale,
+  ];
+  if (input.discountCode) fields.push(input.discountCode);
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
-export async function prepareBooking(
-  tx: Transaction,
-  event: Performance,
-  { payment, quote }: PublicBookingInput,
-  now: Date,
-): Promise<PublicBookingConflict | { lines: BookingLine[] }> {
+function closedBookingWindow(event: Performance, now: Date): PublicBookingConflict | undefined {
   const window = getEventBookingWindow(event, now);
   if (window.state === "closed") return { code: "BOOKING_CLOSED" };
   if (window.state === "not_yet_open") {
@@ -124,6 +125,24 @@ export async function prepareBooking(
       bookingOpensAt: window.bookingOpensAt.toISOString(),
     };
   }
+}
+
+export async function prepareBooking(
+  tx: Transaction,
+  event: Performance,
+  { payment, quote, discountCode }: PublicBookingInput,
+  clock: () => Date | Promise<Date>,
+): Promise<
+  | PublicBookingConflict
+  | {
+      lines: BookingLine[];
+      discount?: { discountCodeId: string; discountedQuantity: number };
+      checkedAt: Date;
+    }
+> {
+  let checkedAt = await clock();
+  const windowConflict = closedBookingWindow(event, checkedAt);
+  if (windowConflict) return windowConflict;
 
   // A separate statement observes Tickets committed by the previous holder of the Event lock.
   const [inventory] = await tx
@@ -136,6 +155,22 @@ export async function prepareBooking(
   if (bookingTicketCount(quote.lines) > available) return { code: "INSUFFICIENT_CAPACITY" };
 
   const classes = new Map(event.priceClasses.map((priceClass) => [priceClass.id, priceClass]));
+  let discount: { discountCodeId: string; discountedQuantity: number } | undefined;
+  if (discountCode) {
+    const offer = await readDiscountOffer(tx, event.concertId, discountCode, true);
+    // Another Performance may have held the code lock past this Performance's cutoff.
+    checkedAt = await clock();
+    const windowConflict = closedBookingWindow(event, checkedAt);
+    if (windowConflict) return windowConflict;
+    if (!offer) return { code: "DISCOUNT_UNAVAILABLE", remaining: 0 };
+    const quantity = quote.lines.find((line) => line.classId === offer.priceClass.id)?.quantity;
+    if (quantity !== undefined) {
+      if (offer.remaining !== null && quantity > offer.remaining)
+        return { code: "DISCOUNT_UNAVAILABLE", remaining: offer.remaining };
+      classes.set(offer.priceClass.id, offer.priceClass);
+      discount = { discountCodeId: offer.id, discountedQuantity: quantity };
+    }
+  }
   const lines: BookingLine[] = [];
   for (const requested of quote.lines) {
     const priceClass = classes.get(requested.classId);
@@ -164,7 +199,7 @@ export async function prepareBooking(
       allowReservations: event.allowReservations,
     };
   }
-  return { lines };
+  return { lines, discount, checkedAt };
 }
 
 export async function issueBooking(

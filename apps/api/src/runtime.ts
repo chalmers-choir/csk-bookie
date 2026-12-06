@@ -9,6 +9,7 @@ import { connectDatabase } from "./db/client";
 import { createMollieProvider, readMollieTestConfig } from "./features/bookings/mollie";
 import { createOnlineCheckout, offersTestCheckout } from "./features/bookings/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
+import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
@@ -93,6 +94,7 @@ export function createRuntime(
       if (result.status === 201) wakeDeliveryWorker();
       return result;
     },
+    discounts: createDiscounts(db),
     organizerEvents: createOrganizerEvents(db),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },

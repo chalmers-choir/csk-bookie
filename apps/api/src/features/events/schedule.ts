@@ -31,28 +31,36 @@ export interface EventLocalSchedule {
   bookingClosesAtLocal: string | null;
 }
 
+export function parseLocalDateTime(value: string, timeZone: string) {
+  if (!eventLocalTimePattern.test(value)) throw new RangeError("Expected a local date and time");
+  const time = Temporal.PlainDateTime.from(value).toZonedDateTime(timeZone, {
+    disambiguation: "reject",
+  });
+  const date = new Date(time.epochMilliseconds);
+  if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) {
+    throw new RangeError("Local time is outside the supported range");
+  }
+  return date;
+}
+
+export function formatLocalDateTime(date: Date, timeZone: string) {
+  return Temporal.Instant.fromEpochMilliseconds(date.getTime())
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDateTime()
+    .toString({ smallestUnit: "minute" });
+}
+
 export function parseEventSchedule(schedule: EventLocalSchedule) {
   const { timeZone, startsAtLocal, bookingOpensAtLocal, bookingClosesAtLocal } = schedule;
-
-  function parseTime(value: string | null) {
-    if (value === null) return null;
-    if (!eventLocalTimePattern.test(value)) throw new RangeError("Expected a local date and time");
-    const time = Temporal.PlainDateTime.from(value).toZonedDateTime(timeZone, {
-      disambiguation: "reject",
-    });
-    const date = new Date(time.epochMilliseconds);
-    if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) {
-      throw new RangeError("Event time is outside the supported range");
-    }
-    return date;
-  }
 
   try {
     // Temporal accepts numeric offsets too. Event schedules require a named time zone.
     if (/^[+-]/.test(timeZone)) return null;
-    const startsAt = parseTime(startsAtLocal);
-    const bookingOpensAt = parseTime(bookingOpensAtLocal);
-    const bookingClosesAt = parseTime(bookingClosesAtLocal);
+    const startsAt = parseLocalDateTime(startsAtLocal, timeZone);
+    const bookingOpensAt =
+      bookingOpensAtLocal === null ? null : parseLocalDateTime(bookingOpensAtLocal, timeZone);
+    const bookingClosesAt =
+      bookingClosesAtLocal === null ? null : parseLocalDateTime(bookingClosesAtLocal, timeZone);
     if (!startsAt || (bookingClosesAt && bookingClosesAt > startsAt)) return null;
     if (bookingOpensAt && bookingOpensAt >= (bookingClosesAt ?? startsAt)) return null;
     return { timeZone, startsAt, bookingOpensAt, bookingClosesAt };
@@ -72,16 +80,12 @@ interface EventScheduleTimes {
 /** Shows stored instants as minute-precision wall times in the Event zone, the shape Organizers edit. */
 export function formatEventSchedule(times: EventScheduleTimes): EventLocalSchedule {
   const { timeZone } = times;
-  function formatTime(date: Date) {
-    return Temporal.Instant.fromEpochMilliseconds(date.getTime())
-      .toZonedDateTimeISO(timeZone)
-      .toPlainDateTime()
-      .toString({ smallestUnit: "minute" });
-  }
   return {
     timeZone,
-    startsAtLocal: formatTime(times.startsAt),
-    bookingOpensAtLocal: times.bookingOpensAt && formatTime(times.bookingOpensAt),
-    bookingClosesAtLocal: times.bookingClosesAt && formatTime(times.bookingClosesAt),
+    startsAtLocal: formatLocalDateTime(times.startsAt, timeZone),
+    bookingOpensAtLocal:
+      times.bookingOpensAt && formatLocalDateTime(times.bookingOpensAt, timeZone),
+    bookingClosesAtLocal:
+      times.bookingClosesAt && formatLocalDateTime(times.bookingClosesAt, timeZone),
   };
 }

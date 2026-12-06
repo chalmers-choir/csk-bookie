@@ -23,6 +23,7 @@ export type BookingOutcome =
   /** The request may or may not have committed. Retry the same attempt. */
   | { kind: "uncertain" }
   | { kind: "price_changed"; catalog: BookingPriceChanged }
+  | { kind: "discount_unavailable"; remaining: number }
   | { kind: "payment_unavailable" }
   | { kind: "insufficient_capacity" }
   /** The Event can no longer be booked, or is gone. Refresh the Event read. */
@@ -73,6 +74,8 @@ export async function sendBookingAttempt(attempt: BookingAttempt): Promise<Booki
       switch (error.code) {
         case "PRICE_CHANGED":
           return { kind: "price_changed", catalog: error };
+        case "DISCOUNT_UNAVAILABLE":
+          return { kind: "discount_unavailable", remaining: error.remaining };
         case "PAYMENT_UNAVAILABLE":
           return { kind: "payment_unavailable" };
         case "INSUFFICIENT_CAPACITY":

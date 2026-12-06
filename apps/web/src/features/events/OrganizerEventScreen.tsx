@@ -233,6 +233,14 @@ export function OrganizerEventScreen({ eventId }: { eventId: string }) {
         />
         <EventStatus event={saved} />
       </div>
+      <Link
+        to="/staff/events/$eventId/discounts"
+        params={{ eventId: saved.id }}
+        className={buttonVariants({ variant: "outline", className: "mt-4" })}
+        disabled={dirty}
+      >
+        Discount codes
+      </Link>
       <SectionHeading className="mt-10 mb-4 border-t pt-8">Edit Event</SectionHeading>
       <EventDraftForm
         key={saved.id}

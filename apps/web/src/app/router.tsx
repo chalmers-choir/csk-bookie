@@ -12,6 +12,7 @@ import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
 import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { CheckoutReturnScreen } from "~/features/bookings/CheckoutReturnScreen";
 import { GuestCheckoutScreen } from "~/features/bookings/GuestCheckoutScreen";
+import { DiscountCodesScreen } from "~/features/discounts/DiscountCodesScreen";
 import { DoorBookingScreen } from "~/features/door/DoorBookingScreen";
 import { FindBookingScreen } from "~/features/door/FindBookingScreen";
 import { PublicEventScreen } from "~/features/events/PublicEventScreen";
@@ -243,6 +244,17 @@ function DoorBookingPage() {
   return <DoorBookingScreen key={bookingId} eventId={eventId} bookingId={bookingId} />;
 }
 
+const staffDiscounts = createRoute({
+  getParentRoute: () => staffEvent,
+  path: "discounts",
+  beforeLoad: requireOrganizer,
+  errorComponent: StaffAccessError,
+  component: function DiscountsPage() {
+    const { eventId } = staffDiscounts.useParams();
+    return <DiscountCodesScreen key={eventId} eventId={eventId} />;
+  },
+});
+
 const staffVolunteers = createRoute({
   getParentRoute: () => staffEvent,
   path: "volunteers",
@@ -267,6 +279,7 @@ const routeTree = rootRoute.addChildren([
       staffBookings,
       staffBooking,
       staffVolunteers,
+      staffDiscounts,
     ]),
   ]),
 ]);

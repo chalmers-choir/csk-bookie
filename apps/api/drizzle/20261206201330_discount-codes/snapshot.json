@@ -1,0 +1,808 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "625f3b72-5fa9-4609-a78d-d9b5e2019966",
+  "prevIds": [
+    "d5ddf520-6bce-451c-86c8-33f585524e47"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "discount_codes"
+      ],
+      "writes": [
+        "s|tbl|public.discount_codes",
+        "n|tbl|public.discount_codes",
+        "e|tbl|public.discount_codes",
+        "n|rel|public.discount_codes",
+        "n|type|public.discount_codes",
+        "n|rel|public.discount_codes_pkey",
+        "n|rel|public.discount_codes_concert_code_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "discount_price_classes"
+      ],
+      "writes": [
+        "s|tbl|public.discount_price_classes",
+        "n|tbl|public.discount_price_classes",
+        "e|tbl|public.discount_price_classes",
+        "n|rel|public.discount_price_classes",
+        "n|type|public.discount_price_classes",
+        "n|rel|public.discount_price_classes_pkey",
+        "n|rel|public.discount_price_classes_concert_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "discount_code_id"
+      ],
+      "writes": [
+        "s|col|public.bookings.discount_code_id",
+        "n|col|public.bookings.discount_code_id",
+        "e|col|public.bookings.discount_code_id"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "discounted_quantity"
+      ],
+      "writes": [
+        "s|col|public.bookings.discounted_quantity",
+        "n|col|public.bookings.discounted_quantity",
+        "e|col|public.bookings.discounted_quantity"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "online_checkouts",
+        "discount_code_id"
+      ],
+      "writes": [
+        "s|col|public.online_checkouts.discount_code_id",
+        "n|col|public.online_checkouts.discount_code_id",
+        "e|col|public.online_checkouts.discount_code_id"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "online_checkouts",
+        "discounted_quantity"
+      ],
+      "writes": [
+        "s|col|public.online_checkouts.discounted_quantity",
+        "n|col|public.online_checkouts.discounted_quantity",
+        "e|col|public.online_checkouts.discounted_quantity"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bookings",
+        "bookings_discount_code_idx"
+      ],
+      "writes": [
+        "s|idx|public.bookings_discount_code_idx",
+        "n|idx|public.bookings_discount_code_idx",
+        "e|idx|public.bookings_discount_code_idx",
+        "n|rel|public.bookings_discount_code_idx"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.discount_code_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "online_checkouts",
+        "online_checkouts_discount_code_idx"
+      ],
+      "writes": [
+        "s|idx|public.online_checkouts_discount_code_idx",
+        "n|idx|public.online_checkouts_discount_code_idx",
+        "e|idx|public.online_checkouts_discount_code_idx",
+        "n|rel|public.online_checkouts_discount_code_idx"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.discount_code_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|fk|public.bookings.bookings_discount_code_id_discount_codes_id_fkey",
+        "n|fk|public.bookings.bookings_discount_code_id_discount_codes_id_fkey",
+        "e|fk|public.bookings.bookings_discount_code_id_discount_codes_id_fkey",
+        "n|con|public.bookings.bookings_discount_code_id_discount_codes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "n|col|public.bookings.discount_code_id",
+        "n|col|public.discount_codes.id",
+        "e|uniqueness|public.discount_codes.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "discount_codes"
+      ],
+      "writes": [
+        "s|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "n|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "e|fk|public.discount_codes.discount_codes_scoped_price_class_fk",
+        "n|con|public.discount_codes.discount_codes_scoped_price_class_fk"
+      ],
+      "reads": [
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "n|col|public.discount_codes.concert_id",
+        "n|col|public.discount_codes.price_class_id",
+        "n|col|public.discount_price_classes.concert_id",
+        "n|col|public.discount_price_classes.id",
+        "e|uniqueness|public.discount_price_classes.concert_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "discount_price_classes"
+      ],
+      "writes": [
+        "s|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "n|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "e|fk|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey",
+        "n|con|public.discount_price_classes.discount_price_classes_concert_id_concert_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.discount_price_classes",
+        "n|sch|public",
+        "n|tbl|public.concert_events",
+        "n|sch|public",
+        "n|col|public.discount_price_classes.concert_id",
+        "n|col|public.concert_events.id",
+        "e|uniqueness|public.concert_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|fk|public.online_checkouts.online_checkouts_discount_code_id_discount_codes_id_fkey",
+        "n|fk|public.online_checkouts.online_checkouts_discount_code_id_discount_codes_id_fkey",
+        "e|fk|public.online_checkouts.online_checkouts_discount_code_id_discount_codes_id_fkey",
+        "n|con|public.online_checkouts.online_checkouts_discount_code_id_discount_codes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|tbl|public.discount_codes",
+        "n|sch|public",
+        "n|col|public.online_checkouts.discount_code_id",
+        "n|col|public.discount_codes.id",
+        "e|uniqueness|public.discount_codes.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|ck|public.bookings.bookings_discount_pair",
+        "n|ck|public.bookings.bookings_discount_pair",
+        "e|ck|public.bookings.bookings_discount_pair",
+        "n|con|public.bookings.bookings_discount_pair"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.discount_code_id",
+        "n|col|public.bookings.discounted_quantity"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "online_checkouts"
+      ],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_discount_pair",
+        "n|ck|public.online_checkouts.online_checkouts_discount_pair",
+        "e|ck|public.online_checkouts.online_checkouts_discount_pair",
+        "n|con|public.online_checkouts.online_checkouts_discount_pair"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.discount_code_id",
+        "n|col|public.online_checkouts.discounted_quantity",
+        "n|col|public.online_checkouts.quantity"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "discount_codes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "discount_price_classes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "discount_code_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "discounted_quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "concert_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "price_class_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "ticket_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "disabled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "concert_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "price_minor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "discount_code_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "discounted_quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_discount_code_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "discount_code_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_discount_code_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "discount_code_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_discount_code_id_discount_codes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "discount_code_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "discount_codes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_scoped_price_class_fk",
+        "nameExplicit": true,
+        "columns": [
+          "concert_id",
+          "price_class_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "discount_price_classes",
+        "columnsTo": [
+          "concert_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_concert_id_concert_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "concert_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "concert_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_discount_code_id_discount_codes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "discount_code_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "discount_codes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_concert_code_key",
+        "nameExplicit": true,
+        "columns": [
+          "concert_id",
+          "code"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_concert_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "concert_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_discount_pair",
+        "value": "(\"discount_code_id\" is null) = (\"discounted_quantity\" is null)\n        and \"discounted_quantity\" between 1 and 10",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_format",
+        "value": "\"code\" ~ '^[A-Z0-9_-]{1,64}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_codes",
+        "name": "discount_codes_ticket_limit_positive",
+        "value": "\"ticket_limit\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "discount_price_classes",
+        "name": "discount_price_classes_price_nonnegative",
+        "value": "\"price_minor\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_discount_pair",
+        "value": "(\"discount_code_id\" is null) = (\"discounted_quantity\" is null)\n        and \"discounted_quantity\" between 1 and \"quantity\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

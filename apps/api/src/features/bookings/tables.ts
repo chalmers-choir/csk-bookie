@@ -11,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { staffActors } from "~/auth/tables";
+import { discountCodes } from "~/features/discounts/tables";
 import { events } from "~/features/events/tables";
 import type { BookingLine } from "./price";
 
@@ -24,6 +25,8 @@ export const bookings = snakeCase.table(
     reference: text().notNull().unique(),
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
+    discountCodeId: uuid().references(() => discountCodes.id),
+    discountedQuantity: integer(),
     lines: jsonb().$type<BookingLine[]>().notNull(),
     currency: text().notNull(),
     idempotencyKey: uuid(),
@@ -37,6 +40,12 @@ export const bookings = snakeCase.table(
     paidByUserId: uuid().references(() => staffActors.id),
   },
   (table) => [
+    index("bookings_discount_code_idx").on(table.discountCodeId),
+    check(
+      "bookings_discount_pair",
+      sql`(${table.discountCodeId} is null) = (${table.discountedQuantity} is null)
+        and ${table.discountedQuantity} between 1 and 10`,
+    ),
     index("bookings_event_idx").on(table.eventId),
     unique("bookings_event_idempotency_key_unique").on(table.eventId, table.idempotencyKey),
     check(
@@ -82,6 +91,8 @@ export const onlineCheckouts = snakeCase.table(
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
     quantity: integer().notNull(),
+    discountCodeId: uuid().references(() => discountCodes.id),
+    discountedQuantity: integer(),
     lines: jsonb().$type<BookingLine[]>().notNull(),
     currency: text().notNull(),
     deliveryLocale: text({ enum: ["sv", "en"] }).notNull(),
@@ -96,6 +107,12 @@ export const onlineCheckouts = snakeCase.table(
       .references(() => bookings.id),
   },
   (table) => [
+    index("online_checkouts_discount_code_idx").on(table.discountCodeId),
+    check(
+      "online_checkouts_discount_pair",
+      sql`(${table.discountCodeId} is null) = (${table.discountedQuantity} is null)
+        and ${table.discountedQuantity} between 1 and ${table.quantity}`,
+    ),
     unique("online_checkouts_event_key_unique").on(table.eventId, table.idempotencyKey),
     index("online_checkouts_active_event_idx")
       .on(table.eventId, table.expiresAt)

@@ -12,6 +12,8 @@ import { registerOnlineCheckoutRoutes } from "./features/bookings/online-routes"
 import type { createOnlineCheckout } from "./features/bookings/online-checkout";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
 import type { createPublicBooking } from "./features/bookings/public-service";
+import { registerDiscountRoutes } from "./features/discounts/routes";
+import type { createDiscounts } from "./features/discounts/service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
 import type { PublicEvent, PublicEventSummary } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
@@ -49,6 +51,7 @@ interface AppDependencies {
   concerts?: ConcertReadModel;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   ticketDeliveries?: TicketDeliveries;
+  discounts?: ReturnType<typeof createDiscounts>;
   door?: DoorServices;
   resolveStaffActor?: ResolveStaffActor;
   localSignIn?: ReturnType<typeof createLocalSignIn>;
@@ -66,6 +69,7 @@ export function createApp({
   concerts,
   organizerEvents,
   ticketDeliveries,
+  discounts,
   door,
   resolveStaffActor,
   localSignIn,
@@ -104,6 +108,7 @@ export function createApp({
   registerConcertRoutes(app, concerts);
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
+  registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);
   return app;
 }

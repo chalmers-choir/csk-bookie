@@ -4,6 +4,7 @@ import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { createPublicBooking } from "~/features/bookings/public-service";
+import { createDiscounts } from "~/features/discounts/service";
 import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
@@ -47,6 +48,7 @@ try {
       if (result.status === 201) deliveryWorker.wake();
       return result;
     },
+    discounts: createDiscounts(database.db),
     organizerEvents: createOrganizerEvents(database.db),
     ticketDeliveries: createTicketDeliveries(database.db, { onQueued: deliveryWorker.wake }),
     door: { lookup: createDoorLookup(database.db), commands: createDoorCommands(database.db) },

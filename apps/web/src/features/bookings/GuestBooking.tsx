@@ -29,7 +29,8 @@ import { easeOut } from "~/shared/motion";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { cn } from "~/shared/utils";
 import { readCheckout, saveCheckout } from "./checkout-session";
-import { ticketSelection } from "./ticket-selection";
+import { DiscountCodeField } from "./DiscountCodeField";
+import { type AppliedDiscount, ticketSelection } from "./ticket-selection";
 
 /** The guest-facing heading for an Event's booking state. */
 export function bookingStateHeading(
@@ -135,12 +136,20 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
     const [only] = event.priceClasses;
     return only && event.priceClasses.length === 1 ? { [only.id]: "1" } : {};
   });
+  const [discount, setDiscount] = useState(() => {
+    const session = readCheckout(event.slug);
+    return !freshSelection && session && "draft" in session ? session.draft.discount : undefined;
+  });
   const [showError, setShowError] = useState(false);
-  const selection = ticketSelection(event, quantities);
+  const selection = ticketSelection(event, quantities, discount);
   const savings = selection.doorTotal - selection.onlineTotal;
   const money = (amount: number) => formatMoney(locale, amount, event.currency);
 
-  function saveSelection(next: typeof quantities, continuing: boolean) {
+  function saveSelection(
+    next: typeof quantities,
+    offer: AppliedDiscount | undefined,
+    continuing: boolean,
+  ) {
     const session = readCheckout(event.slug);
     const previous = session && "draft" in session ? session.draft : null;
     if (previous?.attempt || previous?.paymentId) return;
@@ -160,6 +169,7 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
           allowReservations: event.allowReservations,
         },
         quantities: next,
+        discount: offer,
         mollieTestCheckout: Boolean(event.mollieTestCheckout),
         needsPriceReview: undefined,
       },
@@ -169,97 +179,119 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
   function changeQuantity(classId: string, value: string) {
     const next = { ...quantities, [classId]: value };
     setQuantities(next);
-    if (ticketSelection(event, next).valid) saveSelection(next, false);
+    if (discount || ticketSelection(event, next).valid) saveSelection(next, discount, false);
+  }
+
+  function changeDiscount(offer: AppliedDiscount | undefined) {
+    const next = { ...quantities };
+    if (discount) delete next[discount.priceClass.id];
+    setDiscount(offer);
+    setQuantities(next);
+    saveSelection(next, offer, false);
   }
 
   return (
-    <form
-      className="grid gap-5"
-      noValidate
-      onSubmit={(submitEvent) => {
-        submitEvent.preventDefault();
-        if (!selection.valid) {
-          setShowError(true);
-          submitEvent.currentTarget.querySelector("input")?.focus();
-          return;
-        }
-        saveSelection(quantities, true);
-        void navigate({
-          to: "/events/$slug/checkout",
-          params: { slug: event.slug },
-          search: { lang: locale === "en" ? "en" : undefined },
-        });
-      }}
-    >
-      <FieldSet className="gap-3">
-        <FieldLegend>{t.quantity}</FieldLegend>
-        <FieldDescription>{t.quantityHint}</FieldDescription>
-        {event.priceClasses.map((priceClass) => {
-          const { id: classId, name, onlinePriceMinor, doorPriceMinor } = priceClass;
-          const count = Number(quantities[classId] ?? 0);
-          const label = `${id}-${classId}`;
-          return (
-            <Field key={classId} className="rounded-lg border p-3">
-              <FieldLabel htmlFor={label}>{name}</FieldLabel>
-              <FieldDescription>
-                {t.onlinePrice} {money(onlinePriceMinor)}
-                {doorPriceMinor !== null && (
-                  <>
-                    {" · "}
-                    {t.doorPrice} {money(doorPriceMinor)}
-                    {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
-                      <span className="block text-foreground">
-                        {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
-                      </span>
-                    ) : null}
-                  </>
+    <div className="grid gap-4">
+      <DiscountCodeField slug={event.slug} discount={discount} t={t} onChange={changeDiscount} />
+      <form
+        className="grid gap-5"
+        noValidate
+        onSubmit={(submitEvent) => {
+          submitEvent.preventDefault();
+          if (!selection.valid) {
+            setShowError(true);
+            submitEvent.currentTarget.querySelector("input")?.focus();
+            return;
+          }
+          saveSelection(quantities, discount, true);
+          void navigate({
+            to: "/events/$slug/checkout",
+            params: { slug: event.slug },
+            search: { lang: locale === "en" ? "en" : undefined },
+          });
+        }}
+      >
+        <FieldSet className="gap-3">
+          <FieldLegend>{t.quantity}</FieldLegend>
+          <FieldDescription>{t.quantityHint}</FieldDescription>
+          {selection.priceClasses.map((priceClass) => {
+            const { id: classId, name, onlinePriceMinor, doorPriceMinor } = priceClass;
+            const count = Number(quantities[classId] ?? 0);
+            const label = `${id}-${classId}`;
+            const discounted = discount?.priceClass.id === classId;
+            const max = Math.min(10, discounted ? (discount.remaining ?? 10) : 10);
+            return (
+              <Field key={classId} className="rounded-lg border p-3">
+                <FieldLabel htmlFor={label}>{name}</FieldLabel>
+                <FieldDescription>
+                  {discounted ? t.ticketPrice : t.onlinePrice} {money(onlinePriceMinor)}
+                  {doorPriceMinor !== null && (
+                    <>
+                      {" · "}
+                      {t.doorPrice} {money(doorPriceMinor)}
+                      {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
+                        <span className="block text-foreground">
+                          {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </FieldDescription>
+                {discounted && discount.remaining !== null && (
+                  <FieldDescription role="status">
+                    {discount.remaining === 0
+                      ? t.discountUnavailable
+                      : t.discountRemaining(discount.remaining)}
+                  </FieldDescription>
                 )}
-              </FieldDescription>
-              <InputGroup className="w-32">
-                <InputGroupAddon>
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label={`${t.fewerTickets} · ${name}`}
-                    disabled={count <= 0}
-                    onClick={() => changeQuantity(classId, String(Math.max(0, count - 1)))}
-                  >
-                    <MinusIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-                <InputGroupInput
-                  id={label}
-                  type="number"
-                  min={0}
-                  max={10}
-                  step={1}
-                  inputMode="numeric"
-                  value={quantities[classId] ?? "0"}
-                  onChange={(change) => changeQuantity(classId, change.target.value)}
-                  className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label={`${t.moreTickets} · ${name}`}
-                    disabled={selection.quantity >= 10}
-                    onClick={() => changeQuantity(classId, String(Math.min(10, count + 1)))}
-                  >
-                    <PlusIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-            </Field>
-          );
-        })}
-      </FieldSet>
-      {showError && !selection.valid && <FieldError>{t.quantityRange}</FieldError>}
-      {selection.valid &&
-        (event.mollieTestCheckout || selection.onlineTotal === 0) &&
-        savings > 0 && <p className="text-sm font-medium">{t.saveOnSelection(money(savings))}</p>}
-      <Button type="submit" size="lg">
-        {t.continueToCheckout}
-      </Button>
-    </form>
+                <InputGroup className="w-32">
+                  <InputGroupAddon>
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={`${t.fewerTickets} · ${name}`}
+                      disabled={count <= 0}
+                      onClick={() => changeQuantity(classId, String(Math.max(0, count - 1)))}
+                    >
+                      <MinusIcon aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id={label}
+                    type="number"
+                    min={0}
+                    max={max}
+                    step={1}
+                    inputMode="numeric"
+                    value={quantities[classId] ?? "0"}
+                    onChange={(change) => changeQuantity(classId, change.target.value)}
+                    className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={`${t.moreTickets} · ${name}`}
+                      disabled={selection.quantity >= 10 || count >= max}
+                      onClick={() => changeQuantity(classId, String(Math.min(10, count + 1)))}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+              </Field>
+            );
+          })}
+        </FieldSet>
+        {showError && !selection.valid && !selection.discountExceeded && (
+          <FieldError>{t.quantityRange}</FieldError>
+        )}
+        {selection.valid &&
+          (event.mollieTestCheckout || selection.onlineTotal === 0) &&
+          savings > 0 && <p className="text-sm font-medium">{t.saveOnSelection(money(savings))}</p>}
+        <Button type="submit" size="lg">
+          {t.continueToCheckout}
+        </Button>
+      </form>
+    </div>
   );
 }
 

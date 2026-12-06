@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorEventStatusData, GetDoorEventStatusErrors, GetDoorEventStatusResponses, GetHealthData, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicConcertData, GetPublicConcertErrors, GetPublicConcertResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTestCheckoutData, GetTestCheckoutErrors, GetTestCheckoutResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPublicConcertsData, ListPublicConcertsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartTestCheckoutData, StartTestCheckoutErrors, StartTestCheckoutResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorEventStatusData, GetDoorEventStatusErrors, GetDoorEventStatusResponses, GetHealthData, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicConcertData, GetPublicConcertErrors, GetPublicConcertResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTestCheckoutData, GetTestCheckoutErrors, GetTestCheckoutResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPublicConcertsData, ListPublicConcertsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartTestCheckoutData, StartTestCheckoutErrors, StartTestCheckoutResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -294,6 +294,53 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
         }],
     url: '/api/staff/bookings/{bookingId}/ticket-delivery/resend',
     ...options
+});
+
+export const createDiscountCode = <ThrowOnError extends boolean = false>(options: Options<CreateDiscountCodeData, ThrowOnError>): RequestResult<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError> => (options.client ?? client).post<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError>({
+    url: '/api/staff/concerts/{concertId}/discounts/codes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const createDiscountPriceClass = <ThrowOnError extends boolean = false>(options: Options<CreateDiscountPriceClassData, ThrowOnError>): RequestResult<CreateDiscountPriceClassResponses, CreateDiscountPriceClassErrors, ThrowOnError> => (options.client ?? client).post<CreateDiscountPriceClassResponses, CreateDiscountPriceClassErrors, ThrowOnError>({
+    url: '/api/staff/concerts/{concertId}/discounts/price-classes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const listOrganizerDiscounts = <ThrowOnError extends boolean = false>(options: Options<ListOrganizerDiscountsData, ThrowOnError>): RequestResult<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError> => (options.client ?? client).get<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError>({ url: '/api/staff/concerts/{concertId}/discounts', ...options });
+
+export const lookUpDiscount = <ThrowOnError extends boolean = false>(options: Options<LookUpDiscountData, ThrowOnError>): RequestResult<LookUpDiscountResponses, LookUpDiscountErrors, ThrowOnError> => (options.client ?? client).post<LookUpDiscountResponses, LookUpDiscountErrors, ThrowOnError>({
+    url: '/api/events/{slug}/discount',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const updateDiscountCode = <ThrowOnError extends boolean = false>(options: Options<UpdateDiscountCodeData, ThrowOnError>): RequestResult<UpdateDiscountCodeResponses, UpdateDiscountCodeErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDiscountCodeResponses, UpdateDiscountCodeErrors, ThrowOnError>({
+    url: '/api/staff/concerts/{concertId}/discounts/codes/{codeId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const updateDiscountPriceClass = <ThrowOnError extends boolean = false>(options: Options<UpdateDiscountPriceClassData, ThrowOnError>): RequestResult<UpdateDiscountPriceClassResponses, UpdateDiscountPriceClassErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDiscountPriceClassResponses, UpdateDiscountPriceClassErrors, ThrowOnError>({
+    url: '/api/staff/concerts/{concertId}/discounts/price-classes/{priceClassId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

@@ -1,5 +1,6 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
+import { lockDiscountCode } from "~/features/discounts/redemption";
 import { lockEvent } from "~/features/events/reservations";
 import { events } from "~/features/events/tables";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
@@ -90,11 +91,10 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         return { status: 404 };
       }
 
-      const now = await databaseTime(tx);
       if (input.payment !== "online") {
         return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
       }
-      const quote = await prepareBooking(tx, event, input, now);
+      const quote = await prepareBooking(tx, event, input, () => databaseTime(tx));
       if ("code" in quote) return { status: 409, conflict: quote };
       if (bookingTotalDue(quote.lines) === 0) {
         return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
@@ -109,9 +109,12 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
           bookerEmail: input.email,
           quantity: bookingTicketCount(quote.lines),
           lines: quote.lines,
+          ...quote.discount,
           currency: event.currency,
           deliveryLocale: input.deliveryLocale,
-          expiresAt: new Date(Math.min(now.getTime() + holdDurationMs, event.startsAt.getTime())),
+          expiresAt: new Date(
+            Math.min(quote.checkedAt.getTime() + holdDurationMs, event.startsAt.getTime()),
+          ),
         })
         .returning();
       if (!checkout) throw new Error("Could not create checkout");
@@ -221,6 +224,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       )
         return false;
 
+      if (current.discountCodeId) await lockDiscountCode(tx, current.discountCodeId);
       const now = await databaseTime(tx);
       const expected = amountFor(current);
       const canIssue =
@@ -247,6 +251,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         bookerName: current.bookerName,
         bookerEmail: current.bookerEmail,
         lines: current.lines,
+        discountCodeId: current.discountCodeId,
+        discountedQuantity: current.discountedQuantity,
         currency: current.currency,
         deliveryLocale: current.deliveryLocale,
         paidAt: now,
