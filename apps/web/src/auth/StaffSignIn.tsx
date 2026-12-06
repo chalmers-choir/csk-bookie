@@ -5,7 +5,7 @@ import { client } from "~/api/client";
 import {
   getHubSignInAvailability,
   getStaffSession,
-  listDoorEvents,
+  listDoorPerformances,
   signInLocalStaff,
   signInVolunteer,
 } from "~/api/generated/sdk.gen";
@@ -125,7 +125,7 @@ export function StaffSignIn({
       }
       const events =
         request.kind === "code" && result.session.role === "door"
-          ? await listDoorEvents({ client })
+          ? await listDoorPerformances({ client })
               .then(({ data }) => data ?? [])
               .catch(() => [])
           : [];
@@ -133,8 +133,8 @@ export function StaffSignIn({
       const [only] = events;
       if (events.length === 1 && only) {
         void navigate({
-          to: "/staff/events/$eventId/bookings",
-          params: { eventId: only.id },
+          to: "/staff/performances/$performanceId/bookings",
+          params: { performanceId: only.id },
           replace: true,
         });
         return;

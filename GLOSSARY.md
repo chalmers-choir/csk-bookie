@@ -5,10 +5,10 @@ CSK Bookie handles ticket reservations and admission for Chalmers Sångkör perf
 ## Language
 
 **Event**:
-A concert with a shared title, description, public link, and ticket settings. An Event has one or more Performances.
+A concert with a shared title, description, public link, and ticket settings. A draft Event may have no Performances yet; guests see it once one of its Performances is published.
 
 **Performance**:
-A bookable showing of an Event at a specific time and venue. Each Performance has its own capacity, booking window, and admission.
+A bookable showing of an Event at a specific time and venue. Each Performance has its own capacity, booking window, publication, and admission. Guests reach it through the Event link.
 
 **Booking contact**:
 The person whose name and email are associated with a booking and who receives the tickets for everyone in it.
@@ -50,7 +50,7 @@ Staff member who can manage Events and run door operations across Events.
 Staff member who can look up Bookings, record door payments, and check in Tickets for Performances they are assigned to.
 
 **Door Staff grant**:
-Permission given by an Organizer to a named person to act as Door Staff for selected Performances of one Event.
+Permission given by an Organizer to a named person to act as Door Staff for selected Performances of one Event. Access to each Performance ends six hours after it starts.
 
 **Volunteer sign-in code**:
 A reusable credential issued by Bookie for one named volunteer's Door Staff grant.

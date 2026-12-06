@@ -104,7 +104,6 @@ beforeAll(async () => {
     throw new Error("Unknown test Hub endpoint");
   });
   app = createApp({
-    getPublishedEvent: async () => null,
     reserveBooking: createPublicBooking(db),
     resolveStaffActor: createStaffResolver(db),
     volunteerAccess: createVolunteerAccess(db),

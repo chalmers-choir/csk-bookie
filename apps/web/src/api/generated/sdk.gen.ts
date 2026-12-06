@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorEventStatusData, GetDoorEventStatusErrors, GetDoorEventStatusResponses, GetHealthData, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicConcertData, GetPublicConcertErrors, GetPublicConcertResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTestCheckoutData, GetTestCheckoutErrors, GetTestCheckoutResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorEventsData, ListDoorEventsErrors, ListDoorEventsResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPublicConcertsData, ListPublicConcertsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PauseOrganizerEventBookingsData, PauseOrganizerEventBookingsErrors, PauseOrganizerEventBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishOrganizerEventData, PublishOrganizerEventErrors, PublishOrganizerEventResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumeOrganizerEventBookingsData, ResumeOrganizerEventBookingsErrors, ResumeOrganizerEventBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartTestCheckoutData, StartTestCheckoutErrors, StartTestCheckoutResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishOrganizerEventData, UnpublishOrganizerEventErrors, UnpublishOrganizerEventResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses } from './types.gen';
+import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePerformanceData, CreatePerformanceErrors, CreatePerformanceResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, DeletePerformanceData, DeletePerformanceErrors, DeletePerformanceResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorPerformanceStatusData, GetDoorPerformanceStatusErrors, GetDoorPerformanceStatusResponses, GetHealthData, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTestCheckoutData, GetTestCheckoutErrors, GetTestCheckoutResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorPerformancesData, ListDoorPerformancesErrors, ListDoorPerformancesResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PausePerformanceBookingsData, PausePerformanceBookingsErrors, PausePerformanceBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishPerformanceData, PublishPerformanceErrors, PublishPerformanceResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumePerformanceBookingsData, ResumePerformanceBookingsErrors, ResumePerformanceBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartTestCheckoutData, StartTestCheckoutErrors, StartTestCheckoutResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishPerformanceData, UnpublishPerformanceErrors, UnpublishPerformanceResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses, UpdatePerformanceData, UpdatePerformanceErrors, UpdatePerformanceResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,7 +25,7 @@ export const listPublicEvents = <ThrowOnError extends boolean = false>(options?:
 export const getPublicEvent = <ThrowOnError extends boolean = false>(options: Options<GetPublicEventData, ThrowOnError>): RequestResult<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEventResponses, GetPublicEventErrors, ThrowOnError>({ url: '/api/events/{slug}', ...options });
 
 export const createPublicBooking = <ThrowOnError extends boolean = false>(options: Options<CreatePublicBookingData, ThrowOnError>): RequestResult<CreatePublicBookingResponses, CreatePublicBookingErrors, ThrowOnError> => (options.client ?? client).post<CreatePublicBookingResponses, CreatePublicBookingErrors, ThrowOnError>({
-    url: '/api/events/{slug}/bookings',
+    url: '/api/performances/{performanceId}/bookings',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -34,7 +34,7 @@ export const createPublicBooking = <ThrowOnError extends boolean = false>(option
 });
 
 export const startTestCheckout = <ThrowOnError extends boolean = false>(options: Options<StartTestCheckoutData, ThrowOnError>): RequestResult<StartTestCheckoutResponses, StartTestCheckoutErrors, ThrowOnError> => (options.client ?? client).post<StartTestCheckoutResponses, StartTestCheckoutErrors, ThrowOnError>({
-    url: '/api/events/{slug}/checkout',
+    url: '/api/performances/{performanceId}/checkout',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -42,7 +42,7 @@ export const startTestCheckout = <ThrowOnError extends boolean = false>(options:
     }
 });
 
-export const getTestCheckout = <ThrowOnError extends boolean = false>(options: Options<GetTestCheckoutData, ThrowOnError>): RequestResult<GetTestCheckoutResponses, GetTestCheckoutErrors, ThrowOnError> => (options.client ?? client).get<GetTestCheckoutResponses, GetTestCheckoutErrors, ThrowOnError>({ url: '/api/events/{slug}/checkout/{id}', ...options });
+export const getTestCheckout = <ThrowOnError extends boolean = false>(options: Options<GetTestCheckoutData, ThrowOnError>): RequestResult<GetTestCheckoutResponses, GetTestCheckoutErrors, ThrowOnError> => (options.client ?? client).get<GetTestCheckoutResponses, GetTestCheckoutErrors, ThrowOnError>({ url: '/api/performances/{performanceId}/checkout/{id}', ...options });
 
 export const getHubSignInAvailability = <ThrowOnError extends boolean = false>(options?: Options<GetHubSignInAvailabilityData, ThrowOnError>): RequestResult<GetHubSignInAvailabilityResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHubSignInAvailabilityResponses, unknown, ThrowOnError>({ url: '/api/staff/hub', ...options });
 
@@ -101,7 +101,7 @@ export const listDoorStaffGrants = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Issue a named Door Staff grant and its Volunteer sign-in code for one Event.
+ * Issue a named Door Staff grant and its Volunteer sign-in code for selected Performances of one Event.
  */
 export const issueDoorStaffGrant = <ThrowOnError extends boolean = false>(options: Options<IssueDoorStaffGrantData, ThrowOnError>): RequestResult<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError> => (options.client ?? client).post<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -156,10 +156,6 @@ export const revokeDoorStaffGrant = <ThrowOnError extends boolean = false>(optio
     url: '/api/staff/door-staff-grants/{grantId}/revoke',
     ...options
 });
-
-export const listPublicConcerts = <ThrowOnError extends boolean = false>(options?: Options<ListPublicConcertsData, ThrowOnError>): RequestResult<ListPublicConcertsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListPublicConcertsResponses, unknown, ThrowOnError>({ url: '/api/concerts', ...options });
-
-export const getPublicConcert = <ThrowOnError extends boolean = false>(options: Options<GetPublicConcertData, ThrowOnError>): RequestResult<GetPublicConcertResponses, GetPublicConcertErrors, ThrowOnError> => (options.client ?? client).get<GetPublicConcertResponses, GetPublicConcertErrors, ThrowOnError>({ url: '/api/concerts/{slug}', ...options });
 
 export const listOrganizerEvents = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizerEventsData, ThrowOnError>): RequestResult<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -219,13 +215,16 @@ export const previewOrganizerEvent = <ThrowOnError extends boolean = false>(opti
     ...options
 });
 
+/**
+ * Publish several draft Performances of one Event together.
+ */
 export const publishPerformances = <ThrowOnError extends boolean = false>(options: Options<PublishPerformancesData, ThrowOnError>): RequestResult<PublishPerformancesResponses, PublishPerformancesErrors, ThrowOnError> => (options.client ?? client).post<PublishPerformancesResponses, PublishPerformancesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/concerts/{concertId}/publish',
+    url: '/api/staff/events/{eventId}/publish',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -233,43 +232,84 @@ export const publishPerformances = <ThrowOnError extends boolean = false>(option
     }
 });
 
-export const publishOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<PublishOrganizerEventData, ThrowOnError>): RequestResult<PublishOrganizerEventResponses, PublishOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<PublishOrganizerEventResponses, PublishOrganizerEventErrors, ThrowOnError>({
+export const createPerformance = <ThrowOnError extends boolean = false>(options: Options<CreatePerformanceData, ThrowOnError>): RequestResult<CreatePerformanceResponses, CreatePerformanceErrors, ThrowOnError> => (options.client ?? client).post<CreatePerformanceResponses, CreatePerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/publish',
+    url: '/api/staff/events/{eventId}/performances',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a draft Performance that has never been published.
+ */
+export const deletePerformance = <ThrowOnError extends boolean = false>(options: Options<DeletePerformanceData, ThrowOnError>): RequestResult<DeletePerformanceResponses, DeletePerformanceErrors, ThrowOnError> => (options.client ?? client).delete<DeletePerformanceResponses, DeletePerformanceErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/performances/{performanceId}',
     ...options
 });
 
-export const unpublishOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<UnpublishOrganizerEventData, ThrowOnError>): RequestResult<UnpublishOrganizerEventResponses, UnpublishOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<UnpublishOrganizerEventResponses, UnpublishOrganizerEventErrors, ThrowOnError>({
+export const updatePerformance = <ThrowOnError extends boolean = false>(options: Options<UpdatePerformanceData, ThrowOnError>): RequestResult<UpdatePerformanceResponses, UpdatePerformanceErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePerformanceResponses, UpdatePerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/unpublish',
+    url: '/api/staff/performances/{performanceId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const publishPerformance = <ThrowOnError extends boolean = false>(options: Options<PublishPerformanceData, ThrowOnError>): RequestResult<PublishPerformanceResponses, PublishPerformanceErrors, ThrowOnError> => (options.client ?? client).post<PublishPerformanceResponses, PublishPerformanceErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/performances/{performanceId}/publish',
     ...options
 });
 
-export const pauseOrganizerEventBookings = <ThrowOnError extends boolean = false>(options: Options<PauseOrganizerEventBookingsData, ThrowOnError>): RequestResult<PauseOrganizerEventBookingsResponses, PauseOrganizerEventBookingsErrors, ThrowOnError> => (options.client ?? client).post<PauseOrganizerEventBookingsResponses, PauseOrganizerEventBookingsErrors, ThrowOnError>({
+export const unpublishPerformance = <ThrowOnError extends boolean = false>(options: Options<UnpublishPerformanceData, ThrowOnError>): RequestResult<UnpublishPerformanceResponses, UnpublishPerformanceErrors, ThrowOnError> => (options.client ?? client).post<UnpublishPerformanceResponses, UnpublishPerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/pause',
+    url: '/api/staff/performances/{performanceId}/unpublish',
     ...options
 });
 
-export const resumeOrganizerEventBookings = <ThrowOnError extends boolean = false>(options: Options<ResumeOrganizerEventBookingsData, ThrowOnError>): RequestResult<ResumeOrganizerEventBookingsResponses, ResumeOrganizerEventBookingsErrors, ThrowOnError> => (options.client ?? client).post<ResumeOrganizerEventBookingsResponses, ResumeOrganizerEventBookingsErrors, ThrowOnError>({
+export const pausePerformanceBookings = <ThrowOnError extends boolean = false>(options: Options<PausePerformanceBookingsData, ThrowOnError>): RequestResult<PausePerformanceBookingsResponses, PausePerformanceBookingsErrors, ThrowOnError> => (options.client ?? client).post<PausePerformanceBookingsResponses, PausePerformanceBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/resume',
+    url: '/api/staff/performances/{performanceId}/pause',
+    ...options
+});
+
+export const resumePerformanceBookings = <ThrowOnError extends boolean = false>(options: Options<ResumePerformanceBookingsData, ThrowOnError>): RequestResult<ResumePerformanceBookingsResponses, ResumePerformanceBookingsErrors, ThrowOnError> => (options.client ?? client).post<ResumePerformanceBookingsResponses, ResumePerformanceBookingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/performances/{performanceId}/resume',
     ...options
 });
 
@@ -297,7 +337,7 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 export const createDiscountCode = <ThrowOnError extends boolean = false>(options: Options<CreateDiscountCodeData, ThrowOnError>): RequestResult<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError> => (options.client ?? client).post<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError>({
-    url: '/api/staff/concerts/{concertId}/discounts/codes',
+    url: '/api/staff/events/{eventId}/discounts/codes',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -306,7 +346,7 @@ export const createDiscountCode = <ThrowOnError extends boolean = false>(options
 });
 
 export const createDiscountPriceClass = <ThrowOnError extends boolean = false>(options: Options<CreateDiscountPriceClassData, ThrowOnError>): RequestResult<CreateDiscountPriceClassResponses, CreateDiscountPriceClassErrors, ThrowOnError> => (options.client ?? client).post<CreateDiscountPriceClassResponses, CreateDiscountPriceClassErrors, ThrowOnError>({
-    url: '/api/staff/concerts/{concertId}/discounts/price-classes',
+    url: '/api/staff/events/{eventId}/discounts/price-classes',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -314,10 +354,10 @@ export const createDiscountPriceClass = <ThrowOnError extends boolean = false>(o
     }
 });
 
-export const listOrganizerDiscounts = <ThrowOnError extends boolean = false>(options: Options<ListOrganizerDiscountsData, ThrowOnError>): RequestResult<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError> => (options.client ?? client).get<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError>({ url: '/api/staff/concerts/{concertId}/discounts', ...options });
+export const listOrganizerDiscounts = <ThrowOnError extends boolean = false>(options: Options<ListOrganizerDiscountsData, ThrowOnError>): RequestResult<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError> => (options.client ?? client).get<ListOrganizerDiscountsResponses, ListOrganizerDiscountsErrors, ThrowOnError>({ url: '/api/staff/events/{eventId}/discounts', ...options });
 
 export const lookUpDiscount = <ThrowOnError extends boolean = false>(options: Options<LookUpDiscountData, ThrowOnError>): RequestResult<LookUpDiscountResponses, LookUpDiscountErrors, ThrowOnError> => (options.client ?? client).post<LookUpDiscountResponses, LookUpDiscountErrors, ThrowOnError>({
-    url: '/api/events/{slug}/discount',
+    url: '/api/performances/{performanceId}/discount',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -326,7 +366,7 @@ export const lookUpDiscount = <ThrowOnError extends boolean = false>(options: Op
 });
 
 export const updateDiscountCode = <ThrowOnError extends boolean = false>(options: Options<UpdateDiscountCodeData, ThrowOnError>): RequestResult<UpdateDiscountCodeResponses, UpdateDiscountCodeErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDiscountCodeResponses, UpdateDiscountCodeErrors, ThrowOnError>({
-    url: '/api/staff/concerts/{concertId}/discounts/codes/{codeId}',
+    url: '/api/staff/events/{eventId}/discounts/codes/{codeId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -335,7 +375,7 @@ export const updateDiscountCode = <ThrowOnError extends boolean = false>(options
 });
 
 export const updateDiscountPriceClass = <ThrowOnError extends boolean = false>(options: Options<UpdateDiscountPriceClassData, ThrowOnError>): RequestResult<UpdateDiscountPriceClassResponses, UpdateDiscountPriceClassErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDiscountPriceClassResponses, UpdateDiscountPriceClassErrors, ThrowOnError>({
-    url: '/api/staff/concerts/{concertId}/discounts/price-classes/{priceClassId}',
+    url: '/api/staff/events/{eventId}/discounts/price-classes/{priceClassId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -344,33 +384,33 @@ export const updateDiscountPriceClass = <ThrowOnError extends boolean = false>(o
 });
 
 /**
- * Published Events the Staff Actor can operate, today's and upcoming Events first.
+ * Published Performances the Staff Actor can operate, today's and upcoming Performances first.
  */
-export const listDoorEvents = <ThrowOnError extends boolean = false>(options?: Options<ListDoorEventsData, ThrowOnError>): RequestResult<ListDoorEventsResponses, ListDoorEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListDoorEventsResponses, ListDoorEventsErrors, ThrowOnError>({
+export const listDoorPerformances = <ThrowOnError extends boolean = false>(options?: Options<ListDoorPerformancesData, ThrowOnError>): RequestResult<ListDoorPerformancesResponses, ListDoorPerformancesErrors, ThrowOnError> => (options?.client ?? client).get<ListDoorPerformancesResponses, ListDoorPerformancesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/door/events',
+    url: '/api/staff/door/performances',
     ...options
 });
 
 /**
- * Get an Event snapshot with active Check-ins and the total number of reserved Tickets.
+ * Get a Performance snapshot with active Check-ins and the total number of reserved Tickets.
  */
-export const getDoorEventStatus = <ThrowOnError extends boolean = false>(options: Options<GetDoorEventStatusData, ThrowOnError>): RequestResult<GetDoorEventStatusResponses, GetDoorEventStatusErrors, ThrowOnError> => (options.client ?? client).get<GetDoorEventStatusResponses, GetDoorEventStatusErrors, ThrowOnError>({
+export const getDoorPerformanceStatus = <ThrowOnError extends boolean = false>(options: Options<GetDoorPerformanceStatusData, ThrowOnError>): RequestResult<GetDoorPerformanceStatusResponses, GetDoorPerformanceStatusErrors, ThrowOnError> => (options.client ?? client).get<GetDoorPerformanceStatusResponses, GetDoorPerformanceStatusErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/door-status',
+    url: '/api/staff/performances/{performanceId}/door-status',
     ...options
 });
 
 /**
- * List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.
+ * List Bookings for the Performance by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.
  */
 export const searchDoorBookings = <ThrowOnError extends boolean = false>(options: Options<SearchDoorBookingsData, ThrowOnError>): RequestResult<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError> => (options.client ?? client).get<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -378,7 +418,7 @@ export const searchDoorBookings = <ThrowOnError extends boolean = false>(options
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/bookings',
+    url: '/api/staff/performances/{performanceId}/bookings',
     ...options
 });
 
@@ -388,7 +428,7 @@ export const getDoorBooking = <ThrowOnError extends boolean = false>(options: Op
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/bookings/{bookingId}',
+    url: '/api/staff/performances/{performanceId}/bookings/{bookingId}',
     ...options
 });
 
@@ -401,7 +441,7 @@ export const recordDoorPayment = <ThrowOnError extends boolean = false>(options:
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/bookings/{bookingId}/door-payment',
+    url: '/api/staff/performances/{performanceId}/bookings/{bookingId}/door-payment',
     ...options
 });
 
@@ -414,7 +454,7 @@ export const checkInTicket = <ThrowOnError extends boolean = false>(options: Opt
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/check-ins',
+    url: '/api/staff/performances/{performanceId}/check-ins',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -431,7 +471,7 @@ export const undoCheckIn = <ThrowOnError extends boolean = false>(options: Optio
             name: 'bookie_staff_session',
             type: 'apiKey'
         }],
-    url: '/api/staff/events/{eventId}/check-ins/{checkInId}/undo',
+    url: '/api/staff/performances/{performanceId}/check-ins/{checkInId}/undo',
     ...options
 });
 

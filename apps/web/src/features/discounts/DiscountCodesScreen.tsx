@@ -16,10 +16,9 @@ import type {
 } from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 import { formatPrice, parsePrice } from "~/features/events/event-draft";
-import { organizerEventQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";
 import { formatMoney } from "~/shared/guest-locale";
-import { LoadingRows, PageHeader } from "~/shared/page";
+import { LoadingRows } from "~/shared/page";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
@@ -36,12 +35,12 @@ const problems: Record<string, string> = {
     "Check the fields. For an expiration, choose an unambiguous Stockholm date and time.",
 };
 
-function discountQuery(concertId: string) {
+function discountQuery(eventId: string) {
   return {
-    queryKey: [...staffDataKey, "discounts", concertId],
+    queryKey: [...staffDataKey, "discounts", eventId],
     retry: false,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const result = await listOrganizerDiscounts({ client, path: { concertId }, signal });
+      const result = await listOrganizerDiscounts({ client, path: { eventId }, signal });
       if (!result.data) throw new Error("Couldn’t load discount codes.");
       return result.data;
     },
@@ -49,7 +48,7 @@ function discountQuery(concertId: string) {
 }
 
 function useDiscountChange<T>(
-  concertId: string,
+  eventId: string,
   action: (value: T) => Promise<{ data?: unknown; error?: { code: string } }>,
   onSaved: () => void,
 ) {
@@ -61,7 +60,7 @@ function useDiscountChange<T>(
         throw new Error(
           problems[result.error?.code ?? ""] ?? "Couldn’t save the change. Try again.",
         );
-      await queryClient.invalidateQueries({ queryKey: discountQuery(concertId).queryKey });
+      await queryClient.invalidateQueries({ queryKey: discountQuery(eventId).queryKey });
     },
     onSuccess: onSaved,
   });
@@ -77,27 +76,13 @@ function FormError({ error }: { error: Error | null }) {
   );
 }
 
+/** Codes that unlock a Code-only Price class, shared across every Performance of the Event. */
 export function DiscountCodesScreen({ eventId }: { eventId: string }) {
-  const event = useQuery(organizerEventQuery(eventId));
-  if (event.isPending) return <LoadingRows label="Loading Event…" />;
-  return (
-    <section>
-      <PageHeader
-        back={{ label: "Back to Event", to: "/staff/events/$eventId", params: { eventId } }}
-        title="Discount codes"
-        meta={event.data?.title}
-      />
-      {event.data ? (
-        <DiscountSettings concertId={event.data.concertId} />
-      ) : (
-        <p role="alert">Couldn’t open this Event.</p>
-      )}
-    </section>
-  );
+  return <DiscountSettings eventId={eventId} />;
 }
 
-function DiscountSettings({ concertId }: { concertId: string }) {
-  const settings = useQuery(discountQuery(concertId));
+function DiscountSettings({ eventId }: { eventId: string }) {
+  const settings = useQuery(discountQuery(eventId));
   const [showClassForm, setShowClassForm] = useState(false);
   const [creatingFor, setCreatingFor] = useState<string>();
   const [editingClass, setEditingClass] = useState<string>();
@@ -130,7 +115,7 @@ function DiscountSettings({ concertId }: { concertId: string }) {
       </div>
       {showClassForm && (
         <PriceClassForm
-          concertId={concertId}
+          eventId={eventId}
           currency={currency}
           onSaved={() => setShowClassForm(false)}
         />
@@ -181,7 +166,7 @@ function DiscountSettings({ concertId }: { concertId: string }) {
             </div>
             {editing && (
               <PriceClassForm
-                concertId={concertId}
+                eventId={eventId}
                 currency={currency}
                 priceClass={priceClass}
                 onSaved={() => setEditingClass(undefined)}
@@ -189,13 +174,13 @@ function DiscountSettings({ concertId }: { concertId: string }) {
             )}
             {creatingFor === priceClass.id && (
               <CodeForm
-                concertId={concertId}
+                eventId={eventId}
                 priceClassId={priceClass.id}
                 onSaved={() => setCreatingFor(undefined)}
               />
             )}
             {classCodes.map((code) => (
-              <CodeRow key={code.id} concertId={concertId} code={code} />
+              <CodeRow key={code.id} eventId={eventId} code={code} />
             ))}
           </section>
         );
@@ -205,12 +190,12 @@ function DiscountSettings({ concertId }: { concertId: string }) {
 }
 
 function PriceClassForm({
-  concertId,
+  eventId,
   currency,
   priceClass,
   onSaved,
 }: {
-  concertId: string;
+  eventId: string;
   currency: string;
   priceClass?: DiscountPriceClass;
   onSaved: () => void;
@@ -218,15 +203,15 @@ function PriceClassForm({
   const id = useId();
   const [validation, setValidation] = useState<string>();
   const save = useDiscountChange(
-    concertId,
+    eventId,
     (body: { name: string; priceMinor: number }) =>
       priceClass
         ? updateDiscountPriceClass({
             client,
-            path: { concertId, priceClassId: priceClass.id },
+            path: { eventId, priceClassId: priceClass.id },
             body,
           })
-        : createDiscountPriceClass({ client, path: { concertId }, body }),
+        : createDiscountPriceClass({ client, path: { eventId }, body }),
     onSaved,
   );
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -282,12 +267,12 @@ function PriceClassForm({
 }
 
 function CodeForm({
-  concertId,
+  eventId,
   priceClassId,
   code,
   onSaved,
 }: {
-  concertId: string;
+  eventId: string;
   priceClassId: string;
   code?: OrganizerDiscountCode;
   onSaved: () => void;
@@ -296,13 +281,13 @@ function CodeForm({
   const [unlimited, setUnlimited] = useState(code?.ticketLimit === null);
   const [validation, setValidation] = useState<string>();
   const save = useDiscountChange(
-    concertId,
+    eventId,
     ({ code: text, priceClassId, ...settings }: DiscountCodeInput) =>
       code
-        ? updateDiscountCode({ client, path: { concertId, codeId: code.id }, body: settings })
+        ? updateDiscountCode({ client, path: { eventId, codeId: code.id }, body: settings })
         : createDiscountCode({
             client,
-            path: { concertId },
+            path: { eventId },
             body: { code: text, priceClassId, ...settings },
           }),
     onSaved,
@@ -408,15 +393,15 @@ function CodeForm({
   );
 }
 
-function CodeRow({ concertId, code }: { concertId: string; code: OrganizerDiscountCode }) {
+function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCode }) {
   const [editing, setEditing] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const disable = useDiscountChange(
-    concertId,
+    eventId,
     () =>
       updateDiscountCode({
         client,
-        path: { concertId, codeId: code.id },
+        path: { eventId, codeId: code.id },
         body: { disabled: true },
       }),
     () => setEditing(false),
@@ -506,8 +491,8 @@ function CodeRow({ concertId, code }: { concertId: string; code: OrganizerDiscou
                   {show.bookings.map((booking) => (
                     <li key={booking.id}>
                       <Link
-                        to="/staff/events/$eventId/bookings/$bookingId"
-                        params={{ eventId: show.performanceId, bookingId: booking.id }}
+                        to="/staff/performances/$performanceId/bookings/$bookingId"
+                        params={{ performanceId: show.performanceId, bookingId: booking.id }}
                         className="underline"
                       >
                         {booking.reference}
@@ -524,7 +509,7 @@ function CodeRow({ concertId, code }: { concertId: string; code: OrganizerDiscou
       <FormError error={disable.error} />
       {editing && (
         <CodeForm
-          concertId={concertId}
+          eventId={eventId}
           priceClassId={code.priceClassId}
           code={code}
           onSaved={() => setEditing(false)}

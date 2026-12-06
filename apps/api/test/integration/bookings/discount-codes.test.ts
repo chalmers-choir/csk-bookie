@@ -7,9 +7,9 @@ import { createOnlineCheckout } from "~/features/bookings/online-checkout";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { onlineCheckouts } from "~/features/bookings/tables";
 import { createDiscounts } from "~/features/discounts/service";
-import { createStandalonePerformance } from "~/features/events/performance";
-import { findPublishedEvent } from "~/features/events/service";
-import { events } from "~/features/events/tables";
+import { insertEventWithPerformance } from "~/features/events/performance";
+import { findPublicEvent } from "~/features/events/service";
+import { performances } from "~/features/events/tables";
 import { ordinaryLine, ordinaryPrice } from "../../support/pricing-fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -21,7 +21,7 @@ afterAll(async () => await database?.close());
 
 async function fixture(slug: string, priceMinor = 7500) {
   const { db } = database;
-  const first = await createStandalonePerformance(db, {
+  const first = await insertEventWithPerformance(db, {
     slug,
     title: "Spring concert",
     description: "Songs of spring",
@@ -37,10 +37,9 @@ async function fixture(slug: string, priceMinor = 7500) {
   });
   if (!first) throw new Error("Could not create first Performance");
   const [second] = await db
-    .insert(events)
+    .insert(performances)
     .values({
-      concertId: first.concertId,
-      slug: `${slug}-second`,
+      eventId: first.eventId,
       venue: first.venue,
       capacity: 10,
       startsAt: new Date(Date.now() + 25 * 60 * 60_000),
@@ -70,18 +69,17 @@ async function fixture(slug: string, priceMinor = 7500) {
     },
   });
   const app = createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug),
     reserveBooking: createPublicBooking(db),
     onlineCheckout: checkout,
     discounts: createDiscounts(db),
     async resolveStaffActor(headers) {
       const role = headers.get("fixture-role");
       if (role === "organizer") return { id: randomUUID(), role };
-      if (role === "door") return { id: randomUUID(), role, eventId: first.id };
+      if (role === "door") return { id: randomUUID(), role, performanceIds: [first.id] };
       return null;
     },
   });
-  const root = `/api/staff/concerts/${first.concertId}/discounts`;
+  const root = `/api/staff/events/${first.eventId}/discounts`;
   function request(path: string, method: string, body?: unknown, headers?: Record<string, string>) {
     return app.request(path, {
       method,
@@ -128,7 +126,7 @@ async function fixture(slug: string, priceMinor = 7500) {
     } = {},
   ) {
     return request(
-      `/api/events/${show}/${endpoint}`,
+      `/api/performances/${show}/${endpoint}`,
       "POST",
       {
         name: "Ada Lind",
@@ -141,7 +139,7 @@ async function fixture(slug: string, priceMinor = 7500) {
     );
   }
   function lookUp(show: string, code = "  friends  ") {
-    return request(`/api/events/${show}/discount`, "POST", { code });
+    return request(`/api/performances/${show}/discount`, "POST", { code });
   }
   async function pay(checkoutId: string) {
     const payment = [...payments.values()].find((item) => item.metadata === checkoutId);
@@ -169,22 +167,24 @@ test("code-only classes are hidden and codes are scoped, customizable, and Organ
   expect(locked.status).toBe(409);
   expect(await locked.json()).toEqual({ code: "DISCOUNT_PRICE_CLASS_IN_USE" });
   expect((await show.createCode(2, "  FRIENDS  ")).status).toBe(409);
-  expect((await other.lookUp(other.first.slug)).status).toBe(409);
+  expect((await other.lookUp(other.first.id)).status).toBe(409);
   expect((await other.createCode(1)).status).toBe(201);
   expect((await show.createCode(3, "CHOIR-NIGHT_2")).status).toBe(201);
   expect((await show.createCode(10, "DEADLINE", "2025-10-26T02:30")).status).toBe(400);
   expect((await show.createCode(10, "DEADLINE", "2025-01-02T17:00")).status).toBe(201);
-  expect((await show.lookUp(show.second.slug, "deadline")).status).toBe(409);
+  expect((await show.lookUp(show.second.id, "deadline")).status).toBe(409);
   expect(
-    (await findPublishedEvent(database.db, show.first.slug))?.priceClasses.map(({ name }) => name),
+    (await findPublicEvent(database.db, { slug: show.first.event.slug }))?.priceClasses.map(
+      ({ name }) => name,
+    ),
   ).toEqual(["Ordinary"]);
-  const denied = await show.book(show.first.slug, { code: "" });
+  const denied = await show.book(show.first.id, { code: "" });
   expect(denied.status).toBe(409);
   expect(await denied.json()).toMatchObject({
     code: "PRICE_CHANGED",
     priceClasses: [ordinaryPrice()],
   });
-  const unlocked = await show.lookUp(show.second.slug);
+  const unlocked = await show.lookUp(show.second.id);
   expect(unlocked.status).toBe(200);
   expect(unlocked.headers.get("cache-control")).toBe("no-store");
   expect(await unlocked.json()).toEqual({
@@ -203,7 +203,7 @@ test("two Performances compete for the same quota, while mixing prices and repla
   const { id } = await (await show.createCode(2)).json();
   const key = randomUUID();
   const lines = [show.line(2), ordinaryLine(1)];
-  const slugs = [show.first.slug, show.second.slug];
+  const slugs = [show.first.id, show.second.id];
   const results = await Promise.all(slugs.map((slug) => show.book(slug, { key, lines })));
   expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
   const winner = results.findIndex(({ status }) => status === 201);
@@ -236,10 +236,10 @@ test("expired Seat holds release quota, and a paid hold keeps its offer after di
   const show = await fixture("discount-holds");
   const { id } = await (await show.createCode(1)).json();
   const input = { payment: "online", endpoint: "checkout" };
-  const held = await show.book(show.first.slug, input);
+  const held = await show.book(show.first.id, input);
   expect(held.status).toBe(200);
   const firstCheckout = await held.json();
-  expect(await (await show.book(show.second.slug)).json()).toEqual({
+  expect(await (await show.book(show.second.id)).json()).toEqual({
     code: "DISCOUNT_UNAVAILABLE",
     remaining: 0,
   });
@@ -249,9 +249,9 @@ test("expired Seat holds release quota, and a paid hold keeps its offer after di
     .update(onlineCheckouts)
     .set({ expiresAt: sql`statement_timestamp() - interval '1 second'` })
     .where(eq(onlineCheckouts.id, firstCheckout.checkoutId));
-  expect(await (await show.lookUp(show.second.slug)).json()).toMatchObject({ remaining: 1 });
+  expect(await (await show.lookUp(show.second.id)).json()).toMatchObject({ remaining: 1 });
 
-  const secondHold = await show.book(show.second.slug, input);
+  const secondHold = await show.book(show.second.id, input);
   expect(secondHold.status).toBe(200);
   const { checkoutId } = await secondHold.json();
   expect((await show.staff(`/codes/${id}`, "PATCH", { disabled: true })).status).toBe(200);
@@ -269,7 +269,7 @@ test("expired Seat holds release quota, and a paid hold keeps its offer after di
 test("free discounted tickets confirm without checkout and an unlimited code can be capped later", async () => {
   const show = await fixture("discount-free", 0);
   const { id } = await (await show.createCode(null)).json();
-  const result = await show.book(show.first.slug, { payment: "online", lines: [show.line(3)] });
+  const result = await show.book(show.first.id, { payment: "online", lines: [show.line(3)] });
   expect(result.status).toBe(201);
   expect(await result.json()).toMatchObject({
     ticketCount: 3,
@@ -278,5 +278,5 @@ test("free discounted tickets confirm without checkout and an unlimited code can
   });
   expect((await show.staff(`/codes/${id}`, "PATCH", { ticketLimit: 2 })).status).toBe(409);
   expect((await show.staff(`/codes/${id}`, "PATCH", { ticketLimit: 4 })).status).toBe(200);
-  expect(await (await show.lookUp(show.second.slug)).json()).toMatchObject({ remaining: 1 });
+  expect(await (await show.lookUp(show.second.id)).json()).toMatchObject({ remaining: 1 });
 });

@@ -36,7 +36,7 @@ final class FakeBookie: ClientTransport, @unchecked Sendable {
 
     init() {
         reply("getStaffSession", .json(200, #"{"role":"door","staffId":"\#(volunteerId)"}"#))
-        reply("listDoorEvents", .json(200, "[\(Fixture.event(eventId))]"))
+        reply("listDoorPerformances", .json(200, "[\(Fixture.event(eventId))]"))
     }
 
     func reply(_ operationID: String, _ replies: Reply...) {

@@ -2,10 +2,13 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { readDiscountOffer } from "~/features/discounts/redemption";
-import { getEventBookingWindow } from "~/features/events/booking-state";
-import { eventCommittedAndHeldTicketCount, lockEvent } from "~/features/events/reservations";
+import { getBookingWindow } from "~/features/events/booking-state";
+import {
+  lockPerformance,
+  performanceCommittedAndHeldTicketCount,
+} from "~/features/events/reservations";
 import type { Performance } from "~/features/events/performance";
-import { events } from "~/features/events/tables";
+import { performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { type BookingLine, bookingTicketCount, bookingTotalDue } from "./price";
 import type {
@@ -34,7 +37,7 @@ function reject(conflict: PublicBookingConflict): BookingResult {
 
 function bookingConfirmation(
   booking: typeof bookings.$inferSelect,
-  event: Performance,
+  performance: Performance,
 ): PublicBookingConfirmation {
   const totalDueMinor = bookingTotalDue(booking.lines);
   return {
@@ -45,18 +48,19 @@ function bookingConfirmation(
     paymentState: totalDueMinor === 0 ? "not_required" : booking.paidAt ? "paid" : "due",
     currency: booking.currency,
     email: booking.bookerEmail,
-    event: {
-      slug: event.slug,
-      startsAt: event.startsAt.toISOString(),
-      timeZone: event.timeZone,
-      venue: event.venue,
+    event: { slug: performance.event.slug, title: performance.event.title },
+    performance: {
+      id: performance.id,
+      startsAt: performance.startsAt.toISOString(),
+      timeZone: performance.timeZone,
+      venue: performance.venue,
     },
   };
 }
 
 export function createPublicBooking(db: Database, clock: () => Date = () => new Date()) {
   return async (
-    slug: string,
+    performanceId: string,
     idempotencyKey: string,
     input: PublicBookingInput,
   ): Promise<BookingResult> => {
@@ -64,40 +68,45 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
     const requestFingerprint = bookingFingerprint(input);
 
     return db.transaction(async (tx) => {
-      const event = await lockEvent(tx, { slug });
-      if (!event) return { status: 404 };
+      const performance = await lockPerformance(tx, performanceId);
+      if (!performance) return { status: 404 };
 
       const [previous] = await tx
         .select()
         .from(bookings)
-        .where(and(eq(bookings.eventId, event.id), eq(bookings.idempotencyKey, idempotencyKey)));
+        .where(
+          and(
+            eq(bookings.performanceId, performance.id),
+            eq(bookings.idempotencyKey, idempotencyKey),
+          ),
+        );
       if (previous) {
         if (previous.requestFingerprint !== requestFingerprint) {
           return reject({ code: "IDEMPOTENCY_CONFLICT" });
         }
-        return { status: 200, confirmation: bookingConfirmation(previous, event) };
+        return { status: 200, confirmation: bookingConfirmation(previous, performance) };
       }
 
-      if (event.status !== "published") return { status: 404 };
-      const quote = await prepareBooking(tx, event, input, clock);
+      if (performance.status !== "published") return { status: 404 };
+      const quote = await prepareBooking(tx, performance, input, clock);
       if ("code" in quote) return reject(quote);
       if (input.payment === "online" && bookingTotalDue(quote.lines) > 0) {
         return reject({ code: "PAYMENT_UNAVAILABLE" });
       }
 
       const booking = await issueBooking(tx, {
-        eventId: event.id,
+        performanceId: performance.id,
         bookerName: name,
         bookerEmail: email,
         lines: quote.lines,
         ...quote.discount,
-        currency: event.currency,
+        currency: performance.event.currency,
         idempotencyKey,
         requestFingerprint,
         deliveryLocale,
       });
 
-      return { status: 201, confirmation: bookingConfirmation(booking, event) };
+      return { status: 201, confirmation: bookingConfirmation(booking, performance) };
     });
   };
 }
@@ -116,8 +125,11 @@ export function bookingFingerprint(input: PublicBookingInput) {
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
-function closedBookingWindow(event: Performance, now: Date): PublicBookingConflict | undefined {
-  const window = getEventBookingWindow(event, now);
+function closedBookingWindow(
+  performance: Performance,
+  now: Date,
+): PublicBookingConflict | undefined {
+  const window = getBookingWindow(performance, now);
   if (window.state === "closed") return { code: "BOOKING_CLOSED" };
   if (window.state === "not_yet_open") {
     return {
@@ -129,7 +141,7 @@ function closedBookingWindow(event: Performance, now: Date): PublicBookingConfli
 
 export async function prepareBooking(
   tx: Transaction,
-  event: Performance,
+  performance: Performance,
   { payment, quote, discountCode }: PublicBookingInput,
   clock: () => Date | Promise<Date>,
 ): Promise<
@@ -141,26 +153,27 @@ export async function prepareBooking(
     }
 > {
   let checkedAt = await clock();
-  const windowConflict = closedBookingWindow(event, checkedAt);
+  const windowConflict = closedBookingWindow(performance, checkedAt);
   if (windowConflict) return windowConflict;
 
-  // A separate statement observes Tickets committed by the previous holder of the Event lock.
+  // A separate statement observes Tickets committed by the previous holder of the Performance lock.
   const [inventory] = await tx
-    .select({ reservedTicketCount: eventCommittedAndHeldTicketCount })
-    .from(events)
-    .where(eq(events.id, event.id));
-  if (!inventory) throw new Error("Missing inventory for locked Event");
-  const available = event.capacity - inventory.reservedTicketCount;
+    .select({ reservedTicketCount: performanceCommittedAndHeldTicketCount })
+    .from(performances)
+    .where(eq(performances.id, performance.id));
+  if (!inventory) throw new Error("Missing inventory for locked Performance");
+  const { event } = performance;
+  const available = performance.capacity - inventory.reservedTicketCount;
   if (available <= 0) return { code: "SOLD_OUT" };
   if (bookingTicketCount(quote.lines) > available) return { code: "INSUFFICIENT_CAPACITY" };
 
   const classes = new Map(event.priceClasses.map((priceClass) => [priceClass.id, priceClass]));
   let discount: { discountCodeId: string; discountedQuantity: number } | undefined;
   if (discountCode) {
-    const offer = await readDiscountOffer(tx, event.concertId, discountCode, true);
+    const offer = await readDiscountOffer(tx, event.id, discountCode, true);
     // Another Performance may have held the code lock past this Performance's cutoff.
     checkedAt = await clock();
-    const windowConflict = closedBookingWindow(event, checkedAt);
+    const windowConflict = closedBookingWindow(performance, checkedAt);
     if (windowConflict) return windowConflict;
     if (!offer) return { code: "DISCOUNT_UNAVAILABLE", remaining: 0 };
     const quantity = quote.lines.find((line) => line.classId === offer.priceClass.id)?.quantity;

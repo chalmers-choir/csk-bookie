@@ -5,6 +5,7 @@ import OpenAPIRuntime
 import Testing
 
 private let classID = "11111111-1111-4111-8111-111111111111"
+private let performanceID = "22222222-2222-4222-8222-222222222222"
 
 @Test(arguments: [201, 200, 409])
 func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) async throws {
@@ -14,7 +15,7 @@ func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) asy
         transport: PublicBookingTransport(key: key, status: status)
     )
     let output = try await client.createPublicBooking(
-        path: .init(slug: "winter-concert"),
+        path: .init(performanceId: performanceID),
         headers: .init(idempotency_hyphen_key: key),
         body: .json(
             .init(
@@ -48,6 +49,7 @@ func generatedBookingClientSendsTheAttemptAndDecodesTheResponse(status: Int) asy
         #expect(receipt.totalDueMinor == 25000)
         #expect(receipt.email == "ada@example.com")
         #expect(receipt.event.slug == "winter-concert")
+        #expect(receipt.performance.id == performanceID)
     }
 }
 
@@ -63,7 +65,7 @@ private struct PublicBookingTransport: ClientTransport {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         #expect(operationID == "createPublicBooking")
         #expect(request.method == .post)
-        #expect(request.path == "/api/events/winter-concert/bookings")
+        #expect(request.path == "/api/performances/\(performanceID)/bookings")
         let keyHeader = try #require(HTTPField.Name("Idempotency-Key"))
         #expect(request.headerFields[keyHeader] == key)
         let body = try #require(body)
@@ -91,8 +93,9 @@ private struct PublicBookingTransport: ClientTransport {
                     "totalDueMinor": 25000,
                     "currency": "SEK",
                     "email": "ada@example.com",
-                    "event": {
-                        "slug": "winter-concert",
+                    "event": { "slug": "winter-concert", "title": "Winter Concert" },
+                    "performance": {
+                        "id": "\(performanceID)",
                         "startsAt": "2027-02-12T18:00:00.125Z",
                         "timeZone": "Europe/Stockholm",
                         "venue": "Concert Hall"

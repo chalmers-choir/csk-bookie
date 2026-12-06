@@ -6,7 +6,7 @@ const replayed = z
   .boolean()
   .describe("True when this repeats the stored outcome of an earlier request with the same key");
 
-export const doorEvent = z
+export const doorPerformance = z
   .strictObject({
     id: z.uuid(),
     title: z.string(),
@@ -14,9 +14,9 @@ export const doorEvent = z
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
   })
-  .openapi("DoorEvent");
+  .openapi("DoorPerformance");
 
-export const doorEventStatus = z
+export const doorPerformanceStatus = z
   .strictObject({
     title: z.string(),
     startsAt: z.iso.datetime(),
@@ -24,7 +24,7 @@ export const doorEventStatus = z
     reservedTicketCount: z.number().int().nonnegative().optional(),
     verifiedAt: z.iso.datetime(),
   })
-  .openapi("DoorEventStatus");
+  .openapi("DoorPerformanceStatus");
 
 export const doorPayment = z
   .strictObject({
@@ -150,9 +150,9 @@ export const paymentRequired = z
   })
   .openapi("CheckInPaymentRequired");
 
-export const wrongEvent = z
-  .strictObject({ code: z.literal("WRONG_EVENT"), replayed })
-  .openapi("CheckInWrongEvent");
+export const wrongPerformance = z
+  .strictObject({ code: z.literal("WRONG_PERFORMANCE"), replayed })
+  .openapi("CheckInWrongPerformance");
 
 export const staleCheckIn = z
   .strictObject({
@@ -172,16 +172,16 @@ export const checkInNotFound = z
   .strictObject({ code: z.literal("CHECK_IN_NOT_FOUND"), replayed })
   .openapi("UndoCheckInNotFound");
 
-const doorEventNotFound = z
-  .strictObject({ code: z.literal("EVENT_NOT_FOUND") })
-  .openapi("DoorEventNotFound");
+const doorPerformanceNotFound = z
+  .strictObject({ code: z.literal("PERFORMANCE_NOT_FOUND") })
+  .openapi("DoorPerformanceNotFound");
 
 const bookingNotFound = z
   .strictObject({ code: z.literal("BOOKING_NOT_FOUND") })
   .openapi("DoorBookingNotFound");
 
 const bookingUnavailable = z
-  .discriminatedUnion("code", [doorEventNotFound, bookingNotFound])
+  .discriminatedUnion("code", [doorPerformanceNotFound, bookingNotFound])
   .openapi("DoorBookingUnavailable");
 
 const paymentNotRequired = z
@@ -192,7 +192,7 @@ const paymentNotRequired = z
   })
   .openapi("DoorPaymentNotRequired");
 
-export type DoorEvent = z.infer<typeof doorEvent>;
+export type DoorPerformance = z.infer<typeof doorPerformance>;
 export type DoorPayment = z.infer<typeof doorPayment>;
 export type DoorTicket = z.infer<typeof doorTicket>;
 export type DoorCheckIn = z.infer<typeof doorCheckIn>;
@@ -217,61 +217,65 @@ const staffErrors = {
     z.object({ code: z.literal("STAFF_SESSION_REQUIRED") }),
   ),
   403: jsonResponse(
-    "The Staff Actor has no access to this Event",
+    "The Staff Actor has no access to this Performance",
     z.object({ code: z.literal("STAFF_ACCESS_DENIED") }),
   ),
   500: jsonResponse("The request failed", internalError),
 };
 
-const eventUnavailable = jsonResponse("Event unavailable for door operations", doorEventNotFound);
+const performanceUnavailable = jsonResponse(
+  "Performance unavailable for door operations",
+  doorPerformanceNotFound,
+);
 
 function pathId(name: string) {
   return z.uuid().openapi({ param: { name, in: "path" } });
 }
 
-const eventPath = "/api/staff/events/{eventId}";
+const performancePath = "/api/staff/performances/{performanceId}";
 const idempotencyHeader = z.object({
   "idempotency-key": z
     .uuid()
     .describe("UUID for this staff action. A deliberate new scan or undo uses a new key."),
 });
 
-export const listDoorEventsRoute = createRoute({
+export const listDoorPerformancesRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: "/api/staff/door/events",
-  operationId: "listDoorEvents",
-  description: "Published Events the Staff Actor can operate, today's and upcoming Events first.",
+  path: "/api/staff/door/performances",
+  operationId: "listDoorPerformances",
+  description:
+    "Published Performances the Staff Actor can operate, today's and upcoming Performances first.",
   responses: {
     ...staffErrors,
-    200: jsonResponse("Events available for door operations", z.array(doorEvent)),
+    200: jsonResponse("Performances available for door operations", z.array(doorPerformance)),
   },
 });
 
-export const getDoorEventStatusRoute = createRoute({
+export const getDoorPerformanceStatusRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: `${eventPath}/door-status`,
-  operationId: "getDoorEventStatus",
+  path: `${performancePath}/door-status`,
+  operationId: "getDoorPerformanceStatus",
   description:
-    "Get an Event snapshot with active Check-ins and the total number of reserved Tickets.",
-  request: { params: z.object({ eventId: pathId("eventId") }) },
+    "Get a Performance snapshot with active Check-ins and the total number of reserved Tickets.",
+  request: { params: z.object({ performanceId: pathId("performanceId") }) },
   responses: {
     ...staffErrors,
-    404: eventUnavailable,
-    200: jsonResponse("Event door status", doorEventStatus),
+    404: performanceUnavailable,
+    200: jsonResponse("Performance door status", doorPerformanceStatus),
   },
 });
 
 export const searchDoorBookingsRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: `${eventPath}/bookings`,
+  path: `${performancePath}/bookings`,
   operationId: "searchDoorBookings",
   description:
-    "List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
+    "List Bookings for the Performance by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
   request: {
-    params: z.object({ eventId: pathId("eventId") }),
+    params: z.object({ performanceId: pathId("performanceId") }),
     query: z.object({
       query: z.string().trim().max(100).default(""),
       limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -281,7 +285,7 @@ export const searchDoorBookingsRoute = createRoute({
   },
   responses: {
     ...staffErrors,
-    404: eventUnavailable,
+    404: performanceUnavailable,
     200: jsonResponse("Matching Bookings, exact reference first", doorBookingPage),
   },
 });
@@ -289,12 +293,17 @@ export const searchDoorBookingsRoute = createRoute({
 export const getDoorBookingRoute = createRoute({
   ...staffRoute,
   method: "get",
-  path: `${eventPath}/bookings/{bookingId}`,
+  path: `${performancePath}/bookings/{bookingId}`,
   operationId: "getDoorBooking",
-  request: { params: z.object({ eventId: pathId("eventId"), bookingId: pathId("bookingId") }) },
+  request: {
+    params: z.object({ performanceId: pathId("performanceId"), bookingId: pathId("bookingId") }),
+  },
   responses: {
     ...staffErrors,
-    404: jsonResponse("Event unavailable or Booking not in this Event", bookingUnavailable),
+    404: jsonResponse(
+      "Performance unavailable or Booking not in this Performance",
+      bookingUnavailable,
+    ),
     200: jsonResponse("Booking with its Tickets", doorBooking),
   },
 });
@@ -302,14 +311,19 @@ export const getDoorBookingRoute = createRoute({
 export const recordDoorPaymentRoute = createRoute({
   ...staffRoute,
   method: "put",
-  path: `${eventPath}/bookings/{bookingId}/door-payment`,
+  path: `${performancePath}/bookings/{bookingId}/door-payment`,
   operationId: "recordDoorPayment",
   description:
     "Record the Door payment for the whole Booking. Repeating the request returns the original mark with its Staff Actor and time.",
-  request: { params: z.object({ eventId: pathId("eventId"), bookingId: pathId("bookingId") }) },
+  request: {
+    params: z.object({ performanceId: pathId("performanceId"), bookingId: pathId("bookingId") }),
+  },
   responses: {
     ...staffErrors,
-    404: jsonResponse("Event unavailable or Booking not in this Event", bookingUnavailable),
+    404: jsonResponse(
+      "Performance unavailable or Booking not in this Performance",
+      bookingUnavailable,
+    ),
     409: jsonResponse("The Booking is free and needs no payment", paymentNotRequired),
     200: jsonResponse("Payment recorded", doorPaymentResult),
   },
@@ -318,25 +332,27 @@ export const recordDoorPaymentRoute = createRoute({
 export const checkInTicketRoute = createRoute({
   ...staffRoute,
   method: "post",
-  path: `${eventPath}/check-ins`,
+  path: `${performancePath}/check-ins`,
   operationId: "checkInTicket",
   description:
     "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.",
   request: {
-    params: z.object({ eventId: pathId("eventId") }),
+    params: z.object({ performanceId: pathId("performanceId") }),
     headers: idempotencyHeader,
     body: { required: true, content: { "application/json": { schema: checkInInput } } },
   },
   responses: {
     ...staffErrors,
     404: jsonResponse(
-      "Event unavailable or unknown Ticket",
-      z.discriminatedUnion("code", [doorEventNotFound, ticketNotFound]).openapi("CheckInNotFound"),
+      "Performance unavailable or unknown Ticket",
+      z
+        .discriminatedUnion("code", [doorPerformanceNotFound, ticketNotFound])
+        .openapi("CheckInNotFound"),
     ),
     409: jsonResponse(
       "Ticket not admitted",
       z
-        .discriminatedUnion("code", [paymentRequired, wrongEvent, idempotencyConflict])
+        .discriminatedUnion("code", [paymentRequired, wrongPerformance, idempotencyConflict])
         .openapi("CheckInConflict"),
     ),
     200: jsonResponse("Ticket admitted or already admitted", checkInResult),
@@ -346,19 +362,21 @@ export const checkInTicketRoute = createRoute({
 export const undoCheckInRoute = createRoute({
   ...staffRoute,
   method: "post",
-  path: `${eventPath}/check-ins/{checkInId}/undo`,
+  path: `${performancePath}/check-ins/{checkInId}/undo`,
   operationId: "undoCheckIn",
   description:
     "Undo one recorded check-in. The original admission stays in the history. Only a new check-in can admit the Ticket again.",
   request: {
-    params: z.object({ eventId: pathId("eventId"), checkInId: pathId("checkInId") }),
+    params: z.object({ performanceId: pathId("performanceId"), checkInId: pathId("checkInId") }),
     headers: idempotencyHeader,
   },
   responses: {
     ...staffErrors,
     404: jsonResponse(
-      "Event unavailable or check-in not in this Event",
-      z.discriminatedUnion("code", [doorEventNotFound, checkInNotFound]).openapi("UndoNotFound"),
+      "Performance unavailable or check-in not in this Performance",
+      z
+        .discriminatedUnion("code", [doorPerformanceNotFound, checkInNotFound])
+        .openapi("UndoNotFound"),
     ),
     409: jsonResponse(
       "Check-in not undone",
@@ -371,8 +389,8 @@ export const undoCheckInRoute = createRoute({
 });
 
 export const doorRoutes = [
-  listDoorEventsRoute,
-  getDoorEventStatusRoute,
+  listDoorPerformancesRoute,
+  getDoorPerformanceStatusRoute,
   searchDoorBookingsRoute,
   getDoorBookingRoute,
   recordDoorPaymentRoute,

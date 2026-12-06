@@ -15,7 +15,7 @@ async function signInAsOrganizer(page: Page) {
   await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
 }
 
-/** Picks a day in the Event-local calendar for the named date-time field. */
+/** Picks a day in the Performance-local calendar for the named date-time field. */
 async function pickDate(page: Page, label: string, month: number, day: number) {
   await page.getByRole("button", { name: new RegExp(`^${label} date`) }).click();
   const calendar = page.getByRole("dialog");
@@ -32,35 +32,49 @@ async function pickDate(page: Page, label: string, month: number, day: number) {
   await expect(calendar).toHaveCount(0);
 }
 
-/** Creates a draft for a performance on 17 May next year at 19:00 in Stockholm. */
+/** The Performances in the Event's running order. */
+function performances(page: Page) {
+  return page.getByRole("list", { name: "Performances in start order" }).getByRole("listitem");
+}
+
+/**
+ * Creates a draft Event with one draft Performance on 17 May next year at 19:00 in Stockholm,
+ * and leaves the Organizer on the Event's Performances tab.
+ */
 async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDetails) {
   await page.goto("/staff");
   await page.getByRole("link", { name: "New Event" }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Description").fill("An evening of choral music.");
+  await page.getByLabel("Link", { exact: true }).fill(slug);
+  await page.getByLabel(/^Online price/).fill("120");
+  await page.getByLabel("Let guests pay at the door").check();
+  await page.getByRole("button", { name: "Create Event" }).click();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+
+  await expect(page.getByRole("heading", { name: "Add the first performance" })).toBeVisible();
   await page.getByLabel("Venue").fill("Chalmers Kårhus");
   await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Stockholm");
-  await pickDate(page, "Performance start", 5, 17);
-  await page.getByLabel("Performance start time").fill("19:00");
-  await page.getByLabel("Capacity").fill(String(capacity));
-  await page.getByLabel("Online price").fill("120");
-  await page.getByLabel("Allow guests to reserve and pay at the door").check();
-  await page.getByLabel("Link name").fill(slug);
-  await page.getByRole("button", { name: "Create draft" }).click();
-  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
-  await expect(page.getByText(`17 May ${performanceYear}, 19:00`)).toBeVisible();
-}
-
-function status(page: Page) {
-  return page.getByRole("definition");
+  await pickDate(page, "Starts", 5, 17);
+  await page.getByLabel("Starts time").fill("19:00");
+  await page.getByLabel("Places").fill(String(capacity));
+  await page.getByRole("button", { name: "Add performance" }).click();
+  await expect(performances(page)).toHaveCount(1);
+  await expect(performances(page).first()).toContainText("Draft");
+  await expect(performances(page).first()).toContainText("Chalmers Kårhus");
 }
 
 async function publish(page: Page, buttonName: "Publish" | "Republish" = "Publish") {
-  await page.getByRole("button", { name: buttonName, exact: true }).click();
+  await performances(page).first().getByRole("button", { name: buttonName, exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: buttonName }).click();
-  await expect(status(page).filter({ hasText: /^Published$/ })).toBeVisible();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(performances(page).first()).toContainText("On sale");
+}
+
+async function edit(page: Page) {
+  await performances(page).first().getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("button", { name: "Save performance" })).toBeVisible();
 }
 
 async function guestPage(browser: Browser, baseURL: string | undefined, slug: string) {
@@ -88,9 +102,7 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-preview-concert", title: "Preview concert" });
-  await expect(status(page).filter({ hasText: /^Draft$/ })).toBeVisible();
-  await expect(status(page).filter({ hasText: "Not bookable" })).toBeVisible();
-  await expect(page.getByLabel("Public link")).toHaveCount(0);
+  await expect(page.getByText("Not public yet.")).toBeVisible();
 
   await page.getByRole("link", { name: "Preview guest page" }).click();
   await expect(page.getByText("Private preview")).toBeVisible();
@@ -107,17 +119,15 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Back to the Event" }).click();
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await performances(page).first().getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("/events/org-preview-concert");
   await expect(page.getByRole("alertdialog")).toContainText("SEK are fixed");
   await page.getByRole("alertdialog").getByRole("button", { name: "Publish" }).click();
-  await expect(status(page).filter({ hasText: /^Published$/ })).toBeVisible();
-  await expect(status(page).filter({ hasText: "Booking open" })).toBeVisible();
+  await expect(performances(page).first()).toContainText("On sale");
 
   const link = `${new URL(page.url()).origin}/events/org-preview-concert`;
-  await expect(page.getByLabel("Public link")).toHaveValue(link);
-  await page.getByRole("button", { name: "Copy link" }).click();
-  await expect(page.getByText("Link copied.")).toBeVisible();
+  await page.getByRole("button", { name: "Copy event link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
   await guest.goto(link);
@@ -126,7 +136,7 @@ test("Organizer previews a private draft, then publishes and shares its stable l
 
   await page.goto("/staff");
   const row = page.getByRole("listitem").filter({ hasText: "/events/org-preview-concert" });
-  await expect(row).toContainText("Published · Booking open");
+  await expect(row).toContainText("0 of 40 reserved");
 });
 
 test("unpublish and republish before a Booking keep the same link, with link and currency fixed", async ({
@@ -136,30 +146,29 @@ test("unpublish and republish before a Booking keep the same link, with link and
 }) => {
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-republish-concert", title: "Republish concert" });
-  await expect(page.getByLabel("Link name")).toBeEnabled();
   await publish(page);
   const guest = await guestPage(browser, baseURL, "org-republish-concert");
   await expect(guest.getByRole("heading", { name: "Republish concert" })).toBeVisible();
 
+  await edit(page);
   await page.getByRole("button", { name: "Unpublish" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("same link");
+  await expect(page.getByRole("alertdialog")).toContainText("republish it later");
   await page.getByRole("alertdialog").getByRole("button", { name: "Unpublish" }).click();
-  await expect(status(page).filter({ hasText: "Unpublished draft" })).toBeVisible();
-  await expect(page.getByLabel("Public link")).toHaveCount(0);
+  await expect(performances(page).first()).toContainText("Unpublished");
   await guest.reload();
   await expect(
     guest.getByRole("heading", { name: "Evenemanget är inte tillgängligt" }),
   ).toBeVisible();
 
-  await expect(page.getByLabel("Link name")).toBeDisabled();
+  await page.getByRole("link", { name: "Event details" }).click();
+  await expect(page.getByLabel("Link", { exact: true })).toBeDisabled();
   await expect(page.getByLabel("Currency")).toBeDisabled();
   await expect(
-    page.getByText("Fixed since the first publication, so the shared link"),
+    page.getByText("Fixed since the first performance was published").first(),
   ).toBeVisible();
-  await expect(page.getByLabel("Venue")).toBeEnabled();
 
+  await page.getByRole("link", { name: /^Performances/ }).click();
   await publish(page, "Republish");
-  await expect(page.getByLabel("Public link")).toHaveValue(/\/events\/org-republish-concert$/);
   await guest.reload();
   await expect(guest.getByRole("heading", { name: "Republish concert" })).toBeVisible();
 });
@@ -172,6 +181,7 @@ test("after the first Booking the performance is fixed, unpublish is refused and
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-booked-concert", title: "Booked concert", capacity: 5 });
   await publish(page);
+  await edit(page);
   await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
 
   // A guest books while the Organizer still has the zero-Booking page open.
@@ -180,37 +190,39 @@ test("after the first Booking the performance is fixed, unpublish is refused and
 
   await page.getByRole("button", { name: "Unpublish" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Unpublish" }).click();
-  await expect(page.getByRole("alert")).toContainText("has a Booking now, so it stays public");
+  await expect(page.getByRole("alert")).toContainText("has bookings, so it stays public");
   await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
-  await expect(page.getByText("can’t be unpublished")).toBeVisible();
-  await expect(status(page).filter({ hasText: "2 of 5" })).toBeVisible();
+  await expect(performances(page).first()).toContainText("2 of 5 reserved");
 
   await expect(page.getByLabel("Venue")).toBeDisabled();
   await expect(page.getByLabel("Time zone")).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Performance start date/ })).toBeDisabled();
-  await expect(page.getByLabel("Performance start time")).toBeDisabled();
-  await expect(page.getByText("Fixed after the first Booking.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Starts date/ })).toBeDisabled();
+  await expect(page.getByLabel("Starts time")).toBeDisabled();
+  await expect(page.getByText("Fixed after the first booking.").first()).toBeVisible();
 
   // Another Booking lands after this page last loaded the reserved count.
   await guest.getByRole("link", { name: "Tillbaka till evenemanget" }).click();
   await book(guest, 2);
-  await page.getByLabel("Capacity").fill("3");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByLabel("Places").fill("3");
+  await page.getByRole("button", { name: "Save performance" }).click();
   await expect(
-    page.getByText("Capacity can’t go below the Tickets already reserved"),
+    page.getByText("Capacity can’t go below the tickets already reserved"),
   ).toBeVisible();
-  await expect(status(page).filter({ hasText: "4 of 5" })).toBeVisible();
-  await page.getByLabel("Capacity").fill("2");
-  await expect(
-    page.getByText("Capacity can’t go below the Tickets already reserved"),
-  ).toBeVisible();
+  await expect(performances(page).first()).toContainText("4 of 5 reserved");
 
-  await page.getByLabel("Capacity").fill("4");
+  await page.getByLabel("Places").fill("4");
+  await page.getByRole("button", { name: "Save performance" }).click();
+  await expect(page.getByText("Changes saved.").first()).toBeVisible();
+  await expect(performances(page).first()).toContainText("4 of 4 reserved");
+  await expect(performances(page).first()).toContainText("Sold out");
+
+  await page.getByRole("link", { name: "Event details" }).click();
   await page.getByLabel("Title").fill("Booked concert, corrected");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved.").first()).toBeVisible();
-  await expect(status(page).filter({ hasText: "4 of 4" })).toBeVisible();
-  await expect(status(page).filter({ hasText: "Sold out" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Booked concert, corrected", level: 1 }),
+  ).toBeVisible();
 
   await guest.getByRole("link", { name: "Tillbaka till evenemanget" }).click();
   await expect(guest.getByRole("heading", { name: "Booked concert, corrected" })).toBeVisible();
@@ -220,9 +232,10 @@ test("after the first Booking the performance is fixed, unpublish is refused and
 test("rejects a booking window that closes after the performance starts", async ({ page }) => {
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-window-concert", title: "Window concert" });
+  await edit(page);
   await pickDate(page, "Booking closes", 5, 18);
   await page.getByLabel("Booking closes time").fill("10:00");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save performance" }).click();
   await expect(
     page.getByText("Booking must close no later than the performance start."),
   ).toBeVisible();
@@ -232,9 +245,10 @@ test("rejects a booking window that closes after the performance starts", async 
   await page.getByLabel("Booking closes time").fill("18:00");
   await pickDate(page, "Booking opens", 5, 1);
   await page.getByLabel("Booking opens time").fill("09:00");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save performance" }).click();
   await expect(page.getByText("Changes saved.").first()).toBeVisible();
   await page.reload();
+  await edit(page);
   await expect(page.getByLabel("Booking closes time")).toHaveValue("18:00");
   await expect(page.getByLabel("Booking opens time")).toHaveValue("09:00");
 });
@@ -249,9 +263,8 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   await publish(page);
 
   await page.getByRole("button", { name: "Pause bookings" }).click();
-  await expect(status(page).filter({ hasText: "Bookings paused" })).toBeVisible();
-  await expect(page.getByText("The Event page stays public")).toBeVisible();
-  await expect(page.getByLabel("Public link")).toBeVisible();
+  await expect(performances(page).first()).toContainText("Paused");
+  await expect(page.getByText("Bookings paused. Existing tickets stay valid.")).toBeVisible();
 
   const guest = await guestPage(browser, baseURL, "org-paused-concert");
   await expect(guest.getByRole("heading", { name: "Paused concert" })).toBeVisible();
@@ -261,12 +274,12 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Resume bookings" }).click();
-  await expect(status(page).filter({ hasText: "Booking open" })).toBeVisible();
+  await expect(performances(page).first()).toContainText("On sale");
   await guest.reload();
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
 });
 
-test("a venue edit rejected by a first Booking resets the locked field so other edits still save", async ({
+test("a venue edit rejected by a first Booking resets the locked field", async ({
   page,
   browser,
   baseURL,
@@ -274,32 +287,28 @@ test("a venue edit rejected by a first Booking resets the locked field so other 
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-relocated-concert", title: "Relocated concert" });
   await publish(page);
+  await edit(page);
   await expect(page.getByLabel("Venue")).toBeEnabled();
 
   const guest = await guestPage(browser, baseURL, "org-relocated-concert");
   await book(guest, 1);
 
   await page.getByLabel("Venue").fill("Another hall");
-  await page.getByLabel("Title").fill("Relocated concert, corrected");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save performance" }).click();
   await expect(page.getByRole("alert")).toContainText("venue are fixed");
   await expect(page.getByLabel("Venue")).toBeDisabled();
   await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
-  await expect(page.getByLabel("Title")).toHaveValue("Relocated concert, corrected");
-
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Changes saved.").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Relocated concert, corrected" })).toBeVisible();
-  await expect(status(page).filter({ hasText: "1 of 40" })).toBeVisible();
+  await expect(performances(page).first()).toContainText("1 of 40 reserved");
 });
 
-test("Organizer validates, reorders and retires price classes", async ({ page }) => {
+test("Organizer validates, reorders and removes price classes", async ({ page }) => {
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-ticket-prices", title: "Ticket prices concert" });
+  await page.getByRole("link", { name: "Event details" }).click();
   await page.getByRole("button", { name: "Add price class" }).click();
 
   const names = page.getByLabel("Class name", { exact: true });
-  const onlinePrices = page.getByLabel("Online price", { exact: true });
+  const onlinePrices = page.getByLabel(/^Online price/);
   const doorPrices = page.getByLabel("Door price", { exact: true });
   await names.nth(1).fill("Student");
   await onlinePrices.nth(1).fill("90");
@@ -310,7 +319,7 @@ test("Organizer validates, reorders and retires price classes", async ({ page })
   ).toBeVisible();
 
   await doorPrices.nth(1).fill("100");
-  await page.getByRole("button", { name: "Move up" }).nth(1).click();
+  await page.getByRole("button", { name: "Move Student up" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved.").first()).toBeVisible();
   await page.reload();
@@ -318,7 +327,7 @@ test("Organizer validates, reorders and retires price classes", async ({ page })
   await expect(onlinePrices.first()).toHaveValue("90");
   await expect(doorPrices.first()).toHaveValue("100");
 
-  await page.getByRole("button", { name: "Retire", exact: true }).first().click();
+  await page.getByRole("button", { name: "Remove Student" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved.").first()).toBeVisible();
   await page.reload();
@@ -326,7 +335,7 @@ test("Organizer validates, reorders and retires price classes", async ({ page })
   await expect(names.first()).toHaveValue("Ordinary");
 });
 
-test("publishes two Performances from one preview and routes guests to the chosen show", async ({
+test("publishes two Performances together and routes guests to the chosen show", async ({
   page,
   browser,
   baseURL,
@@ -334,20 +343,26 @@ test("publishes two Performances from one preview and routes guests to the chose
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-two-performances", title: "Two Evenings" });
 
-  await page.getByRole("button", { name: "Duplicate Performance" }).click();
+  await expect(page.getByRole("region", { name: "Add the first performance" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add performance" }).click();
   await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
-  await expect(page.getByLabel("Capacity")).toHaveValue("40");
+  await expect(page.getByLabel("Places")).toHaveValue("40");
   await page.getByLabel("Venue").fill("Second Hall");
-  await pickDate(page, "Performance start", 5, 18);
-  await page.getByLabel("Performance start time").fill("19:00");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await pickDate(page, "Starts", 5, 18);
+  await page.getByLabel("Starts time").fill("19:00");
+  await page
+    .getByRole("region", { name: "Add a performance" })
+    .getByRole("button", { name: "Add performance" })
+    .click();
+  await expect(performances(page)).toHaveCount(2);
 
-  await page.getByRole("link", { name: "Preview guest page" }).click();
-  const preview = page.getByRole("region", { name: "Preview Performances" });
-  await expect(preview.getByRole("checkbox")).toHaveCount(2);
-  for (const checkbox of await preview.getByRole("checkbox").all()) await checkbox.check();
-  await preview.getByRole("button", { name: "Publish selected Performances" }).click();
-  await expect(preview.getByRole("status")).toHaveText("Selected Performances published.");
+  await page.getByRole("button", { name: "Publish all 2" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Publish 2 performances" })
+    .click();
+  await expect(performances(page).nth(0)).toContainText("On sale");
+  await expect(performances(page).nth(1)).toContainText("On sale");
 
   const guest = await guestPage(browser, baseURL, "org-two-performances?lang=en");
   await expect(guest.getByRole("heading", { name: "Two Evenings" })).toBeVisible();

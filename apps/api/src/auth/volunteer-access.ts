@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, isNotNull, inArray } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
-import { events } from "~/features/events/tables";
+import { events, performances } from "~/features/events/tables";
 import {
   credentialDigest,
   endStaffSession,
@@ -54,7 +54,6 @@ const grantColumns = {
   eventId: staffEventGrants.eventId,
   displayName: staffActors.displayName,
   issuedAt: staffEventGrants.issuedAt,
-  expiresAt: staffEventGrants.expiresAt,
   revokedAt: staffEventGrants.revokedAt,
 };
 
@@ -79,11 +78,11 @@ export function createVolunteerAccess(
 ) {
   async function assigned(db: Database | Transaction, grantId: string) {
     return db
-      .select({ id: events.id, startsAt: events.startsAt })
+      .select({ id: performances.id, startsAt: performances.startsAt })
       .from(staffPerformanceAssignments)
-      .innerJoin(events, eq(events.id, staffPerformanceAssignments.performanceId))
+      .innerJoin(performances, eq(performances.id, staffPerformanceAssignments.performanceId))
       .where(eq(staffPerformanceAssignments.grantId, grantId))
-      .orderBy(events.startsAt, events.id);
+      .orderBy(performances.startsAt, performances.id);
   }
 
   function cutoff(performances: { startsAt: Date }[]) {
@@ -95,17 +94,14 @@ export function createVolunteerAccess(
         );
   }
 
-  async function selectPerformances(tx: Transaction, anchorId: string, ids: string[]) {
-    const [anchor] = await tx
-      .select({ concertId: events.concertId })
-      .from(events)
-      .where(eq(events.id, anchorId));
-    if (!anchor) return null;
+  async function selectPerformances(tx: Transaction, eventId: string, ids: string[]) {
+    const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+    if (!event) return null;
     return tx
-      .select({ id: events.id, startsAt: events.startsAt })
-      .from(events)
-      .where(and(eq(events.concertId, anchor.concertId), inArray(events.id, ids)))
-      .orderBy(events.startsAt, events.id);
+      .select({ id: performances.id, startsAt: performances.startsAt })
+      .from(performances)
+      .where(and(eq(performances.eventId, eventId), inArray(performances.id, ids)))
+      .orderBy(performances.startsAt, performances.id);
   }
 
   function present(row: GrantRow, performances: { id: string; startsAt: Date }[], at = now()) {
@@ -140,22 +136,18 @@ export function createVolunteerAccess(
   }
 
   async function list(eventId: string) {
-    const [event] = await db
-      .select({ concertId: events.concertId })
-      .from(events)
-      .where(eq(events.id, eventId));
+    const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
     if (!event) return null;
     const rows = await selectGrants(db)
-      .innerJoin(events, eq(events.id, staffEventGrants.eventId))
       .where(
-        and(eq(events.concertId, event.concertId), eq(staffActors.providerIssuer, volunteerIssuer)),
+        and(eq(staffEventGrants.eventId, eventId), eq(staffActors.providerIssuer, volunteerIssuer)),
       )
       .orderBy(desc(staffEventGrants.issuedAt), desc(staffEventGrants.id));
     const at = now();
     return Promise.all(rows.map(async (row) => present(row, await assigned(db, row.id), at)));
   }
 
-  function issue(eventId: string, displayName: string, performanceIds = [eventId]) {
+  function issue(eventId: string, displayName: string, performanceIds: string[]) {
     return db.transaction(async (tx) => {
       const ids = Array.from(new Set(performanceIds));
       const performances = await selectPerformances(tx, eventId, ids);

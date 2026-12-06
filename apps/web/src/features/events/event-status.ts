@@ -1,26 +1,55 @@
-import type { OrganizerEvent } from "~/api/generated/types.gen";
+import type { OrganizerPerformance } from "~/api/generated/types.gen";
 import { formatInEventTime } from "~/shared/event-time";
 
-/** Publication as the Organizer sees it, including a draft that once had a public link. */
-export function publicationLabel(event: OrganizerEvent) {
-  if (event.status === "published") return "Published";
-  return event.hasBeenPublished ? "Unpublished draft" : "Draft";
+export type PerformanceTone = "draft" | "live" | "held" | "full" | "over";
+
+/**
+ * One label for where a Performance stands, the same on every Organizer screen. Draft and
+ * published come first, then whether guests can book right now.
+ */
+export function performanceStatus(show: OrganizerPerformance): {
+  label: string;
+  tone: PerformanceTone;
+} {
+  if (show.status === "draft") {
+    return { label: show.hasBeenPublished ? "Unpublished" : "Draft", tone: "draft" };
+  }
+  if (show.started) return { label: "Started", tone: "over" };
+  if (show.bookingsPaused) return { label: "Paused", tone: "held" };
+  switch (show.bookingState) {
+    case "open":
+      return { label: "On sale", tone: "live" };
+    case "sold_out":
+      return { label: "Sold out", tone: "full" };
+    case "not_yet_open":
+      return {
+        label: show.bookingOpensAt
+          ? `Opens ${formatInEventTime(show.bookingOpensAt, show.timeZone)}`
+          : "Not open yet",
+        tone: "held",
+      };
+    case "closed":
+      return { label: "Booking closed", tone: "over" };
+  }
 }
 
-/** Whether guests can book right now, and why not. */
-export function bookingStateLabel(event: OrganizerEvent) {
-  if (event.status === "draft") return "Not bookable";
-  if (event.bookingsPaused) return "Bookings paused";
-  switch (event.bookingState) {
+/** A sentence for the Organizer on what guests can do with this Performance right now. */
+export function performanceExplainer(show: OrganizerPerformance) {
+  if (show.status === "draft") {
+    return show.hasBeenPublished
+      ? "Hidden from guests. Republish to show it at the Event link again."
+      : "Only you can see it. Publish it to put it on the Event page.";
+  }
+  if (show.started) return "The performance has started. Door work continues as usual.";
+  if (show.bookingsPaused) return "Guests can see it but can’t book. Existing tickets stay valid.";
+  switch (show.bookingState) {
     case "open":
-      return "Booking open";
-    case "not_yet_open":
-      return event.bookingOpensAt
-        ? `Booking opens ${formatInEventTime(event.bookingOpensAt, event.timeZone)}`
-        : "Booking not yet open";
+      return "Guests can book now.";
     case "sold_out":
-      return "Sold out";
+      return "Every place is reserved. Raise the capacity to sell more.";
+    case "not_yet_open":
+      return "Guests can see it. Booking opens at the time you set.";
     case "closed":
-      return "Booking closed";
+      return "Booking has closed for this performance.";
   }
 }

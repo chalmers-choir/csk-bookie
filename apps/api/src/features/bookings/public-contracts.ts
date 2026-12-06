@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { discountCodeText, discountUnavailable } from "~/features/discounts/contracts";
-import { eventNotFound, publicEventParams } from "~/features/events/contracts";
+import { performanceNotFound, performanceParams } from "~/features/events/contracts";
 import { priceClass } from "~/features/events/price-classes";
 import { bookingLine, bookingTicketCount } from "./price";
 
@@ -40,8 +40,9 @@ export const publicBookingConfirmation = z
     totalDueMinor: z.number().int().nonnegative(),
     paymentState: z.enum(["not_required", "due", "paid"]),
     email: z.email(),
-    event: z.strictObject({
-      slug: z.string(),
+    event: z.strictObject({ slug: z.string(), title: z.string() }),
+    performance: z.strictObject({
+      id: z.uuid(),
       startsAt: z.iso.datetime(),
       timeZone: z.string(),
       venue: z.string(),
@@ -90,7 +91,7 @@ export function bookingResponse<Schema extends z.ZodType>(description: string, s
 }
 
 export const bookingRequest = {
-  params: publicEventParams,
+  params: performanceParams,
   headers: z.object({
     "idempotency-key": z.uuid().describe("UUID for the Booking attempt"),
   }),
@@ -99,14 +100,14 @@ export const bookingRequest = {
 
 export const createPublicBookingRoute = createRoute({
   method: "post",
-  path: "/api/events/{slug}/bookings",
+  path: "/api/performances/{performanceId}/bookings",
   operationId: "createPublicBooking",
   request: bookingRequest,
   responses: {
     201: bookingResponse("Booking confirmed", publicBookingConfirmation),
     200: bookingResponse("Original confirmation for a matching retry", publicBookingConfirmation),
     400: bookingResponse("Invalid request", invalidRequest),
-    404: bookingResponse("Event unavailable", eventNotFound),
+    404: bookingResponse("Performance unavailable", performanceNotFound),
     409: bookingResponse("Booking rejected", publicBookingConflict),
     500: bookingResponse(
       "The request failed. Retry the identical request with the original key.",

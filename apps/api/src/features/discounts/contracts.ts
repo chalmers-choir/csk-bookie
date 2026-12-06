@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { eventNotFound, publicEventParams } from "~/features/events/contracts";
+import { eventNotFound, performanceNotFound, performanceParams } from "~/features/events/contracts";
 import { priceClass } from "~/features/events/price-classes";
 
 export const discountCodeText = z
@@ -95,7 +95,7 @@ export const discountUnavailable = z
   })
   .openapi("DiscountUnavailable");
 
-const staffParams = z.object({ concertId: z.uuid() });
+const staffParams = z.object({ eventId: z.uuid() });
 const codeParams = staffParams.extend({ codeId: z.uuid() });
 const priceClassParams = staffParams.extend({ priceClassId: z.uuid() });
 const discountNotFound = z.strictObject({ code: z.literal("DISCOUNT_NOT_FOUND") });
@@ -121,7 +121,7 @@ const errors = {
   500: response("Request failed", internalError),
 };
 
-const path = "/api/staff/concerts/{concertId}/discounts";
+const path = "/api/staff/events/{eventId}/discounts";
 export const listDiscountsRoute = createRoute({
   method: "get",
   path,
@@ -181,13 +181,13 @@ export const updateDiscountCodeRoute = createRoute({
 
 export const lookUpDiscountRoute = createRoute({
   method: "post",
-  path: "/api/events/{slug}/discount",
+  path: "/api/performances/{performanceId}/discount",
   operationId: "lookUpDiscount",
-  request: { params: publicEventParams, body: body(z.strictObject({ code: discountCodeText })) },
+  request: { params: performanceParams, body: body(z.strictObject({ code: discountCodeText })) },
   responses: {
     200: response("Price class unlocked by code", publicDiscount),
     400: response("Invalid code format", invalidRequest),
-    404: response("Performance not found", eventNotFound),
+    404: response("Performance not found", performanceNotFound),
     409: response("Code unavailable for this Performance", discountUnavailable),
     500: response("Request failed", internalError),
   },

@@ -17,6 +17,87 @@
       }
     },
     "schemas": {
+      "PublicEventSummary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string",
+            "description": "Venue of the next Performance, or the last one when all are past"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "upcomingCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "venue",
+          "startsAt",
+          "timeZone",
+          "upcomingCount"
+        ],
+        "additionalProperties": false
+      },
+      "PublicEvent": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "priceClasses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceClass"
+            }
+          },
+          "allowReservations": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "mollieTestCheckout": {
+            "type": "boolean"
+          },
+          "performances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicPerformance"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "description",
+          "priceClasses",
+          "allowReservations",
+          "currency",
+          "performances"
+        ],
+        "additionalProperties": false
+      },
       "PriceClass": {
         "type": "object",
         "properties": {
@@ -46,6 +127,59 @@
           "name",
           "onlinePriceMinor",
           "doorPriceMinor"
+        ],
+        "additionalProperties": false
+      },
+      "PublicPerformance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Stockholm"
+          },
+          "bookingOpensAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "bookingClosesAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "bookingState": {
+            "type": "string",
+            "enum": [
+              "open",
+              "not_yet_open",
+              "closed",
+              "sold_out"
+            ]
+          },
+          "started": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "venue",
+          "startsAt",
+          "timeZone",
+          "bookingOpensAt",
+          "bookingClosesAt",
+          "bookingState",
+          "started"
         ],
         "additionalProperties": false
       },
@@ -92,6 +226,23 @@
               "slug": {
                 "type": "string"
               },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "performance": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
               "startsAt": {
                 "type": "string",
                 "format": "date-time"
@@ -104,7 +255,7 @@
               }
             },
             "required": [
-              "slug",
+              "id",
               "startsAt",
               "timeZone",
               "venue"
@@ -120,7 +271,8 @@
           "totalDueMinor",
           "paymentState",
           "email",
-          "event"
+          "event",
+          "performance"
         ],
         "additionalProperties": false
       },
@@ -475,111 +627,13 @@
         ],
         "additionalProperties": false
       },
-      "PublicConcert": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "performances": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "slug": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                },
-                "venue": {
-                  "type": "string"
-                },
-                "startsAt": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "timeZone": {
-                  "type": "string",
-                  "example": "Europe/Stockholm"
-                },
-                "bookingOpensAt": {
-                  "type": "string",
-                  "nullable": true,
-                  "format": "date-time"
-                },
-                "bookingClosesAt": {
-                  "type": "string",
-                  "nullable": true,
-                  "format": "date-time"
-                },
-                "bookingState": {
-                  "type": "string",
-                  "enum": [
-                    "open",
-                    "not_yet_open",
-                    "closed",
-                    "sold_out"
-                  ]
-                },
-                "mollieTestCheckout": {
-                  "type": "boolean"
-                },
-                "priceClasses": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PriceClass"
-                  }
-                },
-                "allowReservations": {
-                  "type": "boolean"
-                },
-                "currency": {
-                  "type": "string",
-                  "pattern": "^[A-Z]{3}$"
-                },
-                "started": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "slug",
-                "title",
-                "description",
-                "venue",
-                "startsAt",
-                "timeZone",
-                "bookingOpensAt",
-                "bookingClosesAt",
-                "bookingState",
-                "priceClasses",
-                "allowReservations",
-                "currency",
-                "started"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "slug",
-          "title",
-          "description",
-          "performances"
-        ]
-      },
       "OrganizerEvent": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "slug": {
             "type": "string"
           },
@@ -588,39 +642,6 @@
           },
           "description": {
             "type": "string"
-          },
-          "venue": {
-            "type": "string"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Stockholm"
-          },
-          "bookingOpensAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "bookingClosesAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "bookingState": {
-            "type": "string",
-            "enum": [
-              "open",
-              "not_yet_open",
-              "closed",
-              "sold_out"
-            ]
-          },
-          "mollieTestCheckout": {
-            "type": "boolean"
           },
           "priceClasses": {
             "type": "array",
@@ -632,22 +653,78 @@
             "type": "boolean"
           },
           "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "type": "string"
           },
+          "hasBeenPublished": {
+            "type": "boolean",
+            "description": "Set when any Performance is first published. Fixes the link and currency."
+          },
+          "publicPath": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null until a Performance is published",
+            "example": "/events/winter-concert"
+          },
+          "performances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizerPerformance"
+            },
+            "description": "In start order"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "priceClasses",
+          "allowReservations",
+          "currency",
+          "hasBeenPublished",
+          "publicPath",
+          "performances"
+        ],
+        "additionalProperties": false
+      },
+      "OrganizerPerformance": {
+        "type": "object",
+        "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "concertId": {
+          "eventId": {
             "type": "string",
             "format": "uuid"
           },
-          "concertSlug": {
+          "venue": {
             "type": "string"
           },
-          "concertHasBeenPublished": {
-            "type": "boolean"
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "bookingOpensAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "bookingClosesAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/PerformanceSchedule"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "status": {
             "type": "string",
@@ -659,10 +736,17 @@
           "bookingsPaused": {
             "type": "boolean"
           },
-          "capacity": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2147483647
+          "bookingState": {
+            "type": "string",
+            "enum": [
+              "open",
+              "not_yet_open",
+              "closed",
+              "sold_out"
+            ]
+          },
+          "started": {
+            "type": "boolean"
           },
           "reservedTicketCount": {
             "type": "integer",
@@ -673,45 +757,29 @@
           },
           "hasBeenPublished": {
             "type": "boolean"
-          },
-          "publicPath": {
-            "type": "string",
-            "nullable": true,
-            "example": "/events/winter-concert"
-          },
-          "schedule": {
-            "$ref": "#/components/schemas/OrganizerEventSchedule"
           }
         },
         "required": [
-          "slug",
-          "title",
-          "description",
+          "id",
+          "eventId",
           "venue",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
           "bookingClosesAt",
-          "bookingState",
-          "priceClasses",
-          "allowReservations",
-          "currency",
-          "id",
-          "concertId",
-          "concertSlug",
-          "concertHasBeenPublished",
+          "schedule",
+          "capacity",
           "status",
           "bookingsPaused",
-          "capacity",
+          "bookingState",
+          "started",
           "reservedTicketCount",
           "hasBookings",
-          "hasBeenPublished",
-          "publicPath",
-          "schedule"
+          "hasBeenPublished"
         ],
         "additionalProperties": false
       },
-      "OrganizerEventSchedule": {
+      "PerformanceSchedule": {
         "type": "object",
         "properties": {
           "timeZone": {
@@ -736,7 +804,7 @@
           "bookingOpensAtLocal",
           "bookingClosesAtLocal"
         ],
-        "description": "The schedule as minute-precision wall times in the Event zone, as Organizers enter it."
+        "description": "The schedule as minute-precision wall times in the Performance zone, as Organizers enter it."
       },
       "OrganizerEventConflict": {
         "type": "object",
@@ -746,12 +814,7 @@
             "enum": [
               "EVENT_SLUG_IN_USE",
               "EVENT_COPY_REQUIRED",
-              "EVENT_NOT_PUBLISHED",
-              "EVENT_HAS_BOOKINGS",
-              "EVENT_SLUG_OR_CURRENCY_LOCKED",
-              "EVENT_PERFORMANCE_LOCKED",
-              "EVENT_ALREADY_STARTED",
-              "EVENT_CAPACITY_BELOW_RESERVED"
+              "EVENT_SLUG_OR_CURRENCY_LOCKED"
             ]
           }
         },
@@ -759,7 +822,117 @@
           "code"
         ]
       },
-      "OrganizerEventScheduleInput": {
+      "OrganizerEventInput": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "priceClasses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceClass"
+            },
+            "minItems": 1
+          },
+          "allowReservations": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "description",
+          "priceClasses",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "OrganizerEventPatch": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "priceClasses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceClass"
+            },
+            "minItems": 1
+          },
+          "allowReservations": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrganizerPerformanceConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVENT_COPY_REQUIRED",
+              "PERFORMANCE_NOT_PUBLISHED",
+              "PERFORMANCE_HAS_BOOKINGS",
+              "PERFORMANCE_PUBLISHED",
+              "PERFORMANCE_LOCKED",
+              "PERFORMANCE_ALREADY_STARTED",
+              "PERFORMANCE_CAPACITY_BELOW_RESERVED"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "PerformanceInput": {
+        "type": "object",
+        "properties": {
+          "venue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/PerformanceScheduleInput"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "venue",
+          "schedule",
+          "capacity"
+        ],
+        "additionalProperties": false
+      },
+      "PerformanceScheduleInput": {
         "type": "object",
         "properties": {
           "timeZone": {
@@ -793,6 +966,24 @@
           "bookingOpensAtLocal",
           "bookingClosesAtLocal"
         ],
+        "additionalProperties": false
+      },
+      "PerformancePatch": {
+        "type": "object",
+        "properties": {
+          "venue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/PerformanceScheduleInput"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
         "additionalProperties": false
       },
       "TicketDeliverySummary": {
@@ -1221,7 +1412,7 @@
         },
         "additionalProperties": false
       },
-      "DoorEvent": {
+      "DoorPerformance": {
         "type": "object",
         "properties": {
           "id": {
@@ -1252,7 +1443,7 @@
         ],
         "additionalProperties": false
       },
-      "DoorEventStatus": {
+      "DoorPerformanceStatus": {
         "type": "object",
         "properties": {
           "title": {
@@ -1283,13 +1474,13 @@
         ],
         "additionalProperties": false
       },
-      "DoorEventNotFound": {
+      "DoorPerformanceNotFound": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
             "enum": [
-              "EVENT_NOT_FOUND"
+              "PERFORMANCE_NOT_FOUND"
             ]
           }
         },
@@ -1511,7 +1702,7 @@
       "DoorBookingUnavailable": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/DoorEventNotFound"
+            "$ref": "#/components/schemas/DoorPerformanceNotFound"
           },
           {
             "$ref": "#/components/schemas/DoorBookingNotFound"
@@ -1520,7 +1711,7 @@
         "discriminator": {
           "propertyName": "code",
           "mapping": {
-            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "PERFORMANCE_NOT_FOUND": "#/components/schemas/DoorPerformanceNotFound",
             "BOOKING_NOT_FOUND": "#/components/schemas/DoorBookingNotFound"
           }
         }
@@ -1653,7 +1844,7 @@
       "CheckInNotFound": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/DoorEventNotFound"
+            "$ref": "#/components/schemas/DoorPerformanceNotFound"
           },
           {
             "$ref": "#/components/schemas/CheckInTicketNotFound"
@@ -1662,7 +1853,7 @@
         "discriminator": {
           "propertyName": "code",
           "mapping": {
-            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "PERFORMANCE_NOT_FOUND": "#/components/schemas/DoorPerformanceNotFound",
             "TICKET_NOT_FOUND": "#/components/schemas/CheckInTicketNotFound"
           }
         }
@@ -1693,7 +1884,7 @@
             "$ref": "#/components/schemas/CheckInPaymentRequired"
           },
           {
-            "$ref": "#/components/schemas/CheckInWrongEvent"
+            "$ref": "#/components/schemas/CheckInWrongPerformance"
           },
           {
             "$ref": "#/components/schemas/DoorIdempotencyConflict"
@@ -1703,7 +1894,7 @@
           "propertyName": "code",
           "mapping": {
             "PAYMENT_REQUIRED": "#/components/schemas/CheckInPaymentRequired",
-            "WRONG_EVENT": "#/components/schemas/CheckInWrongEvent",
+            "WRONG_PERFORMANCE": "#/components/schemas/CheckInWrongPerformance",
             "IDEMPOTENCY_CONFLICT": "#/components/schemas/DoorIdempotencyConflict"
           }
         }
@@ -1741,13 +1932,13 @@
         ],
         "additionalProperties": false
       },
-      "CheckInWrongEvent": {
+      "CheckInWrongPerformance": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
             "enum": [
-              "WRONG_EVENT"
+              "WRONG_PERFORMANCE"
             ]
           },
           "replayed": {
@@ -1872,7 +2063,7 @@
       "UndoNotFound": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/DoorEventNotFound"
+            "$ref": "#/components/schemas/DoorPerformanceNotFound"
           },
           {
             "$ref": "#/components/schemas/UndoCheckInNotFound"
@@ -1881,7 +2072,7 @@
         "discriminator": {
           "propertyName": "code",
           "mapping": {
-            "EVENT_NOT_FOUND": "#/components/schemas/DoorEventNotFound",
+            "PERFORMANCE_NOT_FOUND": "#/components/schemas/DoorPerformanceNotFound",
             "CHECK_IN_NOT_FOUND": "#/components/schemas/UndoCheckInNotFound"
           }
         }
@@ -1985,40 +2176,13 @@
         "operationId": "listPublicEvents",
         "responses": {
           "200": {
-            "description": "Published performances, with upcoming performances first",
+            "description": "Events ordered by their next Performance, followed by past Events",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "properties": {
-                      "slug": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "venue": {
-                        "type": "string"
-                      },
-                      "startsAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "timeZone": {
-                        "type": "string",
-                        "example": "Europe/Stockholm"
-                      }
-                    },
-                    "required": [
-                      "slug",
-                      "title",
-                      "venue",
-                      "startsAt",
-                      "timeZone"
-                    ],
-                    "additionalProperties": false
+                    "$ref": "#/components/schemas/PublicEventSummary"
                   }
                 }
               }
@@ -2065,89 +2229,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Published performance",
+            "description": "The Event and its published Performances",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "slug": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "venue": {
-                      "type": "string"
-                    },
-                    "startsAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "timeZone": {
-                      "type": "string",
-                      "example": "Europe/Stockholm"
-                    },
-                    "bookingOpensAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "bookingClosesAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "bookingState": {
-                      "type": "string",
-                      "enum": [
-                        "open",
-                        "not_yet_open",
-                        "closed",
-                        "sold_out"
-                      ]
-                    },
-                    "mollieTestCheckout": {
-                      "type": "boolean"
-                    },
-                    "priceClasses": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PriceClass"
-                      }
-                    },
-                    "allowReservations": {
-                      "type": "boolean"
-                    },
-                    "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
-                    }
-                  },
-                  "required": [
-                    "slug",
-                    "title",
-                    "description",
-                    "venue",
-                    "startsAt",
-                    "timeZone",
-                    "bookingOpensAt",
-                    "bookingClosesAt",
-                    "bookingState",
-                    "priceClasses",
-                    "allowReservations",
-                    "currency"
-                  ],
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/PublicEvent"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid event slug",
+            "description": "Invalid Event slug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2212,18 +2304,17 @@
         }
       }
     },
-    "/api/events/{slug}/bookings": {
+    "/api/performances/{performanceId}/bookings": {
       "post": {
         "operationId": "createPublicBooking",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "example": "winter-concert"
+              "format": "uuid"
             },
             "required": true,
-            "name": "slug",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -2324,7 +2415,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable",
+            "description": "Performance unavailable",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -2344,7 +2435,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "EVENT_NOT_FOUND"
+                        "PERFORMANCE_NOT_FOUND"
                       ]
                     }
                   },
@@ -2411,18 +2502,17 @@
         }
       }
     },
-    "/api/events/{slug}/checkout": {
+    "/api/performances/{performanceId}/checkout": {
       "post": {
         "operationId": "startTestCheckout",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "example": "winter-concert"
+              "format": "uuid"
             },
             "required": true,
-            "name": "slug",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -2537,7 +2627,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "EVENT_NOT_FOUND"
+                        "PERFORMANCE_NOT_FOUND"
                       ]
                     }
                   },
@@ -2604,18 +2694,17 @@
         }
       }
     },
-    "/api/events/{slug}/checkout/{id}": {
+    "/api/performances/{performanceId}/checkout/{id}": {
       "get": {
         "operationId": "getTestCheckout",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "example": "winter-concert"
+              "format": "uuid"
             },
             "required": true,
-            "name": "slug",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -3373,7 +3462,7 @@
           }
         ],
         "operationId": "issueDoorStaffGrant",
-        "description": "Issue a named Door Staff grant and its Volunteer sign-in code for one Event.",
+        "description": "Issue a named Door Staff grant and its Volunteer sign-in code for selected Performances of one Event.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3401,6 +3490,7 @@
                 },
                 "required": [
                   "eventId",
+                  "performanceIds",
                   "displayName"
                 ],
                 "additionalProperties": false
@@ -3504,7 +3594,7 @@
             }
           },
           "409": {
-            "description": "The Event's access cutoff has passed",
+            "description": "Every selected Performance started more than six hours ago",
             "content": {
               "application/json": {
                 "schema": {
@@ -4048,129 +4138,6 @@
         }
       }
     },
-    "/api/concerts": {
-      "get": {
-        "operationId": "listPublicConcerts",
-        "responses": {
-          "200": {
-            "description": "Concerts ordered by their next Performance, followed by past concerts",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "slug": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "venue": {
-                        "type": "string"
-                      },
-                      "startsAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "timeZone": {
-                        "type": "string",
-                        "example": "Europe/Stockholm"
-                      },
-                      "upcomingCount": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    },
-                    "required": [
-                      "slug",
-                      "title",
-                      "venue",
-                      "startsAt",
-                      "timeZone",
-                      "upcomingCount"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/concerts/{slug}": {
-      "get": {
-        "operationId": "getPublicConcert",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "example": "winter-concert"
-            },
-            "required": true,
-            "name": "slug",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Public concert and published Performances",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicConcert"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid concert slug",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "INVALID_REQUEST"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Concert unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "EVENT_NOT_FOUND"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/staff/events": {
       "get": {
         "tags": [
@@ -4187,7 +4154,7 @@
         "operationId": "listOrganizerEvents",
         "responses": {
           "200": {
-            "description": "Organizer Events",
+            "description": "Events with their Performances",
             "content": {
               "application/json": {
                 "schema": {
@@ -4200,7 +4167,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -4303,95 +4270,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "slug": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "venue": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "schedule": {
-                        "$ref": "#/components/schemas/OrganizerEventScheduleInput"
-                      },
-                      "capacity": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 2147483647
-                      },
-                      "priceClasses": {
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/components/schemas/PriceClass"
-                        },
-                        "minItems": 1
-                      },
-                      "allowReservations": {
-                        "type": "boolean"
-                      },
-                      "currency": {
-                        "type": "string",
-                        "pattern": "^[A-Z]{3}$"
-                      }
-                    },
-                    "required": [
-                      "slug",
-                      "title",
-                      "description",
-                      "venue",
-                      "schedule",
-                      "capacity",
-                      "priceClasses",
-                      "currency"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "venue": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "schedule": {
-                        "$ref": "#/components/schemas/OrganizerEventScheduleInput"
-                      },
-                      "capacity": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 2147483647
-                      },
-                      "concertId": {
-                        "type": "string",
-                        "format": "uuid"
-                      }
-                    },
-                    "required": [
-                      "venue",
-                      "schedule",
-                      "capacity",
-                      "concertId"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
+                "$ref": "#/components/schemas/OrganizerEventInput"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Created draft",
+            "description": "Created Event",
             "content": {
               "application/json": {
                 "schema": {
@@ -4401,7 +4287,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -4453,27 +4339,6 @@
                       "type": "string",
                       "enum": [
                         "STAFF_ACCESS_DENIED"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Event unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "EVENT_NOT_FOUND"
                       ]
                     }
                   },
@@ -4545,7 +4410,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Organizer Event",
+            "description": "Event with its Performances",
             "content": {
               "application/json": {
                 "schema": {
@@ -4555,7 +4420,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -4690,46 +4555,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "slug": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "venue": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "schedule": {
-                    "$ref": "#/components/schemas/OrganizerEventScheduleInput"
-                  },
-                  "capacity": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 2147483647
-                  },
-                  "priceClasses": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/PriceClass"
-                    },
-                    "minItems": 1
-                  },
-                  "allowReservations": {
-                    "type": "boolean"
-                  },
-                  "currency": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{3}$"
-                  }
-                },
-                "additionalProperties": false
+                "$ref": "#/components/schemas/OrganizerEventPatch"
               }
             }
           }
@@ -4746,7 +4572,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -4890,89 +4716,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Private guest-layout Event data",
+            "description": "The guest page data, including draft Performances",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "slug": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "venue": {
-                      "type": "string"
-                    },
-                    "startsAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "timeZone": {
-                      "type": "string",
-                      "example": "Europe/Stockholm"
-                    },
-                    "bookingOpensAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "bookingClosesAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "format": "date-time"
-                    },
-                    "bookingState": {
-                      "type": "string",
-                      "enum": [
-                        "open",
-                        "not_yet_open",
-                        "closed",
-                        "sold_out"
-                      ]
-                    },
-                    "mollieTestCheckout": {
-                      "type": "boolean"
-                    },
-                    "priceClasses": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PriceClass"
-                      }
-                    },
-                    "allowReservations": {
-                      "type": "boolean"
-                    },
-                    "currency": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{3}$"
-                    }
-                  },
-                  "required": [
-                    "slug",
-                    "title",
-                    "description",
-                    "venue",
-                    "startsAt",
-                    "timeZone",
-                    "bookingOpensAt",
-                    "bookingClosesAt",
-                    "bookingState",
-                    "priceClasses",
-                    "allowReservations",
-                    "currency"
-                  ],
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/PublicEvent"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -5051,187 +4805,6 @@
                   "required": [
                     "code"
                   ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "INTERNAL_ERROR"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/staff/concerts/{concertId}/publish": {
-      "post": {
-        "tags": [
-          "Organizer Events"
-        ],
-        "security": [
-          {
-            "staffBearer": []
-          },
-          {
-            "staffCookie": []
-          }
-        ],
-        "operationId": "publishPerformances",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "concertId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "performanceIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "minItems": 1
-                  }
-                },
-                "required": [
-                  "performanceIds"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Published Performances",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrganizerEvent"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request or Event schedule",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "INVALID_REQUEST"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No active staff session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "STAFF_SESSION_REQUIRED"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Organizer role required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "STAFF_ACCESS_DENIED"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Event unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "EVENT_NOT_FOUND"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The Event conflicts with the requested change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganizerEventConflict"
                 }
               }
             }
@@ -5273,7 +4846,8 @@
             "staffCookie": []
           }
         ],
-        "operationId": "publishOrganizerEvent",
+        "operationId": "publishPerformances",
+        "description": "Publish several draft Performances of one Event together.",
         "parameters": [
           {
             "schema": {
@@ -5285,6 +4859,30 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "performanceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "performanceIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated Event",
@@ -5297,7 +4895,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -5381,11 +4979,11 @@
             }
           },
           "409": {
-            "description": "The Event conflicts with the requested change",
+            "description": "The Performance conflicts with the requested change",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEventConflict"
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
                 }
               }
             }
@@ -5414,7 +5012,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/unpublish": {
+    "/api/staff/events/{eventId}/performances": {
       "post": {
         "tags": [
           "Organizer Events"
@@ -5427,7 +5025,7 @@
             "staffCookie": []
           }
         ],
-        "operationId": "unpublishOrganizerEvent",
+        "operationId": "createPerformance",
         "parameters": [
           {
             "schema": {
@@ -5439,19 +5037,29 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerformanceInput"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
-            "description": "Updated Event",
+          "201": {
+            "description": "Created draft Performance",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEvent"
+                  "$ref": "#/components/schemas/OrganizerPerformance"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -5530,16 +5138,6 @@
                   "required": [
                     "code"
                   ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The Event conflicts with the requested change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganizerEventConflict"
                 }
               }
             }
@@ -5568,8 +5166,8 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/pause": {
-      "post": {
+    "/api/staff/performances/{performanceId}": {
+      "patch": {
         "tags": [
           "Organizer Events"
         ],
@@ -5581,7 +5179,7 @@
             "staffCookie": []
           }
         ],
-        "operationId": "pauseOrganizerEventBookings",
+        "operationId": "updatePerformance",
         "parameters": [
           {
             "schema": {
@@ -5589,23 +5187,33 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerformancePatch"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Updated Event",
+            "description": "Updated Performance",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEvent"
+                  "$ref": "#/components/schemas/OrganizerPerformance"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -5668,7 +5276,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable",
+            "description": "Performance unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5677,7 +5285,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "EVENT_NOT_FOUND"
+                        "PERFORMANCE_NOT_FOUND"
                       ]
                     }
                   },
@@ -5689,11 +5297,157 @@
             }
           },
           "409": {
-            "description": "The Event conflicts with the requested change",
+            "description": "The Performance conflicts with the requested change",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEventConflict"
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "deletePerformance",
+        "description": "Delete a draft Performance that has never been published.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "performanceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request or schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Performance unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PERFORMANCE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Performance conflicts with the requested change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
                 }
               }
             }
@@ -5722,7 +5476,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/resume": {
+    "/api/staff/performances/{performanceId}/publish": {
       "post": {
         "tags": [
           "Organizer Events"
@@ -5735,7 +5489,7 @@
             "staffCookie": []
           }
         ],
-        "operationId": "resumeOrganizerEventBookings",
+        "operationId": "publishPerformance",
         "parameters": [
           {
             "schema": {
@@ -5743,23 +5497,23 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "Updated Event",
+            "description": "Updated Performance",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEvent"
+                  "$ref": "#/components/schemas/OrganizerPerformance"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request or Event schedule",
+            "description": "Invalid request or schedule",
             "content": {
               "application/json": {
                 "schema": {
@@ -5822,7 +5576,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable",
+            "description": "Performance unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -5831,7 +5585,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "EVENT_NOT_FOUND"
+                        "PERFORMANCE_NOT_FOUND"
                       ]
                     }
                   },
@@ -5843,11 +5597,473 @@
             }
           },
           "409": {
-            "description": "The Event conflicts with the requested change",
+            "description": "The Performance conflicts with the requested change",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganizerEventConflict"
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/performances/{performanceId}/unpublish": {
+      "post": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "unpublishPerformance",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "performanceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated Performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Performance unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PERFORMANCE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Performance conflicts with the requested change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/performances/{performanceId}/pause": {
+      "post": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "pausePerformanceBookings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "performanceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated Performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Performance unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PERFORMANCE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Performance conflicts with the requested change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/performances/{performanceId}/resume": {
+      "post": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "resumePerformanceBookings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "performanceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated Performance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Performance unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "PERFORMANCE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Performance conflicts with the requested change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerPerformanceConflict"
                 }
               }
             }
@@ -6153,7 +6369,7 @@
         }
       }
     },
-    "/api/staff/concerts/{concertId}/discounts/codes": {
+    "/api/staff/events/{eventId}/discounts/codes": {
       "post": {
         "operationId": "createDiscountCode",
         "parameters": [
@@ -6163,7 +6379,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "concertId",
+            "name": "eventId",
             "in": "path"
           }
         ],
@@ -6350,7 +6566,7 @@
         }
       }
     },
-    "/api/staff/concerts/{concertId}/discounts/price-classes": {
+    "/api/staff/events/{eventId}/discounts/price-classes": {
       "post": {
         "operationId": "createDiscountPriceClass",
         "parameters": [
@@ -6360,7 +6576,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "concertId",
+            "name": "eventId",
             "in": "path"
           }
         ],
@@ -6514,7 +6730,7 @@
         }
       }
     },
-    "/api/staff/concerts/{concertId}/discounts": {
+    "/api/staff/events/{eventId}/discounts": {
       "get": {
         "operationId": "listOrganizerDiscounts",
         "parameters": [
@@ -6524,7 +6740,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "concertId",
+            "name": "eventId",
             "in": "path"
           }
         ],
@@ -6668,18 +6884,17 @@
         }
       }
     },
-    "/api/events/{slug}/discount": {
+    "/api/performances/{performanceId}/discount": {
       "post": {
         "operationId": "lookUpDiscount",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "example": "winter-concert"
+              "format": "uuid"
             },
             "required": true,
-            "name": "slug",
+            "name": "performanceId",
             "in": "path"
           }
         ],
@@ -6745,7 +6960,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "EVENT_NOT_FOUND"
+                        "PERFORMANCE_NOT_FOUND"
                       ]
                     }
                   },
@@ -6790,7 +7005,7 @@
         }
       }
     },
-    "/api/staff/concerts/{concertId}/discounts/codes/{codeId}": {
+    "/api/staff/events/{eventId}/discounts/codes/{codeId}": {
       "patch": {
         "operationId": "updateDiscountCode",
         "parameters": [
@@ -6800,7 +7015,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "concertId",
+            "name": "eventId",
             "in": "path"
           },
           {
@@ -6996,7 +7211,7 @@
         }
       }
     },
-    "/api/staff/concerts/{concertId}/discounts/price-classes/{priceClassId}": {
+    "/api/staff/events/{eventId}/discounts/price-classes/{priceClassId}": {
       "patch": {
         "operationId": "updateDiscountPriceClass",
         "parameters": [
@@ -7006,7 +7221,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "concertId",
+            "name": "eventId",
             "in": "path"
           },
           {
@@ -7191,7 +7406,7 @@
         }
       }
     },
-    "/api/staff/door/events": {
+    "/api/staff/door/performances": {
       "get": {
         "tags": [
           "Door"
@@ -7204,17 +7419,17 @@
             "staffCookie": []
           }
         ],
-        "operationId": "listDoorEvents",
-        "description": "Published Events the Staff Actor can operate, today's and upcoming Events first.",
+        "operationId": "listDoorPerformances",
+        "description": "Published Performances the Staff Actor can operate, today's and upcoming Performances first.",
         "responses": {
           "200": {
-            "description": "Events available for door operations",
+            "description": "Performances available for door operations",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DoorEvent"
+                    "$ref": "#/components/schemas/DoorPerformance"
                   }
                 }
               }
@@ -7263,7 +7478,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7307,7 +7522,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/door-status": {
+    "/api/staff/performances/{performanceId}/door-status": {
       "get": {
         "tags": [
           "Door"
@@ -7320,8 +7535,8 @@
             "staffCookie": []
           }
         ],
-        "operationId": "getDoorEventStatus",
-        "description": "Get an Event snapshot with active Check-ins and the total number of reserved Tickets.",
+        "operationId": "getDoorPerformanceStatus",
+        "description": "Get a Performance snapshot with active Check-ins and the total number of reserved Tickets.",
         "parameters": [
           {
             "schema": {
@@ -7329,17 +7544,17 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "Event door status",
+            "description": "Performance door status",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DoorEventStatus"
+                  "$ref": "#/components/schemas/DoorPerformanceStatus"
                 }
               }
             }
@@ -7387,7 +7602,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7408,11 +7623,11 @@
             }
           },
           "404": {
-            "description": "Event unavailable for door operations",
+            "description": "Performance unavailable for door operations",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DoorEventNotFound"
+                  "$ref": "#/components/schemas/DoorPerformanceNotFound"
                 }
               }
             }
@@ -7441,7 +7656,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/bookings": {
+    "/api/staff/performances/{performanceId}/bookings": {
       "get": {
         "tags": [
           "Door"
@@ -7455,7 +7670,7 @@
           }
         ],
         "operationId": "searchDoorBookings",
-        "description": "List Bookings in the Event by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
+        "description": "List Bookings for the Performance by contact name, optionally filtering by exact Booking reference or part of the contact name, ignoring case.",
         "parameters": [
           {
             "schema": {
@@ -7463,7 +7678,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -7565,7 +7780,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7586,11 +7801,11 @@
             }
           },
           "404": {
-            "description": "Event unavailable for door operations",
+            "description": "Performance unavailable for door operations",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DoorEventNotFound"
+                  "$ref": "#/components/schemas/DoorPerformanceNotFound"
                 }
               }
             }
@@ -7619,7 +7834,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/bookings/{bookingId}": {
+    "/api/staff/performances/{performanceId}/bookings/{bookingId}": {
       "get": {
         "tags": [
           "Door"
@@ -7640,7 +7855,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -7707,7 +7922,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7728,7 +7943,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable or Booking not in this Event",
+            "description": "Performance unavailable or Booking not in this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7761,7 +7976,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/bookings/{bookingId}/door-payment": {
+    "/api/staff/performances/{performanceId}/bookings/{bookingId}/door-payment": {
       "put": {
         "tags": [
           "Door"
@@ -7783,7 +7998,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -7850,7 +8065,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7871,7 +8086,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable or Booking not in this Event",
+            "description": "Performance unavailable or Booking not in this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -7914,7 +8129,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/check-ins": {
+    "/api/staff/performances/{performanceId}/check-ins": {
       "post": {
         "tags": [
           "Door"
@@ -7936,7 +8151,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -8015,7 +8230,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -8036,7 +8251,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable or unknown Ticket",
+            "description": "Performance unavailable or unknown Ticket",
             "content": {
               "application/json": {
                 "schema": {
@@ -8079,7 +8294,7 @@
         }
       }
     },
-    "/api/staff/events/{eventId}/check-ins/{checkInId}/undo": {
+    "/api/staff/performances/{performanceId}/check-ins/{checkInId}/undo": {
       "post": {
         "tags": [
           "Door"
@@ -8101,7 +8316,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "eventId",
+            "name": "performanceId",
             "in": "path"
           },
           {
@@ -8179,7 +8394,7 @@
             }
           },
           "403": {
-            "description": "The Staff Actor has no access to this Event",
+            "description": "The Staff Actor has no access to this Performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -8200,7 +8415,7 @@
             }
           },
           "404": {
-            "description": "Event unavailable or check-in not in this Event",
+            "description": "Performance unavailable or check-in not in this Performance",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, ne, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
-import { events } from "~/features/events/tables";
+import { performances } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
 import {
   previewOrganizerIssuer,
@@ -90,20 +90,16 @@ export function createStaffResolver(
         id: staffActors.id,
         role: staffActors.role,
         grantId: staffSessions.grantId,
-        volunteer: isNotNull(staffEventGrants.codeDigest),
+        // Door access to a Performance ends six hours after it starts.
         assigned: sql<string[]>`array(
           select staff_performance_assignments.performance_id
           from ${staffPerformanceAssignments}
-          join ${events} on events.id = staff_performance_assignments.performance_id
+          join ${performances} on performances.id = staff_performance_assignments.performance_id
           where staff_performance_assignments.grant_id = staff_sessions.grant_id
-            and events.starts_at > ${new Date(now.getTime() - volunteerGrantLifetimeMs).toISOString()}::timestamptz
-          order by events.starts_at, events.id
+            and performances.starts_at > ${new Date(now.getTime() - volunteerGrantLifetimeMs).toISOString()}::timestamptz
+          order by performances.starts_at, performances.id
         )`,
-        grant: {
-          eventId: staffEventGrants.eventId,
-          expiresAt: staffEventGrants.expiresAt,
-          revokedAt: staffEventGrants.revokedAt,
-        },
+        grant: { id: staffEventGrants.id, revokedAt: staffEventGrants.revokedAt },
       })
       .from(staffSessions)
       .innerJoin(staffActors, eq(staffActors.id, staffSessions.actorId))
@@ -128,13 +124,7 @@ export function createStaffResolver(
     if (session.role === "organizer" && !session.grantId) {
       return { id: session.id, role: "organizer" };
     }
-    const grant = session.grant;
-    if (!grant || grant.revokedAt) return null;
-    if (session.volunteer) {
-      const [eventId] = session.assigned;
-      return eventId ? { id: session.id, role: "door", eventId, eventIds: session.assigned } : null;
-    }
-    if (grant.expiresAt && grant.expiresAt <= now) return null;
-    return { id: session.id, role: "door", eventId: grant.eventId };
+    if (!session.grant || session.grant.revokedAt || session.assigned.length === 0) return null;
+    return { id: session.id, role: "door", performanceIds: session.assigned };
   };
 }

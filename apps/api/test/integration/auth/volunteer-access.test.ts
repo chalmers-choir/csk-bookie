@@ -10,7 +10,7 @@ import { createVolunteerAccess, volunteerGrantLifetimeMs } from "~/auth/voluntee
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { ticketCheckIns } from "~/features/door/tables";
-import { events } from "~/features/events/tables";
+import { performances } from "~/features/events/tables";
 import { createRuntime } from "~/runtime";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
@@ -21,7 +21,8 @@ let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let now: Date;
 let cutoff: Date;
 let assignedEventId: string;
-let otherEventId: string;
+let assignedPerformanceId: string;
+let otherPerformanceId: string;
 let organizer: Record<string, string>;
 let door: Record<string, string>;
 
@@ -30,7 +31,6 @@ function buildApp(signInLimit?: { limit: number; windowMs: number }) {
   const clock = () => now;
   const resolveStaffActor = createStaffResolver(db, { now: clock });
   const target = createApp({
-    getPublishedEvent: async () => null,
     reserveBooking: createPublicBooking(db),
     resolveStaffActor,
     localSignIn: createLocalSignIn(db),
@@ -39,7 +39,7 @@ function buildApp(signInLimit?: { limit: number; windowMs: number }) {
   });
   target.get("/test/events/:eventId", async (c) => {
     const access = authorizeStaff(await resolveStaffActor(c.req.raw.headers), {
-      eventId: c.req.param("eventId"),
+      performanceId: c.req.param("eventId"),
     });
     if ("actor" in access) return c.json({ actorId: access.actor.id });
     return c.json({ code: access.code }, access.status);
@@ -52,23 +52,22 @@ let app: ReturnType<typeof buildApp>;
 beforeAll(async () => {
   database = await createTestDatabase();
   const { db } = database;
-  await insertEvent(db, {
+  const assigned = await insertEvent(db, {
     slug: "winter-concert",
     title: "Winter Concert",
     venue: "Hall",
     status: "published",
   });
-  await insertEvent(db, {
+  const other = await insertEvent(db, {
     slug: "other-event",
     title: "Other",
     venue: "Hall",
     status: "published",
   });
-  const [assigned] = await db.select().from(events).where(eq(events.slug, "winter-concert"));
-  const [other] = await db.select().from(events).where(eq(events.slug, "other-event"));
-  assignedEventId = assigned!.id;
-  otherEventId = other!.id;
-  cutoff = new Date(assigned!.startsAt.getTime() + volunteerGrantLifetimeMs);
+  assignedEventId = assigned.eventId;
+  assignedPerformanceId = assigned.id;
+  otherPerformanceId = other.id;
+  cutoff = new Date(assigned.startsAt.getTime() + volunteerGrantLifetimeMs);
   await seedLocalStaff(db);
 
   app = buildApp();
@@ -107,8 +106,12 @@ function post(path: string, headers: Record<string, string>, body?: unknown, tar
   });
 }
 
-async function issueGrant(displayName = "Alex Volunteer", eventId = assignedEventId) {
-  const response = await post("/api/staff/door-staff-grants", organizer, { eventId, displayName });
+async function issueGrant(displayName = "Alex Volunteer") {
+  const response = await post("/api/staff/door-staff-grants", organizer, {
+    eventId: assignedEventId,
+    performanceIds: [assignedPerformanceId],
+    displayName,
+  });
   expect(response.status).toBe(201);
   expect(response.headers.get("cache-control")).toBe("no-store");
   return (await response.json()) as { grant: { id: string; expiresAt: string }; code: string };
@@ -142,16 +145,16 @@ async function sessionStatus(headers: Record<string, string>) {
 }
 
 test("Vercel Preview accepts a Volunteer sign-in code without Hub configuration", async () => {
-  const eventId = crypto.randomUUID();
-  await insertEvent(database.db, {
-    id: eventId,
+  const show = await insertEvent(database.db, {
     slug: "preview-concert",
     title: "Preview Concert",
     venue: "Hall",
     status: "published",
     startsAt: new Date(Date.now() + 60 * 60 * 1000),
   });
-  const grant = await createVolunteerAccess(database.db).issue(eventId, "Preview Volunteer");
+  const grant = await createVolunteerAccess(database.db).issue(show.eventId, "Preview Volunteer", [
+    show.id,
+  ]);
   if (grant.status !== 201) throw new Error("Could not issue a Preview Volunteer sign-in code");
   const preview = createRuntime({
     DATABASE_URL: database.url,
@@ -191,6 +194,7 @@ test("an Organizer issues a named grant whose code is shown once and stored only
   expect(code).toMatch(codePattern);
   expect(grant).toMatchObject({
     eventId: assignedEventId,
+    performanceIds: [assignedPerformanceId],
     displayName: "Sam Volunteer",
     status: "active",
     expiresAt: cutoff.toISOString(),
@@ -279,7 +283,7 @@ test("the code and session stop working at the exact cutoff", async () => {
 test("rotation invalidates the old code and session but keeps the grant, cutoff and actor", async () => {
   const { grant, code } = await issueGrant();
   const session = await bearer(code);
-  const path = `/test/events/${assignedEventId}`;
+  const path = `/test/events/${assignedPerformanceId}`;
   const { actorId } = await (await app.request(path, { headers: session })).json();
 
   const rotated = await post(`/api/staff/door-staff-grants/${grant.id}/rotate`, organizer);
@@ -300,12 +304,12 @@ test("revocation denies the next request and keeps past payment and check-in att
   const { db } = database;
   const { grant, code } = await issueGrant();
   const session = await bearer(code);
-  const path = `/test/events/${assignedEventId}`;
+  const path = `/test/events/${assignedPerformanceId}`;
   const { actorId } = await (await app.request(path, { headers: session })).json();
   const [booking] = await db
     .insert(bookings)
     .values({
-      eventId: assignedEventId,
+      performanceId: assignedPerformanceId,
       reference: "VOLUNTEER-1",
       bookerName: "Guest",
       bookerEmail: "guest@example.com",
@@ -325,7 +329,7 @@ test("revocation denies the next request and keeps past payment and check-in att
     })
     .returning();
   await db.insert(ticketCheckIns).values({
-    eventId: assignedEventId,
+    performanceId: assignedPerformanceId,
     bookingId: booking!.id,
     ticketId: ticket!.id,
     checkedInAt: now,
@@ -395,16 +399,17 @@ test("a volunteer session is limited to its Event and cannot manage grants", asy
   const { grant, code } = await issueGrant();
   const session = await bearer(code);
 
-  expect((await app.request(`/test/events/${assignedEventId}`, { headers: session })).status).toBe(
-    200,
-  );
-  expect((await app.request(`/test/events/${otherEventId}`, { headers: session })).status).toBe(
-    403,
-  );
+  expect(
+    (await app.request(`/test/events/${assignedPerformanceId}`, { headers: session })).status,
+  ).toBe(200);
+  expect(
+    (await app.request(`/test/events/${otherPerformanceId}`, { headers: session })).status,
+  ).toBe(403);
   for (const headers of [session, door]) {
     const attempts = [
       post("/api/staff/door-staff-grants", headers, {
         eventId: assignedEventId,
+        performanceIds: [assignedPerformanceId],
         displayName: "X",
       }),
       post(`/api/staff/door-staff-grants/${grant.id}/rotate`, headers),
@@ -423,6 +428,7 @@ test("a volunteer session is limited to its Event and cannot manage grants", asy
 test("issuance rejects unknown Events, ended Events and blank names", async () => {
   const unknown = await post("/api/staff/door-staff-grants", organizer, {
     eventId: crypto.randomUUID(),
+    performanceIds: [assignedPerformanceId],
     displayName: "Alex",
   });
   expect(unknown.status).toBe(404);
@@ -430,6 +436,7 @@ test("issuance rejects unknown Events, ended Events and blank names", async () =
 
   const blank = await post("/api/staff/door-staff-grants", organizer, {
     eventId: assignedEventId,
+    performanceIds: [assignedPerformanceId],
     displayName: "   ",
   });
   expect(blank.status).toBe(400);
@@ -437,6 +444,7 @@ test("issuance rejects unknown Events, ended Events and blank names", async () =
   now = cutoff;
   const ended = await post("/api/staff/door-staff-grants", organizer, {
     eventId: assignedEventId,
+    performanceIds: [assignedPerformanceId],
     displayName: "Alex",
   });
   expect(ended.status).toBe(409);
@@ -477,12 +485,14 @@ test("failed sign-ins are rate limited without logging the submitted code", asyn
 
 test("assignment changes affect the signed-in volunteer and each Performance uses its live cutoff", async () => {
   const { db } = database;
-  const [first] = await db.select().from(events).where(eq(events.id, assignedEventId));
+  const [first] = await db
+    .select()
+    .from(performances)
+    .where(eq(performances.id, assignedPerformanceId));
   const [second] = await db
-    .insert(events)
+    .insert(performances)
     .values({
-      concertId: first!.concertId,
-      slug: "winter-encore",
+      eventId: first!.eventId,
       venue: "Second hall",
       startsAt: new Date("2027-02-13T18:00:00Z"),
       timeZone: first!.timeZone,
@@ -494,7 +504,7 @@ test("assignment changes affect the signed-in volunteer and each Performance use
   const issue = await post("/api/staff/door-staff-grants", organizer, {
     eventId: assignedEventId,
     displayName: "Multi Performance",
-    performanceIds: [assignedEventId, second!.id],
+    performanceIds: [assignedPerformanceId, second!.id],
   });
   expect(issue.status).toBe(201);
   const { grant, code } = await issue.json();
@@ -508,16 +518,19 @@ test("assignment changes affect the signed-in volunteer and each Performance use
       headers: { ...organizer, "content-type": "application/json" },
       body: JSON.stringify({ performanceIds }),
     });
-  expect((await access(assignedEventId)).status).toBe(200);
+  expect((await access(assignedPerformanceId)).status).toBe(200);
   expect((await access(second!.id)).status).toBe(200);
-  expect((await edit([otherEventId])).status).toBe(400);
+  expect((await edit([otherPerformanceId])).status).toBe(400);
   expect((await edit([second!.id])).status).toBe(200);
-  expect((await access(assignedEventId)).status).toBe(403);
+  expect((await access(assignedPerformanceId)).status).toBe(403);
   expect((await access(second!.id)).status).toBe(200);
-  expect((await edit([assignedEventId, second!.id])).status).toBe(200);
+  expect((await edit([assignedPerformanceId, second!.id])).status).toBe(200);
   now = cutoff;
-  expect((await access(assignedEventId)).status).toBe(403);
+  expect((await access(assignedPerformanceId)).status).toBe(403);
   expect((await access(second!.id)).status).toBe(200);
-  await db.update(events).set({ startsAt: now }).where(eq(events.id, assignedEventId));
-  expect((await access(assignedEventId)).status).toBe(200);
+  await db
+    .update(performances)
+    .set({ startsAt: now })
+    .where(eq(performances.id, assignedPerformanceId));
+  expect((await access(assignedPerformanceId)).status).toBe(200);
 });

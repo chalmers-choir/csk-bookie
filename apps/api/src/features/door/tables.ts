@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { staffActors } from "~/auth/tables";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { events } from "~/features/events/tables";
+import { performances } from "~/features/events/tables";
 
 /**
  * One admission of one Ticket. The admission fields never change. An undo sets `undoneAt` and
@@ -24,9 +24,9 @@ export const ticketCheckIns = snakeCase.table(
   "ticket_check_ins",
   {
     id: uuid().defaultRandom().primaryKey(),
-    eventId: uuid()
+    performanceId: uuid()
       .notNull()
-      .references(() => events.id),
+      .references(() => performances.id),
     bookingId: uuid()
       .notNull()
       .references(() => bookings.id),
@@ -45,7 +45,7 @@ export const ticketCheckIns = snakeCase.table(
       .on(table.ticketId)
       .where(sql`${table.undoneAt} is null`),
     index("ticket_check_ins_booking_idx").on(table.bookingId),
-    index("ticket_check_ins_event_idx").on(table.eventId),
+    index("ticket_check_ins_performance_idx").on(table.performanceId),
     check(
       "ticket_check_ins_undo_attribution",
       sql`(${table.undoneAt} is null) = (${table.undoneByUserId} is null)`,
@@ -57,16 +57,16 @@ export const doorCommandKinds = ["check_in", "undo_check_in"] as const;
 export type DoorCommandKind = (typeof doorCommandKinds)[number];
 
 /**
- * The completed outcome of a check-in or undo command, keyed by the Event, the acting Staff
+ * The completed outcome of a check-in or undo command, keyed by the Performance, the acting Staff
  * Actor and the client's `Idempotency-Key`. A retry with the same key replays the stored outcome
  * without writing again.
  */
 export const doorCommandReceipts = snakeCase.table(
   "door_command_receipts",
   {
-    eventId: uuid()
+    performanceId: uuid()
       .notNull()
-      .references(() => events.id),
+      .references(() => performances.id),
     actorId: uuid()
       .notNull()
       .references(() => staffActors.id),
@@ -81,7 +81,7 @@ export const doorCommandReceipts = snakeCase.table(
   (table) => [
     primaryKey({
       name: "door_command_receipts_pk",
-      columns: [table.eventId, table.actorId, table.idempotencyKey],
+      columns: [table.performanceId, table.actorId, table.idempotencyKey],
     }),
     check("door_command_receipts_kind", sql`${table.kind} in ('check_in', 'undo_check_in')`),
     check(

@@ -1,6 +1,6 @@
-export const eventBookingStates = ["open", "not_yet_open", "closed", "sold_out"] as const;
+export const bookingStates = ["open", "not_yet_open", "closed", "sold_out"] as const;
 
-interface EventAvailability {
+interface PerformanceAvailability {
   status: "draft" | "published";
   bookingsPaused: boolean;
   startsAt: Date;
@@ -9,23 +9,30 @@ interface EventAvailability {
   capacity: number;
 }
 
-export function getEventBookingWindow(event: Omit<EventAvailability, "capacity">, now: Date) {
+export function getBookingWindow(
+  performance: Omit<PerformanceAvailability, "capacity">,
+  now: Date,
+) {
   if (
-    event.status === "draft" ||
-    event.bookingsPaused ||
-    now >= event.startsAt ||
-    (event.bookingClosesAt && now >= event.bookingClosesAt)
+    performance.status === "draft" ||
+    performance.bookingsPaused ||
+    now >= performance.startsAt ||
+    (performance.bookingClosesAt && now >= performance.bookingClosesAt)
   ) {
     return { state: "closed" } as const;
   }
-  if (event.bookingOpensAt && now < event.bookingOpensAt) {
-    return { state: "not_yet_open", bookingOpensAt: event.bookingOpensAt } as const;
+  if (performance.bookingOpensAt && now < performance.bookingOpensAt) {
+    return { state: "not_yet_open", bookingOpensAt: performance.bookingOpensAt } as const;
   }
   return { state: "open" } as const;
 }
 
-export function getEventBookingState(event: EventAvailability, reservedTickets: number, now: Date) {
-  const { state } = getEventBookingWindow(event, now);
-  if (state === "open" && reservedTickets >= event.capacity) return "sold_out";
+export function getBookingState(
+  performance: PerformanceAvailability,
+  reservedTickets: number,
+  now: Date,
+) {
+  const { state } = getBookingWindow(performance, now);
+  if (state === "open" && reservedTickets >= performance.capacity) return "sold_out";
   return state;
 }

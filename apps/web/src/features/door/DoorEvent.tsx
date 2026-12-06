@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import type { DoorEvent } from "~/api/generated/types.gen";
+import type { DoorPerformance as DoorEvent } from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { formatInEventTime } from "~/shared/event-time";
@@ -32,7 +32,7 @@ export function DoorEventSummary({ event }: { event: DoorEvent }) {
       </div>
       <Link className={buttonVariants({ variant: "ghost", size: "sm" })} to="/staff" search={{}}>
         <ArrowLeftRightIcon aria-hidden="true" />
-        Change Event
+        Change performance
       </Link>
     </div>
   );
@@ -51,14 +51,14 @@ export function DoorAccessEnded({ eventId }: { eventId: string }) {
   return (
     <ScreenMessage
       icon={<DoorClosedIcon />}
-      title="No access to this Event"
+      title="No access to this performance"
       actions={
         <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-          Choose an Event
+          Choose a performance
         </Link>
       }
     >
-      Your sign-in no longer covers this Event. Ask the Organizer if you expected access.
+      Your sign-in no longer covers this performance. Ask the Organizer if you expected access.
     </ScreenMessage>
   );
 }

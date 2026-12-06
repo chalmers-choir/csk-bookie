@@ -1,6 +1,6 @@
 import {
-  createStandalonePerformance,
-  type StandalonePerformanceInput,
+  type EventWithPerformanceInput,
+  insertEventWithPerformance,
 } from "~/features/events/performance";
 import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver, issueStaffSession } from "~/auth/sessions";
-import { staffActors, staffEventGrants } from "~/auth/tables";
+import { staffActors, staffEventGrants, staffPerformanceAssignments } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
@@ -17,8 +17,7 @@ import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
 import { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import { concertEvents, events } from "~/features/events/tables";
-import { findPublishedEvent } from "~/features/events/service";
+import { events, performances } from "~/features/events/tables";
 import { createTestDatabase } from "../../support/test-db";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -41,7 +40,6 @@ const auth = {} as Record<"organizer" | "door" | "matineeDoor", Record<string, s
 
 function appFor(db: Database) {
   return createApp({
-    getPublishedEvent: (slug) => findPublishedEvent(db, slug, clock),
     reserveBooking: createPublicBooking(db, clock),
     organizerEvents: createOrganizerEvents(db, clock),
     door: { lookup: createDoorLookup(db, clock), commands: createDoorCommands(db, clock) },
@@ -50,8 +48,8 @@ function appFor(db: Database) {
   });
 }
 
-async function insertEvent(values: Partial<StandalonePerformanceInput> & { slug: string }) {
-  const event = await createStandalonePerformance(database.db, {
+async function insertEvent(values: Partial<EventWithPerformanceInput> & { slug: string }) {
+  const event = await insertEventWithPerformance(database.db, {
     title: values.slug,
     description: "A choral performance.",
     venue: "Konserthuset",
@@ -105,10 +103,17 @@ beforeAll(async () => {
     .values({ providerIssuer: "test", providerSubject: "matinee-door", role: "door" })
     .returning();
   ids.matineeDoor = matineeDoor!.id;
+  const [matinee] = await database.db
+    .select({ eventId: performances.eventId })
+    .from(performances)
+    .where(eq(performances.id, ids.matinee));
   const [grant] = await database.db
     .insert(staffEventGrants)
-    .values({ actorId: ids.matineeDoor, eventId: ids.matinee })
+    .values({ actorId: ids.matineeDoor, eventId: matinee!.eventId })
     .returning();
+  await database.db
+    .insert(staffPerformanceAssignments)
+    .values({ grantId: grant!.id, performanceId: ids.matinee });
 
   app = appFor(database.db);
   otherApp = appFor(otherConnection.db);
@@ -135,14 +140,14 @@ let bookingCount = 0;
 /** Insert a Booking with its Tickets directly, as the public booking command would. */
 async function book(eventId: string, quantity: number, name = `Guest ${++bookingCount}`) {
   const [event] = await database.db
-    .select({ priceClasses: concertEvents.priceClasses, currency: concertEvents.currency })
-    .from(events)
-    .innerJoin(concertEvents, eq(events.concertId, concertEvents.id))
-    .where(eq(events.id, eventId));
+    .select({ priceClasses: events.priceClasses, currency: events.currency })
+    .from(performances)
+    .innerJoin(events, eq(performances.eventId, events.id))
+    .where(eq(performances.id, eventId));
   const [booking] = await database.db
     .insert(bookings)
     .values({
-      eventId,
+      performanceId: eventId,
       reference: `REF${String(++bookingCount).padStart(7, "0")}`,
       bookerName: name,
       bookerEmail: `guest-${bookingCount}@example.com`,
@@ -194,7 +199,7 @@ async function call(
   };
 }
 
-const eventPath = (eventId: string) => `/api/staff/events/${eventId}`;
+const eventPath = (eventId: string) => `/api/staff/performances/${eventId}`;
 
 function pay(eventId: string, bookingId: string, options?: CallOptions) {
   return call("PUT", `${eventPath(eventId)}/bookings/${bookingId}/door-payment`, options);
@@ -228,7 +233,9 @@ async function activeCheckIns(ticketId: string) {
 
 describe("Event selection and access", () => {
   test("lists accessible published Events with today's and upcoming Events first", async () => {
-    const organizer = await call("GET", "/api/staff/door/events", { headers: auth.organizer });
+    const organizer = await call("GET", "/api/staff/door/performances", {
+      headers: auth.organizer,
+    });
     expect(organizer.status).toBe(200);
     expect(organizer.cacheControl).toBe("no-store");
     expect(organizer.body.map(({ title }: { title: string }) => title)).toEqual([
@@ -245,7 +252,7 @@ describe("Event selection and access", () => {
       "venue",
     ]);
 
-    const door = await call("GET", "/api/staff/door/events");
+    const door = await call("GET", "/api/staff/door/performances");
     expect(door.body).toEqual([
       {
         id: ids.concert,
@@ -255,7 +262,7 @@ describe("Event selection and access", () => {
         timeZone: "Europe/Stockholm",
       },
     ]);
-    expect((await call("GET", "/api/staff/door/events", { headers: {} })).status).toBe(401);
+    expect((await call("GET", "/api/staff/door/performances", { headers: {} })).status).toBe(401);
   });
 
   test("checks the Staff Actor and Event on every operation", async () => {
@@ -282,7 +289,10 @@ describe("Event selection and access", () => {
       expect((await request()).status).toBe(401);
     }
     expect(
-      await database.db.$count(doorCommandReceipts, eq(doorCommandReceipts.eventId, ids.matinee)),
+      await database.db.$count(
+        doorCommandReceipts,
+        eq(doorCommandReceipts.performanceId, ids.matinee),
+      ),
     ).toBe(0);
     expect(booking.paidAt).toBeNull();
   });
@@ -291,20 +301,22 @@ describe("Event selection and access", () => {
     const options = { headers: auth.organizer };
     for (const eventId of [ids.draft, randomUUID()]) {
       const search = await call("GET", `${eventPath(eventId)}/bookings?query=Guest`, options);
-      expect(search).toMatchObject({ status: 404, body: { code: "EVENT_NOT_FOUND" } });
+      expect(search).toMatchObject({ status: 404, body: { code: "PERFORMANCE_NOT_FOUND" } });
       const scan = await checkIn(eventId, { scanCode: "x" }, options);
-      expect(scan).toMatchObject({ status: 404, body: { code: "EVENT_NOT_FOUND" } });
+      expect(scan).toMatchObject({ status: 404, body: { code: "PERFORMANCE_NOT_FOUND" } });
     }
-    const invalid = await call("GET", `/api/staff/events/not-a-uuid/bookings?query=Guest`, options);
+    const invalid = await call(
+      "GET",
+      `/api/staff/performances/not-a-uuid/bookings?query=Guest`,
+      options,
+    );
     expect(invalid).toMatchObject({ status: 400, body: { code: "INVALID_REQUEST" } });
   });
 
   test("keeps Organizer Event management Organizer-only", async () => {
     expect((await call("GET", "/api/staff/events")).status).toBe(403);
-    expect((await call("GET", eventPath(ids.concert))).status).toBe(403);
-    expect((await call("GET", eventPath(ids.concert), { headers: auth.organizer })).status).toBe(
-      200,
-    );
+    expect((await call("GET", "/api/staff/events", { headers: auth.organizer })).status).toBe(200);
+    expect((await call("POST", `${eventPath(ids.concert)}/pause`)).status).toBe(403);
   });
 });
 
@@ -532,7 +544,7 @@ describe("Check-in", () => {
     const { booking, tickets: issued } = await book(ids.matinee, 1, "Matinee Guest");
     const wrong = await checkIn(ids.concert, { scanCode: issued[0]!.scanCode });
     expect(wrong.status).toBe(409);
-    expect(wrong.body).toEqual({ code: "WRONG_EVENT", replayed: false });
+    expect(wrong.body).toEqual({ code: "WRONG_PERFORMANCE", replayed: false });
     for (const secret of [booking.id, booking.reference, ids.matinee, "Secret matinee"]) {
       expect(wrong.text).not.toContain(secret);
     }

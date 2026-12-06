@@ -65,13 +65,12 @@ test("reads mail settings only when SMTP is configured", () => {
   expect(() => readTicketMailConfig({ SMTP_SERVER: "127.0.0.1", SMTP_PORT: "abc" })).toThrow(
     "SMTP_PORT must be an integer",
   );
-  expect(
-    () =>
-      readTicketMailConfig({
-        SMTP_SERVER: "smtp.gmail.com",
-        SMTP_USERNAME: "bookie@example.com",
-        SMTP_PORT: "587",
-      }),
+  expect(() =>
+    readTicketMailConfig({
+      SMTP_SERVER: "smtp.gmail.com",
+      SMTP_USERNAME: "bookie@example.com",
+      SMTP_PORT: "587",
+    }),
   ).toThrow("SMTP_USERNAME and SMTP_PASSWORD must be provided together");
   expect(() => readTicketMailConfig({ SMTP_SERVER: "127.0.0.1", SMTP_PORT: "1025" })).toThrow(
     "TICKET_MAIL_FROM and TICKET_SUPPORT_EMAIL are required",

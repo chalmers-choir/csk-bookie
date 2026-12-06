@@ -15,14 +15,9 @@ import type { createPublicBooking } from "./features/bookings/public-service";
 import { registerDiscountRoutes } from "./features/discounts/routes";
 import type { createDiscounts } from "./features/discounts/service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
-import type { PublicEvent, PublicEventSummary } from "./features/events/contracts";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
-import {
-  registerConcertRoutes,
-  registerEventRoutes,
-  type ConcertReadModel,
-} from "./features/events/routes";
+import { registerEventRoutes, type PublicEventReadModel } from "./features/events/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
 
@@ -44,11 +39,9 @@ const healthRoute = createRoute({
 });
 
 interface AppDependencies {
-  getPublishedEvent: (slug: string) => Promise<PublicEvent | null>;
-  getPublishedEvents?: () => Promise<PublicEventSummary[]>;
+  events?: PublicEventReadModel;
   reserveBooking: ReturnType<typeof createPublicBooking>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
-  concerts?: ConcertReadModel;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   ticketDeliveries?: TicketDeliveries;
   discounts?: ReturnType<typeof createDiscounts>;
@@ -62,11 +55,9 @@ interface AppDependencies {
 }
 
 export function createApp({
-  getPublishedEvent,
-  getPublishedEvents = async () => [],
+  events = { list: async () => [], get: async () => null },
   reserveBooking,
   onlineCheckout,
-  concerts,
   organizerEvents,
   ticketDeliveries,
   discounts,
@@ -93,7 +84,7 @@ export function createApp({
   });
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
-  registerEventRoutes(app, getPublishedEvent, getPublishedEvents);
+  registerEventRoutes(app, events);
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);
   registerHubRoutes(app, hubSignIn);
@@ -105,7 +96,6 @@ export function createApp({
     signInLimit,
     secureCookie: hubSignIn?.secure,
   });
-  registerConcertRoutes(app, concerts);
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);

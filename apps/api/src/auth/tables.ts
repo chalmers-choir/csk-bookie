@@ -8,7 +8,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { events } from "~/features/events/tables";
+import { events, performances } from "~/features/events/tables";
 import { staffRoles } from "./staff";
 
 export const previewOrganizerIssuer = "bookie:preview-organizer";
@@ -40,7 +40,6 @@ export const staffEventGrants = snakeCase.table(
     eventId: uuid()
       .notNull()
       .references(() => events.id),
-    expiresAt: timestamp({ withTimezone: true }),
     revokedAt: timestamp({ withTimezone: true }),
     /** SHA-256 of the current Volunteer sign-in code. Null for grants without a code. */
     codeDigest: text().unique("staff_event_grant_code_digest_unique"),
@@ -57,7 +56,7 @@ export const staffPerformanceAssignments = snakeCase.table(
       .references(() => staffEventGrants.id),
     performanceId: uuid()
       .notNull()
-      .references(() => events.id),
+      .references(() => performances.id),
   },
   (table) => [primaryKey({ columns: [table.grantId, table.performanceId] })],
 );

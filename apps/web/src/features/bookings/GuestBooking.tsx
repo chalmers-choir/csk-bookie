@@ -18,7 +18,8 @@ import {
   InputGroupInput,
 } from "~/shared/ui/input-group";
 import { useEffect, useId, useRef, useState } from "react";
-import type { GetPublicEventResponse, PublicBookingConfirmation } from "~/api/generated/types.gen";
+import type { PublicBookingConfirmation } from "~/api/generated/types.gen";
+import type { GuestPerformance } from "~/features/events/guest-performance";
 import {
   formatEventDateTime,
   formatMoney,
@@ -33,10 +34,7 @@ import { DiscountCodeField } from "./DiscountCodeField";
 import { type AppliedDiscount, ticketSelection } from "./ticket-selection";
 
 /** The guest-facing heading for an Event's booking state. */
-export function bookingStateHeading(
-  state: GetPublicEventResponse["bookingState"],
-  t: GuestMessages,
-) {
+export function bookingStateHeading(state: GuestPerformance["bookingState"], t: GuestMessages) {
   switch (state) {
     case "open":
       return t.bookTickets;
@@ -87,7 +85,7 @@ function TicketStub({
 }
 
 interface GuestBookingProps {
-  event: GetPublicEventResponse;
+  event: GuestPerformance;
   freshSelection?: boolean;
   locale: GuestLocale;
   t: GuestMessages;
@@ -159,6 +157,7 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
         name: "",
         email: "",
         ...previous,
+        performanceId: event.id,
         title: event.title,
         startsAt: event.startsAt,
         timeZone: event.timeZone,
@@ -192,7 +191,12 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
 
   return (
     <div className="grid gap-4">
-      <DiscountCodeField slug={event.slug} discount={discount} t={t} onChange={changeDiscount} />
+      <DiscountCodeField
+        performanceId={event.id}
+        discount={discount}
+        t={t}
+        onChange={changeDiscount}
+      />
       <form
         className="grid gap-5"
         noValidate
@@ -318,7 +322,7 @@ function ClosedState({
   locale,
   t,
 }: {
-  event: GetPublicEventResponse;
+  event: GuestPerformance;
   locale: GuestLocale;
   t: GuestMessages;
 }) {
@@ -400,15 +404,15 @@ export function BookingReceipt({
                 <dd className="text-sm">
                   <span className="font-medium">{title}</span>
                   <br />
-                  <time dateTime={confirmation.event.startsAt}>
+                  <time dateTime={confirmation.performance.startsAt}>
                     {formatEventDateTime(
                       locale,
-                      confirmation.event.startsAt,
-                      confirmation.event.timeZone,
+                      confirmation.performance.startsAt,
+                      confirmation.performance.timeZone,
                     )}
                   </time>
                   <br />
-                  {confirmation.event.venue}
+                  {confirmation.performance.venue}
                 </dd>
               </div>
               <div className="grid grid-cols-2 gap-4">

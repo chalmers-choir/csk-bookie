@@ -1,7 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { createMiddleware } from "hono/factory";
 import { internalError, invalidRequest } from "~/errors";
-import { eventNotFound, publicEventParams } from "~/features/events/contracts";
+import { performanceNotFound, performanceParams } from "~/features/events/contracts";
 import {
   checkoutStatuses,
   molliePaymentIdPattern,
@@ -19,7 +19,7 @@ const noStore = createMiddleware(async (c, next) => {
 
 const startCheckout = createRoute({
   method: "post",
-  path: "/api/events/{slug}/checkout",
+  path: "/api/performances/{performanceId}/checkout",
   operationId: "startTestCheckout",
   request: bookingRequest,
   responses: {
@@ -31,7 +31,7 @@ const startCheckout = createRoute({
       }),
     ),
     400: bookingResponse("Invalid request", invalidRequest),
-    404: bookingResponse("Checkout unavailable", eventNotFound),
+    404: bookingResponse("Checkout unavailable", performanceNotFound),
     409: bookingResponse("Checkout rejected", publicBookingConflict),
     500: bookingResponse("Retry with the original attempt key", internalError),
   },
@@ -39,9 +39,9 @@ const startCheckout = createRoute({
 
 const getCheckout = createRoute({
   method: "get",
-  path: "/api/events/{slug}/checkout/{id}",
+  path: "/api/performances/{performanceId}/checkout/{id}",
   operationId: "getTestCheckout",
-  request: { params: publicEventParams.extend({ id: checkoutId }) },
+  request: { params: performanceParams.extend({ id: checkoutId }) },
   responses: {
     200: bookingResponse(
       "Checkout status",
@@ -68,20 +68,20 @@ export function registerOnlineCheckoutRoutes(
   checkout: ReturnType<typeof createOnlineCheckout> | undefined,
 ) {
   app.openapi({ ...startCheckout, middleware: [noStore] }, async (c) => {
-    const { slug } = c.req.valid("param");
+    const { performanceId } = c.req.valid("param");
     const result = await checkout?.start(
-      slug,
+      performanceId,
       c.req.valid("header")["idempotency-key"],
       c.req.valid("json"),
     );
-    if (!result || result.status === 404) return c.json({ code: "EVENT_NOT_FOUND" }, 404);
+    if (!result || result.status === 404) return c.json({ code: "PERFORMANCE_NOT_FOUND" }, 404);
     if (result.status === 409) return c.json(result.conflict, 409);
     return c.json({ checkoutId: result.checkoutId, checkoutUrl: result.checkoutUrl }, 200);
   });
 
   app.openapi({ ...getCheckout, middleware: [noStore] }, async (c) => {
-    const { slug, id } = c.req.valid("param");
-    const result = await checkout?.status(slug, id);
+    const { performanceId, id } = c.req.valid("param");
+    const result = await checkout?.status(performanceId, id);
     return result ? c.json(result, 200) : c.json({ code: "CHECKOUT_NOT_FOUND" }, 404);
   });
 

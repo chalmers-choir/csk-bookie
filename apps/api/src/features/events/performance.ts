@@ -1,44 +1,40 @@
 import { eq } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
-import { concertEvents, events } from "./tables";
+import { events, performances } from "./tables";
 
-export const performanceSelection = { performance: events, concert: concertEvents };
-export const performanceConcertJoin = eq(events.concertId, concertEvents.id);
+export type Event = typeof events.$inferSelect;
 
-export function withConcert({
+/** A Performance with the Event whose title, prices and currency apply to it. */
+export type Performance = typeof performances.$inferSelect & { event: Event };
+
+export const performanceSelection = { performance: performances, event: events };
+export const performanceEventJoin = eq(performances.eventId, events.id);
+
+export function withEvent({
   performance,
-  concert,
+  event,
 }: {
-  performance: typeof events.$inferSelect;
-  concert: typeof concertEvents.$inferSelect;
-}) {
-  return {
-    ...concert,
-    ...performance,
-    concertSlug: concert.slug,
-    concertFirstPublishedAt: concert.firstPublishedAt,
-  };
+  performance: typeof performances.$inferSelect;
+  event: Event;
+}): Performance {
+  return { ...performance, event };
 }
 
-export type Performance = ReturnType<typeof withConcert>;
+export type EventWithPerformanceInput = Omit<typeof events.$inferInsert, "id"> &
+  Omit<typeof performances.$inferInsert, "id" | "eventId">;
 
-export type StandalonePerformanceInput = Omit<typeof events.$inferInsert, "concertId"> &
-  Pick<
-    typeof concertEvents.$inferInsert,
-    "title" | "description" | "priceClasses" | "allowReservations" | "currency"
-  >;
-
-/** Create a concert and its first Performance together, including for seeds. */
-export function createStandalonePerformance(
+/** Create an Event with one Performance, for seeds and test fixtures. */
+export async function insertEventWithPerformance(
   db: Database | Transaction,
-  input: StandalonePerformanceInput,
-) {
-  const { title, description, priceClasses, allowReservations, currency, ...performance } = input;
+  input: EventWithPerformanceInput,
+): Promise<Performance> {
+  const { slug, title, description, priceClasses, allowReservations, currency, ...performance } =
+    input;
   return db.transaction(async (tx) => {
-    const [concert] = await tx
-      .insert(concertEvents)
+    const [event] = await tx
+      .insert(events)
       .values({
-        slug: performance.slug,
+        slug,
         title,
         description,
         priceClasses,
@@ -46,14 +42,13 @@ export function createStandalonePerformance(
         currency,
         firstPublishedAt: performance.firstPublishedAt,
       })
-      .onConflictDoNothing({ target: concertEvents.slug })
       .returning();
-    if (!concert) return null;
+    if (!event) throw new Error("Event creation did not return a row");
     const [created] = await tx
-      .insert(events)
-      .values({ ...performance, concertId: concert.id })
+      .insert(performances)
+      .values({ ...performance, eventId: event.id })
       .returning();
     if (!created) throw new Error("Performance creation did not return a row");
-    return withConcert({ performance: created, concert });
+    return withEvent({ performance: created, event });
   });
 }

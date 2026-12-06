@@ -9,12 +9,12 @@ import { Input } from "~/shared/ui/input";
 import type { AppliedDiscount } from "./ticket-selection";
 
 export function DiscountCodeField({
-  slug,
+  performanceId,
   discount,
   t,
   onChange,
 }: {
-  slug: string;
+  performanceId: string;
   discount: AppliedDiscount | undefined;
   t: GuestMessages;
   onChange: (discount: AppliedDiscount | undefined) => void;
@@ -23,7 +23,8 @@ export function DiscountCodeField({
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
   const apply = useMutation({
-    mutationFn: (code: string) => lookUpDiscount({ client, path: { slug }, body: { code } }),
+    mutationFn: (code: string) =>
+      lookUpDiscount({ client, path: { performanceId }, body: { code } }),
   });
   if (discount) {
     return (

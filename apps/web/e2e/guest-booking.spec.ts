@@ -139,7 +139,7 @@ test("retries a lost response with the same key and recovers the original Bookin
   const requests = bookingRequests(page);
   let firstReference = "";
   await page.route(
-    "**/api/events/lost-response-concert/bookings",
+    "**/api/performances/*/bookings",
     async (route) => {
       const response = await route.fetch();
       expect(response.status()).toBe(201);
@@ -169,19 +169,14 @@ test("retries a lost response with the same key and recovers the original Bookin
 
 test("requires explicit review of a changed price before a new attempt", async ({ page }) => {
   const requests = bookingRequests(page);
-  await page.route("**/api/concerts/price-review-concert", async (route) => {
+  await page.route("**/api/events/price-review-concert", async (route) => {
     const response = await route.fetch();
     const event = await response.json();
     await route.fulfill({
       response,
       json: {
         ...event,
-        performances: [
-          {
-            ...event.performances[0],
-            priceClasses: [{ ...event.performances[0].priceClasses[0], onlinePriceMinor: 10000 }],
-          },
-        ],
+        priceClasses: [{ ...event.priceClasses[0], onlinePriceMinor: 10000 }],
       },
     });
   });
@@ -282,20 +277,6 @@ test("restores the draft after browser back and refresh", async ({ page }) => {
 });
 
 async function enableTestCheckout(page: Page, slug: string) {
-  await page.route(`**/api/concerts/${slug}`, async (route) => {
-    const response = await route.fetch();
-    const concert = await response.json();
-    await route.fulfill({
-      response,
-      json: {
-        ...concert,
-        performances: concert.performances.map((show: object) => ({
-          ...show,
-          mollieTestCheckout: true,
-        })),
-      },
-    });
-  });
   await page.route(`**/api/events/${slug}`, async (route) => {
     const response = await route.fetch();
     await route.fulfill({
@@ -310,17 +291,19 @@ for (const status of ["failed", "expired"] as const) {
     const slug = "spring-concert";
     const checkoutId = "81969a80-4119-400f-8000-be2ec29a4051";
     await enableTestCheckout(page, slug);
-    await page.route(`**/api/events/${slug}/checkout`, (route) =>
+    await page.route("**/api/performances/*/checkout", (route) =>
       route.fulfill({ json: { checkoutId, checkoutUrl: null } }),
     );
-    await page.route(`**/api/events/${slug}/checkout/${checkoutId}`, (route) =>
+    await page.route(`**/api/performances/*/checkout/${checkoutId}`, (route) =>
       route.fulfill({ json: { status, bookingReference: null } }),
     );
     await page.goto(`/events/${slug}?lang=en`);
     await fillBooking(page, en);
     await expect(page.getByRole("radio", { name: /Pay online/ })).toBeChecked();
     await page.getByRole("button", { name: "Continue to test checkout" }).click();
-    await expect(page).toHaveURL(new RegExp(`/checkout/${checkoutId}\\?lang=en$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/checkout/${checkoutId}\\?performance=[0-9a-f-]+&lang=en$`),
+    );
     await expect(page.getByRole("status")).toContainText("No tickets were issued.");
     await page.reload();
     await page.getByRole("link", { name: "Return to checkout" }).click();

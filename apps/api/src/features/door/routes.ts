@@ -6,8 +6,8 @@ import {
   checkInTicketRoute,
   doorRoutes,
   getDoorBookingRoute,
-  getDoorEventStatusRoute,
-  listDoorEventsRoute,
+  getDoorPerformanceStatusRoute,
+  listDoorPerformancesRoute,
   recordDoorPaymentRoute,
   searchDoorBookingsRoute,
   undoCheckInRoute,
@@ -25,7 +25,7 @@ export interface DoorServices {
   commands: DoorCommands;
 }
 
-const eventIdSchema = z.uuid();
+const performanceIdSchema = z.uuid();
 
 export function registerDoorRoutes(
   app: OpenAPIHono,
@@ -45,57 +45,61 @@ export function registerDoorRoutes(
     await next();
   });
 
-  /** Check the Staff Actor's role and Event scope on every request, including retries. */
-  const eventAccess = createMiddleware(async (c, next) => {
+  /** Check the Staff Actor's role and Performance scope on every request, including retries. */
+  const performanceAccess = createMiddleware(async (c, next) => {
     c.header("Cache-Control", "no-store");
     const staff = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
-    const eventId = eventIdSchema.safeParse(c.req.param("eventId"));
+    const performanceId = performanceIdSchema.safeParse(c.req.param("performanceId"));
     if (!staff) return c.json({ code: "STAFF_SESSION_REQUIRED" }, 401);
-    if (!eventId.success) return c.json({ code: "INVALID_REQUEST" }, 400);
-    const access = authorizeStaff(staff, { eventId: eventId.data });
+    if (!performanceId.success) return c.json({ code: "INVALID_REQUEST" }, 400);
+    const access = authorizeStaff(staff, { performanceId: performanceId.data });
     if ("status" in access) return c.json({ code: access.code }, access.status);
-    if (!(await door.lookup.isDoorEvent(eventId.data))) {
-      return c.json({ code: "EVENT_NOT_FOUND" }, 404);
+    if (!(await door.lookup.isDoorPerformance(performanceId.data))) {
+      return c.json({ code: "PERFORMANCE_NOT_FOUND" }, 404);
     }
     c.set("staffActor", access.actor);
     await next();
   });
 
-  app.openapi({ ...listDoorEventsRoute, middleware: [anyStaff] }, async (c) =>
-    c.json(await door.lookup.listEvents(c.get("staffActor")), 200),
+  app.openapi({ ...listDoorPerformancesRoute, middleware: [anyStaff] }, async (c) =>
+    c.json(await door.lookup.listPerformances(c.get("staffActor")), 200),
   );
 
-  app.openapi({ ...getDoorEventStatusRoute, middleware: [eventAccess] }, async (c) => {
-    const status = await door.lookup.getEventStatus(c.req.valid("param").eventId);
-    if (!status) return c.json({ code: "EVENT_NOT_FOUND" as const }, 404);
+  app.openapi({ ...getDoorPerformanceStatusRoute, middleware: [performanceAccess] }, async (c) => {
+    const status = await door.lookup.getPerformanceStatus(c.req.valid("param").performanceId);
+    if (!status) return c.json({ code: "PERFORMANCE_NOT_FOUND" as const }, 404);
     return c.json(status, 200);
   });
 
-  app.openapi({ ...searchDoorBookingsRoute, middleware: [eventAccess] }, async (c) => {
-    const { eventId } = c.req.valid("param");
+  app.openapi({ ...searchDoorBookingsRoute, middleware: [performanceAccess] }, async (c) => {
+    const { performanceId } = c.req.valid("param");
     const { query, limit, offset, after } = c.req.valid("query");
-    return c.json(await door.lookup.search(eventId, query, limit, offset, after), 200);
+    return c.json(await door.lookup.search(performanceId, query, limit, offset, after), 200);
   });
 
-  app.openapi({ ...getDoorBookingRoute, middleware: [eventAccess] }, async (c) => {
-    const { eventId, bookingId } = c.req.valid("param");
-    const booking = await door.lookup.getBooking(eventId, bookingId);
+  app.openapi({ ...getDoorBookingRoute, middleware: [performanceAccess] }, async (c) => {
+    const { performanceId, bookingId } = c.req.valid("param");
+    const booking = await door.lookup.getBooking(performanceId, bookingId);
     if (!booking) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
     return c.json(booking, 200);
   });
 
-  app.openapi({ ...recordDoorPaymentRoute, middleware: [eventAccess] }, async (c) => {
-    const { eventId, bookingId } = c.req.valid("param");
-    const result = await door.commands.recordPayment(eventId, bookingId, c.get("staffActor").id);
+  app.openapi({ ...recordDoorPaymentRoute, middleware: [performanceAccess] }, async (c) => {
+    const { performanceId, bookingId } = c.req.valid("param");
+    const result = await door.commands.recordPayment(
+      performanceId,
+      bookingId,
+      c.get("staffActor").id,
+    );
     if (result.status === 404) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
     const { status, ...body } = result;
     if (status === 409) return c.json({ ...body, code: result.code }, 409);
     return c.json({ ...body, result: result.result }, 200);
   });
 
-  app.openapi({ ...checkInTicketRoute, middleware: [eventAccess] }, async (c) => {
+  app.openapi({ ...checkInTicketRoute, middleware: [performanceAccess] }, async (c) => {
     const scope = {
-      eventId: c.req.valid("param").eventId,
+      performanceId: c.req.valid("param").performanceId,
       actorId: c.get("staffActor").id,
       idempotencyKey: c.req.valid("header")["idempotency-key"],
     };
@@ -110,10 +114,10 @@ export function registerDoorRoutes(
     }
   });
 
-  app.openapi({ ...undoCheckInRoute, middleware: [eventAccess] }, async (c) => {
-    const { eventId, checkInId } = c.req.valid("param");
+  app.openapi({ ...undoCheckInRoute, middleware: [performanceAccess] }, async (c) => {
+    const { performanceId, checkInId } = c.req.valid("param");
     const scope = {
-      eventId,
+      performanceId,
       actorId: c.get("staffActor").id,
       idempotencyKey: c.req.valid("header")["idempotency-key"],
     };

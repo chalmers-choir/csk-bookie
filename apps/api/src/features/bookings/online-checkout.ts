@@ -1,8 +1,7 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { lockDiscountCode } from "~/features/discounts/redemption";
-import { lockEvent } from "~/features/events/reservations";
-import { events } from "~/features/events/tables";
+import { lockPerformance } from "~/features/events/reservations";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
 import { bookingTicketCount, bookingTotalDue } from "./price";
 import type { PublicBookingConflict, PublicBookingInput } from "./public-contracts";
@@ -63,73 +62,78 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
   }
 
   async function start(
-    slug: string,
+    performanceId: string,
     idempotencyKey: string,
     input: PublicBookingInput,
   ): Promise<StartResult> {
     const requestFingerprint = bookingFingerprint(input);
-    const prepared = await db.transaction<StartFailure | { checkout: Checkout }>(async (tx) => {
-      const event = await lockEvent(tx, { slug });
-      if (!event) return { status: 404 };
+    const prepared = await db.transaction<StartFailure | { checkout: Checkout; eventSlug: string }>(
+      async (tx) => {
+        const performance = await lockPerformance(tx, performanceId);
+        if (!performance) return { status: 404 };
 
-      const [previous] = await tx
-        .select()
-        .from(onlineCheckouts)
-        .where(
-          and(
-            eq(onlineCheckouts.eventId, event.id),
-            eq(onlineCheckouts.idempotencyKey, idempotencyKey),
-          ),
-        );
-      if (previous) {
-        return previous.requestFingerprint === requestFingerprint
-          ? { checkout: previous }
-          : { status: 409, conflict: { code: "IDEMPOTENCY_CONFLICT" } };
-      }
+        const [previous] = await tx
+          .select()
+          .from(onlineCheckouts)
+          .where(
+            and(
+              eq(onlineCheckouts.performanceId, performance.id),
+              eq(onlineCheckouts.idempotencyKey, idempotencyKey),
+            ),
+          );
+        if (previous) {
+          return previous.requestFingerprint === requestFingerprint
+            ? { checkout: previous, eventSlug: performance.event.slug }
+            : { status: 409, conflict: { code: "IDEMPOTENCY_CONFLICT" } };
+        }
 
-      if (event.status !== "published" || !offersTestCheckout(event)) {
-        return { status: 404 };
-      }
+        if (performance.status !== "published" || !offersTestCheckout(performance.event)) {
+          return { status: 404 };
+        }
 
-      if (input.payment !== "online") {
-        return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
-      }
-      const quote = await prepareBooking(tx, event, input, () => databaseTime(tx));
-      if ("code" in quote) return { status: 409, conflict: quote };
-      if (bookingTotalDue(quote.lines) === 0) {
-        return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
-      }
-      const [checkout] = await tx
-        .insert(onlineCheckouts)
-        .values({
-          eventId: event.id,
-          idempotencyKey,
-          requestFingerprint,
-          bookerName: input.name,
-          bookerEmail: input.email,
-          quantity: bookingTicketCount(quote.lines),
-          lines: quote.lines,
-          ...quote.discount,
-          currency: event.currency,
-          deliveryLocale: input.deliveryLocale,
-          expiresAt: new Date(
-            Math.min(quote.checkedAt.getTime() + holdDurationMs, event.startsAt.getTime()),
-          ),
-        })
-        .returning();
-      if (!checkout) throw new Error("Could not create checkout");
-      return { checkout };
-    });
+        if (input.payment !== "online") {
+          return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
+        }
+        const quote = await prepareBooking(tx, performance, input, () => databaseTime(tx));
+        if ("code" in quote) return { status: 409, conflict: quote };
+        if (bookingTotalDue(quote.lines) === 0) {
+          return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
+        }
+        const [checkout] = await tx
+          .insert(onlineCheckouts)
+          .values({
+            performanceId: performance.id,
+            idempotencyKey,
+            requestFingerprint,
+            bookerName: input.name,
+            bookerEmail: input.email,
+            quantity: bookingTicketCount(quote.lines),
+            lines: quote.lines,
+            ...quote.discount,
+            currency: performance.event.currency,
+            deliveryLocale: input.deliveryLocale,
+            expiresAt: new Date(
+              Math.min(quote.checkedAt.getTime() + holdDurationMs, performance.startsAt.getTime()),
+            ),
+          })
+          .returning();
+        if (!checkout) throw new Error("Could not create checkout");
+        return { checkout, eventSlug: performance.event.slug };
+      },
+    );
 
     if ("status" in prepared) return prepared;
-    const { checkout } = prepared;
+    const { checkout, eventSlug } = prepared;
     const result = { status: 200 as const, checkoutId: checkout.id, checkoutUrl: null };
     if (checkout.status !== "pending" || checkout.expiresAt <= (await databaseTime(db)))
       return result;
     if (checkout.checkoutUrl) return { ...result, checkoutUrl: checkout.checkoutUrl };
 
     // The hold ID makes retries use the same Mollie payment even if the first response was lost.
-    const returnUrl = new URL(`/events/${slug}/checkout/${checkout.id}`, options.returnOrigin);
+    const returnUrl = new URL(
+      `/events/${eventSlug}/checkout/${checkout.id}?performance=${performanceId}`,
+      options.returnOrigin,
+    );
     if (checkout.deliveryLocale === "en") returnUrl.searchParams.set("lang", "en");
     const payment = await options.provider.create({
       checkoutId: checkout.id,
@@ -166,7 +170,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       : result;
   }
 
-  async function status(slug: string, id: string) {
+  async function status(performanceId: string, id: string) {
     const [row] = await db
       .select({
         status: onlineCheckouts.status,
@@ -176,9 +180,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         expired: sql<boolean>`${onlineCheckouts.expiresAt} <= statement_timestamp()`,
       })
       .from(onlineCheckouts)
-      .innerJoin(events, eq(events.id, onlineCheckouts.eventId))
       .leftJoin(bookings, eq(bookings.id, onlineCheckouts.bookingId))
-      .where(and(eq(onlineCheckouts.id, id), eq(events.slug, slug)));
+      .where(and(eq(onlineCheckouts.id, id), eq(onlineCheckouts.performanceId, performanceId)));
     if (!row) return null;
     const checkoutStatus: CheckoutStatus =
       row.status === "pending" && row.expired ? "expired" : row.status;
@@ -213,10 +216,10 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     if (!paid && !["canceled", "expired", "failed"].includes(payment.status)) return;
 
     const confirmed = await db.transaction(async (tx) => {
-      const event = await lockEvent(tx, { id: checkout.eventId });
+      const performance = await lockPerformance(tx, checkout.performanceId);
       const current = await find(tx, id);
       if (
-        !event ||
+        !performance ||
         !current ||
         !matchesCheckout(payment, current) ||
         current.status === "confirmed" ||
@@ -231,7 +234,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         paid &&
         current.status === "pending" &&
         current.expiresAt > now &&
-        event.startsAt > now &&
+        performance.startsAt > now &&
         payment.amount.value === expected.value &&
         payment.amount.currency === expected.currency;
       if (!canIssue) {
@@ -247,7 +250,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       }
 
       const booking = await issueBooking(tx, {
-        eventId: current.eventId,
+        performanceId: current.performanceId,
         bookerName: current.bookerName,
         bookerEmail: current.bookerEmail,
         lines: current.lines,
