@@ -174,6 +174,7 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
   await signInWithCode(volunteer, code);
   await expect(volunteer.getByRole("heading", { name: "Find Booking" })).toBeVisible();
 
+  await page.bringToFront();
   await page.getByRole("button", { name: "Revoke access for Kim Revoked" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke access" }).click();
   const grant = page.getByRole("row").filter({ hasText: "Kim Revoked" });
