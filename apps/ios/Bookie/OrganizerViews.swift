@@ -751,7 +751,8 @@ private struct OrganizerEventForm: View {
             } else {
                 Section("Performance schedule") {
                     TextField("Venue", text: $venue).disabled(scheduleLocked)
-                    TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(started)
+                    TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(
+                        started)
                     TextField("Time zone", text: $timeZone).disabled(scheduleLocked)
                     TextField("Starts at · YYYY-MM-DDTHH:mm", text: $startsAt)
                         .textInputAutocapitalization(.never).disabled(scheduleLocked)
@@ -899,7 +900,9 @@ private struct OrganizerEventForm: View {
                 ($0, "api/staff/events/\(event.id)/performances", "POST")
             }
         case .editPerformance(_, let show):
-            request = performancePayload().map { ($0, "api/staff/performances/\(show.id)", "PATCH") }
+            request = performancePayload().map {
+                ($0, "api/staff/performances/\(show.id)", "PATCH")
+            }
         }
         guard let request else { return }
         isSaving = true
@@ -917,7 +920,8 @@ private struct OrganizerEventForm: View {
             case "EVENT_SLUG_IN_USE": message = "Another Event already uses this link."
             case "EVENT_COPY_REQUIRED": message = "A published Event needs a title and description."
             case "EVENT_SLUG_OR_CURRENCY_LOCKED":
-                message = "The link and currency were fixed when the first Performance was published."
+                message =
+                    "The link and currency were fixed when the first Performance was published."
             case "PERFORMANCE_LOCKED":
                 message =
                     "The date, time, time zone and venue were fixed when the first Booking was made."

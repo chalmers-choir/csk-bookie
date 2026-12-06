@@ -51,7 +51,8 @@ private func storeAtDoor(
         store.openOnlyAssignedPerformance()
         #expect(store.phase == .atDoor)
         #expect(store.selectedEvent?.id == eventId)
-        #expect(bookie.requests("listDoorPerformances").first?.authorization == "Bearer stored-token")
+        #expect(
+            bookie.requests("listDoorPerformances").first?.authorization == "Bearer stored-token")
     }
 
     @Test func restoresADoorVisitOnlyAfterVerifyingTheActivityOwnerAndEvent() async throws {
@@ -84,7 +85,9 @@ private func storeAtDoor(
         #expect(store.phase == .atDoor)
         #expect(store.selectedEvent?.id == eventId)
         #expect(store.doorVisitID != nil)
-        #expect(bookie.requests("getDoorPerformanceStatus").last?.authorization == "Bearer stored-token")
+        #expect(
+            bookie.requests("getDoorPerformanceStatus").last?.authorization == "Bearer stored-token"
+        )
     }
 
     @Test func volunteerCodeSignInKeepsTheBearerSessionInTheCredentialStore() async throws {
