@@ -1,5 +1,15 @@
 import { CalendarClockIcon, CheckIcon, LockIcon, TicketXIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { MinusIcon, PlusIcon } from "lucide-react";
+import { Button, buttonVariants } from "~/shared/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "~/shared/ui/input-group";
 import { useEffect, useId, useRef, useState } from "react";
 import type { GetPublicEventResponse, PublicBookingConfirmation } from "~/api/generated/types.gen";
 import {
@@ -11,7 +21,7 @@ import {
 import { easeOut } from "~/shared/motion";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { cn } from "~/shared/utils";
-import { GuestBookingForm } from "./GuestBookingForm";
+import { parseQuantity, readCheckout, saveCheckout } from "./checkout-session";
 
 /** The guest-facing heading for an Event's booking state. */
 export function bookingStateHeading(
@@ -71,27 +81,14 @@ interface GuestBookingProps {
   event: GetPublicEventResponse;
   locale: GuestLocale;
   t: GuestMessages;
-  /** Refreshes the Event read after the API reports it can no longer be booked. */
-  onUnavailable: () => void;
 }
 
-/**
- * The booking area of a shared Event page. A confirmed Booking stays on screen as the receipt
- * even if the Event later sells out or closes, so the receipt is held here above the state switch.
- */
-export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingProps) {
+export function GuestBooking({ event, locale, t }: GuestBookingProps) {
   const headingId = useId();
-  const [confirmation, setConfirmation] = useState<PublicBookingConfirmation | null>(null);
-  // An unresolved attempt keeps the form even if a refetch reports sold out or closed,
-  // because a replay may still return this guest's Booking.
-  const [retryPending, setRetryPending] = useState(false);
-  const showForm = event.bookingState === "open" || retryPending;
-
-  if (confirmation) {
-    return <BookingReceipt confirmation={confirmation} title={event.title} locale={locale} t={t} />;
-  }
-
-  const heading = showForm ? t.bookTickets : bookingStateHeading(event.bookingState, t);
+  const session = readCheckout(event.slug);
+  const draft = session && "draft" in session ? session.draft : null;
+  const inProgress = Boolean(draft?.attempt || draft?.paymentId);
+  const showForm = event.bookingState === "open" && !inProgress;
   const price =
     event.doorPriceMinor === 0
       ? t.freeAdmission
@@ -101,7 +98,9 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
     <section aria-labelledby={headingId}>
       <BookingStateTicket
         headingId={headingId}
-        heading={heading}
+        heading={
+          showForm || inProgress ? t.bookTickets : bookingStateHeading(event.bookingState, t)
+        }
         aside={
           showForm && (
             <p className="text-right text-sm leading-tight">
@@ -113,22 +112,130 @@ export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingPr
           )
         }
       >
-        {showForm ? (
-          <GuestBookingForm
-            slug={event.slug}
-            mollieTestCheckout={event.mollieTestCheckout}
-            quote={{ unitPriceMinor: event.doorPriceMinor, currency: event.currency }}
-            locale={locale}
-            t={t}
-            onConfirmed={setConfirmation}
-            onUnavailable={onUnavailable}
-            onRetryPendingChange={setRetryPending}
-          />
+        {inProgress ? (
+          <Link
+            className={buttonVariants({ className: "w-full" })}
+            to="/events/$slug/checkout"
+            params={{ slug: event.slug }}
+            search={{ lang: locale === "en" ? "en" : undefined }}
+          >
+            {t.returnToCheckout}
+          </Link>
+        ) : showForm ? (
+          <TicketQuantity event={event} locale={locale} t={t} />
         ) : (
           <ClosedState event={event} locale={locale} t={t} />
         )}
       </BookingStateTicket>
     </section>
+  );
+}
+
+function TicketQuantity({ event, locale, t }: GuestBookingProps) {
+  const navigate = useNavigate();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(() => {
+    const session = readCheckout(event.slug);
+    return String(session && "draft" in session ? session.draft.quantity : 1);
+  });
+  const [showError, setShowError] = useState(false);
+  const quantity = parseQuantity(value);
+
+  function saveQuantity(quantity: number, continuing: boolean) {
+    const session = readCheckout(event.slug);
+    const previous = session && "draft" in session ? session.draft : null;
+    if (previous?.attempt || previous?.paymentId) return;
+    if (session && "receipt" in session && !continuing) return;
+    saveCheckout(event.slug, {
+      draft: {
+        name: "",
+        email: "",
+        quote: { unitPriceMinor: event.doorPriceMinor, currency: event.currency },
+        payOnline: false,
+        ...previous,
+        title: event.title,
+        startsAt: event.startsAt,
+        timeZone: event.timeZone,
+        venue: event.venue,
+        mollieTestCheckout: event.mollieTestCheckout === true,
+        quantity,
+      },
+    });
+  }
+
+  function changeQuantity(next: string) {
+    setValue(next);
+    const count = parseQuantity(next);
+    if (count !== null) saveQuantity(count, false);
+  }
+
+  return (
+    <form
+      className="grid gap-5"
+      noValidate
+      onSubmit={(submitEvent) => {
+        submitEvent.preventDefault();
+        if (quantity === null) {
+          setShowError(true);
+          input.current?.focus();
+          return;
+        }
+        saveQuantity(quantity, true);
+        void navigate({
+          to: "/events/$slug/checkout",
+          params: { slug: event.slug },
+          search: { lang: locale === "en" ? "en" : undefined },
+        });
+      }}
+    >
+      <Field data-invalid={showError && quantity === null}>
+        <FieldLabel htmlFor={id}>{t.quantity}</FieldLabel>
+        <InputGroup className="w-36">
+          <InputGroupAddon>
+            <InputGroupButton
+              size="icon-xs"
+              aria-label={t.fewerTickets}
+              disabled={(quantity ?? 1) <= 1}
+              onClick={() => changeQuantity(String((quantity ?? 2) - 1))}
+            >
+              <MinusIcon aria-hidden="true" />
+            </InputGroupButton>
+          </InputGroupAddon>
+          <InputGroupInput
+            ref={input}
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10}
+            step={1}
+            value={value}
+            onChange={(event) => changeQuantity(event.target.value)}
+            aria-invalid={showError && quantity === null}
+            aria-describedby={`${id}-hint${showError && quantity === null ? ` ${id}-error` : ""}`}
+            className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="icon-xs"
+              aria-label={t.moreTickets}
+              disabled={(quantity ?? 0) >= 10}
+              onClick={() => changeQuantity(String((quantity ?? 0) + 1))}
+            >
+              <PlusIcon aria-hidden="true" />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+        <FieldDescription id={`${id}-hint`}>{t.quantityHint}</FieldDescription>
+        {showError && quantity === null && (
+          <FieldError id={`${id}-error`}>{t.quantityRange}</FieldError>
+        )}
+      </Field>
+      <Button type="submit" size="lg">
+        {t.continueToCheckout}
+      </Button>
+    </form>
   );
 }
 
@@ -179,7 +286,7 @@ function ClosedState({
   );
 }
 
-function BookingReceipt({
+export function BookingReceipt({
   confirmation,
   title,
   locale,
