@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
@@ -27,7 +27,6 @@ async function queryPublicEvent(slug: string, signal: AbortSignal) {
 
 export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   const t = guestMessages[locale];
-  const queryClient = useQueryClient();
   const eventQuery = useQuery({
     queryKey: publicEventKey(slug),
     queryFn: ({ signal }) => queryPublicEvent(slug, signal),
@@ -36,7 +35,6 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
 
   if (eventQuery.isPending) return <GuestEventSkeleton label={t.loadingEvent} />;
 
-  // A failed background refetch keeps the last Event so an in-progress Booking or receipt survives.
   if (eventQuery.isError && eventQuery.data === undefined) {
     return (
       <ScreenMessage
@@ -73,16 +71,7 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   return (
     <GuestEventLayout
       programme={<EventDetails event={event} locale={locale} />}
-      ticket={
-        <GuestBooking
-          event={event}
-          locale={locale}
-          t={t}
-          onUnavailable={() =>
-            void queryClient.invalidateQueries({ queryKey: publicEventKey(slug) })
-          }
-        />
-      }
+      ticket={<GuestBooking key={slug} event={event} locale={locale} t={t} />}
     />
   );
 }

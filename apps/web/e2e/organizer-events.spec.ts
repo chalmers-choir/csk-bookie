@@ -71,9 +71,10 @@ async function guestPage(browser: Browser, baseURL: string | undefined, slug: st
 }
 
 async function book(page: Page, quantity: number) {
+  await page.getByLabel("Ordinary", { exact: true }).fill(String(quantity));
+  await page.getByRole("button", { name: "Fortsätt till kassan", exact: true }).click();
   await page.getByLabel("Namn").fill("Ada Lovelace");
   await page.getByLabel("E-post").fill("ada@example.com");
-  await page.getByLabel("Ordinary", { exact: true }).fill(String(quantity));
   await page.getByRole("button", { name: "Reservera och betala i dörren", exact: true }).click();
   await expect(page.getByRole("region", { name: "Bokningen är klar" })).toBeVisible();
 }
@@ -191,7 +192,7 @@ test("after the first Booking the performance is fixed, unpublish is refused and
   await expect(page.getByText("Fixed after the first Booking.").first()).toBeVisible();
 
   // Another Booking lands after this page last loaded the reserved count.
-  await guest.reload();
+  await guest.getByRole("link", { name: "Tillbaka till evenemanget" }).click();
   await book(guest, 2);
   await page.getByLabel("Capacity").fill("3");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -211,7 +212,7 @@ test("after the first Booking the performance is fixed, unpublish is refused and
   await expect(status(page).filter({ hasText: "4 of 4" })).toBeVisible();
   await expect(status(page).filter({ hasText: "Sold out" })).toBeVisible();
 
-  await guest.reload();
+  await guest.getByRole("link", { name: "Tillbaka till evenemanget" }).click();
   await expect(guest.getByRole("heading", { name: "Booked concert, corrected" })).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Slutsålt" })).toBeVisible();
 });

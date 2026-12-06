@@ -1,5 +1,22 @@
 import { CalendarClockIcon, CheckIcon, LockIcon, TicketXIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { MinusIcon, PlusIcon } from "lucide-react";
+import { Button, buttonVariants } from "~/shared/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "~/shared/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "~/shared/ui/input-group";
 import { useEffect, useId, useRef, useState } from "react";
 import type { GetPublicEventResponse, PublicBookingConfirmation } from "~/api/generated/types.gen";
 import {
@@ -11,7 +28,8 @@ import {
 import { easeOut } from "~/shared/motion";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { cn } from "~/shared/utils";
-import { GuestBookingForm } from "./GuestBookingForm";
+import { readCheckout, saveCheckout } from "./checkout-session";
+import { ticketSelection } from "./ticket-selection";
 
 /** The guest-facing heading for an Event's booking state. */
 export function bookingStateHeading(
@@ -71,44 +89,175 @@ interface GuestBookingProps {
   event: GetPublicEventResponse;
   locale: GuestLocale;
   t: GuestMessages;
-  /** Refreshes the Event read after the API reports it can no longer be booked. */
-  onUnavailable: () => void;
 }
 
-/**
- * The booking area of a shared Event page. A confirmed Booking stays on screen as the receipt
- * even if the Event later sells out or closes, so the receipt is held here above the state switch.
- */
-export function GuestBooking({ event, locale, t, onUnavailable }: GuestBookingProps) {
+export function GuestBooking({ event, locale, t }: GuestBookingProps) {
   const headingId = useId();
-  const [confirmation, setConfirmation] = useState<PublicBookingConfirmation | null>(null);
-  // An unresolved attempt keeps the form even if a refetch reports sold out or closed,
-  // because a replay may still return this guest's Booking.
-  const [retryPending, setRetryPending] = useState(false);
-  const showForm = event.bookingState === "open" || retryPending;
-
-  if (confirmation) {
-    return <BookingReceipt confirmation={confirmation} title={event.title} locale={locale} t={t} />;
-  }
-
-  const heading = showForm ? t.bookTickets : bookingStateHeading(event.bookingState, t);
+  const session = readCheckout(event.slug);
+  const draft = session && "draft" in session ? session.draft : null;
+  const inProgress = Boolean(draft?.attempt || draft?.paymentId);
+  const showForm = event.bookingState === "open" && !inProgress;
   return (
     <section aria-labelledby={headingId}>
-      <BookingStateTicket headingId={headingId} heading={heading}>
-        {showForm ? (
-          <GuestBookingForm
-            event={event}
-            locale={locale}
-            t={t}
-            onConfirmed={setConfirmation}
-            onUnavailable={onUnavailable}
-            onRetryPendingChange={setRetryPending}
-          />
+      <BookingStateTicket
+        headingId={headingId}
+        heading={
+          showForm || inProgress ? t.bookTickets : bookingStateHeading(event.bookingState, t)
+        }
+      >
+        {inProgress ? (
+          <Link
+            className={buttonVariants({ className: "w-full" })}
+            to="/events/$slug/checkout"
+            params={{ slug: event.slug }}
+            search={{ lang: locale === "en" ? "en" : undefined }}
+          >
+            {t.returnToCheckout}
+          </Link>
+        ) : showForm ? (
+          <TicketQuantity event={event} locale={locale} t={t} />
         ) : (
           <ClosedState event={event} locale={locale} t={t} />
         )}
       </BookingStateTicket>
     </section>
+  );
+}
+
+function TicketQuantity({ event, locale, t }: GuestBookingProps) {
+  const navigate = useNavigate();
+  const id = useId();
+  const [quantities, setQuantities] = useState(() => {
+    const session = readCheckout(event.slug);
+    if (session && "draft" in session) return session.draft.quantities;
+    const [only] = event.priceClasses;
+    return only && event.priceClasses.length === 1 ? { [only.id]: "1" } : {};
+  });
+  const [showError, setShowError] = useState(false);
+  const selection = ticketSelection(event, quantities);
+  const savings = selection.doorTotal - selection.onlineTotal;
+  const money = (amount: number) => formatMoney(locale, amount, event.currency);
+
+  function saveSelection(next: typeof quantities, continuing: boolean) {
+    const session = readCheckout(event.slug);
+    const previous = session && "draft" in session ? session.draft : null;
+    if (previous?.attempt || previous?.paymentId) return;
+    if (session && "receipt" in session && !continuing) return;
+    saveCheckout(event.slug, {
+      draft: {
+        name: "",
+        email: "",
+        ...previous,
+        title: event.title,
+        startsAt: event.startsAt,
+        timeZone: event.timeZone,
+        venue: event.venue,
+        catalog: {
+          currency: event.currency,
+          priceClasses: event.priceClasses,
+          allowReservations: event.allowReservations,
+        },
+        quantities: next,
+        mollieTestCheckout: Boolean(event.mollieTestCheckout),
+        needsPriceReview: undefined,
+      },
+    });
+  }
+
+  function changeQuantity(classId: string, value: string) {
+    const next = { ...quantities, [classId]: value };
+    setQuantities(next);
+    if (ticketSelection(event, next).valid) saveSelection(next, false);
+  }
+
+  return (
+    <form
+      className="grid gap-5"
+      noValidate
+      onSubmit={(submitEvent) => {
+        submitEvent.preventDefault();
+        if (!selection.valid) {
+          setShowError(true);
+          submitEvent.currentTarget.querySelector("input")?.focus();
+          return;
+        }
+        saveSelection(quantities, true);
+        void navigate({
+          to: "/events/$slug/checkout",
+          params: { slug: event.slug },
+          search: { lang: locale === "en" ? "en" : undefined },
+        });
+      }}
+    >
+      <FieldSet className="gap-3">
+        <FieldLegend>{t.quantity}</FieldLegend>
+        <FieldDescription>{t.quantityHint}</FieldDescription>
+        {event.priceClasses.map((priceClass) => {
+          const { id: classId, name, onlinePriceMinor, doorPriceMinor } = priceClass;
+          const count = Number(quantities[classId] ?? 0);
+          const label = `${id}-${classId}`;
+          return (
+            <Field key={classId} className="rounded-lg border p-3">
+              <FieldLabel htmlFor={label}>{name}</FieldLabel>
+              <FieldDescription>
+                {t.onlinePrice} {money(onlinePriceMinor)}
+                {doorPriceMinor !== null && (
+                  <>
+                    {" · "}
+                    {t.doorPrice} {money(doorPriceMinor)}
+                    {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
+                      <span className="block text-foreground">
+                        {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </FieldDescription>
+              <InputGroup className="w-32">
+                <InputGroupAddon>
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label={`${t.fewerTickets} · ${name}`}
+                    disabled={count <= 0}
+                    onClick={() => changeQuantity(classId, String(Math.max(0, count - 1)))}
+                  >
+                    <MinusIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+                <InputGroupInput
+                  id={label}
+                  type="number"
+                  min={0}
+                  max={10}
+                  step={1}
+                  inputMode="numeric"
+                  value={quantities[classId] ?? "0"}
+                  onChange={(change) => changeQuantity(classId, change.target.value)}
+                  className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label={`${t.moreTickets} · ${name}`}
+                    disabled={selection.quantity >= 10}
+                    onClick={() => changeQuantity(classId, String(Math.min(10, count + 1)))}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
+          );
+        })}
+      </FieldSet>
+      {showError && !selection.valid && <FieldError>{t.quantityRange}</FieldError>}
+      {selection.valid &&
+        (event.mollieTestCheckout || selection.onlineTotal === 0) &&
+        savings > 0 && <p className="text-sm font-medium">{t.saveOnSelection(money(savings))}</p>}
+      <Button type="submit" size="lg">
+        {t.continueToCheckout}
+      </Button>
+    </form>
   );
 }
 
@@ -157,7 +306,7 @@ function ClosedState({
   );
 }
 
-function BookingReceipt({
+export function BookingReceipt({
   confirmation,
   title,
   locale,

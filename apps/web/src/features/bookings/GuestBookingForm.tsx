@@ -1,220 +1,184 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import { MinusIcon, PlusIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
-import type {
-  GetPublicEventResponse,
-  PublicBookingConfirmation,
-  PublicBookingInput,
-} from "~/api/generated/types.gen";
-import { formatMoney, type GuestLocale, type GuestMessages } from "~/shared/guest-locale";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  formatEventDateTime,
+  formatMoney,
+  type GuestLocale,
+  type GuestMessages,
+} from "~/shared/guest-locale";
+import { Ticket, TicketTear } from "~/shared/ticket";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "~/shared/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "~/shared/ui/input-group";
 import { Spinner } from "~/shared/ui/spinner";
+import { type BookingOutcome, newBookingAttempt, sendBookingAttempt } from "./booking-attempt";
 import {
-  newBookingAttempt,
-  sendBookingAttempt,
-  type BookingAttempt,
-  type BookingOutcome,
-} from "./booking-attempt";
+  type CheckoutDraft,
+  type CheckoutSession,
+  readCheckout,
+  saveCheckout,
+} from "./checkout-session";
 
-type Catalog = Pick<GetPublicEventResponse, "priceClasses" | "currency" | "allowReservations">;
-type FieldName = "name" | "email";
-type Notice =
-  | Exclude<BookingOutcome["kind"], "checkout" | "confirmed" | "unavailable">
-  | "quantity";
+import { ticketSelection } from "./ticket-selection";
+
+type ContactField = "name" | "email";
+type Notice = "unavailable" | "insufficient_capacity" | "invalid" | "payment_unavailable";
 
 interface GuestBookingFormProps {
-  event: GetPublicEventResponse;
+  slug: string;
+  draft: CheckoutDraft;
   locale: GuestLocale;
   t: GuestMessages;
-  onConfirmed: (confirmation: PublicBookingConfirmation) => void;
-  onUnavailable: () => void;
-  onRetryPendingChange: (pending: boolean) => void;
+  onSave: (session: CheckoutSession | null) => void;
 }
 
-const validate = {
-  name: (value: string) => (value.trim() ? undefined : "nameRequired"),
+const validation = {
+  name: (value: string) => (value.trim() ? undefined : ("nameRequired" as const)),
   email: (value: string) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? undefined : "emailInvalid",
-} as const;
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? undefined : ("emailInvalid" as const),
+};
 
-export function GuestBookingForm({
-  event,
-  locale,
-  t,
-  onConfirmed,
-  onUnavailable,
-  onRetryPendingChange,
-}: GuestBookingFormProps) {
+export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookingFormProps) {
   const id = useId();
-  const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({});
-  const [catalog, setCatalog] = useState<Catalog>(event);
-  const [quantities, setQuantities] = useState<Record<string, string>>(() => {
-    const [first, ...others] = event.priceClasses;
-    return first && others.length === 0 ? { [first.id]: "1" } : {};
-  });
-  const [paymentChoice, setPaymentChoice] = useState<PublicBookingInput["payment"]>();
+  const inputs = useRef<Partial<Record<ContactField, HTMLInputElement | null>>>({});
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [uncertainAttempt, setUncertainAttempt] = useState<BookingAttempt | null>(null);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
-  const locked = uncertainAttempt !== null || booking.isPending;
-
-  const counts = catalog.priceClasses.map(({ id }) => Number(quantities[id] ?? 0));
-  const quantity = counts.reduce((sum, count) => sum + count, 0);
-  const validCounts = counts.every((count) => Number.isInteger(count) && count >= 0 && count <= 10);
-  const validSelection = validCounts && quantity >= 1 && quantity <= 10;
-  const onlineTotal = catalog.priceClasses.reduce(
-    (sum, priceClass, index) => sum + priceClass.onlinePriceMinor * counts[index]!,
-    0,
-  );
-  const doorTotal = catalog.priceClasses.reduce(
-    (sum, priceClass, index) =>
-      sum + (priceClass.doorPriceMinor ?? priceClass.onlinePriceMinor) * counts[index]!,
-    0,
-  );
-  const canPayOnline = onlineTotal === 0 || Boolean(event.mollieTestCheckout);
+  const selection = ticketSelection(draft.catalog, draft.quantities);
+  const canPayOnline = selection.onlineTotal === 0 || draft.mollieTestCheckout;
+  const allowDoor = draft.catalog.allowReservations && selection.doorTotal > 0;
   const payment =
-    paymentChoice === "door" && catalog.allowReservations && doorTotal > 0
-      ? "door"
-      : canPayOnline || !catalog.allowReservations
-        ? "online"
-        : "door";
-  const online = payment === "online" && canPayOnline && onlineTotal > 0;
-  const noPaymentOption = validSelection && payment === "online" && !canPayOnline;
-  const savings = doorTotal - onlineTotal;
-  const money = (amount: number) => formatMoney(locale, amount, catalog.currency);
-
-  function changeQuantity(classId: string, value: string) {
-    setQuantities((current) => ({ ...current, [classId]: value }));
-    if (notice === "quantity" || notice === "insufficient_capacity") setNotice(null);
-  }
+    allowDoor && (draft.paymentChoice === "door" || !canPayOnline) ? "door" : "online";
+  const noPaymentOption = selection.valid && payment === "online" && !canPayOnline;
+  const online = canPayOnline && payment === "online" && selection.onlineTotal > 0;
+  const locked = Boolean(draft.attempt) || booking.isPending;
+  const quote = draft.attempt?.body.quote ?? selection.quote(payment);
+  const totalMinor = quote.lines.reduce(
+    (sum, line) => sum + line.quantity * line.unitPriceMinor,
+    0,
+  );
+  const money = (amount: number) => formatMoney(locale, amount, quote.currency);
+  const total = money(totalMinor);
+  const savings = selection.doorTotal - selection.onlineTotal;
 
   const form = useForm({
-    defaultValues: { name: "", email: "" },
+    defaultValues: { name: draft.name, email: draft.email },
     validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
     onSubmitInvalid: ({ formApi }) => {
-      const first = (["name", "email"] as const).find(
-        (field) => formApi.getFieldMeta(field)?.errors.length,
+      const firstInvalid = (["name", "email"] as const).find(
+        (name) => formApi.getFieldMeta(name)?.errors.length,
       );
-      if (first) inputs.current[first]?.focus();
+      if (firstInvalid) inputs.current[firstInvalid]?.focus();
     },
     onSubmit: async ({ value }) => {
-      if (!uncertainAttempt && !validSelection) {
-        setNotice("quantity");
+      if (
+        booking.isPending ||
+        (!draft.attempt && (draft.needsPriceReview || !selection.valid || noPaymentOption))
+      )
+        return;
+      const before = readCheckout(slug);
+      if (
+        !before ||
+        !("draft" in before) ||
+        before.draft.paymentId ||
+        before.draft.attempt?.key !== draft.attempt?.key
+      ) {
+        onSave(before);
         return;
       }
-      if (!uncertainAttempt && (notice === "price_changed" || noPaymentOption)) return;
-
       const attempt =
-        uncertainAttempt ??
+        draft.attempt ??
         newBookingAttempt(
-          event.slug,
+          slug,
           {
             name: value.name.trim(),
             email: value.email.trim(),
-            deliveryLocale: locale,
             payment,
-            quote: {
-              currency: catalog.currency,
-              lines: catalog.priceClasses.flatMap(
-                ({ id, name, onlinePriceMinor, doorPriceMinor }, index) =>
-                  counts[index]! > 0
-                    ? [
-                        {
-                          classId: id,
-                          name,
-                          quantity: counts[index]!,
-                          unitPriceMinor:
-                            payment === "door"
-                              ? (doorPriceMinor ?? onlinePriceMinor)
-                              : onlinePriceMinor,
-                        },
-                      ]
-                    : [],
-              ),
-            },
+            quote,
+            deliveryLocale: locale,
           },
           online,
         );
+      // Save before sending so an interrupted page can recover the exact request.
+      saveCheckout(slug, { draft: { ...draft, attempt } });
       let outcome: BookingOutcome;
       try {
         outcome = await booking.mutateAsync(attempt);
       } catch {
         outcome = { kind: "uncertain" };
       }
+      const current = readCheckout(slug);
+      if (!current || !("draft" in current) || current.draft.attempt?.key !== attempt.key) {
+        if (mounted.current) onSave(current);
+        return;
+      }
+      const next = { ...current.draft, attempt: undefined };
+      setNotice(null);
 
-      setUncertainAttempt(outcome.kind === "uncertain" ? attempt : null);
-      onRetryPendingChange(outcome.kind === "uncertain");
       switch (outcome.kind) {
         case "checkout":
+          // If the guest left during submission, replaying the attempt can still reopen Mollie.
+          if (!mounted.current) return;
+          saveCheckout(slug, { draft: { ...next, paymentId: outcome.id } });
           window.location.assign(outcome.url);
-          return;
+          break;
         case "confirmed":
-          onConfirmed(outcome.confirmation);
-          return;
-        case "unavailable":
-          setNotice(null);
-          onUnavailable();
-          return;
+          onSave({ receipt: outcome.confirmation, title: draft.title });
+          break;
+        case "uncertain":
+          onSave({ draft: { ...draft, attempt } });
+          break;
         case "price_changed":
-          setCatalog(outcome.catalog);
-          setQuantities((current) =>
-            Object.fromEntries(
-              outcome.catalog.priceClasses.map(({ id }) => [id, current[id] ?? "0"]),
-            ),
-          );
+          onSave({ draft: { ...next, catalog: outcome.catalog, needsPriceReview: true } });
           break;
-        case "payment_unavailable":
-          onUnavailable();
-          break;
+        default:
+          onSave({ draft: next });
+          setNotice(outcome.kind);
       }
-      setNotice(outcome.kind);
     },
   });
 
-  function contactInput(name: FieldName, label: string, hint?: string) {
+  function renderContactField(name: ContactField) {
     const inputId = `${id}-${name}`;
+    const hint = name === "email" ? t.emailHint : undefined;
     return (
-      <form.Field name={name} validators={{ onDynamic: ({ value }) => validate[name](value) }}>
+      <form.Field name={name} validators={{ onDynamic: ({ value }) => validation[name](value) }}>
         {(field) => {
           const error = field.state.meta.errors[0];
-          const describedBy = [hint && `${inputId}-hint`, error && `${inputId}-error`]
-            .filter(Boolean)
-            .join(" ");
           return (
             <Field data-invalid={Boolean(error)}>
-              <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+              <FieldLabel htmlFor={inputId}>{t[name]}</FieldLabel>
               <Input
                 ref={(element) => {
                   inputs.current[name] = element;
                 }}
                 id={inputId}
                 name={name}
+                value={field.state.value}
                 type={name === "email" ? "email" : "text"}
                 autoComplete={name}
-                value={field.state.value}
-                onChange={(change) => field.handleChange(change.target.value)}
                 onBlur={field.handleBlur}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  field.handleChange(value);
+                  onSave({ draft: { ...draft, [name]: value } });
+                }}
                 readOnly={locked}
                 aria-invalid={Boolean(error)}
-                aria-describedby={describedBy || undefined}
+                aria-describedby={
+                  [hint && `${inputId}-hint`, error && `${inputId}-error`]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
               />
               {hint && <FieldDescription id={`${inputId}-hint`}>{hint}</FieldDescription>}
               {error && <FieldError id={`${inputId}-error`}>{t[error]}</FieldError>}
@@ -225,169 +189,177 @@ export function GuestBookingForm({
     );
   }
 
-  const total = payment === "door" ? doorTotal : onlineTotal;
   return (
     <form
-      className="grid gap-5"
+      className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14"
       noValidate
       aria-busy={booking.isPending}
-      onSubmit={(submit) => {
-        submit.preventDefault();
+      onSubmit={(event) => {
+        event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <FieldSet className="gap-3">
-        <FieldLegend>{t.quantity}</FieldLegend>
-        <FieldDescription>{t.quantityHint}</FieldDescription>
-        {catalog.priceClasses.map((priceClass, index) => {
-          const { id: classId, name, onlinePriceMinor, doorPriceMinor } = priceClass;
-          const count = counts[index]!;
-          const label = `${id}-${classId}`;
-          return (
-            <Field key={classId} className="rounded-lg border p-3">
-              <FieldLabel htmlFor={label}>{name}</FieldLabel>
-              <FieldDescription>
-                {t.onlinePrice} {money(onlinePriceMinor)}
-                {doorPriceMinor !== null && (
-                  <>
-                    {" · "}
-                    {t.doorPrice} {money(doorPriceMinor)}
-                    {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
-                      <span className="block text-foreground">
-                        {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </FieldDescription>
-              <InputGroup className="w-32">
-                <InputGroupAddon>
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label={`${t.fewerTickets} · ${name}`}
-                    disabled={locked || count <= 0}
-                    onClick={() => changeQuantity(classId, String(Math.max(0, count - 1)))}
-                  >
-                    <MinusIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-                <InputGroupInput
-                  id={label}
-                  type="number"
-                  min={0}
-                  max={10}
-                  step={1}
-                  inputMode="numeric"
-                  value={quantities[classId] ?? "0"}
-                  readOnly={locked}
-                  onChange={(change) => changeQuantity(classId, change.target.value)}
-                  className="text-center font-medium tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      <section aria-labelledby={`${id}-summary`} className="md:col-start-2 md:row-start-1">
+        <Ticket notch="3.75rem">
+          <h2 id={`${id}-summary`} className="flex h-15 items-center px-6 font-medium">
+            {t.orderSummary}
+          </h2>
+          <TicketTear />
+          <div className="grid gap-4 px-6 pt-5 pb-6">
+            <div>
+              <h3 className="display-title text-[1.65rem] leading-tight [overflow-wrap:anywhere]">
+                {draft.title}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                <time dateTime={draft.startsAt}>
+                  {formatEventDateTime(locale, draft.startsAt, draft.timeZone)}
+                </time>
+                <br />
+                {draft.venue}
+              </p>
+            </div>
+            <dl className="grid gap-2 text-sm">
+              {quote.lines.map(({ classId, name, quantity, unitPriceMinor }) => (
+                <div
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                  key={classId}
+                >
+                  <dt>
+                    {quantity} × {name}
+                  </dt>
+                  <dd className="font-medium tabular">{money(unitPriceMinor)}</dd>
+                </div>
+              ))}
+              <div className="flex items-baseline justify-between gap-4 border-t pt-3 text-base font-semibold">
+                <dt>{t.orderTotal}</dt>
+                <dd className="tabular">{total}</dd>
+              </div>
+            </dl>
+          </div>
+        </Ticket>
+      </section>
+
+      <div className="grid gap-6 md:col-start-1 md:row-start-1">
+        <section aria-labelledby={`${id}-contact`} className="grid gap-4">
+          <h2 id={`${id}-contact`} className="display-title text-[1.65rem]">
+            {t.contactDetails}
+          </h2>
+          <FieldGroup className="gap-4">
+            {renderContactField("name")}
+            {renderContactField("email")}
+          </FieldGroup>
+        </section>
+        <section aria-labelledby={`${id}-payment`} className="grid gap-3 border-t pt-5">
+          <h2 id={`${id}-payment`} className="display-title text-[1.65rem]">
+            {t.paymentDetails}
+          </h2>
+          {selection.valid && allowDoor && canPayOnline && (
+            <fieldset disabled={locked} className="grid gap-2 text-sm" aria-label={t.paymentMethod}>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-payment`}
+                  checked={payment === "online"}
+                  onChange={() => onSave({ draft: { ...draft, paymentChoice: "online" } })}
                 />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label={`${t.moreTickets} · ${name}`}
-                    disabled={locked || quantity >= 10}
-                    onClick={() => changeQuantity(classId, String(Math.min(10, count + 1)))}
-                  >
-                    <PlusIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-            </Field>
-          );
-        })}
-      </FieldSet>
-      <FieldGroup className="gap-4">
-        {contactInput("name", t.name)}
-        {contactInput("email", t.email, t.emailHint)}
-      </FieldGroup>
+                {selection.onlineTotal === 0 ? t.freeTotal : t.mollieTestOption}
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-payment`}
+                  checked={payment === "door"}
+                  onChange={() => onSave({ draft: { ...draft, paymentChoice: "door" } })}
+                />
+                {t.reserveAtDoor}
+              </label>
+            </fieldset>
+          )}
+          <div className="text-sm text-muted-foreground" role="status">
+            {!selection.valid
+              ? t.quantityRange
+              : noPaymentOption
+                ? t.paidUnavailable
+                : totalMinor === 0
+                  ? t.freeTotal
+                  : (draft.attempt?.online ?? online)
+                    ? t.onlineTotal(total)
+                    : t.dueAtDoor(total, selection.quantity)}
+            {selection.valid && canPayOnline && savings > 0 && (
+              <p>{t.saveOnSelection(money(savings))}</p>
+            )}
+          </div>
+        </section>
 
-      {validSelection && catalog.allowReservations && canPayOnline && doorTotal > 0 && (
-        <fieldset disabled={locked} className="grid gap-2 text-sm" aria-label={t.paymentMethod}>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              name={`${id}-payment`}
-              checked={payment === "online"}
-              onChange={() => setPaymentChoice("online")}
-            />
-            {onlineTotal === 0 ? t.freeTotal : t.mollieTestOption}
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              name={`${id}-payment`}
-              checked={payment === "door"}
-              onChange={() => setPaymentChoice("door")}
-            />
-            {t.reserveAtDoor}
-          </label>
-        </fieldset>
-      )}
-
-      {validSelection && (
-        <div
-          className="rounded-lg bg-accent/60 px-3 py-2 text-sm font-medium text-accent-foreground"
-          role="status"
-        >
-          {noPaymentOption
-            ? t.paidUnavailable
-            : total === 0
-              ? t.freeTotal
-              : payment === "online"
-                ? t.onlineTotal(money(total))
-                : t.dueAtDoor(money(total), quantity)}
-          {canPayOnline && savings > 0 && <p>{t.saveOnSelection(money(savings))}</p>}
-        </div>
-      )}
-
-      {notice && (
-        <Alert variant={notice === "uncertain" || notice === "invalid" ? "destructive" : "default"}>
-          {notice === "uncertain" && <AlertTitle>{t.uncertainTitle}</AlertTitle>}
-          <AlertDescription>
-            {notice === "uncertain" && t.uncertainBody}
-            {notice === "quantity" && t.quantityRange}
-            {notice === "insufficient_capacity" && t.insufficientCapacity(quantity)}
-            {notice === "invalid" && t.invalidRequest}
-            {notice === "payment_unavailable" && t.paidUnavailable}
-            {notice === "price_changed" && t.reviewSelection}
-          </AlertDescription>
-          {notice === "price_changed" && (
+        {draft.attempt && (
+          <Alert variant="destructive">
+            <AlertTitle>{t.uncertainTitle}</AlertTitle>
+            <AlertDescription>{t.uncertainBody}</AlertDescription>
+          </Alert>
+        )}
+        {draft.needsPriceReview && (
+          <Alert>
+            <AlertDescription>{t.reviewSelection}</AlertDescription>
             <Button
-              className="mt-2 justify-self-start"
+              className="mt-3 justify-self-start"
               type="button"
               variant="outline"
-              onClick={() => setNotice(null)}
+              onClick={() => {
+                onSave({ draft: { ...draft, needsPriceReview: undefined } });
+                requestAnimationFrame(() => submitButton.current?.focus());
+              }}
             >
               {t.acceptPrice}
             </Button>
-          )}
-        </Alert>
-      )}
-
-      <Button
-        type="submit"
-        size="lg"
-        className="h-11 w-full"
-        disabled={
-          booking.isPending ||
-          (!uncertainAttempt && (noPaymentOption || notice === "price_changed"))
-        }
-      >
-        {booking.isPending && (
-          <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+          </Alert>
         )}
-        {booking.isPending
-          ? t.submitting
-          : uncertainAttempt
-            ? t.retry
-            : online
-              ? t.mollieContinue
-              : payment === "door"
-                ? t.reserveAtDoor
-                : t.submit}
-      </Button>
+        {notice === "insufficient_capacity" && (
+          <Alert>
+            <AlertDescription>{t.insufficientCapacity(selection.quantity)}</AlertDescription>
+          </Alert>
+        )}
+        {notice === "unavailable" && (
+          <Alert variant="destructive">
+            <AlertDescription>{t.bookingUnavailable}</AlertDescription>
+          </Alert>
+        )}
+        {notice === "payment_unavailable" && (
+          <Alert variant="destructive">
+            <AlertDescription>{t.paidUnavailable}</AlertDescription>
+          </Alert>
+        )}
+        {notice === "invalid" && (
+          <Alert variant="destructive">
+            <AlertDescription>{t.invalidRequest}</AlertDescription>
+          </Alert>
+        )}
+        <p className="sr-only" role="status">
+          {booking.isPending ? t.submitting : ""}
+        </p>
+
+        <Button
+          ref={submitButton}
+          type="submit"
+          size="lg"
+          disabled={
+            booking.isPending ||
+            (!draft.attempt && (draft.needsPriceReview || noPaymentOption || !selection.valid))
+          }
+        >
+          {booking.isPending && (
+            <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+          )}
+          {booking.isPending
+            ? t.submitting
+            : draft.attempt
+              ? t.retry
+              : online
+                ? t.mollieContinue
+                : payment === "door"
+                  ? t.reserveAtDoor
+                  : t.submit}
+        </Button>
+      </div>
     </form>
   );
 }
