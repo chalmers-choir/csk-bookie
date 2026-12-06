@@ -51,6 +51,13 @@ export function formatMoney(locale: GuestLocale, amountMinor: number, currency: 
 }
 
 const sv = {
+  concertHeadline: "Körsång live",
+  concertInvitation: "Välkommen på konsert med Chalmers Sångkör.",
+  seeConcerts: "Se konserter",
+  ticketsAndInfo: "Biljetter och info",
+  concertStageAlt: "En kör sjunger inför publik.",
+  concertSingersAlt: "Sångare sjunger med svarta notmappar i händerna.",
+  concertPhotoCredit: "Exempelbilder",
   eventsHeading: "Evenemang",
   loadingEvents: "Laddar evenemang…",
   eventsLoadFailed: "Det gick inte att ladda evenemangen.",
@@ -125,6 +132,13 @@ const sv = {
 export type GuestMessages = typeof sv;
 
 const en: GuestMessages = {
+  concertHeadline: "Hear the choir live",
+  concertInvitation: "Join Chalmers Sångkör for a live concert.",
+  seeConcerts: "See concerts",
+  ticketsAndInfo: "Tickets and info",
+  concertStageAlt: "A choir sings on stage in front of an audience.",
+  concertSingersAlt: "Choir singers perform with black music folders in their hands.",
+  concertPhotoCredit: "Placeholder photos",
   eventsHeading: "Events",
   loadingEvents: "Loading events…",
   eventsLoadFailed: "Couldn’t load the events.",

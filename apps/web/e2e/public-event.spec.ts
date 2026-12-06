@@ -4,15 +4,23 @@ test("lists published events on the front page and opens the selected performanc
   page,
 }) => {
   await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Staff", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Körsång live" })).toBeVisible();
+  await page.getByRole("link", { name: "Se konserter", exact: true }).click();
+  await expect(page).toHaveURL(/\/#concerts$/);
   await expect(page.getByRole("heading", { name: "Evenemang", exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Choral evening from the test database/ }).first(),
   ).toBeVisible();
-  await page.getByRole("link", { name: "In English" }).click();
+  await header.getByRole("link", { name: "In English" }).click();
+  await expect(page).toHaveURL(/\/\?lang=en#concerts$/);
   await expect(page.getByRole("heading", { name: "Events", exact: true })).toBeVisible();
   await page.getByRole("link", { name: /Door rehearsal concert/ }).click();
   await expect(page).toHaveURL(/\/events\/door-concert\?lang=en$/);
   await expect(page.getByRole("heading", { name: "Door rehearsal concert" })).toBeVisible();
+  await header.getByRole("link", { name: "På svenska" }).click();
+  await expect(page).toHaveURL(/\/events\/door-concert$/);
 });
 
 test("renders the event returned by the seeded API through the web origin", async ({ page }) => {

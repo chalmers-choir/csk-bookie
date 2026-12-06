@@ -48,13 +48,15 @@ const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 const publicLayout = createRoute({
   getParentRoute: () => rootRoute,
   id: "public",
-  component: PublicLayout,
+  validateSearch: parseGuestSearch,
+  component: function PublicShell() {
+    return <PublicLayout locale={guestLocaleFrom(publicLayout.useSearch())} />;
+  },
 });
 
 const homeRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "/",
-  validateSearch: parseGuestSearch,
   component: function HomePage() {
     return <PublicEventsScreen locale={guestLocaleFrom(homeRoute.useSearch())} />;
   },
@@ -63,7 +65,6 @@ const homeRoute = createRoute({
 const eventRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "events/$slug",
-  validateSearch: parseGuestSearch,
   component: EventPage,
 });
 
@@ -76,7 +77,6 @@ function EventPage() {
 const checkoutReturnRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: "events/$slug/checkout/$id",
-  validateSearch: parseGuestSearch,
   component: CheckoutReturnPage,
 });
 
