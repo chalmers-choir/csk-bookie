@@ -1,7 +1,7 @@
 import BookieAPI
 import Foundation
 
-public typealias DoorEvent = Components.Schemas.DoorEvent
+public typealias DoorEvent = Components.Schemas.DoorPerformance
 public typealias DoorBooking = Components.Schemas.DoorBooking
 public typealias DoorBookingSummary = Components.Schemas.DoorBookingSummary
 public typealias DoorPayment = Components.Schemas.DoorPayment

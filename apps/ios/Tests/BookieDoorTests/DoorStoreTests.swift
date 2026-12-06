@@ -51,13 +51,13 @@ private func storeAtDoor(
         store.openOnlyAssignedPerformance()
         #expect(store.phase == .atDoor)
         #expect(store.selectedEvent?.id == eventId)
-        #expect(bookie.requests("listDoorEvents").first?.authorization == "Bearer stored-token")
+        #expect(bookie.requests("listDoorPerformances").first?.authorization == "Bearer stored-token")
     }
 
     @Test func restoresADoorVisitOnlyAfterVerifyingTheActivityOwnerAndEvent() async throws {
         let bookie = FakeBookie()
         bookie.reply(
-            "getDoorEventStatus",
+            "getDoorPerformanceStatus",
             .json(403, #"{"code":"STAFF_ACCESS_DENIED"}"#),
             .json(
                 200,
@@ -72,7 +72,7 @@ private func storeAtDoor(
         await #expect(throws: DoorEventStatusError.accessEnded) {
             try await store.restoreDoorVisit(eventID: eventId, staffID: otherStaffId)
         }
-        #expect(bookie.requests("getDoorEventStatus").isEmpty)
+        #expect(bookie.requests("getDoorPerformanceStatus").isEmpty)
         await #expect(throws: DoorEventStatusError.accessEnded) {
             try await store.restoreDoorVisit(eventID: eventId, staffID: volunteerId)
         }
@@ -84,7 +84,7 @@ private func storeAtDoor(
         #expect(store.phase == .atDoor)
         #expect(store.selectedEvent?.id == eventId)
         #expect(store.doorVisitID != nil)
-        #expect(bookie.requests("getDoorEventStatus").last?.authorization == "Bearer stored-token")
+        #expect(bookie.requests("getDoorPerformanceStatus").last?.authorization == "Bearer stored-token")
     }
 
     @Test func volunteerCodeSignInKeepsTheBearerSessionInTheCredentialStore() async throws {
@@ -224,7 +224,7 @@ private func storeAtDoor(
         #expect(sent.map(\.idempotencyKey) == keys.issued)
         #expect(sent[0].body?.contains(#""scanCode":"qr-1""#) == true)
         #expect(sent[1].body?.contains(#""scanCode":"qr-2""#) == true)
-        #expect(sent[0].path == "/api/staff/events/\(eventId)/check-ins")
+        #expect(sent[0].path == "/api/staff/performances/\(eventId)/check-ins")
     }
 
     @Test func holdsAWrongEventResultUntilStaffDismissIt() async throws {
@@ -234,7 +234,7 @@ private func storeAtDoor(
         bookie.reply(
             "checkInTicket",
             .gatedJSON(
-                409, #"{"code":"WRONG_EVENT","replayed":false}"#,
+                409, #"{"code":"WRONG_PERFORMANCE","replayed":false}"#,
                 started: started.continuation, resume: resume.stream),
             .json(200, Fixture.checkedIn())
         )
@@ -419,7 +419,7 @@ private func storeAtDoor(
         #expect(checkIns[0].idempotencyKey != checkIns[1].idempotencyKey)
         #expect(
             bookie.requests("recordDoorPayment").first?.path
-                == "/api/staff/events/\(eventId)/bookings/\(bookingId)/door-payment")
+                == "/api/staff/performances/\(eventId)/bookings/\(bookingId)/door-payment")
         guard case .checkedIn = store.result else {
             Issue.record("Expected Checked in, got \(String(describing: store.result))")
             return
@@ -543,7 +543,7 @@ private func storeAtDoor(
         await store.confirmUndo()
 
         let undo = try #require(bookie.requests("undoCheckIn").first)
-        #expect(undo.path == "/api/staff/events/\(eventId)/check-ins/\(checkInId)/undo")
+        #expect(undo.path == "/api/staff/performances/\(eventId)/check-ins/\(checkInId)/undo")
         #expect(undo.idempotencyKey == keys.issued.last)
         #expect(undo.idempotencyKey != bookie.requests("checkInTicket").first?.idempotencyKey)
         guard case .undone = store.result else {
@@ -620,13 +620,13 @@ private func storeAtDoor(
         await store.codeInView("qr-2")
         #expect(bookie.requests("checkInTicket").count == 1)
 
-        bookie.reply("listDoorEvents", .offline)
+        bookie.reply("listDoorPerformances", .offline)
         await store.reconnect()
         #expect(store.connection == .interrupted)
         #expect(bookie.requests("checkInTicket").count == 1)
         #expect(feedback.isEmpty)
 
-        bookie.reply("listDoorEvents", .json(200, "[\(Fixture.event(eventId))]"))
+        bookie.reply("listDoorPerformances", .json(200, "[\(Fixture.event(eventId))]"))
         await store.reconnect()
 
         let attempts = bookie.requests("checkInTicket")
@@ -640,7 +640,7 @@ private func storeAtDoor(
         }
         // The recovery read happened before the retry.
         let order = bookie.requests.map(\.operationID).suffix(2)
-        #expect(Array(order) == ["listDoorEvents", "checkInTicket"])
+        #expect(Array(order) == ["listDoorPerformances", "checkInTicket"])
 
         await store.reconnect()
         await store.codeInView("qr-1")
@@ -658,7 +658,7 @@ private func storeAtDoor(
         await store.checkIn(ticketId: ticketId)
         #expect(store.connection == .interrupted)
 
-        bookie.reply("listDoorEvents", .json(401, #"{"code":"STAFF_SESSION_REQUIRED"}"#))
+        bookie.reply("listDoorPerformances", .json(401, #"{"code":"STAFF_SESSION_REQUIRED"}"#))
         await store.reconnect()
 
         #expect(store.phase == .signedOut)
@@ -668,7 +668,7 @@ private func storeAtDoor(
         #expect(credentials.stored == nil)
         #expect(store.notice != nil)
 
-        bookie.reply("listDoorEvents", .json(200, "[\(Fixture.event(eventId))]"))
+        bookie.reply("listDoorPerformances", .json(200, "[\(Fixture.event(eventId))]"))
         bookie.reply("signInVolunteer", .json(200, #"{"role":"door","token":"new-token"}"#))
         await store.signIn(code: "K7QM-2XRP-9DTW-HC4N")
 
@@ -685,11 +685,11 @@ private func storeAtDoor(
         bookie.reply("checkInTicket", .offline)
         let store = try await storeAtDoor(bookie)
         await store.codeInView("qr-1")
-        bookie.reply("listDoorEvents", .json(401, #"{"code":"STAFF_SESSION_REQUIRED"}"#))
+        bookie.reply("listDoorPerformances", .json(401, #"{"code":"STAFF_SESSION_REQUIRED"}"#))
         await store.reconnect()
         #expect(store.phase == .signedOut)
 
-        bookie.reply("listDoorEvents", .json(200, "[\(Fixture.event(eventId))]"))
+        bookie.reply("listDoorPerformances", .json(200, "[\(Fixture.event(eventId))]"))
         bookie.reply(
             "getStaffSession", .json(200, #"{"role":"door","staffId":"\#(otherStaffId)"}"#))
         bookie.reply("signInVolunteer", .json(200, #"{"role":"door","token":"colleague"}"#))
@@ -708,7 +708,7 @@ private func storeAtDoor(
         #expect(store.phase == .signedOut)
 
         bookie.reply(
-            "listDoorEvents", .json(200, "[\(Fixture.event(otherEventId, title: "Spring"))]"))
+            "listDoorPerformances", .json(200, "[\(Fixture.event(otherEventId, title: "Spring"))]"))
         bookie.reply("signInVolunteer", .json(200, #"{"role":"door","token":"new-token"}"#))
         await store.signIn(code: "K7QM-2XRP-9DTW-HC4N")
 
@@ -755,7 +755,7 @@ private func storeAtDoor(
         bookie.reply("checkInTicket", .json(403, #"{"code":"STAFF_ACCESS_DENIED"}"#))
         let store = try await storeAtDoor(bookie)
 
-        bookie.reply("listDoorEvents", .json(200, "[]"))
+        bookie.reply("listDoorPerformances", .json(200, "[]"))
         await store.codeInView("qr-1")
 
         #expect(store.phase == .choosingEvent)

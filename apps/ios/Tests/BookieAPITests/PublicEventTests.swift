@@ -14,10 +14,11 @@ func decodesPublicEventWithNullableBookingDates(fractionalSeconds: Double) async
 
     let event = try await client.getPublicEvent(path: .init(slug: "winter-concert")).ok.body.json
 
-    #expect(event.startsAt == Date(timeIntervalSince1970: 1_798_225_200 + fractionalSeconds))
-    #expect(event.bookingOpensAt == nil)
-    #expect(event.bookingClosesAt == nil)
-    #expect(event.bookingState == .open)
+    let performance = try #require(event.performances.first)
+    #expect(performance.startsAt == Date(timeIntervalSince1970: 1_798_225_200 + fractionalSeconds))
+    #expect(performance.bookingOpensAt == nil)
+    #expect(performance.bookingClosesAt == nil)
+    #expect(performance.bookingState == .open)
 }
 
 private struct PublicEventTransport: ClientTransport {
@@ -39,15 +40,19 @@ private struct PublicEventTransport: ClientTransport {
                     "slug": "winter-concert",
                     "title": "Winter Concert",
                     "description": "",
-                    "venue": "Gothenburg",
-                    "startsAt": "\(timestamp)",
-                    "timeZone": "Europe/Stockholm",
-                    "bookingOpensAt": null,
-                    "bookingClosesAt": null,
-                    "bookingState": "open",
                     "priceClasses": [{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}],
                     "allowReservations": false,
-                    "currency": "SEK"
+                    "currency": "SEK",
+                    "performances": [{
+                        "id": "22222222-2222-4222-8222-222222222222",
+                        "venue": "Gothenburg",
+                        "startsAt": "\(timestamp)",
+                        "timeZone": "Europe/Stockholm",
+                        "bookingOpensAt": null,
+                        "bookingClosesAt": null,
+                        "bookingState": "open",
+                        "started": false
+                    }]
                 }
                 """
             )

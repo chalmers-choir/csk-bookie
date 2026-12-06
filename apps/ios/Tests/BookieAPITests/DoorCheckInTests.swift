@@ -15,7 +15,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         serverURL: URL(string: "https://bookie.example")!,
         transport: DoorTransport(
             operation: "checkInTicket",
-            path: "/api/staff/events/\(eventId)/check-ins",
+            path: "/api/staff/performances/\(eventId)/check-ins",
             status: 200,
             payload: """
                 {
@@ -29,7 +29,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         )
     )
     let output = try await client.checkInTicket(
-        path: .init(eventId: eventId),
+        path: .init(performanceId: eventId),
         headers: .init(idempotency_hyphen_key: UUID().uuidString),
         body: .json(.init(scanCode: "opaque-code"))
     )
@@ -46,7 +46,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         serverURL: URL(string: "https://bookie.example")!,
         transport: DoorTransport(
             operation: "checkInTicket",
-            path: "/api/staff/events/\(eventId)/check-ins",
+            path: "/api/staff/performances/\(eventId)/check-ins",
             status: 409,
             payload: """
                 {
@@ -60,7 +60,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         )
     )
     let output = try await client.checkInTicket(
-        path: .init(eventId: eventId),
+        path: .init(performanceId: eventId),
         headers: .init(idempotency_hyphen_key: UUID().uuidString),
         body: .json(.init(ticketId: ticketId))
     )
@@ -77,7 +77,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         serverURL: URL(string: "https://bookie.example")!,
         transport: DoorTransport(
             operation: "undoCheckIn",
-            path: "/api/staff/events/\(eventId)/check-ins/\(checkInId)/undo",
+            path: "/api/staff/performances/\(eventId)/check-ins/\(checkInId)/undo",
             status: 409,
             payload: """
                 {
@@ -94,7 +94,7 @@ private let staffId = "aa11bb22-cc33-4d44-8e55-ff6677889900"
         )
     )
     let output = try await client.undoCheckIn(
-        path: .init(eventId: eventId, checkInId: checkInId),
+        path: .init(performanceId: eventId, checkInId: checkInId),
         headers: .init(idempotency_hyphen_key: UUID().uuidString)
     )
     guard case .STALE_CHECK_IN(let stale) = try output.conflict.body.json else {

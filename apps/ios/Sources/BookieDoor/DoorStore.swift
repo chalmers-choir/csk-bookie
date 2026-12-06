@@ -39,7 +39,7 @@ public enum ConnectionState: Hashable, Sendable {
     case interrupted
 }
 
-public typealias DoorEventStatus = Components.Schemas.DoorEventStatus
+public typealias DoorEventStatus = Components.Schemas.DoorPerformanceStatus
 
 public enum DoorEventStatusError: Error {
     case accessEnded
@@ -278,9 +278,9 @@ public final class DoorStore {
         eventsError = nil
         defer { isLoadingEvents = false }
 
-        let output: Operations.listDoorEvents.Output
+        let output: Operations.listDoorPerformances.Output
         do {
-            output = try await client.listDoorEvents()
+            output = try await client.listDoorPerformances()
         } catch {
             eventsError = unreachableMessage(error)
             return
@@ -325,7 +325,7 @@ public final class DoorStore {
 
         let session = token
         let visit = doorVisitID
-        let output = try? await client.listDoorEvents()
+        let output = try? await client.listDoorPerformances()
         guard !Task.isCancelled, token == session, doorVisitID == visit else {
             return .unavailable
         }
@@ -366,7 +366,7 @@ public final class DoorStore {
     /// Read independently of the admission commands, using the current staff session.
     public func readDoorStatus(eventID: String) async throws -> DoorEventStatus {
         guard let client = authorizedClient else { throw DoorEventStatusError.accessEnded }
-        switch try await client.getDoorEventStatus(path: .init(eventId: eventID)) {
+        switch try await client.getDoorPerformanceStatus(path: .init(performanceId: eventID)) {
         case .ok(let response): return try response.body.json
         case .unauthorized, .forbidden, .notFound: throw DoorEventStatusError.accessEnded
         case .badRequest, .internalServerError, .undocumented:
@@ -526,7 +526,7 @@ public final class DoorStore {
         let output: Operations.getDoorBooking.Output
         do {
             output = try await client.getDoorBooking(
-                path: .init(eventId: event.id, bookingId: bookingId))
+                path: .init(performanceId: event.id, bookingId: bookingId))
         } catch {
             interruptRead()
             return
@@ -564,7 +564,7 @@ public final class DoorStore {
             let event = selectedEvent
         else { return }
         isWorking = true
-        let output = try? await client.listDoorEvents()
+        let output = try? await client.listDoorPerformances()
         isWorking = false
 
         switch output {
@@ -641,11 +641,14 @@ extension DoorStore {
 
     /// Saves an Organizer Event payload with explicit JSON nulls for nullable schedule and price fields.
     /// Swift OpenAPI's generated optional payloads omit nil keys, while the API requires these keys.
-    public func saveOrganizerEvent(json: Data, eventID: String?) async throws -> String {
+    /// Sends an Organizer write with a JSON body, such as creating an Event or Performance or
+    /// patching one. Returns the `id` of the created or updated resource.
+    public func sendOrganizerJSON(_ json: Data, path: String, method: String) async throws
+        -> String
+    {
         guard let token else { throw OrganizerRequestError.sessionEnded }
-        let path = eventID.map { "api/staff/events/\($0)" } ?? "api/staff/events"
         var request = URLRequest(url: serverURL.appending(path: path))
-        request.httpMethod = eventID == nil ? "POST" : "PATCH"
+        request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = json
@@ -659,11 +662,10 @@ extension DoorStore {
                 as? String
             throw OrganizerRequestError.rejected(code ?? "unknown")
         }
-        if let eventID { return eventID }
         guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let createdID = payload["id"] as? String
+            let id = payload["id"] as? String
         else { throw OrganizerRequestError.invalidResponse }
-        return createdID
+        return id
     }
 
     public enum OrganizerRequestError: Error {
@@ -884,7 +886,7 @@ extension DoorStore {
         let output: Operations.checkInTicket.Output
         do {
             output = try await client.checkInTicket(
-                path: .init(eventId: event.id),
+                path: .init(performanceId: event.id),
                 headers: .init(idempotency_hyphen_key: key),
                 body: .json(selector.input)
             )
@@ -921,7 +923,7 @@ extension DoorStore {
                     prompt.ticketCount = booking.ticketCount
                 }
                 show(.paymentRequired(prompt), fromScan: fromScan)
-            case .WRONG_EVENT:
+            case .WRONG_PERFORMANCE:
                 show(.wrongEvent, fromScan: fromScan)
             case .IDEMPOTENCY_CONFLICT:
                 show(
@@ -981,7 +983,7 @@ extension DoorStore {
         let output: Operations.recordDoorPayment.Output
         do {
             output = try await client.recordDoorPayment(
-                path: .init(eventId: event.id, bookingId: bookingId))
+                path: .init(performanceId: event.id, bookingId: bookingId))
         } catch {
             interrupt(.payment)
             return
@@ -1037,7 +1039,7 @@ extension DoorStore {
         let output: Operations.undoCheckIn.Output
         do {
             output = try await client.undoCheckIn(
-                path: .init(eventId: event.id, checkInId: target.checkInId),
+                path: .init(performanceId: event.id, checkInId: target.checkInId),
                 headers: .init(idempotency_hyphen_key: key)
             )
         } catch {
@@ -1100,7 +1102,7 @@ extension DoorStore {
         let output: Operations.searchDoorBookings.Output
         do {
             output = try await client.searchDoorBookings(
-                path: .init(eventId: event.id),
+                path: .init(performanceId: event.id),
                 query: .init(query: query.isEmpty ? nil : query, limit: 20, after: cursor)
             )
         } catch {
@@ -1150,7 +1152,7 @@ extension DoorStore {
         async -> DoorBooking?
     {
         let output = try? await client.getDoorBooking(
-            path: .init(eventId: event.id, bookingId: bookingId))
+            path: .init(performanceId: event.id, bookingId: bookingId))
         guard case .ok(let ok) = output else { return nil }
         return try? ok.body.json
     }
