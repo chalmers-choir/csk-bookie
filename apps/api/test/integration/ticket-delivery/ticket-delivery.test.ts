@@ -1,3 +1,4 @@
+import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, isNotNull } from "drizzle-orm";
@@ -25,7 +26,6 @@ import { expectedQr, readTicketPdf } from "../../support/ticket-pdf";
 
 const start = new Date("2027-02-12T12:00:00Z");
 const mail = { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" };
-const quote = { unitPriceMinor: 12500, currency: "SEK" };
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let otherConnection: ReturnType<typeof database.connect>;
@@ -50,8 +50,9 @@ beforeAll(async () => {
     timeZone: "Europe/Stockholm",
     status: "published",
     firstPublishedAt: start,
-    doorPriceMinor: quote.unitPriceMinor,
-    currency: quote.currency,
+    priceClasses: [ordinaryPrice()],
+    allowReservations: true,
+    currency: "SEK",
   });
   await seedLocalStaff(db);
   const [organizer] = await db
@@ -124,8 +125,8 @@ async function book(
     body: JSON.stringify({
       name: "Ada Lind",
       email: `ada-${randomUUID()}@example.com`,
-      quantity,
-      quote,
+      payment: "door",
+      quote: ordinaryQuote(quantity),
       deliveryLocale,
     }),
   });
@@ -197,9 +198,9 @@ test("emails each Swedish Ticket as its own PDF and records acceptance", async (
   ]);
   const pdfs = await Promise.all(email!.attachments.map(({ content }) => readTicketPdf(content)));
   expect(pdfs.map(({ text }) => text.slice(0, 2))).toEqual([
-    ["Biljett 1 av 3", "Vinterkonsert"],
-    ["Biljett 2 av 3", "Vinterkonsert"],
-    ["Biljett 3 av 3", "Vinterkonsert"],
+    ["Biljett 1 av 3 · Ordinary", "Vinterkonsert"],
+    ["Biljett 2 av 3 · Ordinary", "Vinterkonsert"],
+    ["Biljett 3 av 3 · Ordinary", "Vinterkonsert"],
   ]);
   expect(pdfs.map(({ qr }) => qr)).toEqual(issued.map(({ scanCode }) => expectedQr(scanCode)));
 
@@ -247,7 +248,7 @@ test("emails English Tickets in the saved delivery language", async () => {
 
   expect(outbox.map(({ subject }) => subject)).toEqual(["Your tickets for Vinterkonsert"]);
   const pdf = await readTicketPdf(outbox[0]!.attachments[1]!.content);
-  expect(pdf.text[0]).toBe("Ticket 2 of 2");
+  expect(pdf.text[0]).toBe("Ticket 2 of 2 · Ordinary");
   expect((await deliveryStatus(booking.id)).body.deliveryLocale).toBe("en");
 });
 
@@ -261,8 +262,8 @@ test("a Booking replay reuses the original delivery and sends no extra email", a
     body: JSON.stringify({
       name: first.booking.bookerName,
       email: first.booking.bookerEmail,
-      quantity: 2,
-      quote,
+      payment: "door",
+      quote: ordinaryQuote(2),
       deliveryLocale: "sv",
     }),
   });

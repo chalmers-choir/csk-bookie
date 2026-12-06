@@ -89,7 +89,6 @@ const sv = {
   quantityHint: "1–10 biljetter per bokning.",
   fewerTickets: "Färre biljetter",
   moreTickets: "Fler biljetter",
-  perTicket: "per biljett",
   dueAtDoor: (total: string, quantity: number) =>
     `${total} betalas i dörren för ${quantity} ${quantity === 1 ? "biljett" : "biljetter"}.`,
   freeTotal: "Fri entré – inget att betala.",
@@ -116,6 +115,12 @@ const sv = {
   bookingUnavailable:
     "Det går inte att boka biljetter just nu. Gå tillbaka till evenemanget för aktuell information.",
   submit: "Boka",
+  reserveAtDoor: "Reservera och betala i dörren",
+  paidUnavailable: "Betalning är inte tillgänglig för de valda biljetterna.",
+  reviewSelection: "Biljettalternativen har ändrats. Kontrollera ditt val innan du fortsätter.",
+  savePerTicket: (amount: string) => `Spara ${amount} per biljett online`,
+  saveOnSelection: (amount: string) => `Spara ${amount} online för ditt val`,
+  onlinePrice: "Onlinepris",
   submitting: "Bokar…",
   nameRequired: "Ange ditt namn.",
   emailInvalid: "Ange en giltig e-postadress.",
@@ -123,8 +128,6 @@ const sv = {
   uncertainTitle: "Vi kunde inte bekräfta din bokning",
   uncertainBody:
     "Dina uppgifter är sparade. Försök igen så skickar vi exakt samma bokning – du blir inte bokad två gånger.",
-  priceChanged: (unit: string, total: string) =>
-    `Priset har ändrats till ${unit} per biljett (${total} totalt). Granska det nya priset och boka igen.`,
   acceptPrice: "Använd det nya priset",
   insufficientCapacity: (quantity: number) =>
     `Det finns inte ${quantity} biljetter tillgängliga. Gå tillbaka till evenemanget och välj färre biljetter.`,
@@ -133,7 +136,9 @@ const sv = {
   bookingReference: "Bokningsnummer",
   event: "Evenemang",
   tickets: "Biljetter",
-  total: "Att betala i dörren",
+  total: "Totalt",
+  paymentDueAtDoor: "Betalas i dörren",
+  paymentMethod: "Betalningssätt",
   recipient: "Biljetterna skickas till",
   mailQueued: (email: string) =>
     `Dina QR-biljetter skickas med e-post till ${email}. Visa dem i dörren.`,
@@ -180,7 +185,6 @@ const en: GuestMessages = {
   quantityHint: "1–10 tickets per booking.",
   fewerTickets: "Fewer tickets",
   moreTickets: "More tickets",
-  perTicket: "per ticket",
   dueAtDoor: (total, quantity) =>
     `${total} due at the door for ${quantity} ${quantity === 1 ? "ticket" : "tickets"}.`,
   freeTotal: "Free admission – nothing to pay.",
@@ -207,6 +211,12 @@ const en: GuestMessages = {
   bookingUnavailable:
     "Tickets can’t be booked right now. Go back to the event for the latest information.",
   submit: "Book",
+  reserveAtDoor: "Reserve and pay at the door",
+  paidUnavailable: "Payment is unavailable for the selected tickets.",
+  reviewSelection: "Ticket options have changed. Review your selection before continuing.",
+  savePerTicket: (amount) => `Save ${amount} per ticket online`,
+  saveOnSelection: (amount) => `Save ${amount} online on your selection`,
+  onlinePrice: "Online price",
   submitting: "Booking…",
   nameRequired: "Enter your name.",
   emailInvalid: "Enter a valid email address.",
@@ -214,8 +224,6 @@ const en: GuestMessages = {
   uncertainTitle: "We couldn’t confirm your booking",
   uncertainBody:
     "Your details are saved. Try again and we’ll resend exactly the same booking – you won’t be booked twice.",
-  priceChanged: (unit, total) =>
-    `The price has changed to ${unit} per ticket (${total} in total). Review the new price and book again.`,
   acceptPrice: "Use the new price",
   insufficientCapacity: (quantity) =>
     `There aren’t ${quantity} tickets available. Go back to the event and choose fewer tickets.`,
@@ -224,7 +232,9 @@ const en: GuestMessages = {
   bookingReference: "Booking reference",
   event: "Event",
   tickets: "Tickets",
-  total: "Due at the door",
+  total: "Total",
+  paymentDueAtDoor: "Due at the door",
+  paymentMethod: "Payment method",
   recipient: "Tickets sent to",
   mailQueued: (email) => `Your QR tickets are queued for email to ${email}. Show them at the door.`,
 };

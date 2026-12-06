@@ -17,6 +17,38 @@
       }
     },
     "schemas": {
+      "PriceClass": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "onlinePriceMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "doorPriceMinor": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "onlinePriceMinor",
+          "doorPriceMinor"
+        ],
+        "additionalProperties": false
+      },
       "PublicBookingConfirmation": {
         "type": "object",
         "properties": {
@@ -28,17 +60,27 @@
             "minimum": 1,
             "maximum": 10
           },
-          "unitPriceMinor": {
-            "type": "integer",
-            "minimum": 0
-          },
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
           },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLine"
+            }
+          },
           "totalDueMinor": {
             "type": "integer",
             "minimum": 0
+          },
+          "paymentState": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "due",
+              "paid"
+            ]
           },
           "email": {
             "type": "string",
@@ -73,11 +115,40 @@
         "required": [
           "bookingReference",
           "ticketCount",
-          "unitPriceMinor",
           "currency",
+          "lines",
           "totalDueMinor",
+          "paymentState",
           "email",
           "event"
+        ],
+        "additionalProperties": false
+      },
+      "BookingLine": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "classId",
+          "name",
+          "quantity",
+          "unitPriceMinor"
         ],
         "additionalProperties": false
       },
@@ -100,6 +171,9 @@
           },
           {
             "$ref": "#/components/schemas/BookingPriceChanged"
+          },
+          {
+            "$ref": "#/components/schemas/BookingPaymentUnavailable"
           }
         ],
         "discriminator": {
@@ -110,7 +184,8 @@
             "BOOKING_CLOSED": "#/components/schemas/BookingClosed",
             "SOLD_OUT": "#/components/schemas/BookingSoldOut",
             "INSUFFICIENT_CAPACITY": "#/components/schemas/BookingInsufficientCapacity",
-            "PRICE_CHANGED": "#/components/schemas/BookingPriceChanged"
+            "PRICE_CHANGED": "#/components/schemas/BookingPriceChanged",
+            "PAYMENT_UNAVAILABLE": "#/components/schemas/BookingPaymentUnavailable"
           }
         }
       },
@@ -203,24 +278,40 @@
               "PRICE_CHANGED"
             ]
           },
-          "unitPriceMinor": {
-            "type": "integer",
-            "minimum": 0
+          "priceClasses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceClass"
+            }
           },
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
           },
-          "totalDueMinor": {
-            "type": "integer",
-            "minimum": 0
+          "allowReservations": {
+            "type": "boolean"
           }
         },
         "required": [
           "code",
-          "unitPriceMinor",
+          "priceClasses",
           "currency",
-          "totalDueMinor"
+          "allowReservations"
+        ],
+        "additionalProperties": false
+      },
+      "BookingPaymentUnavailable": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_UNAVAILABLE"
+            ]
+          }
+        },
+        "required": [
+          "code"
         ],
         "additionalProperties": false
       },
@@ -235,26 +326,32 @@
             "type": "string",
             "format": "email"
           },
-          "quantity": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10
+          "payment": {
+            "type": "string",
+            "enum": [
+              "online",
+              "door"
+            ]
           },
           "quote": {
             "type": "object",
             "properties": {
-              "unitPriceMinor": {
-                "type": "integer",
-                "minimum": 0
-              },
               "currency": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}$"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BookingLine"
+                },
+                "minItems": 1,
+                "maxItems": 10
               }
             },
             "required": [
-              "unitPriceMinor",
-              "currency"
+              "currency",
+              "lines"
             ],
             "additionalProperties": false
           },
@@ -270,7 +367,7 @@
         "required": [
           "name",
           "email",
-          "quantity",
+          "payment",
           "quote"
         ],
         "additionalProperties": false
@@ -387,9 +484,14 @@
           "mollieTestCheckout": {
             "type": "boolean"
           },
-          "doorPriceMinor": {
-            "type": "integer",
-            "minimum": 0
+          "priceClasses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceClass"
+            }
+          },
+          "allowReservations": {
+            "type": "boolean"
           },
           "currency": {
             "type": "string",
@@ -443,7 +545,8 @@
           "bookingOpensAt",
           "bookingClosesAt",
           "bookingState",
-          "doorPriceMinor",
+          "priceClasses",
+          "allowReservations",
           "currency",
           "id",
           "status",
@@ -897,6 +1000,12 @@
           "payment": {
             "$ref": "#/components/schemas/DoorPayment"
           },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLine"
+            }
+          },
           "tickets": {
             "type": "array",
             "items": {
@@ -911,6 +1020,7 @@
           "ticketCount",
           "checkedInCount",
           "payment",
+          "lines",
           "tickets"
         ],
         "additionalProperties": false
@@ -927,6 +1037,9 @@
             "type": "integer",
             "minimum": 0,
             "exclusiveMinimum": true
+          },
+          "priceClassName": {
+            "type": "string"
           },
           "checkIn": {
             "type": "object",
@@ -960,6 +1073,7 @@
         "required": [
           "id",
           "number",
+          "priceClassName",
           "checkIn"
         ],
         "additionalProperties": false,
@@ -1570,9 +1684,14 @@
                     "mollieTestCheckout": {
                       "type": "boolean"
                     },
-                    "doorPriceMinor": {
-                      "type": "integer",
-                      "minimum": 0
+                    "priceClasses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PriceClass"
+                      }
+                    },
+                    "allowReservations": {
+                      "type": "boolean"
                     },
                     "currency": {
                       "type": "string",
@@ -1589,7 +1708,8 @@
                     "bookingOpensAt",
                     "bookingClosesAt",
                     "bookingState",
-                    "doorPriceMinor",
+                    "priceClasses",
+                    "allowReservations",
                     "currency"
                   ],
                   "additionalProperties": false
@@ -2111,6 +2231,29 @@
                     "bookingReference": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BookingLine"
+                          }
+                        },
+                        "totalDueMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totalDueMinor"
+                      ]
                     }
                   },
                   "required": [
@@ -3435,10 +3578,15 @@
                     "minimum": 0,
                     "maximum": 2147483647
                   },
-                  "doorPriceMinor": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 2147483647
+                  "priceClasses": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/PriceClass"
+                    },
+                    "minItems": 1
+                  },
+                  "allowReservations": {
+                    "type": "boolean"
                   },
                   "currency": {
                     "type": "string",
@@ -3452,7 +3600,7 @@
                   "venue",
                   "schedule",
                   "capacity",
-                  "doorPriceMinor",
+                  "priceClasses",
                   "currency"
                 ],
                 "additionalProperties": false
@@ -3764,10 +3912,15 @@
                     "minimum": 0,
                     "maximum": 2147483647
                   },
-                  "doorPriceMinor": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 2147483647
+                  "priceClasses": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/PriceClass"
+                    },
+                    "minItems": 1
+                  },
+                  "allowReservations": {
+                    "type": "boolean"
                   },
                   "currency": {
                     "type": "string",
@@ -3983,9 +4136,14 @@
                     "mollieTestCheckout": {
                       "type": "boolean"
                     },
-                    "doorPriceMinor": {
-                      "type": "integer",
-                      "minimum": 0
+                    "priceClasses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PriceClass"
+                      }
+                    },
+                    "allowReservations": {
+                      "type": "boolean"
                     },
                     "currency": {
                       "type": "string",
@@ -4002,7 +4160,8 @@
                     "bookingOpensAt",
                     "bookingClosesAt",
                     "bookingState",
-                    "doorPriceMinor",
+                    "priceClasses",
+                    "allowReservations",
                     "currency"
                   ],
                   "additionalProperties": false

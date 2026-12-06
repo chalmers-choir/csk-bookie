@@ -44,7 +44,11 @@ export async function loadTicketDeliveryContent(
   if (!row) throw new Error("Missing Booking for Ticket delivery");
   const { booking, event } = row;
   const issued = await db
-    .select({ number: tickets.number, scanCode: tickets.scanCode })
+    .select({
+      number: tickets.number,
+      scanCode: tickets.scanCode,
+      priceClassName: tickets.priceClassName,
+    })
     .from(tickets)
     .where(eq(tickets.bookingId, bookingId))
     .orderBy(asc(tickets.number));
@@ -54,8 +58,9 @@ export async function loadTicketDeliveryContent(
     recipient: { name: booking.bookerName, email: booking.bookerEmail },
     booking: {
       reference: booking.reference,
-      unitPriceMinor: booking.unitPriceMinor,
+      lines: booking.lines,
       currency: booking.currency,
+      ...(booking.paidByUserId && { paidAtDoor: true }),
       ...(booking.molliePaymentId && { paidOnline: true }),
     },
     event: {

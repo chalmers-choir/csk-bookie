@@ -1,3 +1,4 @@
+import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
@@ -22,8 +23,8 @@ let database: Awaited<ReturnType<typeof createTestDatabase>>;
 const input = {
   name: "Ada Lind",
   email: "ada@example.com",
-  quantity: 2,
-  quote: { unitPriceMinor: 13500, currency: "SEK" },
+  payment: "online",
+  quote: ordinaryQuote(2, 13500),
   deliveryLocale: "en",
 };
 
@@ -32,7 +33,10 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(async () => await database?.close());
 
-async function fixture(slug: string) {
+async function fixture(
+  slug: string,
+  priceClasses: (typeof events.$inferSelect)["priceClasses"] = [ordinaryPrice(13500)],
+) {
   const { db } = database;
   const [event] = await db
     .insert(events)
@@ -46,7 +50,8 @@ async function fixture(slug: string) {
       status: "published",
       firstPublishedAt: new Date(),
       timeZone: "Europe/Stockholm",
-      doorPriceMinor: input.quote.unitPriceMinor,
+      priceClasses,
+      allowReservations: true,
       currency: input.quote.currency,
     })
     .returning();
@@ -139,7 +144,6 @@ async function fixture(slug: string) {
       getPublishedEvent: (eventSlug) => findPublishedEvent(connection, eventSlug),
       reserveBooking: createPublicBooking(connection),
       onlineCheckout: createOnlineCheckout(connection, {
-        eventSlug: slug,
         returnOrigin: "http://127.0.0.1:5173",
         webhookOrigin: "https://test-api.example",
         provider,
@@ -173,6 +177,7 @@ async function fixture(slug: string) {
 
   return {
     appFor,
+    eventId,
     start,
     callback,
     status,
@@ -196,17 +201,36 @@ async function fixture(slug: string) {
 }
 
 test("a verified payment issues one Booking, one set of Tickets and one initial email", async () => {
-  const checkout = await fixture("mollie-paid");
+  const ordinary = { ...ordinaryPrice(18000), doorPriceMinor: 20000 };
+  const student = {
+    ...ordinaryPrice(9000),
+    id: randomUUID(),
+    name: "Student",
+    doorPriceMinor: 12000,
+  };
+  const selection = {
+    ...input,
+    quote: {
+      currency: "SEK",
+      lines: [ordinary, student].map((priceClass) => ({
+        classId: priceClass.id,
+        name: priceClass.name,
+        quantity: 1,
+        unitPriceMinor: priceClass.onlinePriceMinor,
+      })),
+    },
+  };
+  const checkout = await fixture("mollie-paid", [ordinary, student]);
   const key = randomUUID();
-  const started = await checkout.start(key);
+  const started = await checkout.start(key, selection);
   expect(started.status).toBe(200);
   const { checkoutId, checkoutUrl } = await started.json();
   expect(checkoutUrl).toBe("https://checkout.mollie.example/test");
-  expect(await (await checkout.start(key)).json()).toEqual({ checkoutId, checkoutUrl });
+  expect(await (await checkout.start(key, selection)).json()).toEqual({ checkoutId, checkoutUrl });
   expect(checkout.creates).toBe(1);
-  expect((await checkout.start(key, { ...input, name: "Another guest" })).status).toBe(409);
+  expect((await checkout.start(key, { ...selection, name: "Another guest" })).status).toBe(409);
 
-  expect((await checkout.start(randomUUID(), input, "bookings")).status).toBe(409);
+  expect((await checkout.start(randomUUID(), selection, "bookings")).status).toBe(409);
   expect(await checkout.issued()).toEqual([]);
   expect((await checkout.callback(checkoutId)).status).toBe(200);
   expect(await checkout.status(checkoutId)).toEqual({ status: "pending", bookingReference: null });
@@ -215,6 +239,11 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   checkout.updatePayment({ mode: "live", status: "paid" });
   expect((await checkout.callback(checkoutId)).status).toBe(200);
   expect(await checkout.issued()).toEqual([]);
+
+  await database.db
+    .update(events)
+    .set({ priceClasses: [{ ...ordinary, name: "General", onlinePriceMinor: 19000 }] })
+    .where(eq(events.id, checkout.eventId));
 
   checkout.updatePayment({ mode: "test" });
   const other = database.connect();
@@ -241,14 +270,19 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   expect(await checkout.status(checkoutId)).toEqual({
     status: "confirmed",
     bookingReference: booking.reference,
+    payment: { ...selection.quote, totalDueMinor: 27000 },
   });
-  expect(await (await checkout.start(key)).json()).toEqual({ checkoutId, checkoutUrl: null });
+  expect(await (await checkout.start(key, selection)).json()).toEqual({
+    checkoutId,
+    checkoutUrl: null,
+  });
   expect(booking.paidAt).toBeInstanceOf(Date);
   expect(booking.paidByUserId).toBeNull();
   expect((await createDoorLookup(db).getBooking(booking.eventId, booking.id))?.payment.state).toBe(
     "paid",
   );
   const content = await loadTicketDeliveryContent(db, booking.id);
+  expect(content.tickets.map((ticket) => ticket.priceClassName)).toEqual(["Ordinary", "Student"]);
   expect(paymentSummary(content)).toContain("paid online (test)");
 
   const sent: string[] = [];
@@ -297,5 +331,7 @@ test.each([
   expect(await checkout.status(checkoutId)).toEqual({ status: expected, bookingReference: null });
   expect(await checkout.issued()).toEqual([]);
   expect(checkout.confirmations).toBe(0);
-  expect((await checkout.start(randomUUID(), input, "bookings")).status).toBe(201);
+  expect(
+    (await checkout.start(randomUUID(), { ...input, payment: "door" }, "bookings")).status,
+  ).toBe(201);
 });

@@ -43,7 +43,8 @@ export function toPublicEvent(
     bookingOpensAt: event.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: event.bookingClosesAt?.toISOString() ?? null,
     bookingState: getEventBookingState(event, reservedTicketCount, now),
-    doorPriceMinor: event.doorPriceMinor,
+    priceClasses: event.priceClasses,
+    allowReservations: event.allowReservations,
     currency: event.currency,
   };
 }

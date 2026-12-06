@@ -1,3 +1,4 @@
+import { ordinaryQuote } from "../../api/test/support/pricing-fixtures";
 import { expect, type APIRequestContext, type Page, type Request, test } from "@playwright/test";
 
 interface GuestBooking {
@@ -14,8 +15,8 @@ async function book(request: APIRequestContext, slug: string, guest: GuestBookin
     data: {
       name: guest.name,
       email: guest.email,
-      quantity: guest.quantity,
-      quote: { unitPriceMinor: guest.unitPriceMinor ?? 12500, currency: "SEK" },
+      payment: "door",
+      quote: ordinaryQuote(guest.quantity, guest.unitPriceMinor),
     },
   });
   expect(response.status()).toBe(201);

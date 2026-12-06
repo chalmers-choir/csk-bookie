@@ -3,9 +3,9 @@ import type { Database } from "~/db/client";
 import { lockEvent } from "~/features/events/reservations";
 import { events } from "~/features/events/tables";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
-import { bookingTotalDue } from "./price";
+import { bookingTicketCount, bookingTotalDue } from "./price";
 import type { PublicBookingConflict, PublicBookingInput } from "./public-contracts";
-import { bookingFingerprint, checkBookingAvailability, issueBooking } from "./public-service";
+import { bookingFingerprint, issueBooking, prepareBooking } from "./public-service";
 import { bookings, onlineCheckouts } from "./tables";
 
 const holdDurationMs = 15 * 60_000;
@@ -14,7 +14,6 @@ type Checkout = typeof onlineCheckouts.$inferSelect;
 type Connection = Pick<Database, "select" | "execute">;
 
 interface CheckoutOptions {
-  eventSlug: string;
   returnOrigin: string;
   webhookOrigin: string;
   provider: CheckoutProvider;
@@ -33,15 +32,12 @@ type StartFailure = { status: 404 } | { status: 409; conflict: PublicBookingConf
 
 type StartResult = { status: 200; checkoutId: string; checkoutUrl: string | null } | StartFailure;
 
-export function offersTestCheckout(
-  event: { slug: string; currency: string; doorPriceMinor: number },
-  eventSlug: string,
-) {
-  return event.slug === eventSlug && event.currency === "SEK" && event.doorPriceMinor > 0;
+export function offersTestCheckout(event: Pick<typeof events.$inferSelect, "currency">) {
+  return event.currency === "SEK";
 }
 
 function amountFor(checkout: Checkout) {
-  const total = bookingTotalDue(checkout.unitPriceMinor, checkout.quantity);
+  const total = bookingTotalDue(checkout.lines);
   return { value: (total / 100).toFixed(2), currency: checkout.currency };
 }
 
@@ -70,7 +66,6 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     idempotencyKey: string,
     input: PublicBookingInput,
   ): Promise<StartResult> {
-    if (slug !== options.eventSlug) return { status: 404 };
     const requestFingerprint = bookingFingerprint(input);
     const prepared = await db.transaction<StartFailure | { checkout: Checkout }>(async (tx) => {
       const event = await lockEvent(tx, { slug });
@@ -91,13 +86,19 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
           : { status: 409, conflict: { code: "IDEMPOTENCY_CONFLICT" } };
       }
 
-      if (event.status !== "published" || !offersTestCheckout(event, options.eventSlug)) {
+      if (event.status !== "published" || !offersTestCheckout(event)) {
         return { status: 404 };
       }
 
       const now = await databaseTime(tx);
-      const conflict = await checkBookingAvailability(tx, event, input, now);
-      if (conflict) return { status: 409, conflict };
+      if (input.payment !== "online") {
+        return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
+      }
+      const quote = await prepareBooking(tx, event, input, now);
+      if ("code" in quote) return { status: 409, conflict: quote };
+      if (bookingTotalDue(quote.lines) === 0) {
+        return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
+      }
       const [checkout] = await tx
         .insert(onlineCheckouts)
         .values({
@@ -106,8 +107,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
           requestFingerprint,
           bookerName: input.name,
           bookerEmail: input.email,
-          quantity: input.quantity,
-          unitPriceMinor: event.doorPriceMinor,
+          quantity: bookingTicketCount(quote.lines),
+          lines: quote.lines,
           currency: event.currency,
           deliveryLocale: input.deliveryLocale,
           expiresAt: new Date(Math.min(now.getTime() + holdDurationMs, event.startsAt.getTime())),
@@ -167,6 +168,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       .select({
         status: onlineCheckouts.status,
         bookingReference: bookings.reference,
+        lines: bookings.lines,
+        currency: bookings.currency,
         expired: sql<boolean>`${onlineCheckouts.expiresAt} <= statement_timestamp()`,
       })
       .from(onlineCheckouts)
@@ -176,7 +179,18 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     if (!row) return null;
     const checkoutStatus: CheckoutStatus =
       row.status === "pending" && row.expired ? "expired" : row.status;
-    return { status: checkoutStatus, bookingReference: row.bookingReference };
+    return {
+      status: checkoutStatus,
+      bookingReference: row.bookingReference,
+      ...(row.lines &&
+        row.currency && {
+          payment: {
+            lines: row.lines,
+            currency: row.currency,
+            totalDueMinor: bookingTotalDue(row.lines),
+          },
+        }),
+    };
   }
 
   async function receive(id: string, paymentId: string) {
@@ -228,20 +242,16 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         return false;
       }
 
-      const booking = await issueBooking(
-        tx,
-        {
-          eventId: current.eventId,
-          bookerName: current.bookerName,
-          bookerEmail: current.bookerEmail,
-          unitPriceMinor: current.unitPriceMinor,
-          currency: current.currency,
-          deliveryLocale: current.deliveryLocale,
-          paidAt: now,
-          molliePaymentId: payment.id,
-        },
-        current.quantity,
-      );
+      const booking = await issueBooking(tx, {
+        eventId: current.eventId,
+        bookerName: current.bookerName,
+        bookerEmail: current.bookerEmail,
+        lines: current.lines,
+        currency: current.currency,
+        deliveryLocale: current.deliveryLocale,
+        paidAt: now,
+        molliePaymentId: payment.id,
+      });
       await tx
         .update(onlineCheckouts)
         .set({

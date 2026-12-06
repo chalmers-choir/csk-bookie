@@ -1,4 +1,4 @@
-import { bookingTotalDue } from "~/features/bookings/price";
+import { type BookingLine, bookingTotalDue } from "~/features/bookings/price";
 
 export type DeliveryLocale = "sv" | "en";
 
@@ -6,9 +6,15 @@ export type DeliveryLocale = "sv" | "en";
 export interface TicketDeliveryContent {
   locale: DeliveryLocale;
   recipient: { name: string; email: string };
-  booking: { reference: string; unitPriceMinor: number; currency: string; paidOnline?: boolean };
+  booking: {
+    reference: string;
+    lines: BookingLine[];
+    currency: string;
+    paidAtDoor?: boolean;
+    paidOnline?: boolean;
+  };
   event: { title: string; description: string; venue: string; startsAt: Date; timeZone: string };
-  tickets: { number: number; scanCode: string }[];
+  tickets: { number: number; scanCode: string; priceClassName: string }[];
 }
 
 const intlLocale = { sv: "sv-SE", en: "en-GB" } as const;
@@ -21,25 +27,29 @@ export function formatEventStart(content: TicketDeliveryContent) {
   }).format(content.event.startsAt);
 }
 
-function formatMoney(content: TicketDeliveryContent, minor: number) {
-  return new Intl.NumberFormat(intlLocale[content.locale], {
+export function formatMoney(content: TicketDeliveryContent, minor: number) {
+  const formatter = new Intl.NumberFormat(intlLocale[content.locale], {
     style: "currency",
     currency: content.booking.currency,
-  }).format(minor / 100);
+  });
+  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+  return formatter.format(minor / 10 ** digits);
 }
 
 /** The payment line shared by the email and each Ticket: one payment covers the whole party. */
 export function paymentSummary(content: TicketDeliveryContent) {
-  const { unitPriceMinor } = content.booking;
-  const count = content.tickets.length;
-  if (unitPriceMinor === 0) {
+  const totalDueMinor = bookingTotalDue(content.booking.lines);
+  if (totalDueMinor === 0) {
     return content.locale === "sv" ? "Fri entré" : "Free admission";
   }
-  const total = formatMoney(content, bookingTotalDue(unitPriceMinor, count));
+  const total = formatMoney(content, totalDueMinor);
   if (content.booking.paidOnline) {
     return content.locale === "sv"
       ? `${total} betalt online (test)`
       : `${total} paid online (test)`;
+  }
+  if (content.booking.paidAtDoor) {
+    return content.locale === "sv" ? `${total} betalt i entrén` : `${total} paid at the door`;
   }
   return content.locale === "sv"
     ? `${total} betalas i entrén, en gång för hela sällskapet`

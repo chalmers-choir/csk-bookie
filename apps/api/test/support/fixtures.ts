@@ -1,6 +1,8 @@
 import type { Database } from "~/db/client";
 import { events } from "~/features/events/tables";
 
+import { ordinaryPrice } from "./pricing-fixtures";
+
 export const browserEvent = {
   slug: "test-choral-evening",
   title: "Choral evening from the test database",
@@ -17,7 +19,8 @@ export async function insertEvent(
     startsAt: new Date("2027-02-12T18:00:00.000Z"),
     timeZone: "Europe/Stockholm",
     capacity: 25,
-    doorPriceMinor: 12500,
+    priceClasses: [ordinaryPrice()],
+    allowReservations: true,
     currency: "SEK",
     firstPublishedAt: event.status === "published" ? new Date("2026-01-01T00:00Z") : null,
     ...event,
@@ -27,10 +30,28 @@ export async function insertEvent(
 /** Published Events that the browser suite books against, one per booking state under test. */
 export const browserBookingEvents: Omit<Parameters<typeof insertEvent>[1], "status">[] = [
   { ...browserEvent, slug: "spring-concert" },
+  {
+    ...browserEvent,
+    slug: "mixed-prices",
+    priceClasses: [
+      { ...ordinaryPrice(), doorPriceMinor: 15000 },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        name: "Student",
+        onlinePriceMinor: 8000,
+        doorPriceMinor: 10000,
+      },
+    ],
+  },
   { ...browserEvent, slug: "lost-response-concert" },
   { ...browserEvent, slug: "price-review-concert" },
   { ...browserEvent, slug: "accessible-concert" },
-  { ...browserEvent, slug: "free-open-rehearsal", title: "Open rehearsal", doorPriceMinor: 0 },
+  {
+    ...browserEvent,
+    slug: "free-open-rehearsal",
+    title: "Open rehearsal",
+    priceClasses: [ordinaryPrice(0)],
+  },
   { ...browserEvent, slug: "last-seats-concert", capacity: 3 },
   { ...browserEvent, slug: "sold-out-concert", capacity: 0 },
   { ...browserEvent, slug: "paused-concert", bookingsPaused: true },

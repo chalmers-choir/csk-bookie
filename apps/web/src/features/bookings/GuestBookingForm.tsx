@@ -13,7 +13,7 @@ import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
-import { newBookingAttempt, sendBookingAttempt } from "./booking-attempt";
+import { type BookingOutcome, newBookingAttempt, sendBookingAttempt } from "./booking-attempt";
 import {
   type CheckoutDraft,
   type CheckoutSession,
@@ -21,8 +21,10 @@ import {
   saveCheckout,
 } from "./checkout-session";
 
+import { ticketSelection } from "./ticket-selection";
+
 type ContactField = "name" | "email";
-type Notice = "unavailable" | "insufficient_capacity" | "invalid";
+type Notice = "unavailable" | "insufficient_capacity" | "invalid" | "payment_unavailable";
 
 interface GuestBookingFormProps {
   slug: string;
@@ -51,9 +53,22 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
   }, []);
   const [notice, setNotice] = useState<Notice | null>(null);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
-  const canPayOnline = draft.mollieTestCheckout && draft.quote.unitPriceMinor > 0;
-  const online = draft.attempt?.online ?? (canPayOnline && draft.payOnline);
+  const selection = ticketSelection(draft.catalog, draft.quantities);
+  const canPayOnline = selection.onlineTotal === 0 || draft.mollieTestCheckout;
+  const allowDoor = draft.catalog.allowReservations && selection.doorTotal > 0;
+  const payment =
+    allowDoor && (draft.paymentChoice === "door" || !canPayOnline) ? "door" : "online";
+  const noPaymentOption = selection.valid && payment === "online" && !canPayOnline;
+  const online = canPayOnline && payment === "online" && selection.onlineTotal > 0;
   const locked = Boolean(draft.attempt) || booking.isPending;
+  const quote = draft.attempt?.body.quote ?? selection.quote(payment);
+  const totalMinor = quote.lines.reduce(
+    (sum, line) => sum + line.quantity * line.unitPriceMinor,
+    0,
+  );
+  const money = (amount: number) => formatMoney(locale, amount, quote.currency);
+  const total = money(totalMinor);
+  const savings = selection.doorTotal - selection.onlineTotal;
 
   const form = useForm({
     defaultValues: { name: draft.name, email: draft.email },
@@ -65,7 +80,11 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
       if (firstInvalid) inputs.current[firstInvalid]?.focus();
     },
     onSubmit: async ({ value }) => {
-      if (draft.priceChange || booking.isPending) return;
+      if (
+        booking.isPending ||
+        (!draft.attempt && (draft.needsPriceReview || !selection.valid || noPaymentOption))
+      )
+        return;
       const before = readCheckout(slug);
       if (
         !before ||
@@ -83,15 +102,20 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
           {
             name: value.name.trim(),
             email: value.email.trim(),
-            quantity: draft.quantity,
-            quote: draft.quote,
+            payment,
+            quote,
             deliveryLocale: locale,
           },
           online,
         );
       // Save before sending so an interrupted page can recover the exact request.
       saveCheckout(slug, { draft: { ...draft, attempt } });
-      const outcome = await booking.mutateAsync(attempt);
+      let outcome: BookingOutcome;
+      try {
+        outcome = await booking.mutateAsync(attempt);
+      } catch {
+        outcome = { kind: "uncertain" };
+      }
       const current = readCheckout(slug);
       if (!current || !("draft" in current) || current.draft.attempt?.key !== attempt.key) {
         if (mounted.current) onSave(current);
@@ -114,7 +138,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
           onSave({ draft: { ...draft, attempt } });
           break;
         case "price_changed":
-          onSave({ draft: { ...next, priceChange: outcome.quote } });
+          onSave({ draft: { ...next, catalog: outcome.catalog, needsPriceReview: true } });
           break;
         default:
           onSave({ draft: next });
@@ -165,11 +189,6 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
     );
   }
 
-  const quote = draft.attempt?.body.quote ?? draft.quote;
-  const price = formatMoney(locale, quote.unitPriceMinor, quote.currency);
-  const total = formatMoney(locale, quote.unitPriceMinor * draft.quantity, quote.currency);
-  const newPrice = draft.priceChange;
-
   return (
     <form
       className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14"
@@ -200,14 +219,17 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
               </p>
             </div>
             <dl className="grid gap-2 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <dt>{t.quantity}</dt>
-                <dd className="font-medium tabular">{draft.quantity}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt>{t.ticketPrice}</dt>
-                <dd className="font-medium tabular">{price}</dd>
-              </div>
+              {quote.lines.map(({ classId, name, quantity, unitPriceMinor }) => (
+                <div
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                  key={classId}
+                >
+                  <dt>
+                    {quantity} × {name}
+                  </dt>
+                  <dd className="font-medium tabular">{money(unitPriceMinor)}</dd>
+                </div>
+              ))}
               <div className="flex items-baseline justify-between gap-4 border-t pt-3 text-base font-semibold">
                 <dt>{t.orderTotal}</dt>
                 <dd className="tabular">{total}</dd>
@@ -231,27 +253,42 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
           <h2 id={`${id}-payment`} className="display-title text-[1.65rem]">
             {t.paymentDetails}
           </h2>
-          {canPayOnline && (
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4"
-                checked={online}
-                disabled={locked}
-                onChange={(event) =>
-                  onSave({ draft: { ...draft, payOnline: event.target.checked } })
-                }
-              />
-              {t.mollieTestOption}
-            </label>
+          {selection.valid && allowDoor && canPayOnline && (
+            <fieldset disabled={locked} className="grid gap-2 text-sm" aria-label={t.paymentMethod}>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-payment`}
+                  checked={payment === "online"}
+                  onChange={() => onSave({ draft: { ...draft, paymentChoice: "online" } })}
+                />
+                {selection.onlineTotal === 0 ? t.freeTotal : t.mollieTestOption}
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-payment`}
+                  checked={payment === "door"}
+                  onChange={() => onSave({ draft: { ...draft, paymentChoice: "door" } })}
+                />
+                {t.reserveAtDoor}
+              </label>
+            </fieldset>
           )}
-          <p className="text-sm text-muted-foreground" role="status">
-            {quote.unitPriceMinor === 0
-              ? t.freeTotal
-              : online
-                ? t.onlineTotal(total)
-                : t.dueAtDoor(total, draft.quantity)}
-          </p>
+          <div className="text-sm text-muted-foreground" role="status">
+            {!selection.valid
+              ? t.quantityRange
+              : noPaymentOption
+                ? t.paidUnavailable
+                : totalMinor === 0
+                  ? t.freeTotal
+                  : (draft.attempt?.online ?? online)
+                    ? t.onlineTotal(total)
+                    : t.dueAtDoor(total, selection.quantity)}
+            {selection.valid && canPayOnline && savings > 0 && (
+              <p>{t.saveOnSelection(money(savings))}</p>
+            )}
+          </div>
         </section>
 
         {draft.attempt && (
@@ -260,27 +297,15 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
             <AlertDescription>{t.uncertainBody}</AlertDescription>
           </Alert>
         )}
-        {newPrice && (
+        {draft.needsPriceReview && (
           <Alert>
-            <AlertDescription>
-              {t.priceChanged(
-                formatMoney(locale, newPrice.unitPriceMinor, newPrice.currency),
-                formatMoney(locale, newPrice.unitPriceMinor * draft.quantity, newPrice.currency),
-              )}
-            </AlertDescription>
+            <AlertDescription>{t.reviewSelection}</AlertDescription>
             <Button
               className="mt-3 justify-self-start"
               type="button"
               variant="outline"
               onClick={() => {
-                onSave({
-                  draft: {
-                    ...draft,
-                    quote: newPrice,
-                    payOnline: newPrice.unitPriceMinor > 0 && draft.payOnline,
-                    priceChange: undefined,
-                  },
-                });
+                onSave({ draft: { ...draft, needsPriceReview: undefined } });
                 requestAnimationFrame(() => submitButton.current?.focus());
               }}
             >
@@ -290,12 +315,17 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
         )}
         {notice === "insufficient_capacity" && (
           <Alert>
-            <AlertDescription>{t.insufficientCapacity(draft.quantity)}</AlertDescription>
+            <AlertDescription>{t.insufficientCapacity(selection.quantity)}</AlertDescription>
           </Alert>
         )}
         {notice === "unavailable" && (
           <Alert variant="destructive">
             <AlertDescription>{t.bookingUnavailable}</AlertDescription>
+          </Alert>
+        )}
+        {notice === "payment_unavailable" && (
+          <Alert variant="destructive">
+            <AlertDescription>{t.paidUnavailable}</AlertDescription>
           </Alert>
         )}
         {notice === "invalid" && (
@@ -311,7 +341,10 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
           ref={submitButton}
           type="submit"
           size="lg"
-          disabled={booking.isPending || Boolean(newPrice)}
+          disabled={
+            booking.isPending ||
+            (!draft.attempt && (draft.needsPriceReview || noPaymentOption || !selection.valid))
+          }
         >
           {booking.isPending && (
             <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
@@ -322,7 +355,9 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
               ? t.retry
               : online
                 ? t.mollieContinue
-                : t.submit}
+                : payment === "door"
+                  ? t.reserveAtDoor
+                  : t.submit}
         </Button>
       </div>
     </form>

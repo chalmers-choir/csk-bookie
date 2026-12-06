@@ -1,3 +1,4 @@
+import { formatMoney } from "~/shared/guest-locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -254,6 +255,16 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
         }
       >
         <SectionHeading id="door-payment">Payment</SectionHeading>
+        <ul className="text-sm">
+          {current.lines.map(({ classId, name, quantity, unitPriceMinor }) => (
+            <li key={classId}>
+              {quantity} × {name} · {formatMoney("en", unitPriceMinor, current.payment.currency)}
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm font-medium">
+          Total {formatMoney("en", current.payment.totalDueMinor, current.payment.currency)}
+        </p>
         {current.payment.state === "not_required" && (
           <p className="text-sm">Free admission. No payment due.</p>
         )}
@@ -342,7 +353,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                 </span>
                 <div className="grid min-w-0 flex-1 leading-tight">
                   <span className="text-sm font-medium">
-                    Ticket {ticket.number} of {current.ticketCount}
+                    Ticket {ticket.number} of {current.ticketCount} · {ticket.priceClassName}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {ticket.checkIn

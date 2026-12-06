@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client } from "~/api/client";
 import { getTestCheckout } from "~/api/generated/sdk.gen";
-import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
+import { formatMoney, guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { readCheckout, saveCheckout } from "./checkout-session";
@@ -29,6 +29,7 @@ export function CheckoutReturnScreen({
     refetchInterval: (query) => (query.state.data?.status === "pending" ? 2_000 : false),
   });
   const data = checkout.data;
+  const payment = data?.payment;
   const status = data?.status;
   useEffect(() => {
     if (status !== "confirmed" && status !== "failed" && status !== "expired") return;
@@ -98,6 +99,18 @@ export function CheckoutReturnScreen({
           </span>
         )}
       </span>
+      {payment && (
+        <span className="mt-3 block">
+          {payment.lines.map(({ classId, name, quantity, unitPriceMinor }) => (
+            <span className="block" key={classId}>
+              {quantity} × {name} · {formatMoney(locale, unitPriceMinor, payment.currency)}
+            </span>
+          ))}
+          <span className="mt-1 block font-medium">
+            {t.total} {formatMoney(locale, payment.totalDueMinor, payment.currency)}
+          </span>
+        </span>
+      )}
     </ScreenMessage>
   );
 }

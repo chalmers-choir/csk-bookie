@@ -32,14 +32,12 @@ export function readMollieTestConfig(env: NodeJS.ProcessEnv) {
   if (!apiKey) return;
   if (!apiKey.startsWith("test_")) throw new Error("MOLLIE_TEST_API_KEY must be a Mollie test key");
 
-  const eventSlug = env.MOLLIE_TEST_EVENT_SLUG?.trim();
-  if (!eventSlug) throw new Error("MOLLIE_TEST_EVENT_SLUG is required");
   const returnOrigin = readOrigin(env.MOLLIE_RETURN_ORIGIN, "MOLLIE_RETURN_ORIGIN");
   const webhookOrigin = readOrigin(env.MOLLIE_WEBHOOK_ORIGIN, "MOLLIE_WEBHOOK_ORIGIN");
   if (!webhookOrigin.startsWith("https://"))
     throw new Error("MOLLIE_WEBHOOK_ORIGIN must use HTTPS");
 
-  return { apiKey, eventSlug, returnOrigin, webhookOrigin };
+  return { apiKey, returnOrigin, webhookOrigin };
 }
 
 export function createMollieProvider(apiKey: string, httpClient?: HTTPClient): CheckoutProvider {

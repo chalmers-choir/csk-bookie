@@ -1,6 +1,10 @@
 import { client } from "~/api/client";
 import { createPublicBooking, startTestCheckout } from "~/api/generated/sdk.gen";
-import type { PublicBookingConfirmation, PublicBookingInput } from "~/api/generated/types.gen";
+import type {
+  BookingPriceChanged,
+  PublicBookingConfirmation,
+  PublicBookingInput,
+} from "~/api/generated/types.gen";
 
 /**
  * One Booking attempt: the idempotency key and the exact body sent with it.
@@ -13,14 +17,13 @@ export interface BookingAttempt {
   online?: boolean;
 }
 
-export type BookingQuote = PublicBookingInput["quote"];
-
 export type BookingOutcome =
   | { kind: "confirmed"; confirmation: PublicBookingConfirmation }
   | { kind: "checkout"; id: string; url: string }
   /** The request may or may not have committed. Retry the same attempt. */
   | { kind: "uncertain" }
-  | { kind: "price_changed"; quote: BookingQuote; totalDueMinor: number }
+  | { kind: "price_changed"; catalog: BookingPriceChanged }
+  | { kind: "payment_unavailable" }
   | { kind: "insufficient_capacity" }
   /** The Event can no longer be booked, or is gone. Refresh the Event read. */
   | { kind: "unavailable" }
@@ -69,11 +72,9 @@ export async function sendBookingAttempt(attempt: BookingAttempt): Promise<Booki
       if (!error || !("code" in error)) return { kind: "uncertain" };
       switch (error.code) {
         case "PRICE_CHANGED":
-          return {
-            kind: "price_changed",
-            quote: { unitPriceMinor: error.unitPriceMinor, currency: error.currency },
-            totalDueMinor: error.totalDueMinor,
-          };
+          return { kind: "price_changed", catalog: error };
+        case "PAYMENT_UNAVAILABLE":
+          return { kind: "payment_unavailable" };
         case "INSUFFICIENT_CAPACITY":
           return { kind: "insufficient_capacity" };
         case "BOOKING_NOT_YET_OPEN":

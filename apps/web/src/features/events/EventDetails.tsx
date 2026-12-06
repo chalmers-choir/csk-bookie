@@ -35,11 +35,21 @@ export function EventDetails({ event, locale }: { event: PublicEvent; locale: Gu
     { icon: MapPinIcon, label: t.where, value: event.venue },
     {
       icon: TicketIcon,
-      label: t.doorPrice,
-      value:
-        event.doorPriceMinor === 0
-          ? t.freeAdmission
-          : formatMoney(locale, event.doorPriceMinor, event.currency),
+      label: t.tickets,
+      value: (
+        <ul>
+          {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
+            <li key={id}>
+              {name} ·{" "}
+              {onlinePriceMinor === 0
+                ? t.freeAdmission
+                : formatMoney(locale, onlinePriceMinor, event.currency)}
+              {doorPriceMinor !== null &&
+                ` · ${t.doorPrice} ${formatMoney(locale, doorPriceMinor, event.currency)}`}
+            </li>
+          ))}
+        </ul>
+      ),
     },
   ];
 

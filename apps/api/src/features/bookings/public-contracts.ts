@@ -1,18 +1,29 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { eventNotFound, publicEventParams } from "~/features/events/contracts";
+import { priceClass } from "~/features/events/price-classes";
+import { bookingLine, bookingTicketCount } from "./price";
 
-const unitPriceMinor = z.number().int().nonnegative();
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const email = z.string().trim().pipe(z.email()).openapi({ format: "email" });
-const quote = z.strictObject({ unitPriceMinor, currency });
-const total = { ...quote.shape, totalDueMinor: z.number().int().nonnegative() };
+const quote = z.strictObject({
+  currency,
+  lines: z
+    .array(bookingLine)
+    .min(1)
+    .max(10)
+    .refine(
+      (lines) =>
+        bookingTicketCount(lines) <= 10 &&
+        new Set(lines.map(({ classId }) => classId)).size === lines.length,
+    ),
+});
 
 export const publicBookingInput = z
   .strictObject({
     name: z.string().trim().min(1),
     email,
-    quantity: z.number().int().min(1).max(10),
+    payment: z.enum(["online", "door"]),
     quote,
     deliveryLocale: z.enum(["sv", "en"]).default("sv"),
   })
@@ -22,7 +33,10 @@ export const publicBookingConfirmation = z
   .strictObject({
     bookingReference: z.string(),
     ticketCount: z.number().int().min(1).max(10),
-    ...total,
+    currency,
+    lines: z.array(bookingLine),
+    totalDueMinor: z.number().int().nonnegative(),
+    paymentState: z.enum(["not_required", "due", "paid"]),
     email: z.email(),
     event: z.strictObject({
       slug: z.string(),
@@ -46,7 +60,15 @@ export const publicBookingConflict = z
     z
       .strictObject({ code: z.literal("INSUFFICIENT_CAPACITY") })
       .openapi("BookingInsufficientCapacity"),
-    z.strictObject({ code: z.literal("PRICE_CHANGED"), ...total }).openapi("BookingPriceChanged"),
+    z
+      .strictObject({
+        code: z.literal("PRICE_CHANGED"),
+        priceClasses: z.array(priceClass),
+        currency,
+        allowReservations: z.boolean(),
+      })
+      .openapi("BookingPriceChanged"),
+    z.strictObject({ code: z.literal("PAYMENT_UNAVAILABLE") }).openapi("BookingPaymentUnavailable"),
   ])
   .openapi("PublicBookingConflict");
 

@@ -21,10 +21,9 @@ type BookingRow = typeof bookings.$inferSelect;
 type CheckInRow = typeof ticketCheckIns.$inferSelect;
 
 export function toDoorPayment(
-  booking: Pick<BookingRow, "unitPriceMinor" | "currency" | "paidAt" | "paidByUserId">,
-  ticketCount: number,
+  booking: Pick<BookingRow, "lines" | "currency" | "paidAt" | "paidByUserId">,
 ): DoorPayment {
-  const totalDueMinor = bookingTotalDue(booking.unitPriceMinor, ticketCount);
+  const totalDueMinor = bookingTotalDue(booking.lines);
   const state = totalDueMinor === 0 ? "not_required" : booking.paidAt ? "paid" : "due";
   return {
     state,
@@ -67,7 +66,7 @@ function toSummary(row: {
     contactName: row.booking.bookerName,
     ticketCount: row.ticketCount,
     checkedInCount: row.checkedInCount,
-    payment: toDoorPayment(row.booking, row.ticketCount),
+    payment: toDoorPayment(row.booking),
   };
 }
 
@@ -77,6 +76,7 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
     .select({
       id: tickets.id,
       number: tickets.number,
+      priceClassName: tickets.priceClassName,
       checkIn: ticketCheckIns,
       staffName: staffActors.displayName,
     })
@@ -91,6 +91,7 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
   return {
     id: row.id,
     number: row.number,
+    priceClassName: row.priceClassName,
     checkIn: row.checkIn && toDoorCheckIn(row.checkIn, row.staffName),
   };
 }
@@ -191,7 +192,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       if (!row) return null;
 
       const ticketRows = await db
-        .select({ id: tickets.id, number: tickets.number })
+        .select({ id: tickets.id, number: tickets.number, priceClassName: tickets.priceClassName })
         .from(tickets)
         .where(eq(tickets.bookingId, bookingId))
         .orderBy(asc(tickets.number));
@@ -203,11 +204,12 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       const activeByTicket = new Map(active.map((row) => [row.checkIn.ticketId, row]));
       return {
         ...toSummary(row),
-        tickets: ticketRows.map(({ id, number }) => {
+        lines: row.booking.lines,
+        tickets: ticketRows.map((ticket) => {
+          const { id } = ticket;
           const active = activeByTicket.get(id);
           return {
-            id,
-            number,
+            ...ticket,
             checkIn: active ? toDoorCheckIn(active.checkIn, active.staffName) : null,
           };
         }),

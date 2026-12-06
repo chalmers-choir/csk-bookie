@@ -1,5 +1,6 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { bookingLine } from "~/features/bookings/price";
 
 const replayed = z
   .boolean()
@@ -57,6 +58,7 @@ export const doorTicket = z
   .strictObject({
     id: z.uuid().describe("Opaque Ticket ID for manual admission"),
     number: z.number().int().positive(),
+    priceClassName: z.string(),
     // Inline, because OpenAPI 3.0 cannot mark a referenced schema as nullable.
     checkIn: z.strictObject(doorCheckIn.shape).nullable().describe("The active check-in"),
   })
@@ -74,7 +76,11 @@ export const doorBookingSummary = z
   .openapi("DoorBookingSummary");
 
 export const doorBooking = z
-  .strictObject({ ...doorBookingSummary.shape, tickets: z.array(doorTicket) })
+  .strictObject({
+    ...doorBookingSummary.shape,
+    lines: z.array(bookingLine),
+    tickets: z.array(doorTicket),
+  })
   .openapi("DoorBooking");
 
 export const doorBookingPage = z

@@ -1,18 +1,19 @@
-import type { PublicBookingConfirmation } from "~/api/generated/types.gen";
-import type { BookingAttempt, BookingQuote } from "./booking-attempt";
+import type { PublicBookingConfirmation, PublicBookingInput } from "~/api/generated/types.gen";
+import type { BookingAttempt } from "./booking-attempt";
+import type { TicketCatalog, TicketQuantities } from "./ticket-selection";
 
 export interface CheckoutDraft {
   title: string;
   startsAt: string;
   timeZone: string;
   venue: string;
-  quantity: number;
+  quantities: TicketQuantities;
   name: string;
   email: string;
-  quote: BookingQuote;
+  catalog: TicketCatalog;
   mollieTestCheckout: boolean;
-  payOnline: boolean;
-  priceChange?: BookingQuote;
+  paymentChoice?: PublicBookingInput["payment"];
+  needsPriceReview?: boolean;
   attempt?: BookingAttempt;
   paymentId?: string;
 }
@@ -24,7 +25,7 @@ export type CheckoutSession =
 const memory = new Map<string, CheckoutSession | null>();
 
 function storageKey(slug: string) {
-  return `bookie:checkout:v1:${slug}`;
+  return `bookie:checkout:v2:${slug}`;
 }
 
 export function readCheckout(slug: string): CheckoutSession | null {
@@ -45,9 +46,4 @@ export function saveCheckout(slug: string, session: CheckoutSession | null) {
   } catch {
     memory.set(slug, session);
   }
-}
-
-export function parseQuantity(value: string) {
-  const quantity = Number(value);
-  return Number.isInteger(quantity) && quantity >= 1 && quantity <= 10 ? quantity : null;
 }

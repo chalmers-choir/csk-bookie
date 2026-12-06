@@ -48,7 +48,7 @@ The same opt-in enables named Door Staff grants for volunteers without a Hub acc
 
 ## Mollie test checkout
 
-Apply the database migrations and set the four Mollie values shown in [.env.example](../../.env.example). Get the test key from Mollie's **Developers → API keys** dashboard. Set `MOLLIE_TEST_EVENT_SLUG` to a published, paid SEK Event on your development or staging database. Bookie offers online test checkout on that Event at the current door price. Set `MOLLIE_RETURN_ORIGIN` to the guest web origin and `MOLLIE_WEBHOOK_ORIGIN` to a public HTTPS origin that forwards `POST /api/mollie/webhook/*` to the API.
+Apply the database migrations and set the three Mollie values shown in [.env.example](../../.env.example). Get the test key from Mollie's **Developers → API keys** dashboard. All published SEK Events offer online test checkout for positive totals at their configured online prices. Set `MOLLIE_RETURN_ORIGIN` to the guest web origin and `MOLLIE_WEBHOOK_ORIGIN` to a public HTTPS origin that forwards `POST /api/mollie/webhook/*` to the API.
 
 On the Event page, select the Mollie test option and choose a payment outcome in Mollie's hosted checkout. The return page waits for the callback. A verified paid payment during the seat hold queues one initial Ticket delivery. With the local Mailpit configuration, the resulting email and PDFs appear in Mailpit. Configure SMTP to run the mail worker locally or on Vercel. Late or mismatched paid callbacks are recorded as `needs_review` in `online_checkouts` with the Mollie payment ID.
 

@@ -1,3 +1,4 @@
+import { ordinaryPrice, ordinaryQuote } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
@@ -16,8 +17,8 @@ import { createTestDatabase } from "../../support/test-db";
 
 const now = new Date("2027-02-12T12:00:00Z");
 const startsAt = new Date("2027-02-12T18:00:00Z");
-const quote = { unitPriceMinor: 12500, currency: "SEK" };
-const guest = { name: "  Ada Lind  ", email: "  Ada@example.com  ", quantity: 1, quote };
+const quote = ordinaryQuote();
+const guest = { name: "  Ada Lind  ", email: "  Ada@example.com  ", payment: "door", quote };
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let firstConnection: ReturnType<typeof database.connect>;
@@ -57,7 +58,8 @@ async function seedEvent(slug: string, overrides: Partial<typeof events.$inferIn
       timeZone: "Europe/Stockholm",
       status: "published",
       firstPublishedAt: now,
-      doorPriceMinor: quote.unitPriceMinor,
+      priceClasses: [ordinaryPrice()],
+      allowReservations: true,
       currency: quote.currency,
       ...overrides,
     })
@@ -95,7 +97,11 @@ async function storedReservation(eventId: string) {
   const { db } = database;
   const storedBookings = await db.select().from(bookings).where(eq(bookings.eventId, eventId));
   const storedTickets = await db
-    .select({ number: tickets.number, scanCode: tickets.scanCode })
+    .select({
+      number: tickets.number,
+      scanCode: tickets.scanCode,
+      priceClassName: tickets.priceClassName,
+    })
     .from(tickets)
     .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
     .where(eq(bookings.eventId, eventId))
@@ -163,12 +169,10 @@ test("publishes shared Event copy and all four availability states without expos
   expect((await get(app, event.slug)).bookingState).toBe("open");
   expect((await post(app, event.slug)).status).toBe(201);
   expect((await get(app, event.slug)).bookingState).toBe("sold_out");
-  expect(await post(app, event.slug, { ...guest, quote: { ...quote, unitPriceMinor: 0 } })).toEqual(
-    {
-      status: 409,
-      body: { code: "SOLD_OUT" },
-    },
-  );
+  expect(await post(app, event.slug, { ...guest, quote: ordinaryQuote(1, 0) })).toEqual({
+    status: 409,
+    body: { code: "SOLD_OUT" },
+  });
 
   instant = event.bookingClosesAt!;
   expect((await get(app, event.slug)).bookingState).toBe("closed");
@@ -185,14 +189,17 @@ test("validates request inputs and hides missing or draft Events", async () => {
   for (const [input, key] of [
     [guest, null],
     [guest, "bad-key"],
-    [{ ...guest, quantity: 0 }, randomUUID()],
-    [{ ...guest, quantity: 11 }, randomUUID()],
-    [{ ...guest, quantity: 1.5 }, randomUUID()],
-    [{ ...guest, quantity: "1" }, randomUUID()],
+    [{ ...guest, quote: ordinaryQuote(0) }, randomUUID()],
+    [{ ...guest, quote: ordinaryQuote(11) }, randomUUID()],
+    [{ ...guest, quote: ordinaryQuote(1.5) }, randomUUID()],
+    [
+      { ...guest, quote: { ...quote, lines: [{ ...quote.lines[0], quantity: "1" }] } },
+      randomUUID(),
+    ],
     [{ ...guest, name: "  " }, randomUUID()],
     [{ ...guest, email: "not an email" }, randomUUID()],
-    [{ ...guest, quote: { ...quote, unitPriceMinor: -1 } }, randomUUID()],
-    [{ ...guest, quote: { ...quote, unitPriceMinor: 1.5 } }, randomUUID()],
+    [{ ...guest, quote: ordinaryQuote(1, -1) }, randomUUID()],
+    [{ ...guest, quote: ordinaryQuote(1, 1.5) }, randomUUID()],
     [{ ...guest, quote: { ...quote, currency: "sek" } }, randomUUID()],
     [{ ...guest, deliveryLocale: "de" }, randomUUID()],
   ] as const) {
@@ -219,27 +226,37 @@ test("validates request inputs and hides missing or draft Events", async () => {
 test("checks capacity before presenting a stale quote and requires the accepted current quote", async () => {
   const event = await seedEvent("stale-quote", { capacity: 3 });
   const app = appFor(firstConnection.db);
-  const stale = { ...guest, quantity: 2, quote: { unitPriceMinor: 8000, currency: "EUR" } };
+  const stale = { ...guest, quote: ordinaryQuote(2, 8000, "EUR") };
 
-  expect(await post(app, event.slug, { ...stale, quantity: 4 })).toEqual({
+  expect(await post(app, event.slug, { ...stale, quote: ordinaryQuote(4) })).toEqual({
     status: 409,
     body: { code: "INSUFFICIENT_CAPACITY" },
   });
-  const changed = { code: "PRICE_CHANGED", ...quote, totalDueMinor: 25000 };
-  for (const input of [stale, { ...stale, quote: { ...quote, currency: "EUR" } }]) {
+  const changed = {
+    code: "PRICE_CHANGED",
+    currency: "SEK",
+    priceClasses: event.priceClasses,
+    allowReservations: true,
+  };
+  for (const input of [stale, { ...stale, quote: ordinaryQuote(2, 12500, "EUR") }]) {
     expect(await post(app, event.slug, input)).toEqual({ status: 409, body: changed });
   }
   expect((await storedReservation(event.id)).storedBookings).toHaveLength(0);
 
-  const result = await post(app, event.slug, { ...stale, quote, deliveryLocale: "en" });
+  const result = await post(app, event.slug, {
+    ...stale,
+    quote: ordinaryQuote(2),
+    deliveryLocale: "en",
+  });
   expect(result.status).toBe(201);
   const receipt = publicBookingConfirmation.parse(result.body);
   expect(receipt.bookingReference).toMatch(/^[2-9A-HJ-NP-Z]{10}$/);
   expect(receipt).toEqual({
     bookingReference: expect.any(String),
     ticketCount: 2,
-    ...quote,
+    ...ordinaryQuote(2),
     totalDueMinor: 25000,
+    paymentState: "due",
     email: "Ada@example.com",
     event: {
       slug: event.slug,
@@ -257,7 +274,7 @@ test("checks capacity before presenting a stale quote and requires the accepted 
     bookerName: "Ada Lind",
     bookerEmail: receipt.email,
     deliveryLocale: "en",
-    ...quote,
+    ...ordinaryQuote(2),
   });
   expect(storedTickets.map(({ number }) => number)).toEqual([1, 2]);
   expect(new Set(storedTickets.map(({ scanCode }) => scanCode)).size).toBe(2);
@@ -267,12 +284,16 @@ test("checks capacity before presenting a stale quote and requires the accepted 
 });
 
 test("replays the original receipt after price changes and close, and scopes the key to the Event", async () => {
-  const event = await seedEvent("original-receipt", { doorPriceMinor: 0, capacity: 10 });
+  const event = await seedEvent("original-receipt", {
+    priceClasses: [ordinaryPrice(0)],
+    allowReservations: false,
+    capacity: 10,
+  });
   const other = await seedEvent("scoped-key");
   const key = randomUUID();
   let instant = now;
   const app = appFor(firstConnection.db, () => instant);
-  const input = { ...guest, quantity: 10, quote: { ...quote, unitPriceMinor: 0 } };
+  const input = { ...guest, payment: "online", quote: ordinaryQuote(10, 0) };
   const original = await post(app, event.slug, input, key);
   expect(original.status).toBe(201);
   expect(publicBookingConfirmation.parse(original.body)).toMatchObject({
@@ -282,7 +303,9 @@ test("replays the original receipt after price changes and close, and scopes the
   const originalTickets = (await storedReservation(event.id)).storedTickets;
 
   const organizer = createOrganizerEvents(secondConnection.db, () => instant);
-  expect(await organizer.update(event.id, { doorPriceMinor: 25000 })).toHaveProperty("event");
+  expect(await organizer.update(event.id, { priceClasses: [ordinaryPrice(25000)] })).toHaveProperty(
+    "event",
+  );
   instant = startsAt;
   expect(
     await post(
@@ -295,8 +318,8 @@ test("replays the original receipt after price changes and close, and scopes the
   for (const changed of [
     { ...input, name: "Another contact" },
     { ...input, email: "other@example.com" },
-    { ...input, quantity: 9 },
-    { ...input, quote: { ...quote, unitPriceMinor: 25000 } },
+    { ...input, quote: ordinaryQuote(9, 0) },
+    { ...input, quote: ordinaryQuote(10, 25000) },
     { ...input, quote: { ...input.quote, currency: "EUR" } },
     { ...input, deliveryLocale: "en" },
   ]) {
@@ -319,7 +342,7 @@ test("replays the original receipt after price changes and close, and scopes the
   expect(storedBookings[0]).toMatchObject({
     idempotencyKey: key,
     deliveryLocale: "sv",
-    unitPriceMinor: 0,
+    lines: ordinaryQuote(10, 0).lines,
   });
   expect(storedTickets).toHaveLength(10);
   expect(storedTickets).toEqual(originalTickets);
@@ -410,7 +433,7 @@ test("rolls back the Booking, Tickets, delivery and key when a failure follows t
   const event = await seedEvent("partial-insert-failure");
   const app = appFor(firstConnection.db);
   const key = randomUUID();
-  const input = { ...guest, quantity: 2 };
+  const input = { ...guest, quote: ordinaryQuote(2) };
   const deliveryCount = await database.db.$count(ticketDeliveries);
   await database.db.execute(sql`
     create function fail_booking_delivery() returns trigger language plpgsql as $$
@@ -444,4 +467,42 @@ test("rolls back the Booking, Tickets, delivery and key when a failure follows t
   expect(storedBookings).toHaveLength(1);
   expect(storedTickets).toHaveLength(2);
   expect(storedDeliveries).toHaveLength(1);
+});
+
+test("requires reservation opt-in and applies each class's door price", async () => {
+  const ordinary = { ...ordinaryPrice(), doorPriceMinor: 15000 };
+  const children = {
+    ...ordinaryPrice(0),
+    id: randomUUID(),
+    name: "Children",
+    doorPriceMinor: 3000,
+  };
+  const event = await seedEvent("door-opt-in", {
+    priceClasses: [ordinary, children],
+    allowReservations: false,
+    capacity: 2,
+  });
+  const app = appFor(firstConnection.db);
+  const lines = [
+    { ...quote.lines[0]!, unitPriceMinor: 15000 },
+    { classId: children.id, name: children.name, unitPriceMinor: 3000, quantity: 1 },
+  ];
+  const request = { ...guest, quote: { ...quote, lines } };
+  expect(await post(app, event.slug, request)).toMatchObject({
+    status: 409,
+    body: { allowReservations: false },
+  });
+  const organizer = createOrganizerEvents(secondConnection.db, () => now);
+  expect(await organizer.update(event.id, { allowReservations: true })).toHaveProperty("event");
+  const booked = await post(app, event.slug, request);
+  expect(booked).toMatchObject({
+    status: 201,
+    body: { paymentState: "due", totalDueMinor: 18000, lines },
+  });
+  const { storedTickets } = await storedReservation(event.id);
+  expect(storedTickets.map((ticket) => ticket.priceClassName)).toEqual(["Ordinary", "Children"]);
+  expect(await post(app, event.slug, request)).toMatchObject({
+    status: 409,
+    body: { code: "SOLD_OUT" },
+  });
 });
