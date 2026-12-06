@@ -1,15 +1,32 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { LanguagesIcon } from "lucide-react";
+import { guestMessages, type GuestLocale, useDocumentLanguage } from "~/shared/guest-locale";
+import { buttonVariants } from "~/shared/ui/button";
 import { SiteHeader } from "./SiteHeader";
 
-export function PublicLayout() {
+export function PublicLayout({ locale }: { locale: GuestLocale }) {
+  useDocumentLanguage(locale);
+  const target = locale === "sv" ? "en" : "sv";
+
   return (
     <>
-      <SiteHeader label="Tickets" home={{ to: "/" }} navLabel="Main navigation">
+      <SiteHeader
+        label="Tickets"
+        home={{ to: "/", search: locale === "en" ? { lang: "en" } : {} }}
+        navLabel={locale === "sv" ? "Huvudnavigation" : "Main navigation"}
+      >
         <Link
-          to="/staff"
-          className="text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
+          to="."
+          search={(previous) => ({ ...previous, lang: target === "en" ? "en" : undefined })}
+          hash
+          replace
+          resetScroll={false}
+          lang={target}
+          hrefLang={target}
+          className={buttonVariants({ variant: "ghost", size: "lg" })}
         >
-          Staff
+          <LanguagesIcon aria-hidden="true" />
+          {guestMessages[locale].switchLanguage}
         </Link>
       </SiteHeader>
       <main className="site-width pb-16">

@@ -87,13 +87,13 @@ export function GuestEventLayout({
   programme,
   ticket,
 }: {
-  toolbar: React.ReactNode;
+  toolbar?: React.ReactNode;
   programme: React.ReactNode;
   ticket: React.ReactNode;
 }) {
   return (
-    <motion.div initial="hidden" animate="show" className="pt-5 sm:pt-8">
-      <div className="mb-6 flex justify-end sm:mb-10">{toolbar}</div>
+    <motion.div initial="hidden" animate="show" className="pt-8 sm:pt-10">
+      {toolbar && <div className="mb-6 flex justify-end sm:mb-10">{toolbar}</div>}
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
         {programme}
         <motion.div

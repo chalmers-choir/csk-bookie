@@ -1,13 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { GuestBooking } from "~/features/bookings/GuestBooking";
-import { LanguagesIcon, RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-react";
+import { RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-react";
 import { EventDetails, GuestEventLayout } from "./EventDetails";
-import { Button, buttonVariants } from "~/shared/ui/button";
+import { Button } from "~/shared/ui/button";
 import { Skeleton } from "~/shared/ui/skeleton";
-import { guestMessages, type GuestLocale, useDocumentLanguage } from "~/shared/guest-locale";
+import { guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 
 interface EventScreenProps {
@@ -26,30 +25,8 @@ async function queryPublicEvent(slug: string, signal: AbortSignal) {
   return result.data;
 }
 
-function LanguageSwitch({ slug, locale }: EventScreenProps) {
-  const t = guestMessages[locale];
-  const target = locale === "sv" ? "en" : "sv";
-  return (
-    <nav aria-label={t.languageNav}>
-      <Link
-        className={buttonVariants({ variant: "ghost", size: "sm" })}
-        to="/events/$slug"
-        params={{ slug }}
-        search={target === "en" ? { lang: "en" } : {}}
-        replace
-        lang={target}
-        hrefLang={target}
-      >
-        <LanguagesIcon aria-hidden="true" />
-        {t.switchLanguage}
-      </Link>
-    </nav>
-  );
-}
-
 export function PublicEventScreen({ slug, locale }: EventScreenProps) {
   const t = guestMessages[locale];
-  useDocumentLanguage(locale);
   const queryClient = useQueryClient();
   const eventQuery = useQuery({
     queryKey: publicEventKey(slug),
@@ -95,7 +72,6 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
 
   return (
     <GuestEventLayout
-      toolbar={<LanguageSwitch slug={slug} locale={locale} />}
       programme={<EventDetails event={event} locale={locale} />}
       ticket={
         <GuestBooking
@@ -113,7 +89,7 @@ export function PublicEventScreen({ slug, locale }: EventScreenProps) {
 
 export function GuestEventSkeleton({ label }: { label: string }) {
   return (
-    <div className="grid items-start gap-10 pt-16 sm:pt-26 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
+    <div className="grid items-start gap-10 pt-8 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16">
       <p role="status" className="sr-only">
         {label}
       </p>
