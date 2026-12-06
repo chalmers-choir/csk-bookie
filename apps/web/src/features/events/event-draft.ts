@@ -75,7 +75,7 @@ export function parsePrice(value: string, currency: string) {
   return Number.isSafeInteger(minor) && minor <= 2_147_483_647 ? minor : null;
 }
 
-function formatPrice(amountMinor: number, currency: string) {
+export function formatPrice(amountMinor: number, currency: string) {
   const digits = currencyFractionDigits(currency) ?? 2;
   if (digits === 0 || amountMinor % 10 ** digits === 0) return String(amountMinor / 10 ** digits);
   return (amountMinor / 10 ** digits).toFixed(digits);

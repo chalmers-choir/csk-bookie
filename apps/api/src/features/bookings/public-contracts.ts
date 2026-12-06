@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { discountCodeText, discountUnavailable } from "~/features/discounts/contracts";
 import { eventNotFound, publicEventParams } from "~/features/events/contracts";
 import { priceClass } from "~/features/events/price-classes";
 import { bookingLine, bookingTicketCount } from "./price";
@@ -25,6 +26,7 @@ export const publicBookingInput = z
     email,
     payment: z.enum(["online", "door"]),
     quote,
+    discountCode: discountCodeText.optional(),
     deliveryLocale: z.enum(["sv", "en"]).default("sv"),
   })
   .openapi("PublicBookingInput");
@@ -49,6 +51,7 @@ export const publicBookingConfirmation = z
 
 export const publicBookingConflict = z
   .discriminatedUnion("code", [
+    discountUnavailable,
     z
       .strictObject({ code: z.literal("IDEMPOTENCY_CONFLICT") })
       .openapi("BookingIdempotencyConflict"),

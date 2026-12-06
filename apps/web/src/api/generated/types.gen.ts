@@ -35,6 +35,8 @@ export type BookingLine = {
 };
 
 export type PublicBookingConflict = ({
+    code: 'DISCOUNT_UNAVAILABLE';
+} & DiscountUnavailable) | ({
     code: 'IDEMPOTENCY_CONFLICT';
 } & BookingIdempotencyConflict) | ({
     code: 'BOOKING_NOT_YET_OPEN';
@@ -49,6 +51,11 @@ export type PublicBookingConflict = ({
 } & BookingPriceChanged) | ({
     code: 'PAYMENT_UNAVAILABLE';
 } & BookingPaymentUnavailable);
+
+export type DiscountUnavailable = {
+    code: 'DISCOUNT_UNAVAILABLE';
+    remaining: number;
+};
 
 export type BookingIdempotencyConflict = {
     code: 'IDEMPOTENCY_CONFLICT';
@@ -90,6 +97,7 @@ export type PublicBookingInput = {
         currency: string;
         lines: Array<BookingLine>;
     };
+    discountCode?: string;
     deliveryLocale?: 'sv' | 'en';
 };
 
@@ -237,6 +245,67 @@ export type TicketDelivery = {
 
 export type BookingNotFound = {
     code: 'BOOKING_NOT_FOUND';
+};
+
+export type DiscountCodeInput = {
+    note: string | null;
+    ticketLimit: number | null;
+    expiresAtLocal: string | null;
+    code: string;
+    priceClassId: string;
+};
+
+export type DiscountPriceClass = DiscountPriceClassInput & {
+    id: string;
+};
+
+export type DiscountPriceClassInput = {
+    name: string;
+    priceMinor: number;
+};
+
+export type OrganizerDiscounts = {
+    currency: string;
+    priceClasses: Array<DiscountPriceClass>;
+    codes: Array<OrganizerDiscountCode>;
+};
+
+export type OrganizerDiscountCode = {
+    id: string;
+    code: string;
+    priceClassId: string;
+    note: string | null;
+    ticketLimit: number | null;
+    expiresAtLocal: string | null;
+    state: 'active' | 'expired' | 'disabled';
+    confirmed: number;
+    held: number;
+    remaining: number | null;
+    performances: Array<{
+        performanceId: string;
+        startsAt: string;
+        timeZone: string;
+        venue: string;
+        confirmed: number;
+        held: number;
+        bookings: Array<{
+            id: string;
+            reference: string;
+            quantity: number;
+        }>;
+    }>;
+};
+
+export type PublicDiscount = {
+    priceClass: PriceClass;
+    remaining: number | null;
+};
+
+export type DiscountCodePatch = {
+    note?: string | null;
+    ticketLimit?: number | null;
+    expiresAtLocal?: string | null;
+    disabled?: boolean;
 };
 
 export type DoorEvent = {
@@ -1968,6 +2037,352 @@ export type ResendTicketsResponses = {
 };
 
 export type ResendTicketsResponse = ResendTicketsResponses[keyof ResendTicketsResponses];
+
+export type CreateDiscountCodeData = {
+    body: DiscountCodeInput;
+    path: {
+        concertId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/discounts/codes';
+};
+
+export type CreateDiscountCodeErrors = {
+    /**
+     * Invalid request or Stockholm deadline
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer access required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or discount not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    } | {
+        code: 'DISCOUNT_NOT_FOUND';
+    };
+    /**
+     * Code is already used for this Event
+     */
+    409: {
+        code: 'DISCOUNT_CODE_IN_USE' | 'DISCOUNT_LIMIT_BELOW_USED';
+    };
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CreateDiscountCodeError = CreateDiscountCodeErrors[keyof CreateDiscountCodeErrors];
+
+export type CreateDiscountCodeResponses = {
+    /**
+     * Discount code created
+     */
+    201: {
+        id: string;
+    };
+};
+
+export type CreateDiscountCodeResponse = CreateDiscountCodeResponses[keyof CreateDiscountCodeResponses];
+
+export type CreateDiscountPriceClassData = {
+    body: DiscountPriceClassInput;
+    path: {
+        concertId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/discounts/price-classes';
+};
+
+export type CreateDiscountPriceClassErrors = {
+    /**
+     * Invalid request or Stockholm deadline
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer access required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or discount not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    } | {
+        code: 'DISCOUNT_NOT_FOUND';
+    };
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CreateDiscountPriceClassError = CreateDiscountPriceClassErrors[keyof CreateDiscountPriceClassErrors];
+
+export type CreateDiscountPriceClassResponses = {
+    /**
+     * Price class created
+     */
+    201: DiscountPriceClass;
+};
+
+export type CreateDiscountPriceClassResponse = CreateDiscountPriceClassResponses[keyof CreateDiscountPriceClassResponses];
+
+export type ListOrganizerDiscountsData = {
+    body?: never;
+    path: {
+        concertId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/discounts';
+};
+
+export type ListOrganizerDiscountsErrors = {
+    /**
+     * Invalid request or Stockholm deadline
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer access required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or discount not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    } | {
+        code: 'DISCOUNT_NOT_FOUND';
+    };
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListOrganizerDiscountsError = ListOrganizerDiscountsErrors[keyof ListOrganizerDiscountsErrors];
+
+export type ListOrganizerDiscountsResponses = {
+    /**
+     * Event discount settings and usage
+     */
+    200: OrganizerDiscounts;
+};
+
+export type ListOrganizerDiscountsResponse = ListOrganizerDiscountsResponses[keyof ListOrganizerDiscountsResponses];
+
+export type LookUpDiscountData = {
+    body: {
+        code: string;
+    };
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/discount';
+};
+
+export type LookUpDiscountErrors = {
+    /**
+     * Invalid code format
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Performance not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * Code unavailable for this Performance
+     */
+    409: DiscountUnavailable;
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type LookUpDiscountError = LookUpDiscountErrors[keyof LookUpDiscountErrors];
+
+export type LookUpDiscountResponses = {
+    /**
+     * Price class unlocked by code
+     */
+    200: PublicDiscount;
+};
+
+export type LookUpDiscountResponse = LookUpDiscountResponses[keyof LookUpDiscountResponses];
+
+export type UpdateDiscountCodeData = {
+    body: DiscountCodePatch;
+    path: {
+        concertId: string;
+        codeId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/discounts/codes/{codeId}';
+};
+
+export type UpdateDiscountCodeErrors = {
+    /**
+     * Invalid request or Stockholm deadline
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer access required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or discount not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    } | {
+        code: 'DISCOUNT_NOT_FOUND';
+    };
+    /**
+     * Limit is below confirmed and held usage
+     */
+    409: {
+        code: 'DISCOUNT_CODE_IN_USE' | 'DISCOUNT_LIMIT_BELOW_USED';
+    };
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UpdateDiscountCodeError = UpdateDiscountCodeErrors[keyof UpdateDiscountCodeErrors];
+
+export type UpdateDiscountCodeResponses = {
+    /**
+     * Discount code updated
+     */
+    200: {
+        id: string;
+    };
+};
+
+export type UpdateDiscountCodeResponse = UpdateDiscountCodeResponses[keyof UpdateDiscountCodeResponses];
+
+export type UpdateDiscountPriceClassData = {
+    body: DiscountPriceClassInput;
+    path: {
+        concertId: string;
+        priceClassId: string;
+    };
+    query?: never;
+    url: '/api/staff/concerts/{concertId}/discounts/price-classes/{priceClassId}';
+};
+
+export type UpdateDiscountPriceClassErrors = {
+    /**
+     * Invalid request or Stockholm deadline
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer access required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or discount not found
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    } | {
+        code: 'DISCOUNT_NOT_FOUND';
+    };
+    /**
+     * A code already uses this Price class
+     */
+    409: {
+        code: 'DISCOUNT_PRICE_CLASS_IN_USE';
+    };
+    /**
+     * Request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UpdateDiscountPriceClassError = UpdateDiscountPriceClassErrors[keyof UpdateDiscountPriceClassErrors];
+
+export type UpdateDiscountPriceClassResponses = {
+    /**
+     * Price class updated
+     */
+    200: DiscountPriceClass;
+};
+
+export type UpdateDiscountPriceClassResponse = UpdateDiscountPriceClassResponses[keyof UpdateDiscountPriceClassResponses];
 
 export type ListDoorEventsData = {
     body?: never;

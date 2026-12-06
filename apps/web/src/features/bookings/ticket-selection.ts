@@ -1,17 +1,31 @@
-import type { GetPublicEventResponse, PublicBookingInput } from "~/api/generated/types.gen";
+import type {
+  GetPublicEventResponse,
+  PublicBookingInput,
+  PublicDiscount,
+} from "~/api/generated/types.gen";
 
 export type TicketCatalog = Pick<
   GetPublicEventResponse,
   "priceClasses" | "currency" | "allowReservations"
 >;
+export type AppliedDiscount = PublicDiscount & { code: string };
 export type TicketQuantities = Record<string, string>;
 
-export function ticketSelection(catalog: TicketCatalog, quantities: TicketQuantities) {
+export function ticketSelection(
+  catalog: TicketCatalog,
+  quantities: TicketQuantities,
+  discount?: AppliedDiscount,
+) {
   let quantity = 0;
   let validCounts = true;
   let onlineTotal = 0;
   let doorTotal = 0;
-  const lines = catalog.priceClasses.flatMap(({ id, name, onlinePriceMinor, doorPriceMinor }) => {
+  const priceClasses = discount
+    ? [...catalog.priceClasses, discount.priceClass]
+    : catalog.priceClasses;
+  const discountedQuantity = discount ? Number(quantities[discount.priceClass.id] ?? 0) : 0;
+  const discountExceeded = discount?.remaining != null && discountedQuantity > discount.remaining;
+  const lines = priceClasses.flatMap(({ id, name, onlinePriceMinor, doorPriceMinor }) => {
     const count = Number(quantities[id] ?? 0);
     if (!Number.isInteger(count) || count < 0 || count > 10) {
       validCounts = false;
@@ -37,7 +51,10 @@ export function ticketSelection(catalog: TicketCatalog, quantities: TicketQuanti
 
   return {
     quantity,
-    valid: validCounts && quantity >= 1 && quantity <= 10,
+    priceClasses,
+    discountExceeded,
+    discountCode: discountedQuantity > 0 ? discount?.code : undefined,
+    valid: !discountExceeded && validCounts && quantity >= 1 && quantity <= 10,
     onlineTotal,
     doorTotal,
     quote,

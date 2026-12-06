@@ -19,6 +19,12 @@ A confirmed reservation of one or more places for the same Performance. Its Tick
 **Price class**:
 An Organizer-named ticket option for an Event with an online price and an optional higher door price. Classes share the capacity of the selected Performance. A Booking or Seat hold records the selected class names, prices, and quantities.
 
+**Code-only Price class**:
+A Price class with a single ticket price that a guest can select after applying a Discount code.
+
+**Discount code**:
+A shareable code that unlocks one Code-only Price class for an Event. It can expire or be disabled. Each code can have its own ticket limit shared across the Event’s Performances. Confirmed Bookings and active Seat holds count toward that limit.
+
 **Seat hold**:
 A temporary reservation of places for a guest during online checkout. A confirmed payment converts the hold to a Booking while the hold is active.
 

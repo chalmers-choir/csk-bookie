@@ -1,0 +1,89 @@
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import { createMiddleware } from "hono/factory";
+import { authorizeStaff, type ResolveStaffActor } from "~/auth/staff";
+import {
+  createDiscountCodeRoute,
+  createDiscountPriceClassRoute,
+  listDiscountsRoute,
+  lookUpDiscountRoute,
+  updateDiscountCodeRoute,
+  updateDiscountPriceClassRoute,
+} from "./contracts";
+import type { createDiscounts } from "./service";
+
+export function registerDiscountRoutes(
+  app: OpenAPIHono,
+  discounts?: ReturnType<typeof createDiscounts>,
+  resolveStaffActor?: ResolveStaffActor,
+) {
+  if (!discounts) {
+    for (const route of [
+      createDiscountCodeRoute,
+      createDiscountPriceClassRoute,
+      listDiscountsRoute,
+      lookUpDiscountRoute,
+      updateDiscountCodeRoute,
+      updateDiscountPriceClassRoute,
+    ])
+      app.openAPIRegistry.registerPath(route);
+    return;
+  }
+
+  const noStore = createMiddleware(async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    await next();
+  });
+  const organizer = createMiddleware(async (c, next) => {
+    const actor = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
+    const access = authorizeStaff(actor, "organizer");
+    if ("status" in access) return c.json({ code: access.code }, access.status);
+    await next();
+  });
+  const json = createMiddleware(async (c, next) => {
+    if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+      return c.json({ code: "INVALID_REQUEST" }, 400);
+    await next();
+  });
+  const staffRead = [noStore, organizer];
+  const staffWrite = [noStore, organizer, json];
+
+  app.openapi({ ...lookUpDiscountRoute, middleware: [noStore, json] }, async (c) => {
+    const result = await discounts.lookUp(c.req.valid("param").slug, c.req.valid("json").code);
+    if (result.status === 200) return c.json(result.offer, 200);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code, remaining: result.remaining }, 409);
+  });
+  app.openapi({ ...listDiscountsRoute, middleware: staffRead }, async (c) => {
+    const result = await discounts.list(c.req.valid("param").concertId);
+    return result ? c.json(result, 200) : c.json({ code: "EVENT_NOT_FOUND" }, 404);
+  });
+  app.openapi({ ...createDiscountPriceClassRoute, middleware: staffWrite }, async (c) => {
+    const result = await discounts.createPriceClass(
+      c.req.valid("param").concertId,
+      c.req.valid("json"),
+    );
+    return result.status === 201 ? c.json(result.price, 201) : c.json({ code: result.code }, 404);
+  });
+  app.openapi({ ...updateDiscountPriceClassRoute, middleware: staffWrite }, async (c) => {
+    const { concertId, priceClassId } = c.req.valid("param");
+    const result = await discounts.updatePriceClass(concertId, priceClassId, c.req.valid("json"));
+    if (result.status === 200) return c.json(result.price, 200);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+  app.openapi({ ...createDiscountCodeRoute, middleware: staffWrite }, async (c) => {
+    const result = await discounts.createCode(c.req.valid("param").concertId, c.req.valid("json"));
+    if (result.status === 201) return c.json({ id: result.id }, 201);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+  app.openapi({ ...updateDiscountCodeRoute, middleware: staffWrite }, async (c) => {
+    const { concertId, codeId } = c.req.valid("param");
+    const result = await discounts.updateCode(concertId, codeId, c.req.valid("json"));
+    if (result.status === 200) return c.json({ id: result.id }, 200);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
+  });
+}

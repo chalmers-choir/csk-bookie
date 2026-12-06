@@ -1,4 +1,5 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -9,7 +10,7 @@ import {
 } from "~/shared/guest-locale";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
-import { Button } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
@@ -53,7 +54,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
   }, []);
   const [notice, setNotice] = useState<Notice | null>(null);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
-  const selection = ticketSelection(draft.catalog, draft.quantities);
+  const selection = ticketSelection(draft.catalog, draft.quantities, draft.discount);
   const canPayOnline = selection.onlineTotal === 0 || draft.mollieTestCheckout;
   const allowDoor = draft.catalog.allowReservations && selection.doorTotal > 0;
   const payment =
@@ -104,6 +105,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
             email: value.email.trim(),
             payment,
             quote,
+            discountCode: selection.discountCode,
             deliveryLocale: locale,
           },
           online,
@@ -136,6 +138,16 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
           break;
         case "uncertain":
           onSave({ draft: { ...draft, attempt } });
+          break;
+        case "discount_unavailable":
+          if (next.discount) {
+            onSave({
+              draft: { ...next, discount: { ...next.discount, remaining: outcome.remaining } },
+            });
+          } else {
+            onSave({ draft: next });
+            setNotice("invalid");
+          }
           break;
         case "price_changed":
           onSave({ draft: { ...next, catalog: outcome.catalog, needsPriceReview: true } });
@@ -276,15 +288,17 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
             </fieldset>
           )}
           <div className="text-sm text-muted-foreground" role="status">
-            {!selection.valid
-              ? t.quantityRange
-              : noPaymentOption
-                ? t.paidUnavailable
-                : totalMinor === 0
-                  ? t.freeTotal
-                  : (draft.attempt?.online ?? online)
-                    ? t.onlineTotal(total)
-                    : t.dueAtDoor(total, selection.quantity)}
+            {selection.discountExceeded
+              ? null
+              : !selection.valid
+                ? t.quantityRange
+                : noPaymentOption
+                  ? t.paidUnavailable
+                  : totalMinor === 0
+                    ? t.freeTotal
+                    : (draft.attempt?.online ?? online)
+                      ? t.onlineTotal(total)
+                      : t.dueAtDoor(total, selection.quantity)}
             {selection.valid && canPayOnline && savings > 0 && (
               <p>{t.saveOnSelection(money(savings))}</p>
             )}
@@ -311,6 +325,26 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
             >
               {t.acceptPrice}
             </Button>
+          </Alert>
+        )}
+        {selection.discountExceeded && draft.discount?.remaining != null && (
+          <Alert>
+            <AlertDescription>
+              {draft.discount.remaining === 0
+                ? t.discountUnavailable
+                : t.discountRemaining(draft.discount.remaining)}
+            </AlertDescription>
+            <Link
+              to="/events/$slug"
+              params={{ slug }}
+              search={{ lang: locale === "en" ? "en" : undefined }}
+              className={buttonVariants({
+                variant: "outline",
+                className: "mt-3 justify-self-start",
+              })}
+            >
+              {t.editTickets}
+            </Link>
           </Alert>
         )}
         {notice === "insufficient_capacity" && (

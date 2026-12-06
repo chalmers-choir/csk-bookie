@@ -1,6 +1,6 @@
 import type { PublicBookingConfirmation, PublicBookingInput } from "~/api/generated/types.gen";
 import type { BookingAttempt } from "./booking-attempt";
-import type { TicketCatalog, TicketQuantities } from "./ticket-selection";
+import type { AppliedDiscount, TicketCatalog, TicketQuantities } from "./ticket-selection";
 
 export interface CheckoutDraft {
   title: string;
@@ -8,6 +8,7 @@ export interface CheckoutDraft {
   timeZone: string;
   venue: string;
   quantities: TicketQuantities;
+  discount?: AppliedDiscount;
   name: string;
   email: string;
   catalog: TicketCatalog;

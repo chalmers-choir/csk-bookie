@@ -364,3 +364,62 @@ test("publishes two Performances from one preview and routes guests to the chose
   await guest.goto("/?lang=en");
   await expect(guest.getByRole("link", { name: /Two Evenings/ })).toHaveCount(1);
 });
+
+test("an Organizer creates a Friends code and a guest can revise their selection when quota is taken", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await createDraft(page, { slug: "org-friends-discount", title: "Friends discount concert" });
+  await publish(page);
+  await page.getByRole("link", { name: "Discount codes" }).click();
+  await page.getByRole("button", { name: "Add code-only Price class" }).click();
+  await page.getByLabel("Ticket name").fill("Friends");
+  await page.getByLabel("Price in SEK").fill("70");
+  await page.getByRole("button", { name: "Add Price class", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Price class", exact: true }).click();
+  await page.getByLabel("Price in SEK").fill("75");
+  await page.getByRole("button", { name: "Save Price class" }).click();
+  await page.getByRole("button", { name: "Create code", exact: true }).click();
+  await page.getByLabel("Code", { exact: true }).fill("FRIENDS");
+  await page.getByLabel("Private note").fill("Choir alumni");
+  await page.getByLabel("Ticket limit").fill("1");
+  await page.getByRole("button", { name: "Create discount code" }).click();
+  await expect(page.getByText("Choir alumni")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Price class", exact: true })).toHaveCount(0);
+
+  const lateGuest = await guestPage(browser, baseURL, "org-friends-discount?lang=en");
+  const firstGuest = await guestPage(browser, baseURL, "org-friends-discount?lang=en");
+  try {
+    for (const guest of [lateGuest, firstGuest]) {
+      await expect(guest.getByLabel("Friends", { exact: true })).toHaveCount(0);
+      await guest.getByText("Have a discount code?").click();
+      await guest.getByLabel("Discount code", { exact: true }).fill("friends");
+      await guest.getByRole("button", { name: "Apply code" }).click();
+      await guest.getByLabel("Friends", { exact: true }).fill("1");
+      await guest.getByRole("button", { name: "Continue to checkout" }).click();
+      await guest.getByLabel("Name", { exact: true }).fill("Guest Example");
+      await guest.getByLabel("Email", { exact: true }).fill("guest@example.test");
+    }
+
+    await firstGuest.getByRole("button", { name: "Reserve and pay at the door" }).click();
+    await expect(firstGuest.getByRole("region", { name: "You’re booked" })).toBeVisible();
+
+    await lateGuest.getByRole("button", { name: "Reserve and pay at the door" }).click();
+    await expect(lateGuest.getByText(/discount code is no longer available/)).toBeVisible();
+    await lateGuest.getByRole("link", { name: "Change ticket selection" }).click();
+    await lateGuest.getByRole("button", { name: "Remove code" }).click();
+    await lateGuest.getByRole("button", { name: "Continue to checkout" }).click();
+    await expect(lateGuest.getByText(/1 × Ordinary/)).toBeVisible();
+    await expect(lateGuest.getByText(/1 × Friends/)).toHaveCount(0);
+
+    await page.reload();
+    await page.getByText("Performance usage and Bookings").click();
+    await expect(page.getByText("1 confirmed · 0 held")).toBeVisible();
+    await expect(page.getByRole("link", { name: /^[A-Z0-9]{10}$/ })).toBeVisible();
+  } finally {
+    await lateGuest.context().close();
+    await firstGuest.context().close();
+  }
+});
