@@ -1,8 +1,8 @@
 import { type Context, Hono } from "hono";
 import { html } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
-import { eventSlugPattern } from "../events/contracts";
-import type { PublicEventReadModel } from "../events/routes";
+import { eventSlugPattern } from "~/features/events/contracts";
+import type { PublicEventReadModel } from "~/features/events/routes";
 import { eventContent, eventPath, homeDescription, pageMetadata, renderDocument } from "./document";
 
 export interface PublicWeb {
@@ -20,19 +20,26 @@ export function publicPages(
   function document(
     c: Context,
     head: HtmlEscapedString | Promise<HtmlEscapedString>,
-    content?: HtmlEscapedString | Promise<HtmlEscapedString>,
-    status: 200 | 404 = 200,
-    excludeFromIndex = noindex,
-    language: "sv" | "en" = "sv",
+    {
+      content,
+      status = 200,
+      privatePage = false,
+      language = "sv",
+    }: {
+      content?: HtmlEscapedString | Promise<HtmlEscapedString>;
+      status?: 200 | 404;
+      privatePage?: boolean;
+      language?: "sv" | "en";
+    } = {},
   ) {
     c.header("Cache-Control", "no-store");
-    if (excludeFromIndex) c.header("X-Robots-Tag", "noindex");
+    if (noindex || privatePage || status === 404) c.header("X-Robots-Tag", "noindex");
     return c.html(renderDocument(template, language, head, content), status);
   }
 
   pages.get("/", async (c) => {
     const publishedEvents = await events.list();
-    const content = html`<main class="site-width">
+    const content = html`<main class="site-width public-document">
       <h1>Körsång live</h1>
       <p>${homeDescription}</p>
       <h2>Evenemang</h2>
@@ -46,32 +53,29 @@ export function publicPages(
           : html`<p>Det finns inga publicerade evenemang just nu.</p>`
       }
     </main>`;
-    return document(c, pageMetadata(origin), content);
+    return document(c, pageMetadata(origin), { content });
   });
 
   function unavailableEvent(c: Context) {
-    return document(
-      c,
-      html`<title>Evenemanget är inte tillgängligt | Chalmers Sångkör</title>`,
-      html`<main class="site-width">
+    return document(c, html`<title>Evenemanget är inte tillgängligt | Chalmers Sångkör</title>`, {
+      content: html`<main class="site-width public-document">
         <h1>Evenemanget är inte tillgängligt</h1>
         <p><a href="/">Se publicerade evenemang</a></p>
       </main>`,
-      404,
-      true,
-    );
+      status: 404,
+    });
   }
 
   async function eventPage(c: Context) {
     const slug = c.req.param("slug") ?? "";
     const event = eventSlugPattern.test(slug) ? await events.get(slug) : null;
     if (!event) return unavailableEvent(c);
-    return document(c, pageMetadata(origin, event), eventContent(event));
+    return document(c, pageMetadata(origin, event), { content: eventContent(event) });
   }
 
   function privatePage(c: Context) {
     const language = c.req.path.startsWith("/staff") ? "en" : "sv";
-    return document(c, html`<title>CSK Tickets</title>`, undefined, 200, true, language);
+    return document(c, html`<title>CSK Tickets</title>`, { privatePage: true, language });
   }
 
   pages.get("/events/:slug", eventPage);

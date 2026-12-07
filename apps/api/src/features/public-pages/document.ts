@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
-import type { PublicEvent, PublicPerformance } from "../events/contracts";
+import type { PublicEvent, PublicPerformance } from "~/features/events/contracts";
 
 const choir = "Chalmers Sångkör";
 
@@ -20,10 +20,10 @@ function performanceTime({ startsAt, timeZone }: PublicPerformance) {
 }
 
 export function eventContent(event: PublicEvent) {
-  return html`<main class="site-width">
+  return html`<main class="site-width public-document">
     <p><a href="/">${choir} – konserter</a></p>
     <h1>${event.title}</h1>
-    <p class="whitespace-pre-wrap">${event.description}</p>
+    <p class="public-event-description">${event.description}</p>
     <h2>Föreställningar</h2>
     <ul>
       ${event.performances.map(
