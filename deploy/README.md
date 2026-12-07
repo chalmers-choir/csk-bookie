@@ -1,11 +1,11 @@
 # Deploy CSK Bookie
 
-Caddy serves the Vite assets over HTTPS, forwards `/api` and `/api/*` to Hono before SPA fallback, and persists TLS state. PostgreSQL and Hono have no published ports. The one-off migrator uses the same release image as the API with separate credentials.
+Caddy serves Vite assets over HTTPS and forwards document routes, `/robots.txt`, `/sitemap.xml`, and `/api` requests to Hono. The API image includes the built Vite HTML template and Caddy persists TLS state. PostgreSQL and Hono have no published ports. The one-off migrator uses the same release image as the API with separate credentials.
 
 ## Host setup
 
 - Provision an x86-64 Linux Docker host with Docker Compose v2, Bash, `flock`, `curl` and `jq`. Configure DNS for the ticket host and allow inbound TCP 80 and 443 for Caddy.
-- Copy [the production environment template](.env.example) to a protected directory outside the checkout. Set `SITE_ADDRESS` to the public hostname and set unique passwords for Postgres, the migrator and the API. Use random hexadecimal passwords so they also work in the database URLs. Keep the file path stable for the deployment lock and restrict file access to the deployment account.
+- Copy [the production environment template](.env.example) to a protected directory outside the checkout. Set `SITE_ADDRESS` to the public hostname. Bookie uses its HTTPS origin for canonical URLs and the sitemap unless you set `BOOKIE_ORIGIN` explicitly. Set unique passwords for Postgres, the migrator and the API. Use random hexadecimal passwords so they also work in the database URLs. Keep the file path stable for the deployment lock and restrict file access to the deployment account.
 - Authenticate the deployment account to GHCR with pull access to both private release images. Set `IMAGE_PREFIX` to match the publishing repository. The manual Deploy workflow publishes API and web images tagged with the selected Git SHA. To use its rollout job, register a dedicated runner with the `csk-bookie-production` label, configure the `production` GitHub environment and restrict it to trusted branches, and set its `CSK_BOOKIE_DEPLOY_ENV_FILE` variable to that absolute file path.
 
 Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `csk_migrator` role with schema creation rights and the `csk_api` role with data access in the app schema. Manage credential rotation explicitly on existing installations. Keep the database and Caddy named volumes on the host across releases.
@@ -45,9 +45,9 @@ Keep migrations compatible with the outgoing API while it still serves requests.
 
 ## Temporary Vercel deployment
 
-Use the repository root and the Vite framework preset. [The root Vercel config](../vercel.json) builds the web app and routes same-origin `/api` requests to the Hono function. Connect a dedicated PostgreSQL database to the deployment environment as `DATABASE_URL`. Apply the committed migrations against that database with `bun run --cwd apps/api db:migrate` using its direct connection URL as `DATABASE_URL`.
+Use the repository root and the Vite framework preset. [The root Vercel config](../vercel.json) builds the web app, embeds its HTML template in the Hono function, and routes document and same-origin API requests to that function. Vercel serves the built assets directly. Connect a dedicated PostgreSQL database to the deployment environment as `DATABASE_URL`. Apply the committed migrations against that database with `bun run --cwd apps/api db:migrate` using its direct connection URL as `DATABASE_URL`.
 
-Set the four `BOOKIE_*` sign-in variables from [the environment template](../.env.example) and register the Vercel origin's `/api/staff/hub/callback` URL in CSK Hub to enable Hub sign-in. Vercel Preview can also use seeded Organizer codes without Hub settings. Ticket deliveries are queued on Vercel. Sending them requires the long-running API worker described in [the API guide](../apps/api/README.md#ticket-delivery).
+Set `BOOKIE_ORIGIN` to the public origin if the deployment uses a custom canonical domain. Vercel otherwise supplies the hostname through its system environment variables. Preview deployments send `X-Robots-Tag: noindex` on pages. Set the four `BOOKIE_*` sign-in variables from [the environment template](../.env.example) and register the Vercel origin's `/api/staff/hub/callback` URL in CSK Hub to enable Hub sign-in. Vercel Preview can also use seeded Organizer codes without Hub settings. Ticket deliveries are queued on Vercel. Sending them requires the long-running API worker described in [the API guide](../apps/api/README.md#ticket-delivery).
 
 To create a test Event and both sign-in codes, run the following from the repository root after migrating the Preview database. Paste the direct connection URL for the `csk-bookie-preview` Neon resource at the hidden prompt.
 
@@ -60,3 +60,13 @@ To create a test Event and both sign-in codes, run the following from the reposi
 ```
 
 Each run creates a new published test Event with bookings paused and a start time seven days away. At `/staff` in Preview, use the Volunteer code for Door Staff access to that Event until its printed expiry. Use the `ORG-` code to start a four-hour Organizer session. The Organizer code expires after 15 minutes and can be redeemed once.
+
+## Verify public pages after a rollout
+
+- Fetch the home page and a published Event with `curl`. Check the visible copy, the canonical URL, and Open Graph tags in the returned HTML. Confirm a draft or nonexistent Event returns HTTP 404 and staff, preview, and checkout pages send `X-Robots-Tag: noindex`.
+- Check that `/robots.txt` points to the live `/sitemap.xml` and that the sitemap reflects which Events have a published Performance. Submit the sitemap in Google Search Console and inspect the Swedish home URL and a representative Event URL.
+- Measure Core Web Vitals for the home and Event pages after the rollout. Record lab LCP and CLS with PageSpeed Insights and check field LCP, INP, and CLS in Search Console as data becomes available.
+
+Bookie emits a Schema.org MusicEvent for each published Performance using its recorded time and venue name. Google’s Event rich results require a detailed venue address and a page focused on a single occurrence. Bookie currently stores venue names and can group multiple Performances on one Event URL. [Google Event structured data requirements](https://developers.google.com/search/docs/appearance/structured-data/event)
+
+The Swedish Event URL is canonical. [Issue #35](https://github.com/liamcco/csk-bookie/issues/35) tracks translation of Organizer-supplied Event content.

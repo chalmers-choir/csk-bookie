@@ -11,11 +11,7 @@ const handoffMs = 90 * 1000;
 
 export function readHubConfig(env: NodeJS.ProcessEnv) {
   const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
-  if (
-    ![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN].some(
-      Boolean,
-    )
-  ) {
+  if (![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET].some(Boolean)) {
     return undefined;
   }
   if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {

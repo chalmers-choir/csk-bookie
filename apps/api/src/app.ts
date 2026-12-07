@@ -18,6 +18,7 @@ import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
 import { registerEventRoutes, type PublicEventReadModel } from "./features/events/routes";
+import { publicPages, type PublicWeb } from "./features/public-pages/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
 
@@ -40,6 +41,7 @@ const healthRoute = createRoute({
 
 interface AppDependencies {
   events?: PublicEventReadModel;
+  web?: PublicWeb;
   reserveBooking: ReturnType<typeof createPublicBooking>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
@@ -56,6 +58,7 @@ interface AppDependencies {
 
 export function createApp({
   events = { list: async () => [], get: async () => null },
+  web,
   reserveBooking,
   onlineCheckout,
   organizerEvents,
@@ -100,5 +103,6 @@ export function createApp({
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);
+  if (web) app.route("/", publicPages(events, web));
   return app;
 }

@@ -38,7 +38,7 @@ flowchart LR
 
 1. The web [router](../apps/web/src/app/router.tsx) matches `/events/$slug` and passes the slug to [PublicEventScreen](../apps/web/src/features/events/PublicEventScreen.tsx).
 2. The screen runs a TanStack Query query using the generated `getPublicEvent` operation. The client targets the browser's origin.
-3. Vite proxies `/api/` requests in development. In production, Caddy routes `/api` and `/api/*` to Hono and serves the built web app with history fallback for client routes.
+3. Vite proxies `/api/` requests in development. In production, Caddy and Vercel route API and document requests to Hono and serve Vite assets directly. Hono renders the home and Event HTML from the published Event read model before React loads.
 4. The [event route](../apps/api/src/features/events/routes.ts) reads the validated slug. The [service](../apps/api/src/features/events/service.ts) fetches only published events and projects the fields declared in the public response. Draft and missing events return the same typed 404.
 
 PostgreSQL has its own internal network in production. Releases apply migrations using a schema-capable role before updating the API and web services. The running API uses a separate role with application data access. See the [deployment guide](../deploy/README.md) for the commands.

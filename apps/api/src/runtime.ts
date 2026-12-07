@@ -14,6 +14,7 @@ import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
+import type { PublicWeb } from "./features/public-pages/routes";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
@@ -24,8 +25,10 @@ export function createRuntime(
   {
     enableTicketDelivery = false,
     scheduleTicketDelivery,
+    web,
   }: {
     enableTicketDelivery?: boolean;
+    web?: PublicWeb;
     scheduleTicketDelivery?: (task: Promise<unknown>) => void;
   } = {},
 ) {
@@ -57,6 +60,7 @@ export function createRuntime(
   const reserveBooking = createPublicBooking(db);
 
   const app = createApp({
+    web,
     events: {
       list: () => listPublicEvents(db),
       async get(slug) {

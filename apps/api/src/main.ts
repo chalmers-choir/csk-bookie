@@ -1,6 +1,12 @@
+import { readFileSync } from "node:fs";
+import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
 
-const { app, close, deliveryWorker } = createRuntime(process.env, { enableTicketDelivery: true });
+const templatePath = process.env.WEB_HTML_FILE;
+const { app, close, deliveryWorker } = createRuntime(process.env, {
+  enableTicketDelivery: true,
+  web: templatePath ? publicWebConfig(process.env, readFileSync(templatePath, "utf8")) : undefined,
+});
 const server = Bun.serve({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 3000),

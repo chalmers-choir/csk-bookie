@@ -77,3 +77,18 @@ test("redirects unauthenticated staff navigation to staff access", async ({ page
   await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("follows a published Event link with JavaScript disabled", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.getByRole("link", { name: "Choral evening from the test database" }).first().click();
+    await expect(
+      page.getByRole("heading", { name: "Choral evening from the test database" }),
+    ).toBeVisible();
+    await expect(page.getByText("Test Concert Hall", { exact: false })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
