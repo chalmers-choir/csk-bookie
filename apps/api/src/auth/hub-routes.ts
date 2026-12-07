@@ -15,6 +15,12 @@ type HubSignIn = ReturnType<typeof createHubSignIn>;
 type HubProblem = "denied" | "failed";
 
 const transactionAge = 600;
+const interactionErrors = new Set([
+  "login_required",
+  "consent_required",
+  "interaction_required",
+  "account_selection_required",
+]);
 const nativeCallback = "se.csk.bookie.auth://sign-in";
 
 function preventCaching(c: Context) {
@@ -56,14 +62,15 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
     const challenge = c.req.query("challenge");
     const native = challenge !== undefined;
     if (native && !hubCredential.safeParse(challenge).success) return failure(c, true);
+    const prompt = !native && c.req.query("prompt") === "none" ? "none" : undefined;
 
     try {
-      const { authorization, verifier, state, nonce } = await hub.begin();
+      const { authorization, verifier, state, nonce } = await hub.begin(prompt);
       const expires = Date.now() + transactionAge * 1000;
       await setSignedCookie(
         c,
         cookieName,
-        [verifier, state, nonce, expires, challenge ?? ""].join("."),
+        [verifier, state, nonce, expires, challenge ?? "", prompt ?? ""].join("."),
         hub.cookieSecret,
         { ...cookie, maxAge: transactionAge },
       );
@@ -78,12 +85,19 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
     preventCaching(c);
     const signed = await getSignedCookie(c, hub.cookieSecret, cookieName);
     deleteCookie(c, cookieName, cookie);
-    const [verifier, state, nonce, expires, challenge] = signed ? signed.split(".") : [];
+    const [verifier, state, nonce, expires, challenge, prompt] = signed ? signed.split(".") : [];
     const native = Boolean(challenge);
     if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) return failure(c, native);
 
     const { search, searchParams } = new URL(c.req.url);
-    if (searchParams.get("state") !== state || searchParams.has("error")) return failure(c, native);
+    if (searchParams.get("state") !== state) return failure(c, native);
+    const error = searchParams.get("error");
+    if (error !== null) {
+      if (prompt === "none" && interactionErrors.has(error)) {
+        return c.redirect("/staff?hub=manual", 303);
+      }
+      return failure(c, native);
+    }
 
     try {
       const actorId = await hub.finish(search, { verifier, state, nonce });
