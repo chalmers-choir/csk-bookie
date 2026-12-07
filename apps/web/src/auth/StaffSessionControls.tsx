@@ -1,18 +1,15 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
 import { LogOutIcon } from "lucide-react";
 import { client } from "~/api/client";
 import { signOutStaff } from "~/api/generated/sdk.gen";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
-import { replaceStaffSession, type StaffSession } from "./staff-session";
+import type { StaffSession } from "./staff-session";
 
 const roleLabels = { organizer: "Organizer", door: "Door Staff" } as const;
 
 /** The signed-in role and a sign-out button. Sign-out leaves a Volunteer sign-in code usable. */
 export function StaffSessionControls({ session }: { session: StaffSession }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const signOut = useMutation({
     mutationFn: async () => {
       const result = await signOutStaff({ client });
@@ -20,8 +17,7 @@ export function StaffSessionControls({ session }: { session: StaffSession }) {
     },
     retry: false,
     onSuccess: () => {
-      replaceStaffSession(queryClient, null);
-      void navigate({ to: "/staff", search: {}, replace: true });
+      window.location.replace("/staff?hub=manual");
     },
   });
 

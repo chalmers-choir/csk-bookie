@@ -6,16 +6,16 @@ import { staffSessionQuery } from "./staff-session";
 
 export function StaffHomeScreen({
   sessionEnded,
-  hubProblem,
+  hubStatus,
 }: {
   sessionEnded: boolean;
-  hubProblem?: "denied" | "failed";
+  hubStatus?: "denied" | "failed" | "manual";
 }) {
   const session = useQuery(staffSessionQuery);
 
   if (session.isPending) {
     return <LoadingRows label="Checking staff access…" rows={2} />;
   }
-  if (!session.data) return <StaffSignIn sessionEnded={sessionEnded} hubProblem={hubProblem} />;
+  if (!session.data) return <StaffSignIn sessionEnded={sessionEnded} hubStatus={hubStatus} />;
   return <StaffEventList role={session.data.role} />;
 }

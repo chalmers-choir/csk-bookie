@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { client } from "~/api/client";
 import {
   getHubSignInAvailability,
@@ -14,11 +14,14 @@ import { Button } from "~/shared/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Reveal } from "~/shared/motion";
+import { LoadingRows } from "~/shared/page";
 import { Separator } from "~/shared/ui/separator";
 import { Spinner } from "~/shared/ui/spinner";
 import { KeyRoundIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { replaceStaffSession, type StaffSession } from "./staff-session";
+
+const hubSignInPath = "/api/staff/hub/sign-in";
 
 type SignInProblem =
   | "hub_denied"
@@ -95,10 +98,10 @@ async function readNewSession(): Promise<SignInResult> {
 
 export function StaffSignIn({
   sessionEnded,
-  hubProblem,
+  hubStatus,
 }: {
   sessionEnded: boolean;
-  hubProblem?: "denied" | "failed";
+  hubStatus?: "denied" | "failed" | "manual";
 }) {
   const id = useId();
   const queryClient = useQueryClient();
@@ -106,13 +109,22 @@ export function StaffSignIn({
   const [code, setCode] = useState("");
   const [missingCode, setMissingCode] = useState(false);
   const [problem, setProblem] = useState<SignInProblem | null>(
-    hubProblem === "denied" ? "hub_denied" : hubProblem === "failed" ? "hub_failed" : null,
+    hubStatus === "denied" ? "hub_denied" : hubStatus === "failed" ? "hub_failed" : null,
   );
   const hubAvailability = useQuery({
     queryKey: ["hub-sign-in-availability"],
     queryFn: async ({ signal }) =>
       (await getHubSignInAvailability({ client, signal })).data?.enabled ?? false,
   });
+
+  const autoSignIn = hubAvailability.data && !sessionEnded && !hubStatus;
+  const redirecting = useRef(false);
+
+  useEffect(() => {
+    if (!autoSignIn || redirecting.current) return;
+    redirecting.current = true;
+    window.location.replace(hubSignInPath + "?prompt=none");
+  }, [autoSignIn]);
 
   const signIn = useMutation({
     mutationFn: sendSignIn,
@@ -143,6 +155,11 @@ export function StaffSignIn({
     },
     onError: () => setProblem("failed"),
   });
+
+  if (hubAvailability.isPending && !sessionEnded && !hubStatus) {
+    return <LoadingRows label="Checking available sign-in methods…" rows={2} />;
+  }
+  if (autoSignIn) return <LoadingRows label="Checking CSK Hub sign-in…" rows={2} />;
 
   const notice = problem
     ? problems[problem]
@@ -181,7 +198,7 @@ export function StaffSignIn({
       </Reveal>
 
       {hubAvailability.data && (
-        <form action="/api/staff/hub/sign-in" method="get">
+        <form action={hubSignInPath} method="get">
           <Button type="submit" size="lg" className="h-11 w-full" disabled={signIn.isPending}>
             Sign in with CSK Hub
           </Button>
