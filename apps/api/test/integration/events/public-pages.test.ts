@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import { createApp } from "~/app";
+import { createPublicBooking } from "~/features/bookings/public-service";
+import { findPublicEvent, listPublicEvents } from "~/features/events/service";
+import { performances } from "~/features/events/tables";
+import { insertEvent } from "../../support/fixtures";
+import { createTestDatabase } from "../../support/test-db";
+
+const template = readFileSync(new URL("../../../../web/index.html", import.meta.url), "utf8");
+let database: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+let draftId: string;
+let app: ReturnType<typeof createApp>;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  const { db } = database;
+  await insertEvent(db, {
+    slug: "winter-concert",
+    title: "Vinterkonsert",
+    description: 'Kör & musik "</script><script>alert(1)</script>',
+    venue: "Konserthuset",
+    status: "published",
+  });
+  const draft = await insertEvent(db, {
+    slug: "draft-concert",
+    title: "Hemlig konsert",
+    venue: "Privat lokal",
+    status: "draft",
+  });
+  draftId = draft.id;
+  app = createApp({
+    events: {
+      list: () => listPublicEvents(db),
+      get: (slug) => findPublicEvent(db, { slug }),
+    },
+    reserveBooking: createPublicBooking(db),
+    web: { template, origin: "https://tickets.example.test" },
+  });
+}, 30_000);
+
+afterAll(async () => {
+  await database?.close();
+});
+
+test("serves the published Event links in the initial Swedish home page", async () => {
+  const response = await app.request("http://proxy.test/");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("text/html");
+  const html = await response.text();
+  expect(html).toContain('<html lang="sv">');
+  expect(html).toContain('<link rel="canonical" href="https://tickets.example.test/" />');
+  expect(html).toContain("<h1>Körsång live</h1>");
+  expect(html).toContain('<a href="/events/winter-concert">Vinterkonsert</a>');
+  expect(html).not.toContain("Hemlig konsert");
+});
+
+test("serves Event metadata, local date and venue with a Swedish canonical URL", async () => {
+  const response = await app.request("/events/winter-concert?lang=en&performance=second");
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain("<title>Vinterkonsert | Chalmers Sångkör</title>");
+  expect(html).toContain(
+    '<link rel="canonical" href="https://tickets.example.test/events/winter-concert" />',
+  );
+  expect(html).toContain('<meta property="og:title" content="Vinterkonsert | Chalmers Sångkör"');
+  expect(html).toContain('<meta name="description" content="Kör &amp; musik &quot;');
+  expect(html).not.toContain("hreflang");
+  expect(html).toContain("<h1>Vinterkonsert</h1>");
+  expect(html).toContain('<time datetime="2027-02-12T18:00:00.000Z">');
+  expect(html).toContain("19:00");
+  expect(html).toContain("Konserthuset");
+  expect(html).not.toContain("<script>alert(1)</script>");
+  const json = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
+  expect(JSON.parse(json ?? "")).toMatchObject({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "MusicEvent",
+        name: "Vinterkonsert",
+        description: 'Kör & musik "</script><script>alert(1)</script>',
+        startDate: "2027-02-12T18:00:00.000Z",
+        location: { "@type": "Place", name: "Konserthuset" },
+      },
+    ],
+  });
+});
+
+test.each(["draft-concert", "absent-concert", "BAD_slug", "%E0%A4%A", "bad.slug"])(
+  "returns an HTML 404 for %s",
+  async (slug) => {
+    const response = await app.request(`/events/${slug}`);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    const html = await response.text();
+    expect(html).toContain("<h1>Evenemanget är inte tillgängligt</h1>");
+    expect(html).not.toContain("Hemlig konsert");
+  },
+);
+
+test.each([
+  "/staff",
+  "/staff/events/event-id/preview",
+  "/events/winter-concert/checkout",
+  "/events/winter-concert/checkout/return-id",
+])("serves the React shell with noindex at %s", async (path) => {
+  const response = await app.request(path);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+  expect(await response.text()).toContain('<script type="module"');
+});
+
+test("sitemap follows publication changes and robots.txt allows public pages", async () => {
+  const readSitemap = async () => {
+    const response = await app.request("/sitemap.xml");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    return response.text();
+  };
+  const before = await readSitemap();
+  expect(before).toContain("<loc>https://tickets.example.test/</loc>");
+  expect(before).toContain("<loc>https://tickets.example.test/events/winter-concert</loc>");
+  expect(before).not.toMatch(/draft-concert|staff|checkout/);
+
+  const { db } = database!;
+  await db
+    .update(performances)
+    .set({ status: "published", firstPublishedAt: new Date("2026-01-01T00:00Z") })
+    .where(eq(performances.id, draftId));
+  expect(await readSitemap()).toContain(
+    "<loc>https://tickets.example.test/events/draft-concert</loc>",
+  );
+
+  const robots = await app.request("/robots.txt");
+  expect(robots.status).toBe(200);
+  expect(await robots.text()).toBe(
+    "User-agent: *\nAllow: /\nSitemap: https://tickets.example.test/sitemap.xml\n",
+  );
+});

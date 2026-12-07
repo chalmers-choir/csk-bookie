@@ -1,0 +1,102 @@
+import { type Context, Hono } from "hono";
+import { html } from "hono/html";
+import type { HtmlEscapedString } from "hono/utils/html";
+import { eventSlugPattern } from "../events/contracts";
+import type { PublicEventReadModel } from "../events/routes";
+import { eventContent, eventPath, homeDescription, pageMetadata, renderDocument } from "./document";
+
+export interface PublicWeb {
+  template: string;
+  origin: string;
+  noindex?: boolean;
+}
+
+export function publicPages(
+  events: PublicEventReadModel,
+  { template, origin, noindex }: PublicWeb,
+) {
+  const pages = new Hono();
+
+  function document(
+    c: Context,
+    head: HtmlEscapedString | Promise<HtmlEscapedString>,
+    content?: HtmlEscapedString | Promise<HtmlEscapedString>,
+    status: 200 | 404 = 200,
+    excludeFromIndex = noindex,
+    language: "sv" | "en" = "sv",
+  ) {
+    c.header("Cache-Control", "no-store");
+    if (excludeFromIndex) c.header("X-Robots-Tag", "noindex");
+    return c.html(renderDocument(template, language, head, content), status);
+  }
+
+  pages.get("/", async (c) => {
+    const publishedEvents = await events.list();
+    const content = html`<main class="site-width">
+      <h1>Körsång live</h1>
+      <p>${homeDescription}</p>
+      <h2>Evenemang</h2>
+      ${
+        publishedEvents.length
+          ? html`<ul>
+              ${publishedEvents.map(
+                (event) => html`<li><a href="${eventPath(event.slug)}">${event.title}</a></li>`,
+              )}
+            </ul>`
+          : html`<p>Det finns inga publicerade evenemang just nu.</p>`
+      }
+    </main>`;
+    return document(c, pageMetadata(origin), content);
+  });
+
+  function unavailableEvent(c: Context) {
+    return document(
+      c,
+      html`<title>Evenemanget är inte tillgängligt | Chalmers Sångkör</title>`,
+      html`<main class="site-width">
+        <h1>Evenemanget är inte tillgängligt</h1>
+        <p><a href="/">Se publicerade evenemang</a></p>
+      </main>`,
+      404,
+      true,
+    );
+  }
+
+  async function eventPage(c: Context) {
+    const slug = c.req.param("slug") ?? "";
+    const event = eventSlugPattern.test(slug) ? await events.get(slug) : null;
+    if (!event) return unavailableEvent(c);
+    return document(c, pageMetadata(origin, event), eventContent(event));
+  }
+
+  function privatePage(c: Context) {
+    const language = c.req.path.startsWith("/staff") ? "en" : "sv";
+    return document(c, html`<title>CSK Tickets</title>`, undefined, 200, true, language);
+  }
+
+  pages.get("/events/:slug", eventPage);
+  pages.get("/events/:slug/", eventPage);
+  pages.get("/events/:slug/checkout/*", privatePage);
+  pages.get("/events/*", unavailableEvent);
+  pages.get("/staff/*", privatePage);
+  pages.get("/index.html", (c) => c.redirect("/", 301));
+
+  pages.get("/sitemap.xml", async (c) => {
+    const publishedEvents = await events.list();
+    const urls = ["/", ...publishedEvents.map(({ slug }) => eventPath(slug))];
+    const sitemap = html`<?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        ${urls.map((path) => html`<url><loc>${new URL(path, origin).href}</loc></url>`)}
+      </urlset>`;
+    return c.body((await sitemap).toString(), 200, {
+      "Content-Type": "application/xml; charset=UTF-8",
+      "Cache-Control": "no-store",
+    });
+  });
+
+  pages.get("/robots.txt", (c) => {
+    return c.text(`User-agent: *\nAllow: /\nSitemap: ${new URL("/sitemap.xml", origin).href}\n`);
+  });
+
+  return pages;
+}

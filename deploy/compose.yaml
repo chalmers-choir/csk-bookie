@@ -25,7 +25,7 @@ services:
     networks: [default, database]
     environment:
       API_HOST: 0.0.0.0
-      BOOKIE_ORIGIN: ${BOOKIE_ORIGIN:-}
+      BOOKIE_ORIGIN: ${BOOKIE_ORIGIN:-https://${SITE_ADDRESS}}
       BOOKIE_HUB_ISSUER: ${BOOKIE_HUB_ISSUER:-}
       BOOKIE_HUB_CLIENT_ID: ${BOOKIE_HUB_CLIENT_ID:-}
       BOOKIE_HUB_CLIENT_SECRET: ${BOOKIE_HUB_CLIENT_SECRET:-}

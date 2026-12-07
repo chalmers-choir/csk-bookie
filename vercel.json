@@ -2,15 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "bun run vercel-build && bun run --cwd apps/web build",
+  "buildCommand": "bun run vercel-build",
   "outputDirectory": "apps/web/dist",
   "regions": ["fra1"],
   "rewrites": [
+    { "source": "/", "destination": "/api/index" },
+    { "source": "/index.html", "destination": "/api/index" },
     { "source": "/api", "destination": "/api/index" },
     { "source": "/api/(.*)", "destination": "/api/index" },
-    {
-      "source": "/((?!api(?:/|$)|assets(?:/|$)|.*\\.[a-zA-Z0-9]+$).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/events/:path*", "destination": "/api/index" },
+    { "source": "/staff/:path*", "destination": "/api/index" },
+    { "source": "/sitemap.xml", "destination": "/api/index" },
+    { "source": "/robots.txt", "destination": "/api/index" }
   ]
 }
