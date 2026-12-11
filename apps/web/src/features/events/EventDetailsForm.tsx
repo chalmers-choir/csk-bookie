@@ -196,153 +196,170 @@ export function EventDetailsForm({
         {(dirty) => <DirtyReporter dirty={dirty} onDirtyChange={onDirtyChange} />}
       </form.Subscribe>
 
-      <FormPanel
-        title="What guests read"
-        description="Shown on the Event page in both Swedish and English, exactly as you write it."
+      <div
+        className={
+          event ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.85fr)]" : ""
+        }
       >
-        {text("title", "Title", { autoComplete: "off" })}
-        {text("description", "Description", { kind: "multiline" })}
-        {text("slug", "Link", {
-          prefix: "/events/",
-          hint: event
-            ? "Every performance shares this link. It’s fixed once the first one is published."
-            : "Every performance shares this link. You can change it until the first one is published.",
-          autoComplete: "off",
-        })}
-      </FormPanel>
+        <div className="grid gap-4">
+          <FormPanel
+            title="What guests read"
+            description="Shown on the Event page in both Swedish and English, exactly as you write it."
+          >
+            {text("title", "Title", { autoComplete: "off" })}
+            {text("description", "Description", { kind: "multiline" })}
+            {text("slug", "Link", {
+              prefix: "/events/",
+              hint: event
+                ? "Every performance shares this link. It’s fixed once the first one is published."
+                : "Every performance shares this link. You can change it until the first one is published.",
+              autoComplete: "off",
+            })}
+          </FormPanel>
 
-      <FormPanel
-        title="Tickets"
-        description="Prices apply to every performance. Bookings already made keep the price they were quoted."
-      >
-        <div className="max-w-40">
-          {text("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
-        </div>
-        <form.Field name="priceClasses">
-          {(field) => {
-            const classes = field.state.value;
-            const error = fieldError("priceClasses", field.state.meta.errors);
-            return (
-              <div className="grid gap-3">
-                <div className="grid gap-1">
-                  <p className="text-sm font-medium">Price classes</p>
-                  <p className="text-sm text-muted-foreground">
-                    Leave the door price blank to charge the online price at the door too.
-                  </p>
-                </div>
-                <ol className="grid gap-2">
-                  {classes.map((priceClass, index) => (
-                    <li
-                      className="grid items-end gap-3 rounded-xl border bg-background/50 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
-                      key={priceClass.id}
-                    >
-                      {(
-                        [
-                          ["name", "Class name"],
-                          ["online", `Online price (${form.state.values.currency})`],
-                          ["door", "Door price"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <Field key={key}>
-                          <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>{label}</FieldLabel>
-                          <Input
-                            id={`${id}-${priceClass.id}-${key}`}
-                            value={priceClass[key]}
-                            placeholder={key === "door" ? "Same as online" : undefined}
-                            ref={
-                              index === 0 && key === "name"
-                                ? (element) => {
-                                    inputs.current.priceClasses = element;
-                                  }
-                                : undefined
-                            }
-                            maxLength={key === "name" ? 80 : undefined}
-                            inputMode={key === "name" ? undefined : "decimal"}
-                            onChange={(change) => {
-                              field.replaceValue(index, {
-                                ...priceClass,
-                                [key]: change.target.value,
-                              });
-                              touched("priceClasses");
-                            }}
-                          />
-                        </Field>
+          <FormPanel
+            title="Tickets"
+            description="Prices apply to every performance. Bookings already made keep the price they were quoted."
+          >
+            <div className="max-w-40">
+              {text("currency", "Currency", { maxLength: 3, autoComplete: "off" })}
+            </div>
+            <form.Field name="priceClasses">
+              {(field) => {
+                const classes = field.state.value;
+                const error = fieldError("priceClasses", field.state.meta.errors);
+                return (
+                  <div className="grid gap-3">
+                    <div className="grid gap-1">
+                      <p className="text-sm font-medium">Price classes</p>
+                      <p className="text-sm text-muted-foreground">
+                        Leave the door price blank to charge the online price at the door too.
+                      </p>
+                    </div>
+                    <ol className="grid gap-2">
+                      {classes.map((priceClass, index) => (
+                        <li
+                          className="grid items-end gap-3 rounded-xl border bg-background/50 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                          key={priceClass.id}
+                        >
+                          {(
+                            [
+                              ["name", "Class name"],
+                              ["online", `Online price (${form.state.values.currency})`],
+                              ["door", "Door price"],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <Field key={key}>
+                              <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>
+                                {label}
+                              </FieldLabel>
+                              <Input
+                                id={`${id}-${priceClass.id}-${key}`}
+                                value={priceClass[key]}
+                                placeholder={key === "door" ? "Same as online" : undefined}
+                                ref={
+                                  index === 0 && key === "name"
+                                    ? (element) => {
+                                        inputs.current.priceClasses = element;
+                                      }
+                                    : undefined
+                                }
+                                maxLength={key === "name" ? 80 : undefined}
+                                inputMode={key === "name" ? undefined : "decimal"}
+                                onChange={(change) => {
+                                  field.replaceValue(index, {
+                                    ...priceClass,
+                                    [key]: change.target.value,
+                                  });
+                                  touched("priceClasses");
+                                }}
+                              />
+                            </Field>
+                          ))}
+                          <div className="flex gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Move ${priceClass.name || "class"} up`}
+                              disabled={index === 0}
+                              onClick={() => field.moveValue(index, index - 1)}
+                            >
+                              <ArrowUpIcon aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Move ${priceClass.name || "class"} down`}
+                              disabled={index === classes.length - 1}
+                              onClick={() => field.moveValue(index, index + 1)}
+                            >
+                              <ArrowDownIcon aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remove ${priceClass.name || "class"}`}
+                              disabled={classes.length === 1}
+                              onClick={() => field.removeValue(index)}
+                            >
+                              <Trash2Icon aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </li>
                       ))}
-                      <div className="flex gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Move ${priceClass.name || "class"} up`}
-                          disabled={index === 0}
-                          onClick={() => field.moveValue(index, index - 1)}
-                        >
-                          <ArrowUpIcon aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Move ${priceClass.name || "class"} down`}
-                          disabled={index === classes.length - 1}
-                          onClick={() => field.moveValue(index, index + 1)}
-                        >
-                          <ArrowDownIcon aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove ${priceClass.name || "class"}`}
-                          disabled={classes.length === 1}
-                          onClick={() => field.removeValue(index)}
-                        >
-                          <Trash2Icon aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-                {error && <FieldError>{error}</FieldError>}
-                <Button
-                  className="justify-self-start"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    field.pushValue({ id: crypto.randomUUID(), name: "", online: "", door: "" })
-                  }
-                >
-                  <PlusIcon aria-hidden="true" />
-                  Add price class
-                </Button>
-              </div>
-            );
-          }}
-        </form.Field>
-        <form.Field name="allowReservations">
-          {(field) => (
-            <Field orientation="horizontal" className="items-start">
-              <input
-                id={`${id}-reservations`}
-                className="mt-0.5 size-4 accent-primary"
-                type="checkbox"
-                checked={field.state.value}
-                onChange={(change) => {
-                  field.handleChange(change.target.checked);
-                  touched("allowReservations");
-                }}
-              />
-              <div className="grid gap-1">
-                <FieldLabel htmlFor={`${id}-reservations`}>Let guests pay at the door</FieldLabel>
-                <FieldDescription>
-                  Guests can reserve now and pay the door price when they arrive.
-                </FieldDescription>
-              </div>
-            </Field>
-          )}
-        </form.Field>
-      </FormPanel>
+                    </ol>
+                    {error && <FieldError>{error}</FieldError>}
+                    <Button
+                      className="justify-self-start"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        field.pushValue({ id: crypto.randomUUID(), name: "", online: "", door: "" })
+                      }
+                    >
+                      <PlusIcon aria-hidden="true" />
+                      Add price class
+                    </Button>
+                  </div>
+                );
+              }}
+            </form.Field>
+            <form.Field name="allowReservations">
+              {(field) => (
+                <Field orientation="horizontal" className="items-start">
+                  <input
+                    id={`${id}-reservations`}
+                    className="mt-0.5 size-4 accent-primary"
+                    type="checkbox"
+                    checked={field.state.value}
+                    onChange={(change) => {
+                      field.handleChange(change.target.checked);
+                      touched("allowReservations");
+                    }}
+                  />
+                  <div className="grid gap-1">
+                    <FieldLabel htmlFor={`${id}-reservations`}>
+                      Let guests pay at the door
+                    </FieldLabel>
+                    <FieldDescription>
+                      Guests can reserve now and pay the door price when they arrive.
+                    </FieldDescription>
+                  </div>
+                </Field>
+              )}
+            </form.Field>
+          </FormPanel>
+        </div>
+        {event && (
+          <form.Subscribe selector={(state) => state.values}>
+            {(values) => <GuestPagePreview values={values} />}
+          </form.Subscribe>
+        )}
+      </div>
 
       <Reveal show={problem !== null}>
         {problem && (
@@ -360,5 +377,43 @@ export function EventDetailsForm({
         </Button>
       </SaveBar>
     </form>
+  );
+}
+
+/** A live illustration of the shared guest-facing copy and ticket options. */
+function GuestPagePreview({ values }: { values: EventDetailsValues }) {
+  return (
+    <aside
+      aria-label="Guest page preview"
+      className="overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-6"
+    >
+      <div className="flex justify-between border-b px-5 py-3 text-xs font-medium text-muted-foreground">
+        <span>Guest page preview</span>
+        <span>Live preview</span>
+      </div>
+      <div className="grid min-h-72 content-end gap-4 bg-primary px-6 py-8 text-primary-foreground">
+        <p className="text-sm opacity-75">Chalmers Sångkör</p>
+        <h2 className="display-title text-4xl leading-tight break-words">
+          {values.title || "Your Event title"}
+        </h2>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed opacity-90">
+          {values.description || "Your description appears here."}
+        </p>
+      </div>
+      <div className="grid gap-3 p-5">
+        <span className="text-sm font-semibold">Tickets</span>
+        {values.priceClasses.map((price) => (
+          <div key={price.id} className="flex justify-between gap-3 border-b pb-2 text-sm">
+            <span className="min-w-0 break-words">{price.name || "New price class"}</span>
+            <span className="shrink-0">
+              {price.online || "0"} {values.currency}
+            </span>
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">
+          {values.allowReservations ? "Pay online or at the door" : "Pay online"}
+        </p>
+      </div>
+    </aside>
   );
 }

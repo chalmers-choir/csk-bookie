@@ -36,7 +36,7 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   if (!event.data) return null;
   return (
-    <div className="max-w-3xl">
+    <div>
       <EventDetailsForm
         key={event.data.id}
         event={event.data}
