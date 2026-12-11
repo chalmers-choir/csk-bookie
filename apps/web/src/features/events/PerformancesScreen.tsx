@@ -353,7 +353,7 @@ function PerformanceRow({
         editing && "shadow-sm ring-1 ring-primary/30",
       )}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 md:grid-cols-[auto_minmax(0,1fr)_minmax(11rem,15rem)_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(11rem,15rem)]">
         <DateStub startsAt={show.startsAt} timeZone={show.timeZone} draft={draft} />
         <div className="grid min-w-0 gap-1.5">
           <h3 className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-semibold">
@@ -367,12 +367,12 @@ function PerformanceRow({
           </div>
         </div>
         <HouseFill
-          className="col-span-2 md:col-span-1"
+          className="col-span-2 min-w-0 xl:col-span-1"
           reserved={show.reservedTicketCount}
           capacity={show.capacity}
           muted={draft}
         />
-        <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1 md:justify-end">
+        <div className="col-span-2 flex flex-wrap items-center gap-2 xl:col-span-3 xl:justify-end">
           {primary && (
             <Button
               size="sm"

@@ -32,7 +32,7 @@ import {
   CopyIcon,
   KeyRoundIcon,
   RefreshCwIcon,
-  UserPlusIcon,
+  PlusIcon,
   UserXIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -81,6 +81,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const assignments = picked ?? performances.filter((show) => !show.started).map((show) => show.id);
   const setAssignments = setPicked;
   const [editing, setEditing] = useState<{ grant: DoorStaffGrant; ids: string[] } | null>(null);
+  const [adding, setAdding] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [nameError, setNameError] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -102,7 +103,11 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
     retry: false,
     onSuccess: (outcome) => {
       settle(outcome);
-      if ("issued" in outcome) setDisplayName("");
+      if ("issued" in outcome) {
+        setDisplayName("");
+        setPicked(null);
+        setAdding(false);
+      }
     },
     onError: () => setProblem("failed"),
   });
@@ -139,56 +144,86 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         payments and check in tickets for the performances you choose, and stops working six hours
         after the last of them starts.
       </p>
-      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-8">
-        <div className="grid gap-4 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
-          <form
-            className="grid gap-4 rounded-2xl border bg-card p-4"
-            noValidate
-            aria-busy={issue.isPending}
-            onSubmit={(submitEvent) => {
-              submitEvent.preventDefault();
-              const name = displayName.trim();
-              setNameError(!name);
-              if (!name) {
-                nameInput.current?.focus();
-                return;
+      <div className="grid gap-6">
+        <div className="grid gap-4">
+          <AlertDialog
+            open={adding}
+            onOpenChange={(open) => {
+              if (!issue.isPending) {
+                setAdding(open);
+                if (open) setProblem(null);
               }
-              setRevealed(null);
-              issue.mutate(name);
             }}
           >
-            <h2 className="text-base font-semibold">Add a volunteer</h2>
-            <Field data-invalid={nameError}>
-              <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
-              <Input
-                ref={nameInput}
-                id={`${id}-name`}
-                value={displayName}
-                onChange={(changeEvent) => setDisplayName(changeEvent.target.value)}
-                maxLength={80}
-                autoComplete="off"
-                aria-invalid={nameError}
-                aria-describedby={`${id}-name-hint${nameError ? ` ${id}-name-error` : ""}`}
-              />
-              <FieldDescription id={`${id}-name-hint`}>
-                Shown on payments and check-ins they record.
-              </FieldDescription>
-              {nameError && (
-                <FieldError id={`${id}-name-error`}>Enter the volunteer’s name.</FieldError>
-              )}
-            </Field>
-            <AssignmentPicker
-              performances={performances}
-              ids={assignments}
-              onChange={setAssignments}
-            />
-            <Button type="submit" disabled={issue.isPending || !assignments.length}>
-              <UserPlusIcon aria-hidden="true" />
-              Create sign-in code
-            </Button>
-          </form>
+            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Add a volunteer</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Choose the performances they can work and create their sign-in code.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <form
+                className="grid gap-4"
+                noValidate
+                aria-busy={issue.isPending}
+                onSubmit={(submitEvent) => {
+                  submitEvent.preventDefault();
+                  const name = displayName.trim();
+                  setNameError(!name);
+                  if (!name) {
+                    nameInput.current?.focus();
+                    return;
+                  }
+                  setRevealed(null);
+                  issue.mutate(name);
+                }}
+              >
+                <Field data-invalid={nameError}>
+                  <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
+                  <Input
+                    ref={nameInput}
+                    id={`${id}-name`}
+                    value={displayName}
+                    onChange={(changeEvent) => setDisplayName(changeEvent.target.value)}
+                    maxLength={80}
+                    autoComplete="off"
+                    aria-invalid={nameError}
+                    aria-describedby={`${id}-name-hint${nameError ? ` ${id}-name-error` : ""}`}
+                  />
+                  <FieldDescription id={`${id}-name-hint`}>
+                    Shown on payments and check-ins they record.
+                  </FieldDescription>
+                  {nameError && (
+                    <FieldError id={`${id}-name-error`}>Enter the volunteer’s name.</FieldError>
+                  )}
+                </Field>
+                <AssignmentPicker
+                  performances={performances}
+                  ids={assignments}
+                  onChange={setAssignments}
+                />
+                <Button type="submit" disabled={issue.isPending || !assignments.length}>
+                  <PlusIcon aria-hidden="true" />
+                  Create sign-in code
+                </Button>
+                {problem && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{problemMessages[problem]}</AlertDescription>
+                  </Alert>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAdding(false)}
+                  disabled={issue.isPending}
+                >
+                  Cancel
+                </Button>
+              </form>
+            </AlertDialogContent>
+          </AlertDialog>
 
-          {problem && (
+          {problem && !adding && (
             <Alert variant="destructive">
               <AlertDescription>{problemMessages[problem]}</AlertDescription>
             </Alert>
@@ -208,7 +243,12 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         </div>
 
         <div className="grid gap-3">
-          <SectionHeading>Volunteers</SectionHeading>
+          <div className="flex items-center justify-between gap-4">
+            <SectionHeading>Volunteers</SectionHeading>
+            <Button onClick={() => setAdding(true)}>
+              <PlusIcon aria-hidden="true" /> Add a volunteer
+            </Button>
+          </div>
           {grants.isPending && (
             <p role="status" className="text-sm text-muted-foreground">
               Loading volunteer access…

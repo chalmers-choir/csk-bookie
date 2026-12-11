@@ -65,11 +65,8 @@ export function EventLayout({ eventId }: { eventId: string }) {
           </Link>
         }
       />
-      <nav
-        aria-label="Event sections"
-        className="-mx-4 mb-6 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
-      >
-        <ul className="flex min-w-max gap-1">
+      <nav aria-label="Event sections" className="mb-6 border-b">
+        <ul className="flex flex-wrap gap-x-1">
           {sections.map(({ to, label, exact }) => (
             <li key={to}>
               <Link

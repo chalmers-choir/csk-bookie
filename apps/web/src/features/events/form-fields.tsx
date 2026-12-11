@@ -118,12 +118,15 @@ export function FormPanel({
   return (
     <fieldset className={cn("grid gap-5 rounded-2xl border bg-card p-4 sm:p-6", className)}>
       {title && (
-        <legend className="float-left mb-1 grid w-full gap-1">
-          <span className="text-base font-semibold">{title}</span>
-          {description && (
-            <span className="text-sm font-normal text-muted-foreground">{description}</span>
-          )}
-        </legend>
+        <>
+          <legend className="sr-only">{title}</legend>
+          <div className="mb-2 grid gap-2">
+            <span className="text-xl font-semibold leading-snug">{title}</span>
+            {description && (
+              <span className="text-sm font-normal text-muted-foreground">{description}</span>
+            )}
+          </div>
+        </>
       )}
       {children}
     </fieldset>
