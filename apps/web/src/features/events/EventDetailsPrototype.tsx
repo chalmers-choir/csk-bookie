@@ -5,7 +5,7 @@ import { Button } from "~/shared/ui/button";
 import { Input } from "~/shared/ui/input";
 import { Textarea } from "~/shared/ui/textarea";
 
-const names = ["A · Split editor", "B · Continuous form", "C · Section navigator"];
+const names = ["A · Guest-first", "B · Settings desk", "C · Guided editor"];
 export function EventDetailsPrototype({ event }: { event: OrganizerEvent }) {
   const [variant, setVariant] = useState(() =>
     Math.max(
@@ -19,6 +19,8 @@ export function EventDetailsPrototype({ event }: { event: OrganizerEvent }) {
   const [currency, setCurrency] = useState(event.currency);
   const [prices, setPrices] = useState(event.priceClasses);
   const [allow, setAllow] = useState(event.allowReservations);
+  const [section, setSection] = useState<"copy" | "tickets" | null>(null);
+  const [step, setStep] = useState(0);
   function select(next: number) {
     const index = (next + 3) % 3;
     setVariant(index);
@@ -140,44 +142,196 @@ export function EventDetailsPrototype({ event }: { event: OrganizerEvent }) {
         Prototype · edits are kept in memory only
       </p>
       {variant === 0 && (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <section className="grid gap-5 rounded-2xl border bg-card p-5">
-            {heading("Guest page", "The shared title, description and link.")}
-            {copy}
-          </section>
-          <section className="grid gap-5 rounded-2xl border bg-card p-5">
-            {heading("Tickets", "Prices apply to every performance.")}
-            {tickets}
-          </section>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.85fr)]">
+          <div className="grid gap-5">
+            <div className="flex items-baseline justify-between border-b pb-3">
+              <h2 className="text-xl font-semibold">Shape your event</h2>
+              <span className="text-xs text-muted-foreground">Guest page & tickets</span>
+            </div>
+            <section className="grid gap-4">
+              {heading("The essentials", "Write what your guests need to know.")}
+              {copy}
+            </section>
+            <section className="grid gap-4 border-t pt-5">
+              {heading("Ticket options", "Available across all performances.")}
+              {tickets}
+            </section>
+          </div>
+          <aside className="overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-6">
+            <div className="flex justify-between border-b px-5 py-3 text-xs font-medium text-muted-foreground">
+              <span>Guest page preview</span>
+              <span>Live preview</span>
+            </div>
+            <div className="grid min-h-72 content-end gap-4 bg-primary px-6 py-8 text-primary-foreground">
+              <p className="text-sm opacity-75">Chalmers Sångkör</p>
+              <h2 className="display-title text-4xl leading-tight">
+                {title || "Your Event title"}
+              </h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed opacity-90">
+                {description || "Your description appears here."}
+              </p>
+            </div>
+            <div className="grid gap-3 p-5">
+              <span className="text-sm font-semibold">Tickets</span>
+              {prices.map((p) => (
+                <div key={p.id} className="flex justify-between border-b pb-2 text-sm">
+                  <span>{p.name || "New price class"}</span>
+                  <span>
+                    {p.onlinePriceMinor / 100} {currency}
+                  </span>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                {allow ? "Pay online or at the door" : "Pay online"}
+              </p>
+            </div>
+          </aside>
         </div>
       )}
       {variant === 1 && (
-        <div className="max-w-3xl rounded-2xl border bg-card px-5 sm:px-7">
-          <section className="grid gap-5 py-6">
-            {heading("Event details", "What guests see on the Event page.")}
-            {copy}
-          </section>
-          <section className="grid gap-5 border-t py-6">
-            {heading("Tickets and payment", "Existing bookings keep their quoted prices.")}
-            {tickets}
-          </section>
+        <div className="max-w-4xl">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="display-title text-3xl">Event settings</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Everything shared across your performances.
+              </p>
+            </div>
+            <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
+              {event.hasBeenPublished ? "Published event" : "Draft event"}
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-2xl border bg-card">
+            <button
+              type="button"
+              onClick={() => setSection(section === "copy" ? null : "copy")}
+              aria-expanded={section === "copy"}
+              className="flex w-full items-center gap-4 p-5 text-left hover:bg-muted/40"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-lg text-primary">
+                ✎
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Guest page</span>
+                <span className="block truncate text-sm text-muted-foreground">
+                  {title} · /events/{slug}
+                </span>
+              </span>
+              <span className="text-sm font-medium">{section === "copy" ? "Close" : "Edit"}</span>
+            </button>
+            {section === "copy" && <div className="border-t bg-muted/20 p-5 sm:pl-19">{copy}</div>}
+            <button
+              type="button"
+              onClick={() => setSection(section === "tickets" ? null : "tickets")}
+              aria-expanded={section === "tickets"}
+              className="flex w-full items-center gap-4 border-t p-5 text-left hover:bg-muted/40"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-lg text-primary">
+                ◈
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Tickets & payment</span>
+                <span className="block text-sm text-muted-foreground">
+                  {prices.length} price classes · {currency} ·{" "}
+                  {allow ? "Door payment enabled" : "Online payment"}
+                </span>
+              </span>
+              <span className="text-sm font-medium">
+                {section === "tickets" ? "Close" : "Edit"}
+              </span>
+            </button>
+            {section === "tickets" && (
+              <div className="border-t bg-muted/20 p-5 sm:pl-19">{tickets}</div>
+            )}
+          </div>
+          <div className="mt-5 grid gap-1 px-1">
+            <h3 className="text-sm font-semibold">Shared across your event</h3>
+            <p className="text-sm text-muted-foreground">
+              Changes apply to every performance. Existing bookings keep their quoted price.
+            </p>
+          </div>
         </div>
       )}
       {variant === 2 && (
-        <div className="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
-          <nav className="flex gap-4 text-sm font-medium md:flex-col">
-            <a href="#prototype-copy">Guest page</a>
-            <a href="#prototype-tickets">Tickets & payment</a>
-          </nav>
-          <div className="grid max-w-2xl gap-8">
-            <section id="prototype-copy" className="grid gap-5">
-              {heading("Guest page", "What your audience reads and shares.")}
-              {copy}
-            </section>
-            <section id="prototype-tickets" className="grid gap-5 border-t pt-6">
-              {heading("Tickets & payment", "Set prices for all performances.")}
-              {tickets}
-            </section>
+        <div className="max-w-4xl overflow-hidden rounded-2xl border bg-card md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+          <aside className="bg-primary p-6 text-primary-foreground">
+            <p className="text-sm opacity-75">Event setup</p>
+            <h2 className="display-title mt-2 text-3xl leading-tight">Make it ready for guests.</h2>
+            <div className="mt-8 flex gap-3 md:flex-col">
+              {["Guest page", "Tickets", "Review"].map((label, i) => (
+                <button
+                  type="button"
+                  key={label}
+                  onClick={() => setStep(i)}
+                  className={
+                    "flex items-center gap-3 text-left text-sm " +
+                    (step === i ? "font-semibold" : "opacity-60")
+                  }
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-current">
+                    {i + 1}
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </aside>
+          <div className="grid content-start gap-6 p-6 sm:p-8">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Step {step + 1} of 3</p>
+              <h2 className="display-title mt-1 text-3xl">
+                {["Tell your story", "Set ticket prices", "Ready to review"][step]}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {
+                  [
+                    "This is what guests will read before booking.",
+                    "Choose the options available at every performance.",
+                    "Check the shared details before saving.",
+                  ][step]
+                }
+              </p>
+            </div>
+            {step === 0 && copy}
+            {step === 1 && tickets}
+            {step === 2 && (
+              <div className="grid gap-4 text-sm">
+                <div className="border-t pt-4">
+                  <span className="text-muted-foreground">Guest page</span>
+                  <p className="mt-1 font-semibold">{title}</p>
+                  <p className="mt-1 whitespace-pre-wrap">{description}</p>
+                  <p className="mt-2 text-muted-foreground">/events/{slug}</p>
+                </div>
+                <div className="border-t pt-4">
+                  <span className="text-muted-foreground">Tickets</span>
+                  {prices.map((p) => (
+                    <p key={p.id} className="mt-1">
+                      {p.name}: {p.onlinePriceMinor / 100} {currency}
+                    </p>
+                  ))}
+                  <p className="mt-2 text-muted-foreground">
+                    {allow ? "Door payment enabled" : "Online payment only"}
+                  </p>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-between border-t pt-5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={step === 0}
+                onClick={() => setStep(step - 1)}
+              >
+                Back
+              </Button>
+              {step < 2 ? (
+                <Button type="button" onClick={() => setStep(step + 1)}>
+                  Continue
+                </Button>
+              ) : (
+                <span className="text-sm text-muted-foreground">Ready to save below</span>
+              )}
+            </div>
           </div>
         </div>
       )}
