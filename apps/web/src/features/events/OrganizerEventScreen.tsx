@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PageHeader } from "~/shared/page";
+import { EventDetailsPrototype } from "./EventDetailsPrototype";
 import { EventDetailsForm } from "./EventDetailsForm";
 import { useOrganizerEvent } from "./EventLayout";
 import { storeEvent } from "./staff-events";
@@ -35,6 +36,9 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
   const event = useOrganizerEvent(eventId);
   const queryClient = useQueryClient();
   if (!event.data) return null;
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("variant")) {
+    return <EventDetailsPrototype event={event.data} />;
+  }
   return (
     <div className="max-w-3xl">
       <EventDetailsForm
