@@ -3,71 +3,41 @@
   "version": "10",
   "dialect": "postgres",
   "id": "84893338-de94-41e8-aada-f63340cb6d4c",
-  "prevIds": [
-    "cde1e458-8f71-4b45-8eae-dc3e467709fa"
-  ],
+  "prevIds": ["cde1e458-8f71-4b45-8eae-dc3e467709fa"],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "staff_actors",
-        "display_name"
-      ],
+      "statementTarget": ["column", "public", "staff_actors", "display_name"],
       "writes": [
         "s|col|public.staff_actors.display_name",
         "n|col|public.staff_actors.display_name",
         "e|col|public.staff_actors.display_name"
       ],
-      "reads": [
-        "n|tbl|public.staff_actors",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.staff_actors", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "staff_event_grants",
-        "code_digest"
-      ],
+      "statementTarget": ["column", "public", "staff_event_grants", "code_digest"],
       "writes": [
         "s|col|public.staff_event_grants.code_digest",
         "n|col|public.staff_event_grants.code_digest",
         "e|col|public.staff_event_grants.code_digest"
       ],
-      "reads": [
-        "n|tbl|public.staff_event_grants",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.staff_event_grants", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "staff_event_grants",
-        "issued_at"
-      ],
+      "statementTarget": ["column", "public", "staff_event_grants", "issued_at"],
       "writes": [
         "s|col|public.staff_event_grants.issued_at",
         "n|col|public.staff_event_grants.issued_at",
         "e|col|public.staff_event_grants.issued_at"
       ],
-      "reads": [
-        "n|tbl|public.staff_event_grants",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.staff_event_grants", "n|sch|public"]
     },
     {
       "statementType": "add_unique",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_event_grants"
-      ],
+      "statementTarget": ["table", "public", "staff_event_grants"],
       "writes": [
         "s|uq|public.staff_event_grants.staff_event_grant_code_digest_unique",
         "n|uq|public.staff_event_grants.staff_event_grant_code_digest_unique",
@@ -138,9 +108,7 @@
         "table": "staff_event_grants",
         "name": "staff_event_grant_code_digest_unique",
         "nameExplicit": true,
-        "columns": [
-          "code_digest"
-        ],
+        "columns": ["code_digest"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

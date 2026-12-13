@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "d5ddf520-6bce-451c-86c8-33f585524e47",
-  "prevIds": [
-    "1e053084-7de8-40e9-852c-ad61f1830061"
-  ],
+  "prevIds": ["1e053084-7de8-40e9-852c-ad61f1830061"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "concert_events"
-      ],
+      "statementTarget": ["table", "public", "concert_events"],
       "writes": [
         "s|tbl|public.concert_events",
         "n|tbl|public.concert_events",
@@ -23,17 +17,11 @@
         "n|rel|public.concert_events_pkey",
         "n|rel|public.concert_events_slug_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_performance_assignments"
-      ],
+      "statementTarget": ["table", "public", "staff_performance_assignments"],
       "writes": [
         "s|tbl|public.staff_performance_assignments",
         "n|tbl|public.staff_performance_assignments",
@@ -42,136 +30,78 @@
         "n|type|public.staff_performance_assignments",
         "n|rel|public.staff_performance_assignments_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "drop_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
+      "statementTarget": ["table", "public", "events"],
       "writes": [
         "s|ck|public.events.events_currency_code",
         "n|ck|public.events.events_currency_code",
         "e|ck|public.events.events_currency_code",
         "n|con|public.events.events_currency_code"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public",
-        "e|col|public.events.currency"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public", "e|col|public.events.currency"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "concert_id"
-      ],
+      "statementTarget": ["column", "public", "events", "concert_id"],
       "writes": [
         "s|col|public.events.concert_id",
         "n|col|public.events.concert_id",
         "e|col|public.events.concert_id"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "title"
-      ],
+      "statementTarget": ["column", "public", "events", "title"],
       "writes": [
         "s|col|public.events.title",
         "n|col|public.events.title",
         "e|col|public.events.title"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "description"
-      ],
+      "statementTarget": ["column", "public", "events", "description"],
       "writes": [
         "s|col|public.events.description",
         "n|col|public.events.description",
         "e|col|public.events.description"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "currency"
-      ],
+      "statementTarget": ["column", "public", "events", "currency"],
       "writes": [
         "s|col|public.events.currency",
         "n|col|public.events.currency",
         "e|col|public.events.currency"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "price_classes"
-      ],
+      "statementTarget": ["column", "public", "events", "price_classes"],
       "writes": [
         "s|col|public.events.price_classes",
         "n|col|public.events.price_classes",
         "e|col|public.events.price_classes"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "allow_reservations"
-      ],
+      "statementTarget": ["column", "public", "events", "allow_reservations"],
       "writes": [
         "s|col|public.events.allow_reservations",
         "n|col|public.events.allow_reservations",
         "e|col|public.events.allow_reservations"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "recreate_index",
@@ -219,12 +149,7 @@
     },
     {
       "statementType": "recreate_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ticket_deliveries",
-        "ticket_deliveries_due_idx"
-      ],
+      "statementTarget": ["index", "public", "ticket_deliveries", "ticket_deliveries_due_idx"],
       "writes": [
         "s|idx|public.ticket_deliveries_due_idx",
         "n|idx|public.ticket_deliveries_due_idx",
@@ -286,31 +211,18 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "events",
-        "events_concert_idx"
-      ],
+      "statementTarget": ["index", "public", "events", "events_concert_idx"],
       "writes": [
         "s|idx|public.events_concert_idx",
         "n|idx|public.events_concert_idx",
         "e|idx|public.events_concert_idx",
         "n|rel|public.events_concert_idx"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public",
-        "n|col|public.events.concert_id"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.concert_id"]
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
+      "statementTarget": ["table", "public", "events"],
       "writes": [
         "s|fk|public.events.events_concert_id_concert_events_id_fkey",
         "n|fk|public.events.events_concert_id_concert_events_id_fkey",
@@ -329,11 +241,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_performance_assignments"
-      ],
+      "statementTarget": ["table", "public", "staff_performance_assignments"],
       "writes": [
         "s|fk|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey",
         "n|fk|public.staff_performance_assignments.staff_performance_assignments_V817BWS7XjM7_fkey",
@@ -352,11 +260,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_performance_assignments"
-      ],
+      "statementTarget": ["table", "public", "staff_performance_assignments"],
       "writes": [
         "s|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
         "n|fk|public.staff_performance_assignments.staff_performance_assignments_performance_id_events_id_fkey",
@@ -375,14 +279,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
-      "writes": [
-        "s|ck|public.bookings.bookings_currency_code"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": ["s|ck|public.bookings.bookings_currency_code"],
       "reads": [
         "n|tbl|public.bookings",
         "n|sch|public",
@@ -393,14 +291,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
-      "writes": [
-        "s|ck|public.bookings.bookings_payment_attribution"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": ["s|ck|public.bookings.bookings_payment_attribution"],
       "reads": [
         "n|tbl|public.bookings",
         "n|sch|public",
@@ -415,14 +307,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
-      "writes": [
-        "s|ck|public.events.events_capacity_nonnegative"
-      ],
+      "statementTarget": ["table", "public", "events"],
+      "writes": ["s|ck|public.events.events_capacity_nonnegative"],
       "reads": [
         "n|tbl|public.events",
         "n|sch|public",
@@ -433,14 +319,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
-      "writes": [
-        "s|ck|public.events.events_slug_format"
-      ],
+      "statementTarget": ["table", "public", "events"],
+      "writes": ["s|ck|public.events.events_slug_format"],
       "reads": [
         "n|tbl|public.events",
         "n|sch|public",
@@ -451,14 +331,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
-      "writes": [
-        "s|ck|public.events.events_booking_window_order"
-      ],
+      "statementTarget": ["table", "public", "events"],
+      "writes": ["s|ck|public.events.events_booking_window_order"],
       "reads": [
         "n|tbl|public.events",
         "n|sch|public",
@@ -471,14 +345,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
-      "writes": [
-        "s|ck|public.events.events_publication_recorded"
-      ],
+      "statementTarget": ["table", "public", "events"],
+      "writes": ["s|ck|public.events.events_publication_recorded"],
       "reads": [
         "n|tbl|public.events",
         "n|sch|public",
@@ -491,14 +359,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
-      "writes": [
-        "s|ck|public.bookings.bookings_idempotency_pair"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": ["s|ck|public.bookings.bookings_idempotency_pair"],
       "reads": [
         "n|tbl|public.bookings",
         "n|sch|public",
@@ -511,14 +373,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
-      "writes": [
-        "s|ck|public.bookings.bookings_delivery_locale"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": ["s|ck|public.bookings.bookings_delivery_locale"],
       "reads": [
         "n|tbl|public.bookings",
         "n|sch|public",
@@ -529,14 +385,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
-      "writes": [
-        "s|ck|public.tickets.tickets_number_positive"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
+      "writes": ["s|ck|public.tickets.tickets_number_positive"],
       "reads": [
         "n|tbl|public.tickets",
         "n|sch|public",
@@ -547,14 +397,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_kind"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_kind"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -565,14 +409,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_status"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_status"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -583,14 +421,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_requester"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_requester"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -603,14 +435,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_accepted_recorded"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_accepted_recorded"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -623,14 +449,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_claim_pair"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_claim_pair"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -643,14 +463,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
-      "writes": [
-        "s|ck|public.ticket_deliveries.ticket_deliveries_attempts_nonnegative"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
+      "writes": ["s|ck|public.ticket_deliveries.ticket_deliveries_attempts_nonnegative"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -661,14 +475,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
-      "writes": [
-        "s|ck|public.door_command_receipts.door_command_receipts_kind"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
+      "writes": ["s|ck|public.door_command_receipts.door_command_receipts_kind"],
       "reads": [
         "n|tbl|public.door_command_receipts",
         "n|sch|public",
@@ -679,14 +487,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
-      "writes": [
-        "s|ck|public.door_command_receipts.door_command_receipts_outcome_pair"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
+      "writes": ["s|ck|public.door_command_receipts.door_command_receipts_outcome_pair"],
       "reads": [
         "n|tbl|public.door_command_receipts",
         "n|sch|public",
@@ -699,14 +501,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
-      "writes": [
-        "s|ck|public.ticket_check_ins.ticket_check_ins_undo_attribution"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
+      "writes": ["s|ck|public.ticket_check_ins.ticket_check_ins_undo_attribution"],
       "reads": [
         "n|tbl|public.ticket_check_ins",
         "n|sch|public",
@@ -719,14 +515,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
-      "writes": [
-        "s|ck|public.online_checkouts.online_checkouts_price"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": ["s|ck|public.online_checkouts.online_checkouts_price"],
       "reads": [
         "n|tbl|public.online_checkouts",
         "n|sch|public",
@@ -737,14 +527,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
-      "writes": [
-        "s|ck|public.online_checkouts.online_checkouts_quantity"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": ["s|ck|public.online_checkouts.online_checkouts_quantity"],
       "reads": [
         "n|tbl|public.online_checkouts",
         "n|sch|public",
@@ -755,14 +539,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
-      "writes": [
-        "s|ck|public.online_checkouts.online_checkouts_status"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": ["s|ck|public.online_checkouts.online_checkouts_status"],
       "reads": [
         "n|tbl|public.online_checkouts",
         "n|sch|public",
@@ -773,14 +551,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
-      "writes": [
-        "s|ck|public.online_checkouts.online_checkouts_confirmation"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": ["s|ck|public.online_checkouts.online_checkouts_confirmation"],
       "reads": [
         "n|tbl|public.online_checkouts",
         "n|sch|public",
@@ -1017,14 +789,10 @@
         "table": "events",
         "name": "events_concert_id_concert_events_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "concert_id"
-        ],
+        "columns": ["concert_id"],
         "schemaTo": "public",
         "tableTo": "concert_events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -1037,14 +805,10 @@
         "table": "staff_performance_assignments",
         "name": "staff_performance_assignments_V817BWS7XjM7_fkey",
         "nameExplicit": false,
-        "columns": [
-          "grant_id"
-        ],
+        "columns": ["grant_id"],
         "schemaTo": "public",
         "tableTo": "staff_event_grants",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -1057,14 +821,10 @@
         "table": "staff_performance_assignments",
         "name": "staff_performance_assignments_performance_id_events_id_fkey",
         "nameExplicit": false,
-        "columns": [
-          "performance_id"
-        ],
+        "columns": ["performance_id"],
         "schemaTo": "public",
         "tableTo": "events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -1076,10 +836,7 @@
         "schema": "public",
         "table": "staff_performance_assignments",
         "name": "staff_performance_assignments_pkey",
-        "columns": [
-          "grant_id",
-          "performance_id"
-        ],
+        "columns": ["grant_id", "performance_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1090,9 +847,7 @@
         "schema": "public",
         "table": "concert_events",
         "name": "concert_events_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -1104,9 +859,7 @@
         "table": "concert_events",
         "name": "concert_events_slug_key",
         "nameExplicit": false,
-        "columns": [
-          "slug"
-        ],
+        "columns": ["slug"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "a91606f3-6345-4317-99e4-1c124ef9531f",
-  "prevIds": [
-    "84893338-de94-41e8-aada-f63340cb6d4c"
-  ],
+  "prevIds": ["84893338-de94-41e8-aada-f63340cb6d4c"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "hub_sign_in_codes"
-      ],
+      "statementTarget": ["table", "public", "hub_sign_in_codes"],
       "writes": [
         "s|tbl|public.hub_sign_in_codes",
         "n|tbl|public.hub_sign_in_codes",
@@ -22,17 +16,11 @@
         "n|type|public.hub_sign_in_codes",
         "n|rel|public.hub_sign_in_codes_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "drop_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|ck|public.ticket_check_ins.ticket_check_ins_undo_order",
         "n|ck|public.ticket_check_ins.ticket_check_ins_undo_order",
@@ -68,11 +56,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "hub_sign_in_codes"
-      ],
+      "statementTarget": ["table", "public", "hub_sign_in_codes"],
       "writes": [
         "s|fk|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk",
         "n|fk|public.hub_sign_in_codes.hub_sign_in_codes_actor_id_staff_actors_id_fk",
@@ -194,14 +178,10 @@
         "table": "hub_sign_in_codes",
         "name": "hub_sign_in_codes_actor_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "actor_id"
-        ],
+        "columns": ["actor_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -213,9 +193,7 @@
         "schema": "public",
         "table": "hub_sign_in_codes",
         "name": "hub_sign_in_codes_pkey",
-        "columns": [
-          "digest"
-        ],
+        "columns": ["digest"],
         "nameExplicit": false,
         "entityType": "pks"
       }

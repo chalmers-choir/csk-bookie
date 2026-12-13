@@ -4,9 +4,7 @@ import type { TicketMailSettings } from "./email";
  * Read the Ticket mail settings. Without `SMTP_SERVER` the API queues deliveries but sends nothing,
  * so a later start with mail configured sends the backlog.
  */
-export function readTicketMailConfig(
-  env: Record<string, string | undefined>,
-):
+export function readTicketMailConfig(env: Record<string, string | undefined>):
   | (TicketMailSettings & {
       smtpHost: string;
       smtpPort: number;

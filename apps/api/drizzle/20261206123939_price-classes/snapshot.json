@@ -3,199 +3,113 @@
   "version": "10",
   "dialect": "postgres",
   "id": "1e053084-7de8-40e9-852c-ad61f1830061",
-  "prevIds": [
-    "4695c5f3-a094-42af-81a1-4d59a114762f"
-  ],
+  "prevIds": ["4695c5f3-a094-42af-81a1-4d59a114762f"],
   "footprints": [
     {
       "statementType": "drop_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
       "writes": [
         "s|ck|public.bookings.bookings_unit_price_nonnegative",
         "n|ck|public.bookings.bookings_unit_price_nonnegative",
         "e|ck|public.bookings.bookings_unit_price_nonnegative",
         "n|con|public.bookings.bookings_unit_price_nonnegative"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public",
-        "e|col|public.bookings.unit_price_minor"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "e|col|public.bookings.unit_price_minor"]
     },
     {
       "statementType": "drop_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
+      "statementTarget": ["table", "public", "events"],
       "writes": [
         "s|ck|public.events.events_door_price_nonnegative",
         "n|ck|public.events.events_door_price_nonnegative",
         "e|ck|public.events.events_door_price_nonnegative",
         "n|con|public.events.events_door_price_nonnegative"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public",
-        "e|col|public.events.door_price_minor"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public", "e|col|public.events.door_price_minor"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "bookings",
-        "lines"
-      ],
+      "statementTarget": ["column", "public", "bookings", "lines"],
       "writes": [
         "s|col|public.bookings.lines",
         "n|col|public.bookings.lines",
         "e|col|public.bookings.lines"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "price_classes"
-      ],
+      "statementTarget": ["column", "public", "events", "price_classes"],
       "writes": [
         "s|col|public.events.price_classes",
         "n|col|public.events.price_classes",
         "e|col|public.events.price_classes"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "allow_reservations"
-      ],
+      "statementTarget": ["column", "public", "events", "allow_reservations"],
       "writes": [
         "s|col|public.events.allow_reservations",
         "n|col|public.events.allow_reservations",
         "e|col|public.events.allow_reservations"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "online_checkouts",
-        "lines"
-      ],
+      "statementTarget": ["column", "public", "online_checkouts", "lines"],
       "writes": [
         "s|col|public.online_checkouts.lines",
         "n|col|public.online_checkouts.lines",
         "e|col|public.online_checkouts.lines"
       ],
-      "reads": [
-        "n|tbl|public.online_checkouts",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "tickets",
-        "price_class_name"
-      ],
+      "statementTarget": ["column", "public", "tickets", "price_class_name"],
       "writes": [
         "s|col|public.tickets.price_class_name",
         "n|col|public.tickets.price_class_name",
         "e|col|public.tickets.price_class_name"
       ],
-      "reads": [
-        "n|tbl|public.tickets",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "bookings",
-        "unit_price_minor"
-      ],
+      "statementTarget": ["column", "public", "bookings", "unit_price_minor"],
       "writes": [
         "s|col|public.bookings.unit_price_minor",
         "n|col|public.bookings.unit_price_minor",
         "e|col|public.bookings.unit_price_minor"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "events",
-        "door_price_minor"
-      ],
+      "statementTarget": ["column", "public", "events", "door_price_minor"],
       "writes": [
         "s|col|public.events.door_price_minor",
         "n|col|public.events.door_price_minor",
         "e|col|public.events.door_price_minor"
       ],
-      "reads": [
-        "n|tbl|public.events",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.events", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "online_checkouts",
-        "unit_price_minor"
-      ],
+      "statementTarget": ["column", "public", "online_checkouts", "unit_price_minor"],
       "writes": [
         "s|col|public.online_checkouts.unit_price_minor",
         "n|col|public.online_checkouts.unit_price_minor",
         "e|col|public.online_checkouts.unit_price_minor"
       ],
-      "reads": [
-        "n|tbl|public.online_checkouts",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
       "writes": [
         "s|ck|public.online_checkouts.online_checkouts_price",
         "n|ck|public.online_checkouts.online_checkouts_price",
