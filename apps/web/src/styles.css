@@ -175,3 +175,30 @@
     scroll-behavior: auto !important;
   }
 }
+
+.public-document {
+  padding-block: 2rem;
+}
+
+.public-document h1 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+}
+
+.public-document h2 {
+  margin-block-start: 1.5rem;
+  font-weight: 600;
+}
+
+.public-document ul {
+  padding-inline-start: 1.5rem;
+  list-style: disc;
+}
+
+.public-document a {
+  text-decoration: underline;
+}
+
+.public-event-description {
+  white-space: pre-wrap;
+}

@@ -11,11 +11,7 @@ const handoffMs = 90 * 1000;
 
 export function readHubConfig(env: NodeJS.ProcessEnv) {
   const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
-  if (
-    ![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN].some(
-      Boolean,
-    )
-  ) {
+  if (![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET].some(Boolean)) {
     return undefined;
   }
   if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
@@ -87,7 +83,7 @@ export function createHubSignIn(
     return discovery;
   }
 
-  async function begin() {
+  async function begin(prompt?: "none") {
     const config = await discover();
     const verifier = oidc.randomPKCECodeVerifier();
     const state = oidc.randomState();
@@ -95,6 +91,7 @@ export function createHubSignIn(
     const authorization = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
       scope: "openid profile",
+      ...(prompt ? { prompt } : {}),
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: "S256",
       state,

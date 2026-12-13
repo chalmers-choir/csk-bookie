@@ -1,14 +1,13 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
-	@api path /api /api/*
-	handle @api {
+	@backend path / /api /api/* /events /events/* /staff /staff/* /sitemap.xml /robots.txt /index.html
+	handle @backend {
 		reverse_proxy api:3000
 	}
 
 	handle {
 		root * /srv
-		try_files {path} /index.html
 		file_server
 	}
 }

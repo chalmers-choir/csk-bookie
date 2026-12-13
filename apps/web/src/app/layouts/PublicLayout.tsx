@@ -22,7 +22,6 @@ export function PublicLayout({ locale }: { locale: GuestLocale }) {
           replace
           resetScroll={false}
           lang={target}
-          hrefLang={target}
           className={buttonVariants({ variant: "ghost", size: "lg" })}
         >
           <LanguagesIcon aria-hidden="true" />

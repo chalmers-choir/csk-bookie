@@ -115,14 +115,16 @@ afterAll(async () => {
   await database?.close();
 });
 
-async function begin(code: string, nativeChallenge?: string) {
-  const start = await app.request(
-    `/api/staff/hub/sign-in${nativeChallenge ? `?challenge=${nativeChallenge}` : ""}`,
-  );
+async function begin(code: string, options: { challenge?: string; silent?: boolean } = {}) {
+  const query = new URLSearchParams();
+  if (options.challenge) query.set("challenge", options.challenge);
+  if (options.silent) query.set("prompt", "none");
+  const start = await app.request(`/api/staff/hub/sign-in?${query}`);
   expect(start.status).toBe(303);
   const url = new URL(start.headers.get("location") ?? "");
   expect(`${url.origin}${url.pathname}`).toBe(authorizationEndpoint);
   expect(url.searchParams.get("scope")).toBe("openid profile");
+  expect(url.searchParams.get("prompt")).toBe(options.silent && !options.challenge ? "none" : null);
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   const cookie = start.headers.getSetCookie()[0] ?? "";
   expect(cookie).toContain("SameSite=Lax");
@@ -136,7 +138,7 @@ async function begin(code: string, nativeChallenge?: string) {
 }
 
 test("issues a web Organizer cookie only after the Hub validates identity and access", async () => {
-  const { callback, cookie } = await begin("eligible-web");
+  const { callback, cookie } = await begin("eligible-web", { silent: true });
   const response = await app.request(callback, { headers: { cookie } });
   expect(response.headers.get("location")).toBe("/staff");
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -154,6 +156,22 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
     (await app.request("/api/staff/sign-out", { method: "POST", headers: sessionHeaders })).status,
   ).toBe(204);
   expect((await app.request("/api/staff/session", { headers: sessionHeaders })).status).toBe(401);
+});
+
+test("a silent Hub check that requires interaction preserves manual staff sign-in", async () => {
+  const { callback, cookie } = await begin("needs-login", { silent: true });
+  const failed = new URL(callback, origin);
+  failed.searchParams.delete("code");
+  failed.searchParams.set("error", "login_required");
+  const before = tokenRequests;
+  const response = await app.request(failed.pathname + failed.search, { headers: { cookie } });
+  expect(response.headers.get("location")).toBe("/staff?hub=manual");
+  expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
+  expect(tokenRequests).toBe(before);
+
+  failed.searchParams.set("state", "wrong");
+  const unbound = await app.request(failed.pathname + failed.search, { headers: { cookie } });
+  expect(unbound.headers.get("location")).toBe("/staff?hub=failed");
 });
 
 test("rejects an unbound callback, the wrong UserInfo subject and identities without the organizer role", async () => {
@@ -178,7 +196,7 @@ test("rejects an unbound callback, the wrong UserInfo subject and identities wit
 
 test("exchanges an app-bound callback once, even with concurrent redemption", async () => {
   const verifier = "v".repeat(43);
-  const { callback, cookie } = await begin("eligible-native", challenge(verifier));
+  const { callback, cookie } = await begin("eligible-native", { challenge: challenge(verifier) });
   const response = await app.request(callback, { headers: { cookie } });
   const returned = new URL(response.headers.get("location") ?? "");
   expect(returned.protocol).toBe("se.csk.bookie.auth:");

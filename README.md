@@ -21,7 +21,7 @@ Ticket emails go to the local [Mailpit inbox](http://127.0.0.1:8025), which show
 
 Open [Scalar API docs](http://127.0.0.1:5173/api/docs) to browse the OpenAPI contract and send requests to the local API.
 
-Use `bun run --cwd apps/api build` or `bun run --cwd apps/web build` to build either app independently. The API bundle starts with `bun apps/api/dist/main.js` and requires `DATABASE_URL`. The Vite build outputs static assets to `apps/web/dist`. Any static host serving the web build needs the reverse-proxy and SPA fallback rules in [deploy/Caddyfile](deploy/Caddyfile).
+Use `bun run --cwd apps/api build` or `bun run --cwd apps/web build` to build either app independently. The API bundle starts with `bun apps/api/dist/main.js` and requires `DATABASE_URL`. The Vite build outputs static assets to `apps/web/dist`. Production hosts serve those assets directly and route public documents and API requests to Hono. See the [deployment guide](deploy/README.md).
 
 ## Development checks
 
