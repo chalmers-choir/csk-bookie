@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "8c878934-adb1-4b0c-90e0-9483ff26b651",
-  "prevIds": [
-    "da918287-57c6-4808-be02-0a57f69b1704"
-  ],
+  "prevIds": ["da918287-57c6-4808-be02-0a57f69b1704"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_event_grants"
-      ],
+      "statementTarget": ["table", "public", "staff_event_grants"],
       "writes": [
         "s|tbl|public.staff_event_grants",
         "n|tbl|public.staff_event_grants",
@@ -23,17 +17,11 @@
         "n|rel|public.staff_event_grants_pkey",
         "n|rel|public.staff_event_grant_actor_event_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_sessions"
-      ],
+      "statementTarget": ["table", "public", "staff_sessions"],
       "writes": [
         "s|tbl|public.staff_sessions",
         "n|tbl|public.staff_sessions",
@@ -42,18 +30,11 @@
         "n|type|public.staff_sessions",
         "n|rel|public.staff_sessions_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "staff_sessions",
-        "staff_sessions_grant_idx"
-      ],
+      "statementTarget": ["index", "public", "staff_sessions", "staff_sessions_grant_idx"],
       "writes": [
         "s|idx|public.staff_sessions_grant_idx",
         "n|idx|public.staff_sessions_grant_idx",
@@ -68,11 +49,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_event_grants"
-      ],
+      "statementTarget": ["table", "public", "staff_event_grants"],
       "writes": [
         "s|fk|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk",
         "n|fk|public.staff_event_grants.staff_event_grants_actor_id_staff_actors_id_fk",
@@ -91,11 +68,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_event_grants"
-      ],
+      "statementTarget": ["table", "public", "staff_event_grants"],
       "writes": [
         "s|fk|public.staff_event_grants.staff_event_grants_event_id_events_id_fk",
         "n|fk|public.staff_event_grants.staff_event_grants_event_id_events_id_fk",
@@ -114,11 +87,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_sessions"
-      ],
+      "statementTarget": ["table", "public", "staff_sessions"],
       "writes": [
         "s|fk|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk",
         "n|fk|public.staff_sessions.staff_sessions_actor_id_staff_actors_id_fk",
@@ -137,11 +106,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_sessions"
-      ],
+      "statementTarget": ["table", "public", "staff_sessions"],
       "writes": [
         "s|fk|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk",
         "n|fk|public.staff_sessions.staff_sessions_grant_id_staff_event_grants_id_fk",
@@ -352,14 +317,10 @@
         "table": "staff_event_grants",
         "name": "staff_event_grants_actor_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "actor_id"
-        ],
+        "columns": ["actor_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -372,14 +333,10 @@
         "table": "staff_event_grants",
         "name": "staff_event_grants_event_id_events_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "event_id"
-        ],
+        "columns": ["event_id"],
         "schemaTo": "public",
         "tableTo": "events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -392,14 +349,10 @@
         "table": "staff_sessions",
         "name": "staff_sessions_actor_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "actor_id"
-        ],
+        "columns": ["actor_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -412,14 +365,10 @@
         "table": "staff_sessions",
         "name": "staff_sessions_grant_id_staff_event_grants_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "grant_id"
-        ],
+        "columns": ["grant_id"],
         "schemaTo": "public",
         "tableTo": "staff_event_grants",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -431,9 +380,7 @@
         "schema": "public",
         "table": "staff_event_grants",
         "name": "staff_event_grants_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -444,9 +391,7 @@
         "schema": "public",
         "table": "staff_sessions",
         "name": "staff_sessions_pkey",
-        "columns": [
-          "token_digest"
-        ],
+        "columns": ["token_digest"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -458,10 +403,7 @@
         "table": "staff_event_grants",
         "name": "staff_event_grant_actor_event_unique",
         "nameExplicit": true,
-        "columns": [
-          "actor_id",
-          "event_id"
-        ],
+        "columns": ["actor_id", "event_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

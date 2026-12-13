@@ -1,7 +1,9 @@
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
+import { organizerEventsQuery } from "~/features/events/staff-events";
+import { BackLink } from "~/shared/page";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldLabel } from "~/shared/ui/field";
@@ -21,9 +23,21 @@ import { DoorAccessLost, doorBookingSearchQuery } from "./door-api";
 import { paymentSummary } from "./door-copy";
 
 /** Search the selected Event's Bookings by reference or contact name. */
-export function FindBookingScreen({ eventId }: { eventId: string }) {
+export function FindBookingScreen({
+  eventId,
+  isOrganizer,
+}: {
+  eventId: string;
+  isOrganizer: boolean;
+}) {
   const id = useId();
   const event = useDoorEvent(eventId);
+  const { data: organizerEventId } = useQuery({
+    ...organizerEventsQuery,
+    enabled: isOrganizer,
+    select: (events) =>
+      events.find(({ performances }) => performances.some((show) => show.id === eventId))?.id,
+  });
   const searchInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   // Keep the search term out of the browser's address bar.
@@ -60,8 +74,19 @@ export function FindBookingScreen({ eventId }: { eventId: string }) {
 
   return (
     <section className="mx-auto grid max-w-2xl gap-5">
-      {event.data && <DoorEventSummary event={event.data} />}
-      <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
+      <header className="grid gap-2 pt-4 sm:pt-6">
+        {isOrganizer && organizerEventId ? (
+          <BackLink
+            label="Performances"
+            to="/staff/events/$eventId"
+            params={{ eventId: organizerEventId }}
+          />
+        ) : (
+          <BackLink label={isOrganizer ? "All Events" : "Door"} to="/staff" search={{}} />
+        )}
+        <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
+        {event.data && <DoorEventSummary event={event.data} />}
+      </header>
       <div role="search">
         <Field>
           <FieldLabel htmlFor={`${id}-search`}>Booking reference or contact name</FieldLabel>

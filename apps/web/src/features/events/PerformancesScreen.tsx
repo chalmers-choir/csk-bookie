@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  CalendarPlusIcon,
   CopyPlusIcon,
   PauseIcon,
   PencilIcon,
   PlayIcon,
+  PlusIcon,
   SendIcon,
   TicketIcon,
   Trash2Icon,
@@ -37,7 +37,6 @@ import {
 } from "./admin-ui";
 import { newPerformance, type PerformanceValues, performanceValuesFrom } from "./event-draft";
 import { useOrganizerEvent } from "./EventLayout";
-import { performanceExplainer } from "./event-status";
 import { PerformanceForm } from "./PerformanceForm";
 import {
   changePerformance,
@@ -145,6 +144,12 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
 
   return (
     <div className="grid gap-6">
+      {!adding && !empty && (
+        <Button className="justify-self-end" variant="outline" onClick={() => startAdding()}>
+          <PlusIcon aria-hidden="true" />
+          Add performance
+        </Button>
+      )}
       <Overview event={event} />
 
       {drafts.length > 1 && (
@@ -197,7 +202,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
       )}
 
       <AnimatePresence initial={false} mode="popLayout">
-        {adding || empty ? (
+        {(adding || empty) && (
           <motion.section
             key="add"
             aria-labelledby="add-performance"
@@ -216,11 +221,12 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
               >
                 {empty ? "Add the first performance" : "Add a performance"}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                {empty
-                  ? "When and where the Event happens, and how many can come. It stays a draft until you publish it."
-                  : "It starts as a draft with the same venue and places as the last one. Change anything you need."}
-              </p>
+              {empty && (
+                <p className="text-sm text-muted-foreground">
+                  When and where the Event happens, and how many can come. It stays a draft until
+                  you publish it.
+                </p>
+              )}
             </div>
             <PerformanceForm
               key={JSON.stringify(adding)}
@@ -238,13 +244,6 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
               onCancel={empty ? undefined : () => setAdding(null)}
             />
           </motion.section>
-        ) : (
-          <motion.div key="add-button" exit={{ opacity: 0 }}>
-            <Button variant="outline" onClick={() => startAdding()}>
-              <CalendarPlusIcon aria-hidden="true" />
-              Add performance
-            </Button>
-          </motion.div>
         )}
       </AnimatePresence>
 
@@ -353,7 +352,7 @@ function PerformanceRow({
         editing && "shadow-sm ring-1 ring-primary/30",
       )}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 md:grid-cols-[auto_minmax(0,1fr)_minmax(11rem,15rem)_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(11rem,15rem)]">
         <DateStub startsAt={show.startsAt} timeZone={show.timeZone} draft={draft} />
         <div className="grid min-w-0 gap-1.5">
           <h3 className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-semibold">
@@ -361,18 +360,15 @@ function PerformanceRow({
             <span className="min-w-0 truncate font-normal text-muted-foreground">{show.venue}</span>
           </h3>
           <span className="sr-only">{formatShowDate(show.startsAt, show.timeZone)}.</span>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <StatusChip show={show} />
-            <p className="text-xs text-muted-foreground">{performanceExplainer(show)}</p>
-          </div>
+          <StatusChip show={show} />
         </div>
         <HouseFill
-          className="col-span-2 md:col-span-1"
+          className="col-span-2 min-w-0 xl:col-span-1"
           reserved={show.reservedTicketCount}
           capacity={show.capacity}
           muted={draft}
         />
-        <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1 md:justify-end">
+        <div className="col-span-2 flex flex-wrap items-center gap-2 xl:col-span-3 xl:justify-end">
           {primary && (
             <Button
               size="sm"

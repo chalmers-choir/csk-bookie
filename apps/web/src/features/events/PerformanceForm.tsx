@@ -1,5 +1,6 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { OrganizerPerformance } from "~/api/generated/types.gen";
 import { Reveal } from "~/shared/motion";
@@ -43,7 +44,6 @@ const staleProblems: SaveProblem[] = [
 
 const lockReasons: Partial<Record<PerformanceField, string>> = {
   venue: "Fixed after the first booking.",
-  timeZone: "Fixed after the first booking.",
   startsAt: "Fixed after the first booking.",
   capacity: "Fixed once the performance has started.",
   bookingOpensAt: "Fixed once the performance has started.",
@@ -78,10 +78,12 @@ export function PerformanceForm({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const save = useMutation({
-    mutationFn: (values: PerformanceValues) =>
-      performance
-        ? savePerformance(performance.id, performancePatch(performance, values))
-        : addPerformance(eventId, performanceInput(values)),
+    mutationFn: (values: PerformanceValues) => {
+      const scheduleValues = { ...values, timeZone: savedValues.timeZone };
+      return performance
+        ? savePerformance(performance.id, performancePatch(performance, scheduleValues))
+        : addPerformance(eventId, performanceInput(scheduleValues));
+    },
     retry: false,
   });
 
@@ -154,7 +156,7 @@ export function PerformanceForm({
   }
 
   function text(
-    name: "venue" | "timeZone" | "capacity",
+    name: "venue" | "capacity",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -186,8 +188,7 @@ export function PerformanceForm({
   function dateTime(
     name: "startsAt" | "bookingOpensAt" | "bookingClosesAt",
     label: string,
-    hint: string,
-    clearLabel?: string,
+    { emptyHint, clearLabel }: { emptyHint?: React.ReactNode; clearLabel?: string } = {},
   ) {
     return (
       <form.Field name={name}>
@@ -201,7 +202,7 @@ export function PerformanceForm({
               touched(name);
             }}
             onBlur={field.handleBlur}
-            hint={(locked.has(name) && lockReasons[name]) || hint}
+            hint={locked.has(name) ? lockReasons[name] : !field.state.value && emptyHint}
             error={fieldError(name, field.state.meta.errors)}
             disabled={locked.has(name)}
             clearLabel={clearLabel}
@@ -224,18 +225,11 @@ export function PerformanceForm({
         void form.handleSubmit();
       }}
     >
-      <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
-        {text("venue", "Venue", { autoComplete: "off" })}
-        {text("timeZone", "Time zone", { kind: "timeZone" })}
-      </div>
-      <form.Subscribe selector={(state) => state.values.timeZone}>
-        {(timeZone) => dateTime("startsAt", "Starts", `Local time in ${timeZone}.`)}
-      </form.Subscribe>
+      <div className="max-w-md">{text("venue", "Venue", { autoComplete: "off" })}</div>
+      {dateTime("startsAt", "Starts")}
       <div className="max-w-48">
-        {text("capacity", "Places", {
-          hint: performance
-            ? `${performance.reservedTicketCount} reserved so far.`
-            : "How many tickets guests can book.",
+        {text("capacity", "Seats", {
+          hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
           type: "number",
           inputMode: "numeric",
           min: performance?.reservedTicketCount ?? 0,
@@ -243,24 +237,27 @@ export function PerformanceForm({
         })}
       </div>
       <div className="grid gap-6 border-t pt-5">
-        <div className="grid gap-1">
-          <p className="text-sm font-medium">Booking window</p>
-          <p className="text-sm text-muted-foreground">
-            Optional. Left empty, tickets sell from publication until the performance starts.
-          </p>
-        </div>
-        {dateTime(
-          "bookingOpensAt",
-          "Booking opens",
-          "Empty means guests can book as soon as you publish.",
-          "Open on publish",
-        )}
-        {dateTime(
-          "bookingClosesAt",
-          "Booking closes",
-          "Empty means booking closes when the performance starts.",
-          "Close at start",
-        )}
+        {dateTime("bookingOpensAt", "Booking opens", {
+          emptyHint: (
+            <span className="inline-flex items-start gap-1.5">
+              <TriangleAlertIcon
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-brass-foreground"
+              />
+              Guests can book as soon as you publish.
+            </span>
+          ),
+          clearLabel: "Open on publish",
+        })}
+        {dateTime("bookingClosesAt", "Booking closes", {
+          emptyHint: (
+            <span className="inline-flex items-start gap-1.5">
+              <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              Booking closes when the performance starts.
+            </span>
+          ),
+          clearLabel: "Close at start",
+        })}
       </div>
 
       <Reveal show={problem !== null}>

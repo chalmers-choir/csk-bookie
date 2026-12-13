@@ -96,6 +96,11 @@ test("Organizer browses pages and searches Bookings beyond the first page", asyn
   await expect(last).toHaveCount(0);
   await page.getByRole("link", { name: /Booking Contact 20/ }).scrollIntoViewIfNeeded();
   await expect(last).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change performance" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Performances", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Door bookings concert", level: 1 }),
+  ).toBeVisible();
 });
 
 test("Door Staff find a Booking, record payment, admit one Ticket and undo it", async ({
@@ -110,6 +115,9 @@ test("Door Staff find a Booking, record payment, admit one Ticket and undo it", 
 
   await signInAsFixture(page, "Door Staff");
   await expect(page.getByRole("link", { name: "Check-in" })).toHaveCount(0);
+  await openBookings(page);
+  await page.getByRole("link", { name: "Door", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Door", exact: true })).toBeVisible();
   await openBookings(page);
   await expect(page.getByText("Test Concert Hall")).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(reference) })).toBeVisible();

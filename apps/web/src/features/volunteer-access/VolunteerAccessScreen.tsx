@@ -19,12 +19,12 @@ import {
   AlertDialogTitle,
 } from "~/shared/ui/alert-dialog";
 import { Button } from "~/shared/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
+import { Checkbox } from "~/shared/ui/checkbox";
+import { Field, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Badge } from "~/shared/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "~/shared/ui/empty";
-import { SectionHeading } from "~/shared/page";
 import { Ticket, TicketTear } from "~/shared/ticket";
 import { easeOut } from "~/shared/motion";
 import {
@@ -32,7 +32,7 @@ import {
   CopyIcon,
   KeyRoundIcon,
   RefreshCwIcon,
-  UserPlusIcon,
+  PlusIcon,
   UserXIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -81,6 +81,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const assignments = picked ?? performances.filter((show) => !show.started).map((show) => show.id);
   const setAssignments = setPicked;
   const [editing, setEditing] = useState<{ grant: DoorStaffGrant; ids: string[] } | null>(null);
+  const [adding, setAdding] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [nameError, setNameError] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -102,7 +103,11 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
     retry: false,
     onSuccess: (outcome) => {
       settle(outcome);
-      if ("issued" in outcome) setDisplayName("");
+      if ("issued" in outcome) {
+        setDisplayName("");
+        setPicked(null);
+        setAdding(false);
+      }
     },
     onError: () => setProblem("failed"),
   });
@@ -133,16 +138,25 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
   const cutoff = (grant: DoorStaffGrant) => formatInEventTime(grant.expiresAt, timeZone);
 
   return (
-    <section>
-      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
-        Give each door volunteer their own sign-in code. It lets them find bookings, take door
-        payments and check in tickets for the performances you choose, and stops working six hours
-        after the last of them starts.
-      </p>
-      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-8">
-        <div className="grid gap-4 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
+    <section className="grid gap-6">
+      <Button className="justify-self-end" variant="outline" onClick={() => setAdding(true)}>
+        <PlusIcon aria-hidden="true" /> Add a volunteer
+      </Button>
+      <AlertDialog
+        open={adding}
+        onOpenChange={(open) => {
+          if (!issue.isPending) {
+            setAdding(open);
+            if (open) setProblem(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Add a volunteer</AlertDialogTitle>
+          </AlertDialogHeader>
           <form
-            className="grid gap-4 rounded-2xl border bg-card p-4"
+            className="grid gap-4"
             noValidate
             aria-busy={issue.isPending}
             onSubmit={(submitEvent) => {
@@ -157,7 +171,6 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               issue.mutate(name);
             }}
           >
-            <h2 className="text-base font-semibold">Add a volunteer</h2>
             <Field data-invalid={nameError}>
               <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
               <Input
@@ -168,11 +181,8 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                 maxLength={80}
                 autoComplete="off"
                 aria-invalid={nameError}
-                aria-describedby={`${id}-name-hint${nameError ? ` ${id}-name-error` : ""}`}
+                aria-describedby={nameError ? `${id}-name-error` : undefined}
               />
-              <FieldDescription id={`${id}-name-hint`}>
-                Shown on payments and check-ins they record.
-              </FieldDescription>
               {nameError && (
                 <FieldError id={`${id}-name-error`}>Enter the volunteer’s name.</FieldError>
               )}
@@ -183,149 +193,144 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               onChange={setAssignments}
             />
             <Button type="submit" disabled={issue.isPending || !assignments.length}>
-              <UserPlusIcon aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
               Create sign-in code
             </Button>
-          </form>
-
-          {problem && (
-            <Alert variant="destructive">
-              <AlertDescription>{problemMessages[problem]}</AlertDescription>
-            </Alert>
-          )}
-
-          <AnimatePresence mode="wait">
-            {revealed && (
-              <RevealedCode
-                key={revealed.grant.id}
-                issued={revealed}
-                cutoff={cutoff(revealed.grant)}
-                timeZone={timeZone}
-                onDone={() => setRevealed(null)}
-              />
+            {problem && (
+              <Alert variant="destructive">
+                <AlertDescription>{problemMessages[problem]}</AlertDescription>
+              </Alert>
             )}
-          </AnimatePresence>
-        </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAdding(false)}
+              disabled={issue.isPending}
+            >
+              Cancel
+            </Button>
+          </form>
+        </AlertDialogContent>
+      </AlertDialog>
 
-        <div className="grid gap-3">
-          <SectionHeading>Volunteers</SectionHeading>
-          {grants.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading volunteer access…
-            </p>
-          )}
-          {grants.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                Couldn’t load volunteer access.{" "}
-                <Button variant="link" className="h-auto p-0" onClick={() => void grants.refetch()}>
-                  Try again
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-          {grants.data?.length === 0 && (
-            <Empty className="border border-dashed bg-card/60 p-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <KeyRoundIcon />
-                </EmptyMedia>
-                <EmptyDescription>
-                  No volunteers yet. Add one to give them a sign-in code for the door.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-          {grants.data && grants.data.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-4">Volunteer</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden sm:table-cell">Works until</TableHead>
-                    <TableHead className="pr-4">
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
+      {problem && !adding && (
+        <Alert variant="destructive">
+          <AlertDescription>{problemMessages[problem]}</AlertDescription>
+        </Alert>
+      )}
+
+      <AnimatePresence mode="wait">
+        {revealed && (
+          <RevealedCode
+            key={revealed.grant.id}
+            issued={revealed}
+            cutoff={formatInEventTime(revealed.grant.expiresAt, timeZone, {
+              showTimeZone: false,
+            })}
+            onDone={() => setRevealed(null)}
+          />
+        )}
+      </AnimatePresence>
+      <div className="grid gap-3">
+        {grants.isPending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading volunteer access…
+          </p>
+        )}
+        {grants.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              Couldn’t load volunteer access.{" "}
+              <Button variant="link" className="h-auto p-0" onClick={() => void grants.refetch()}>
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {grants.data?.length === 0 && (
+          <Empty className="border border-dashed bg-card/60 p-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <KeyRoundIcon />
+              </EmptyMedia>
+              <EmptyDescription>No volunteers yet.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {grants.data && grants.data.length > 0 && (
+          <div className="overflow-hidden rounded-2xl border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Volunteer</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="pr-4">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {grants.data.map((grant) => (
+                  <TableRow key={grant.id}>
+                    <TableCell className="pl-4 font-medium whitespace-normal">
+                      {grant.displayName}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          grant.status === "active"
+                            ? "default"
+                            : grant.status === "revoked"
+                              ? "destructive"
+                              : "outline"
+                        }
+                      >
+                        {statusLabels[grant.status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="pr-4">
+                      {grant.status !== "revoked" && (
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setProblem(null);
+                              setEditing({ grant, ids: grant.performanceIds });
+                            }}
+                          >
+                            Performances
+                          </Button>
+                          {grant.status === "active" && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Replace code for ${grant.displayName}`}
+                              onClick={() => setPending({ kind: "rotate", grant })}
+                            >
+                              <RefreshCwIcon aria-hidden="true" />
+                              <span className="hidden md:inline">New code</span>
+                            </Button>
+                          )}
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            aria-label={`Remove access for ${grant.displayName}`}
+                            onClick={() => setPending({ kind: "revoke", grant })}
+                          >
+                            <UserXIcon aria-hidden="true" />
+                            <span className="hidden md:inline">Remove</span>
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {grants.data.map((grant) => (
-                    <TableRow key={grant.id}>
-                      <TableCell className="pl-4 whitespace-normal">
-                        <span className="font-medium">{grant.displayName}</span>
-                        {performances
-                          .filter((show) => grant.performanceIds.includes(show.id))
-                          .map((show) => (
-                            <span key={show.id} className="block text-xs text-muted-foreground">
-                              {formatShowDate(show.startsAt, show.timeZone)}
-                            </span>
-                          ))}
-                        <span className="block text-xs text-muted-foreground sm:hidden">
-                          Until {cutoff(grant)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            grant.status === "active"
-                              ? "default"
-                              : grant.status === "revoked"
-                                ? "destructive"
-                                : "outline"
-                          }
-                        >
-                          {statusLabels[grant.status]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden text-muted-foreground tabular sm:table-cell">
-                        {cutoff(grant)}
-                      </TableCell>
-                      <TableCell className="pr-4">
-                        {grant.status !== "revoked" && (
-                          <div className="flex flex-wrap justify-end gap-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setProblem(null);
-                                setEditing({ grant, ids: grant.performanceIds });
-                              }}
-                            >
-                              Performances
-                            </Button>
-                            {grant.status === "active" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Replace code for ${grant.displayName}`}
-                                onClick={() => setPending({ kind: "rotate", grant })}
-                              >
-                                <RefreshCwIcon aria-hidden="true" />
-                                <span className="hidden md:inline">New code</span>
-                              </Button>
-                            )}
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              aria-label={`Remove access for ${grant.displayName}`}
-                              onClick={() => setPending({ kind: "revoke", grant })}
-                            >
-                              <UserXIcon aria-hidden="true" />
-                              <span className="hidden md:inline">Remove</span>
-                            </Button>
-                          </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </div>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </div>
-
       <AlertDialog
         open={editing !== null}
         onOpenChange={(open) => {
@@ -335,9 +340,6 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Performances for {editing?.grant.displayName}</AlertDialogTitle>
-            <AlertDialogDescription>
-              Their current code keeps working. The change applies the next time they open a page.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           {editing && (
             <AssignmentPicker
@@ -392,20 +394,21 @@ function AssignmentPicker({
   ids: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const id = useId();
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium">Performances</legend>
       {performances.map((show) => (
-        <label key={show.id} className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4"
+        <label key={show.id} className="flex cursor-pointer items-start gap-2 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            aria-labelledby={`${id}-${show.id}`}
             checked={ids.includes(show.id)}
-            onChange={({ target }) =>
-              onChange(target.checked ? [...ids, show.id] : ids.filter((id) => id !== show.id))
+            onCheckedChange={(checked) =>
+              onChange(checked ? [...ids, show.id] : ids.filter((id) => id !== show.id))
             }
           />
-          <span>
+          <span id={`${id}-${show.id}`}>
             {formatShowDate(show.startsAt, show.timeZone)}
             <span className="block text-xs text-muted-foreground">
               {show.venue}
@@ -443,12 +446,10 @@ function ChangeConfirmation({ change, cutoff }: { change: PendingChange; cutoff:
 function RevealedCode({
   issued,
   cutoff,
-  timeZone,
   onDone,
 }: {
   issued: IssuedDoorStaffGrant;
   cutoff: string;
-  timeZone: string;
   onDone: () => void;
 }) {
   const headingId = useId();
@@ -482,8 +483,7 @@ function RevealedCode({
             {issued.code}
           </code>
           <p className="text-sm text-muted-foreground">
-            Valid until {cutoff} ({timeZone}). Hand it directly to {name}. Bookie won’t show it
-            again.
+            Valid until {cutoff}. Bookie won’t show it again.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button

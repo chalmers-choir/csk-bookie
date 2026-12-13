@@ -3,51 +3,33 @@
   "version": "10",
   "dialect": "postgres",
   "id": "da918287-57c6-4808-be02-0a57f69b1704",
-  "prevIds": [
-    "00000000-0000-0000-0000-000000000000"
-  ],
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "footprints": [
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "event_status"
-      ],
+      "statementTarget": ["enum", "public", "event_status"],
       "writes": [
         "s|enum|public.event_status",
         "n|enum|public.event_status",
         "e|enum|public.event_status",
         "n|type|public.event_status"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_enum",
-      "statementTarget": [
-        "enum",
-        "public",
-        "staff_role"
-      ],
+      "statementTarget": ["enum", "public", "staff_role"],
       "writes": [
         "s|enum|public.staff_role",
         "n|enum|public.staff_role",
         "e|enum|public.staff_role",
         "n|type|public.staff_role"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
       "writes": [
         "s|tbl|public.bookings",
         "n|tbl|public.bookings",
@@ -57,17 +39,11 @@
         "n|rel|public.bookings_pkey",
         "n|rel|public.bookings_reference_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "events"
-      ],
+      "statementTarget": ["table", "public", "events"],
       "writes": [
         "s|tbl|public.events",
         "n|tbl|public.events",
@@ -77,18 +53,11 @@
         "n|rel|public.events_pkey",
         "n|rel|public.events_slug_unique"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.event_status"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.event_status"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "staff_actors"
-      ],
+      "statementTarget": ["table", "public", "staff_actors"],
       "writes": [
         "s|tbl|public.staff_actors",
         "n|tbl|public.staff_actors",
@@ -98,18 +67,11 @@
         "n|rel|public.staff_actors_pkey",
         "n|rel|public.staff_provider_identity_unique"
       ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.staff_role"
-      ]
+      "reads": ["n|sch|public", "n|enum|public.staff_role"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
       "writes": [
         "s|tbl|public.tickets",
         "n|tbl|public.tickets",
@@ -119,57 +81,33 @@
         "n|rel|public.tickets_pkey",
         "n|rel|public.tickets_scan_code_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "bookings",
-        "bookings_event_idx"
-      ],
+      "statementTarget": ["index", "public", "bookings", "bookings_event_idx"],
       "writes": [
         "s|idx|public.bookings_event_idx",
         "n|idx|public.bookings_event_idx",
         "e|idx|public.bookings_event_idx",
         "n|rel|public.bookings_event_idx"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public",
-        "n|col|public.bookings.event_id"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.event_id"]
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "tickets",
-        "tickets_booking_idx"
-      ],
+      "statementTarget": ["index", "public", "tickets", "tickets_booking_idx"],
       "writes": [
         "s|idx|public.tickets_booking_idx",
         "n|idx|public.tickets_booking_idx",
         "e|idx|public.tickets_booking_idx",
         "n|rel|public.tickets_booking_idx"
       ],
-      "reads": [
-        "n|tbl|public.tickets",
-        "n|sch|public",
-        "n|col|public.tickets.booking_id"
-      ]
+      "reads": ["n|tbl|public.tickets", "n|sch|public", "n|col|public.tickets.booking_id"]
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
       "writes": [
         "s|fk|public.bookings.bookings_event_id_events_id_fk",
         "n|fk|public.bookings.bookings_event_id_events_id_fk",
@@ -188,11 +126,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
       "writes": [
         "s|fk|public.bookings.bookings_paid_by_user_id_staff_actors_id_fk",
         "n|fk|public.bookings.bookings_paid_by_user_id_staff_actors_id_fk",
@@ -211,11 +145,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
       "writes": [
         "s|fk|public.tickets.tickets_booking_id_bookings_id_fk",
         "n|fk|public.tickets.tickets_booking_id_bookings_id_fk",
@@ -234,11 +164,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
       "writes": [
         "s|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
         "n|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
@@ -284,19 +210,13 @@
     {
       "schema": "public",
       "name": "event_status",
-      "values": [
-        "draft",
-        "published"
-      ],
+      "values": ["draft", "published"],
       "entityType": "enums"
     },
     {
       "schema": "public",
       "name": "staff_role",
-      "values": [
-        "organizer",
-        "door"
-      ],
+      "values": ["organizer", "door"],
       "entityType": "enums"
     },
     {
@@ -760,14 +680,10 @@
       "table": "bookings",
       "name": "bookings_event_id_events_id_fk",
       "nameExplicit": false,
-      "columns": [
-        "event_id"
-      ],
+      "columns": ["event_id"],
       "schemaTo": "public",
       "tableTo": "events",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "entityType": "fks"
@@ -777,14 +693,10 @@
       "table": "bookings",
       "name": "bookings_paid_by_user_id_staff_actors_id_fk",
       "nameExplicit": false,
-      "columns": [
-        "paid_by_user_id"
-      ],
+      "columns": ["paid_by_user_id"],
       "schemaTo": "public",
       "tableTo": "staff_actors",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "entityType": "fks"
@@ -794,14 +706,10 @@
       "table": "tickets",
       "name": "tickets_booking_id_bookings_id_fk",
       "nameExplicit": false,
-      "columns": [
-        "booking_id"
-      ],
+      "columns": ["booking_id"],
       "schemaTo": "public",
       "tableTo": "bookings",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "entityType": "fks"
@@ -811,14 +719,10 @@
       "table": "tickets",
       "name": "tickets_checked_in_by_user_id_staff_actors_id_fk",
       "nameExplicit": false,
-      "columns": [
-        "checked_in_by_user_id"
-      ],
+      "columns": ["checked_in_by_user_id"],
       "schemaTo": "public",
       "tableTo": "staff_actors",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "entityType": "fks"
@@ -827,9 +731,7 @@
       "schema": "public",
       "table": "bookings",
       "name": "bookings_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -837,9 +739,7 @@
       "schema": "public",
       "table": "events",
       "name": "events_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -847,9 +747,7 @@
       "schema": "public",
       "table": "staff_actors",
       "name": "staff_actors_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -857,9 +755,7 @@
       "schema": "public",
       "table": "tickets",
       "name": "tickets_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -868,9 +764,7 @@
       "table": "bookings",
       "name": "bookings_reference_unique",
       "nameExplicit": false,
-      "columns": [
-        "reference"
-      ],
+      "columns": ["reference"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -879,9 +773,7 @@
       "table": "events",
       "name": "events_slug_unique",
       "nameExplicit": false,
-      "columns": [
-        "slug"
-      ],
+      "columns": ["slug"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -890,10 +782,7 @@
       "table": "staff_actors",
       "name": "staff_provider_identity_unique",
       "nameExplicit": true,
-      "columns": [
-        "provider_issuer",
-        "provider_subject"
-      ],
+      "columns": ["provider_issuer", "provider_subject"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -902,9 +791,7 @@
       "table": "tickets",
       "name": "tickets_scan_code_unique",
       "nameExplicit": false,
-      "columns": [
-        "scan_code"
-      ],
+      "columns": ["scan_code"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },

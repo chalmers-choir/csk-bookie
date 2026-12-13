@@ -24,7 +24,7 @@ function eventRow(page: Page, slug: string) {
 async function openVolunteerAccess(page: Page, slug: string) {
   await eventRow(page, slug).getByRole("link").click();
   await page.getByRole("link", { name: "Door volunteers" }).click();
-  await expect(page.getByRole("heading", { name: "Add a volunteer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a volunteer" })).toBeVisible();
   return new URL(page.url()).pathname.replace(/\/volunteers$/, "");
 }
 
@@ -36,8 +36,10 @@ async function doorListPath(page: Page, slug: string) {
 }
 
 async function issueCode(page: Page, displayName: string) {
-  await page.getByLabel("Volunteer name").fill(displayName);
-  await page.getByRole("button", { name: "Create sign-in code" }).click();
+  await page.getByRole("button", { name: "Add a volunteer" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Add a volunteer" });
+  await dialog.getByLabel("Volunteer name").fill(displayName);
+  await dialog.getByRole("button", { name: "Create sign-in code" }).click();
   const issued = page.getByRole("region", { name: `Sign-in code for ${displayName}` });
   await expect(issued).toBeVisible();
   const code = (await issued.getByTestId("sign-in-code").textContent()) ?? "";
@@ -62,11 +64,15 @@ test("Organizer issues a named code and the volunteer signs in to that Event onl
   await expect(page.getByRole("heading", { name: eventTitle, level: 1 })).toBeVisible();
 
   const { issued, code } = await issueCode(page, "Alex Volunteer");
-  await expect(issued).toContainText(/13 Feb 2027, 01:00/);
-  await expect(issued).toContainText("Europe/Stockholm");
+  await expect(
+    issued.getByText("Valid until 13 Feb 2027, 01:00. Bookie won’t show it again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   const grant = page.getByRole("row").filter({ hasText: "Alex Volunteer" });
   await expect(grant).toContainText("Active");
-  await expect(grant).toContainText(/13 Feb 2027, 01:00/);
+  await expect(grant.getByRole("cell", { name: "Alex Volunteer", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Works until" })).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole("row").filter({ hasText: "Alex Volunteer" })).toBeVisible();

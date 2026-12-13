@@ -3,165 +3,92 @@
   "version": "10",
   "dialect": "postgres",
   "id": "39c67f17-3690-4ef2-9fb7-38e53e1c5f13",
-  "prevIds": [
-    "60825341-317d-487e-aabd-f803e5462523"
-  ],
+  "prevIds": ["60825341-317d-487e-aabd-f803e5462523"],
   "footprints": [
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "requested_by_user_id"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "requested_by_user_id"],
       "writes": [
         "s|col|public.ticket_deliveries.requested_by_user_id",
         "n|col|public.ticket_deliveries.requested_by_user_id",
         "e|col|public.ticket_deliveries.requested_by_user_id"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "attempts"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "attempts"],
       "writes": [
         "s|col|public.ticket_deliveries.attempts",
         "n|col|public.ticket_deliveries.attempts",
         "e|col|public.ticket_deliveries.attempts"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "next_attempt_at"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "next_attempt_at"],
       "writes": [
         "s|col|public.ticket_deliveries.next_attempt_at",
         "n|col|public.ticket_deliveries.next_attempt_at",
         "e|col|public.ticket_deliveries.next_attempt_at"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "claim_token"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "claim_token"],
       "writes": [
         "s|col|public.ticket_deliveries.claim_token",
         "n|col|public.ticket_deliveries.claim_token",
         "e|col|public.ticket_deliveries.claim_token"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "claimed_until"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "claimed_until"],
       "writes": [
         "s|col|public.ticket_deliveries.claimed_until",
         "n|col|public.ticket_deliveries.claimed_until",
         "e|col|public.ticket_deliveries.claimed_until"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "last_attempt_at"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "last_attempt_at"],
       "writes": [
         "s|col|public.ticket_deliveries.last_attempt_at",
         "n|col|public.ticket_deliveries.last_attempt_at",
         "e|col|public.ticket_deliveries.last_attempt_at"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "accepted_at"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "accepted_at"],
       "writes": [
         "s|col|public.ticket_deliveries.accepted_at",
         "n|col|public.ticket_deliveries.accepted_at",
         "e|col|public.ticket_deliveries.accepted_at"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "error_category"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "error_category"],
       "writes": [
         "s|col|public.ticket_deliveries.error_category",
         "n|col|public.ticket_deliveries.error_category",
         "e|col|public.ticket_deliveries.error_category"
       ],
-      "reads": [
-        "n|tbl|public.ticket_deliveries",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.ticket_deliveries", "n|sch|public"]
     },
     {
       "statementType": "alter_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "ticket_deliveries",
-        "status"
-      ],
-      "writes": [
-        "s|colprop|public.ticket_deliveries.status.default"
-      ],
+      "statementTarget": ["column", "public", "ticket_deliveries", "status"],
+      "writes": ["s|colprop|public.ticket_deliveries.status.default"],
       "reads": [
         "n|tbl|public.ticket_deliveries",
         "n|sch|public",
@@ -191,12 +118,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ticket_deliveries",
-        "ticket_deliveries_due_idx"
-      ],
+      "statementTarget": ["index", "public", "ticket_deliveries", "ticket_deliveries_due_idx"],
       "writes": [
         "s|idx|public.ticket_deliveries_due_idx",
         "n|idx|public.ticket_deliveries_due_idx",
@@ -211,11 +133,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|fk|public.ticket_deliveries.ticket_deliveries_requested_by_user_id_staff_actors_id_fk",
         "n|fk|public.ticket_deliveries.ticket_deliveries_requested_by_user_id_staff_actors_id_fk",
@@ -234,11 +152,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_kind",
         "n|ck|public.ticket_deliveries.ticket_deliveries_kind",
@@ -253,11 +167,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_status",
         "n|ck|public.ticket_deliveries.ticket_deliveries_status",
@@ -272,11 +182,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_requester",
         "n|ck|public.ticket_deliveries.ticket_deliveries_requester",
@@ -292,11 +198,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_accepted_recorded",
         "n|ck|public.ticket_deliveries.ticket_deliveries_accepted_recorded",
@@ -312,11 +214,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_claim_pair",
         "n|ck|public.ticket_deliveries.ticket_deliveries_claim_pair",
@@ -332,11 +230,7 @@
     },
     {
       "statementType": "add_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_deliveries"
-      ],
+      "statementTarget": ["table", "public", "ticket_deliveries"],
       "writes": [
         "s|ck|public.ticket_deliveries.ticket_deliveries_attempts_nonnegative",
         "n|ck|public.ticket_deliveries.ticket_deliveries_attempts_nonnegative",
@@ -532,14 +426,10 @@
         "table": "ticket_deliveries",
         "name": "ticket_deliveries_requested_by_user_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "requested_by_user_id"
-        ],
+        "columns": ["requested_by_user_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"

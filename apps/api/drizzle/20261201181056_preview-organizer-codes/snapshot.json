@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "524ed2b5-197a-4413-b1b1-4f7d6d47ee1f",
-  "prevIds": [
-    "a91606f3-6345-4317-99e4-1c124ef9531f"
-  ],
+  "prevIds": ["a91606f3-6345-4317-99e4-1c124ef9531f"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "preview_organizer_codes"
-      ],
+      "statementTarget": ["table", "public", "preview_organizer_codes"],
       "writes": [
         "s|tbl|public.preview_organizer_codes",
         "n|tbl|public.preview_organizer_codes",
@@ -22,9 +16,7 @@
         "n|type|public.preview_organizer_codes",
         "n|rel|public.preview_organizer_codes_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -118,9 +110,7 @@
         "schema": "public",
         "table": "preview_organizer_codes",
         "name": "preview_organizer_codes_pkey",
-        "columns": [
-          "digest"
-        ],
+        "columns": ["digest"],
         "nameExplicit": false,
         "entityType": "pks"
       }

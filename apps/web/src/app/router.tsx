@@ -278,7 +278,14 @@ const staffBookings = createRoute({
   path: "bookings",
   component: function FindBookingPage() {
     const { performanceId } = staffBookings.useParams();
-    return <FindBookingScreen key={performanceId} eventId={performanceId} />;
+    const { staffSession } = staffBookings.useRouteContext();
+    return (
+      <FindBookingScreen
+        key={performanceId}
+        eventId={performanceId}
+        isOrganizer={staffSession?.role === "organizer"}
+      />
+    );
   },
 });
 

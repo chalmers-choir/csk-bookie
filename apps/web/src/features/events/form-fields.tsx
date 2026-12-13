@@ -1,14 +1,10 @@
-import { useEffect } from "react";
 import { CheckIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/shared/ui/input-group";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
 import { Textarea } from "~/shared/ui/textarea";
 import { cn } from "~/shared/utils";
-
-const timeZones = Intl.supportedValuesOf("timeZone");
 
 type TextFieldProps = {
   id: string;
@@ -21,7 +17,7 @@ type TextFieldProps = {
   hint?: string;
   /** Why the field can't change right now. Shown instead of the hint. */
   lockReason?: string;
-  kind?: "text" | "multiline" | "timeZone";
+  kind?: "text" | "multiline";
   prefix?: string;
   fieldRef?: (element: HTMLElement | null) => void;
 } & Omit<React.ComponentProps<"input">, "id" | "name" | "value" | "onChange" | "onBlur" | "prefix">;
@@ -65,17 +61,6 @@ export function TextField({
           rows={5}
           onChange={(change) => onChange(change.target.value)}
         />
-      ) : kind === "timeZone" ? (
-        <NativeSelect
-          {...shared}
-          className="w-full"
-          ref={fieldRef}
-          onChange={(change) => onChange(change.target.value)}
-        >
-          {timeZones.map((zone) => (
-            <NativeSelectOption key={zone}>{zone}</NativeSelectOption>
-          ))}
-        </NativeSelect>
       ) : prefix ? (
         <InputGroup data-disabled={Boolean(lockReason)}>
           <InputGroupAddon aria-hidden="true" className="pr-0 font-normal">
@@ -118,12 +103,15 @@ export function FormPanel({
   return (
     <fieldset className={cn("grid gap-5 rounded-2xl border bg-card p-4 sm:p-6", className)}>
       {title && (
-        <legend className="float-left mb-1 grid w-full gap-1">
-          <span className="text-base font-semibold">{title}</span>
-          {description && (
-            <span className="text-sm font-normal text-muted-foreground">{description}</span>
-          )}
-        </legend>
+        <>
+          <legend className="sr-only">{title}</legend>
+          <div className="mb-2 grid gap-2">
+            <span className="text-xl font-semibold leading-snug">{title}</span>
+            {description && (
+              <span className="text-sm font-normal text-muted-foreground">{description}</span>
+            )}
+          </div>
+        </>
       )}
       {children}
     </fieldset>
@@ -133,12 +121,12 @@ export function FormPanel({
 /** The save bar at the foot of a form, with the confirmation that follows a save. */
 export function SaveBar({
   children,
-  saved,
+  saved = false,
   savedLabel = "Changes saved.",
   sticky = true,
 }: {
   children: React.ReactNode;
-  saved: boolean;
+  saved?: boolean;
   savedLabel?: string;
   sticky?: boolean;
 }) {
@@ -147,7 +135,7 @@ export function SaveBar({
       className={cn(
         "z-10 flex flex-wrap items-center gap-3",
         sticky &&
-          "sticky bottom-0 -mx-4 border-t bg-background/85 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:bg-card/90 sm:shadow-sm",
+          "sticky bottom-0 -mx-4 border-t bg-background/85 px-4 py-3 backdrop-blur-md sm:mx-0 sm:px-0",
       )}
     >
       {children}
@@ -167,16 +155,4 @@ export function SaveBar({
       </AnimatePresence>
     </div>
   );
-}
-
-/** Tells the parent whether the form differs from what was last saved. */
-export function DirtyReporter({
-  dirty,
-  onDirtyChange,
-}: {
-  dirty: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-  return null;
 }

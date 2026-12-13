@@ -1,6 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { PencilIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import type { OrganizerEvent } from "~/api/generated/types.gen";
+import { formatMoney } from "~/shared/guest-locale";
 import { PageHeader } from "~/shared/page";
+import { Button } from "~/shared/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import { EventDetailsForm } from "./EventDetailsForm";
 import { useOrganizerEvent } from "./EventLayout";
 import { storeEvent } from "./staff-events";
@@ -34,15 +40,103 @@ export function NewEventScreen() {
 export function EventDetailsScreen({ eventId }: { eventId: string }) {
   const event = useOrganizerEvent(eventId);
   const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
   if (!event.data) return null;
+
+  function finishEditing(didSave: boolean) {
+    setSaved(didSave);
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+
   return (
-    <div className="max-w-3xl">
-      <EventDetailsForm
-        key={event.data.id}
-        event={event.data}
-        onSaved={(saved) => storeEvent(queryClient, saved)}
-        onStale={() => void event.refetch()}
-      />
+    <div className="grid gap-6">
+      {!editing && (
+        <div className="flex items-center justify-end gap-3">
+          {saved && (
+            <p role="status" className="text-sm font-medium text-success">
+              Changes saved.
+            </p>
+          )}
+          <Button ref={editButton} variant="outline" onClick={() => setEditing(true)}>
+            <PencilIcon aria-hidden="true" />
+            Edit
+          </Button>
+        </div>
+      )}
+      <div className="min-w-0 max-w-3xl rounded-2xl border bg-card p-4 sm:p-6">
+        {editing ? (
+          <EventDetailsForm
+            key={event.data.id}
+            event={event.data}
+            onSaved={(updated) => {
+              storeEvent(queryClient, updated);
+              finishEditing(true);
+            }}
+            onCancel={() => finishEditing(false)}
+            onStale={() => void event.refetch()}
+          />
+        ) : (
+          <EventDetailsSummary event={event.data} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
+  return (
+    <div className="grid gap-8">
+      <section className="grid gap-5">
+        <h2 className="text-xl font-semibold">Concert Info</h2>
+        <dl className="grid gap-4 text-sm">
+          <div className="grid gap-1">
+            <dt className="font-medium">Title</dt>
+            <dd className="text-muted-foreground [overflow-wrap:anywhere]">
+              {event.title || "Untitled Event"}
+            </dd>
+          </div>
+          <div className="grid gap-1">
+            <dt className="font-medium">Description</dt>
+            <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              {event.description || "No description"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section className="grid gap-5 border-t pt-6">
+        <h2 className="text-xl font-semibold">Tickets</h2>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Price class</TableHead>
+              <TableHead scope="col">Online price</TableHead>
+              <TableHead scope="col">Door price</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
+              <TableRow key={id}>
+                <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
+                  {name}
+                </TableCell>
+                <TableCell>{formatMoney("en", onlinePriceMinor, event.currency)}</TableCell>
+                <TableCell>
+                  {doorPriceMinor === null
+                    ? "Same as online"
+                    : formatMoney("en", doorPriceMinor, event.currency)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <dt className="font-medium">Guests can pay at the door</dt>
+          <dd className="text-muted-foreground">{event.allowReservations ? "Yes" : "No"}</dd>
+        </dl>
+      </section>
     </div>
   );
 }

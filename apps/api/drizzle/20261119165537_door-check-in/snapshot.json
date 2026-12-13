@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "cde1e458-8f71-4b45-8eae-dc3e467709fa",
-  "prevIds": [
-    "39c67f17-3690-4ef2-9fb7-38e53e1c5f13"
-  ],
+  "prevIds": ["39c67f17-3690-4ef2-9fb7-38e53e1c5f13"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
       "writes": [
         "s|tbl|public.door_command_receipts",
         "n|tbl|public.door_command_receipts",
@@ -22,17 +16,11 @@
         "n|type|public.door_command_receipts",
         "n|rel|public.door_command_receipts_pk"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|tbl|public.ticket_check_ins",
         "n|tbl|public.ticket_check_ins",
@@ -41,17 +29,11 @@
         "n|type|public.ticket_check_ins",
         "n|rel|public.ticket_check_ins_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "drop_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
       "writes": [
         "s|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
         "n|fk|public.tickets.tickets_checked_in_by_user_id_staff_actors_id_fk",
@@ -66,11 +48,7 @@
     },
     {
       "statementType": "drop_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "tickets"
-      ],
+      "statementTarget": ["table", "public", "tickets"],
       "writes": [
         "s|ck|public.tickets.tickets_check_in_attribution",
         "n|ck|public.tickets.tickets_check_in_attribution",
@@ -86,39 +64,23 @@
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "tickets",
-        "checked_in_at"
-      ],
+      "statementTarget": ["column", "public", "tickets", "checked_in_at"],
       "writes": [
         "s|col|public.tickets.checked_in_at",
         "n|col|public.tickets.checked_in_at",
         "e|col|public.tickets.checked_in_at"
       ],
-      "reads": [
-        "n|tbl|public.tickets",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
     },
     {
       "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "tickets",
-        "checked_in_by_user_id"
-      ],
+      "statementTarget": ["column", "public", "tickets", "checked_in_by_user_id"],
       "writes": [
         "s|col|public.tickets.checked_in_by_user_id",
         "n|col|public.tickets.checked_in_by_user_id",
         "e|col|public.tickets.checked_in_by_user_id"
       ],
-      "reads": [
-        "n|tbl|public.tickets",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -142,12 +104,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ticket_check_ins",
-        "ticket_check_ins_booking_idx"
-      ],
+      "statementTarget": ["index", "public", "ticket_check_ins", "ticket_check_ins_booking_idx"],
       "writes": [
         "s|idx|public.ticket_check_ins_booking_idx",
         "n|idx|public.ticket_check_ins_booking_idx",
@@ -162,12 +119,7 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ticket_check_ins",
-        "ticket_check_ins_event_idx"
-      ],
+      "statementTarget": ["index", "public", "ticket_check_ins", "ticket_check_ins_event_idx"],
       "writes": [
         "s|idx|public.ticket_check_ins_event_idx",
         "n|idx|public.ticket_check_ins_event_idx",
@@ -182,11 +134,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
       "writes": [
         "s|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
         "n|fk|public.door_command_receipts.door_command_receipts_event_id_events_id_fk",
@@ -205,11 +153,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
       "writes": [
         "s|fk|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk",
         "n|fk|public.door_command_receipts.door_command_receipts_actor_id_staff_actors_id_fk",
@@ -228,11 +172,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "door_command_receipts"
-      ],
+      "statementTarget": ["table", "public", "door_command_receipts"],
       "writes": [
         "s|fk|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk",
         "n|fk|public.door_command_receipts.door_command_receipts_ticket_id_tickets_id_fk",
@@ -251,11 +191,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
         "n|fk|public.ticket_check_ins.ticket_check_ins_event_id_events_id_fk",
@@ -274,11 +210,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|fk|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk",
         "n|fk|public.ticket_check_ins.ticket_check_ins_booking_id_bookings_id_fk",
@@ -297,11 +229,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|fk|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk",
         "n|fk|public.ticket_check_ins.ticket_check_ins_ticket_id_tickets_id_fk",
@@ -320,11 +248,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|fk|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
         "n|fk|public.ticket_check_ins.ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
@@ -343,11 +267,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ticket_check_ins"
-      ],
+      "statementTarget": ["table", "public", "ticket_check_ins"],
       "writes": [
         "s|fk|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
         "n|fk|public.ticket_check_ins.ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
@@ -732,14 +652,10 @@
         "table": "door_command_receipts",
         "name": "door_command_receipts_event_id_events_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "event_id"
-        ],
+        "columns": ["event_id"],
         "schemaTo": "public",
         "tableTo": "events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -752,14 +668,10 @@
         "table": "door_command_receipts",
         "name": "door_command_receipts_actor_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "actor_id"
-        ],
+        "columns": ["actor_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -772,14 +684,10 @@
         "table": "door_command_receipts",
         "name": "door_command_receipts_ticket_id_tickets_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "ticket_id"
-        ],
+        "columns": ["ticket_id"],
         "schemaTo": "public",
         "tableTo": "tickets",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -792,14 +700,10 @@
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_event_id_events_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "event_id"
-        ],
+        "columns": ["event_id"],
         "schemaTo": "public",
         "tableTo": "events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -812,14 +716,10 @@
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_booking_id_bookings_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "booking_id"
-        ],
+        "columns": ["booking_id"],
         "schemaTo": "public",
         "tableTo": "bookings",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -832,14 +732,10 @@
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_ticket_id_tickets_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "ticket_id"
-        ],
+        "columns": ["ticket_id"],
         "schemaTo": "public",
         "tableTo": "tickets",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -852,14 +748,10 @@
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_checked_in_by_user_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "checked_in_by_user_id"
-        ],
+        "columns": ["checked_in_by_user_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -872,14 +764,10 @@
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_undone_by_user_id_staff_actors_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "undone_by_user_id"
-        ],
+        "columns": ["undone_by_user_id"],
         "schemaTo": "public",
         "tableTo": "staff_actors",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -891,11 +779,7 @@
         "schema": "public",
         "table": "door_command_receipts",
         "name": "door_command_receipts_pk",
-        "columns": [
-          "event_id",
-          "actor_id",
-          "idempotency_key"
-        ],
+        "columns": ["event_id", "actor_id", "idempotency_key"],
         "nameExplicit": true,
         "entityType": "pks"
       }
@@ -906,9 +790,7 @@
         "schema": "public",
         "table": "ticket_check_ins",
         "name": "ticket_check_ins_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }

@@ -3,17 +3,11 @@
   "version": "10",
   "dialect": "postgres",
   "id": "4695c5f3-a094-42af-81a1-4d59a114762f",
-  "prevIds": [
-    "524ed2b5-197a-4413-b1b1-4f7d6d47ee1f"
-  ],
+  "prevIds": ["524ed2b5-197a-4413-b1b1-4f7d6d47ee1f"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
       "writes": [
         "s|tbl|public.online_checkouts",
         "n|tbl|public.online_checkouts",
@@ -25,35 +19,21 @@
         "n|rel|public.online_checkouts_bookingId_unique",
         "n|rel|public.online_checkouts_event_key_unique"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "add_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "bookings",
-        "mollie_payment_id"
-      ],
+      "statementTarget": ["column", "public", "bookings", "mollie_payment_id"],
       "writes": [
         "s|col|public.bookings.mollie_payment_id",
         "n|col|public.bookings.mollie_payment_id",
         "e|col|public.bookings.mollie_payment_id"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
     },
     {
       "statementType": "add_unique",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
       "writes": [
         "s|uq|public.bookings.bookings_molliePaymentId_unique",
         "n|uq|public.bookings.bookings_molliePaymentId_unique",
@@ -61,11 +41,7 @@
         "n|con|public.bookings.bookings_molliePaymentId_unique",
         "n|rel|public.bookings_molliePaymentId_unique"
       ],
-      "reads": [
-        "n|tbl|public.bookings",
-        "n|sch|public",
-        "n|col|public.bookings.mollie_payment_id"
-      ]
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.mollie_payment_id"]
     },
     {
       "statementType": "create_index",
@@ -90,11 +66,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
       "writes": [
         "s|fk|public.online_checkouts.online_checkouts_event_id_events_id_fk",
         "n|fk|public.online_checkouts.online_checkouts_event_id_events_id_fk",
@@ -113,11 +85,7 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "online_checkouts"
-      ],
+      "statementTarget": ["table", "public", "online_checkouts"],
       "writes": [
         "s|fk|public.online_checkouts.online_checkouts_booking_id_bookings_id_fk",
         "n|fk|public.online_checkouts.online_checkouts_booking_id_bookings_id_fk",
@@ -136,14 +104,8 @@
     },
     {
       "statementType": "alter_check",
-      "statementTarget": [
-        "table",
-        "public",
-        "bookings"
-      ],
-      "writes": [
-        "s|ck|public.bookings.bookings_payment_attribution"
-      ],
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": ["s|ck|public.bookings.bookings_payment_attribution"],
       "reads": [
         "n|tbl|public.bookings",
         "n|sch|public",
@@ -459,14 +421,10 @@
         "table": "online_checkouts",
         "name": "online_checkouts_event_id_events_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "event_id"
-        ],
+        "columns": ["event_id"],
         "schemaTo": "public",
         "tableTo": "events",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -479,14 +437,10 @@
         "table": "online_checkouts",
         "name": "online_checkouts_booking_id_bookings_id_fk",
         "nameExplicit": false,
-        "columns": [
-          "booking_id"
-        ],
+        "columns": ["booking_id"],
         "schemaTo": "public",
         "tableTo": "bookings",
-        "columnsTo": [
-          "id"
-        ],
+        "columnsTo": ["id"],
         "onUpdate": "NO ACTION",
         "onDelete": "NO ACTION",
         "entityType": "fks"
@@ -498,9 +452,7 @@
         "schema": "public",
         "table": "online_checkouts",
         "name": "online_checkouts_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -512,9 +464,7 @@
         "table": "bookings",
         "name": "bookings_molliePaymentId_unique",
         "nameExplicit": true,
-        "columns": [
-          "mollie_payment_id"
-        ],
+        "columns": ["mollie_payment_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
@@ -526,9 +476,7 @@
         "table": "online_checkouts",
         "name": "online_checkouts_molliePaymentId_unique",
         "nameExplicit": true,
-        "columns": [
-          "mollie_payment_id"
-        ],
+        "columns": ["mollie_payment_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
@@ -540,9 +488,7 @@
         "table": "online_checkouts",
         "name": "online_checkouts_bookingId_unique",
         "nameExplicit": true,
-        "columns": [
-          "booking_id"
-        ],
+        "columns": ["booking_id"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
@@ -554,10 +500,7 @@
         "table": "online_checkouts",
         "name": "online_checkouts_event_key_unique",
         "nameExplicit": true,
-        "columns": [
-          "event_id",
-          "idempotency_key"
-        ],
+        "columns": ["event_id", "idempotency_key"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }

@@ -41,8 +41,8 @@ export const discountCodePatch = codeSettings
   .extend({
     disabled: z
       .boolean()
-      .refine((value) => value, "Set to true to disable the code")
-      .optional(),
+      .optional()
+      .openapi({ description: "Set to true to disable the code or false to enable it." }),
   })
   .refine((patch) => Object.keys(patch).length > 0)
   .openapi("DiscountCodePatch");
