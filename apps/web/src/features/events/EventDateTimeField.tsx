@@ -14,7 +14,7 @@ interface EventDateTimeFieldProps {
   value: string;
   onChange: (value: string) => void;
   onBlur: () => void;
-  hint?: string;
+  hint?: React.ReactNode;
   error?: string;
   disabled?: boolean;
   /** Offers a way back to no time, for booking-window bounds with a server default. */

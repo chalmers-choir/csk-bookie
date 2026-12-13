@@ -171,7 +171,11 @@ test("code-only classes are hidden and codes are scoped, customizable, and Organ
   expect((await other.createCode(1)).status).toBe(201);
   expect((await show.createCode(3, "CHOIR-NIGHT_2")).status).toBe(201);
   expect((await show.createCode(10, "DEADLINE", "2025-10-26T02:30")).status).toBe(400);
-  expect((await show.createCode(10, "DEADLINE", "2025-01-02T17:00")).status).toBe(201);
+  const deadline = await show.createCode(10, "DEADLINE", "2025-01-02T17:00");
+  expect(deadline.status).toBe(201);
+  const { id: deadlineId } = await deadline.json();
+  expect((await show.staff(`/codes/${deadlineId}`, "PATCH", { disabled: true })).status).toBe(200);
+  expect((await show.staff(`/codes/${deadlineId}`, "PATCH", { disabled: false })).status).toBe(200);
   expect((await show.lookUp(show.second.id, "deadline")).status).toBe(409);
   expect(
     (await findPublicEvent(database.db, { slug: show.first.event.slug }))?.priceClasses.map(
@@ -230,6 +234,12 @@ test("two Performances compete for the same quota, while mixing prices and repla
   expect(codes[0].performances[winner].bookings).toMatchObject([
     { reference: confirmation.bookingReference, quantity: 2 },
   ]);
+  expect((await show.staff(`/codes/${id}`, "PATCH", { disabled: true })).status).toBe(200);
+  expect((await show.lookUp(slugs[winner]!)).status).toBe(409);
+  expect((await show.staff(`/codes/${id}`, "PATCH", { disabled: false })).status).toBe(200);
+  const enabled = await show.lookUp(slugs[winner]!);
+  expect(enabled.status).toBe(200);
+  expect(await enabled.json()).toMatchObject({ remaining: 1 });
 });
 
 test("expired Seat holds release quota, and a paid hold keeps its offer after disablement", async () => {

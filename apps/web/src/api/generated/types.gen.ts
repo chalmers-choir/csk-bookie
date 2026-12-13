@@ -368,6 +368,9 @@ export type DiscountCodePatch = {
     note?: string | null;
     ticketLimit?: number | null;
     expiresAtLocal?: string | null;
+    /**
+     * Set to true to disable the code or false to enable it.
+     */
     disabled?: boolean;
 };
 

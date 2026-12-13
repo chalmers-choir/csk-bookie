@@ -14,7 +14,6 @@ export interface EventDetailsValues {
   slug: string;
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
-  currency: string;
 }
 
 /**
@@ -41,6 +40,8 @@ export interface PriceClassDraft {
 export type EventDetailsField = keyof EventDetailsValues;
 export type PerformanceField = keyof PerformanceValues;
 
+export const newEventCurrency = "SEK";
+
 export function newEventDetails(): EventDetailsValues {
   return {
     title: "",
@@ -48,7 +49,6 @@ export function newEventDetails(): EventDetailsValues {
     slug: "",
     priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
     allowReservations: false,
-    currency: "SEK",
   };
 }
 
@@ -76,7 +76,7 @@ export function slugFromTitle(title: string) {
     .replace(/-+$/g, "");
 }
 
-export function currencyFractionDigits(currency: string) {
+function currencyFractionDigits(currency: string) {
   try {
     return (
       new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
@@ -122,7 +122,6 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
       door: doorPriceMinor === null ? "" : formatPrice(doorPriceMinor, event.currency),
     })),
     allowReservations: event.allowReservations,
-    currency: event.currency,
   };
 }
 
@@ -137,21 +136,11 @@ export function performanceValuesFrom(show: OrganizerPerformance): PerformanceVa
   };
 }
 
-/** What the server allows to change right now. The server rechecks every rule on save. */
-export function lockedEventFields(event: OrganizerEvent | null) {
-  const locked = new Set<EventDetailsField>();
-  if (event?.hasBeenPublished) {
-    locked.add("slug");
-    locked.add("currency");
-  }
-  return locked;
-}
-
 export function lockedPerformanceFields(show: OrganizerPerformance | null) {
   const locked = new Set<PerformanceField>();
   if (!show) return locked;
   if (show.hasBookings) {
-    for (const field of ["venue", "timeZone", "startsAt"] as const) locked.add(field);
+    for (const field of ["venue", "startsAt"] as const) locked.add(field);
   }
   if (show.status === "published" && show.started) {
     for (const field of ["capacity", "bookingOpensAt", "bookingClosesAt"] as const) {
@@ -165,7 +154,6 @@ export type DraftProblem =
   | "copyRequired"
   | "slugInvalid"
   | "venueRequired"
-  | "timeZoneInvalid"
   | "dateTimeIncomplete"
   | "closesAfterStart"
   | "opensAfterClose"
@@ -173,14 +161,12 @@ export type DraftProblem =
   | "capacityBelowReserved"
   | "priceInvalid"
   | "priceClassRequired"
-  | "doorPriceInvalid"
-  | "currencyInvalid";
+  | "doorPriceInvalid";
 
 export const draftProblemMessages: Record<DraftProblem, string> = {
   copyRequired: "A published Event needs a title and description.",
   slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
   venueRequired: "Enter the venue.",
-  timeZoneInvalid: "Choose a time zone.",
   dateTimeIncomplete: "Choose both a date and a time.",
   closesAfterStart: "Booking must close no later than the performance start.",
   opensAfterClose: "Booking must open before it closes.",
@@ -189,35 +175,23 @@ export const draftProblemMessages: Record<DraftProblem, string> = {
   priceInvalid: "Enter an online price for each class. Use 0 for free admission.",
   priceClassRequired: "Add at least one price class and give each class a name.",
   doorPriceInvalid: "Leave the door price blank or enter a price higher than the online price.",
-  currencyInvalid: "Enter a three-letter currency code, such as SEK.",
 };
-
-function isTimeZone(timeZone: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone });
-    return Boolean(timeZone);
-  } catch {
-    return false;
-  }
-}
 
 /** Checks the Event details the way the server will, so most problems show before a save. */
 export function validateEventDetails(
   values: EventDetailsValues,
-  { published }: { published: boolean },
+  { published, currency }: { published: boolean; currency: string },
 ) {
   const problems: Partial<Record<EventDetailsField, DraftProblem>> = {};
   if (published && !values.title.trim()) problems.title = "copyRequired";
   if (published && !values.description.trim()) problems.description = "copyRequired";
   if (!slugPattern.test(values.slug)) problems.slug = "slugInvalid";
-  if (!/^[A-Z]{3}$/.test(values.currency) || currencyFractionDigits(values.currency) === null) {
-    problems.currency = "currencyInvalid";
-  } else if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
+  if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
     problems.priceClasses = "priceClassRequired";
   } else {
     for (const { online, door } of values.priceClasses) {
-      const onlinePrice = parsePrice(online, values.currency);
-      const doorPrice = parsePrice(door, values.currency);
+      const onlinePrice = parsePrice(online, currency);
+      const doorPrice = parsePrice(door, currency);
       if (onlinePrice === null) problems.priceClasses = "priceInvalid";
       else if (door.trim() && (doorPrice === null || doorPrice <= onlinePrice)) {
         problems.priceClasses = "doorPriceInvalid";
@@ -234,7 +208,6 @@ export function validatePerformance(
 ) {
   const problems: Partial<Record<PerformanceField, DraftProblem>> = {};
   if (!values.venue.trim()) problems.venue = "venueRequired";
-  if (!isTimeZone(values.timeZone)) problems.timeZone = "timeZoneInvalid";
 
   for (const field of ["startsAt", "bookingOpensAt", "bookingClosesAt"] as const) {
     const value = values[field];
@@ -259,8 +232,7 @@ export function validatePerformance(
   return problems;
 }
 
-/** Builds the create body. Call only after `validateEventDetails` reports no problems. */
-export function eventInput(values: EventDetailsValues): OrganizerEventInput {
+function editableEventInput(values: EventDetailsValues, currency: string) {
   return {
     slug: values.slug,
     title: values.title.trim(),
@@ -268,12 +240,16 @@ export function eventInput(values: EventDetailsValues): OrganizerEventInput {
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),
-      onlinePriceMinor: parsePrice(online, values.currency) ?? 0,
-      doorPriceMinor: parsePrice(door, values.currency),
+      onlinePriceMinor: parsePrice(online, currency) ?? 0,
+      doorPriceMinor: parsePrice(door, currency),
     })),
     allowReservations: values.allowReservations,
-    currency: values.currency,
   };
+}
+
+/** Builds the create body. Call only after `validateEventDetails` reports no problems. */
+export function eventInput(values: EventDetailsValues): OrganizerEventInput {
+  return { ...editableEventInput(values, newEventCurrency), currency: newEventCurrency };
 }
 
 export function performanceInput(values: PerformanceValues): PerformanceInput {
@@ -299,7 +275,10 @@ function changedOnly<Body extends object>(next: Body, before: Body): Partial<Bod
 }
 
 export function eventPatch(saved: OrganizerEvent, values: EventDetailsValues): OrganizerEventPatch {
-  return changedOnly(eventInput(values), eventInput(eventDetailsFrom(saved)));
+  return changedOnly(
+    editableEventInput(values, saved.currency),
+    editableEventInput(eventDetailsFrom(saved), saved.currency),
+  );
 }
 
 export function performancePatch(

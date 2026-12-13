@@ -167,10 +167,10 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
   );
   if (booking.data === null) {
     return (
-      <section className="mx-auto grid max-w-2xl gap-4">
-        <DoorEventSummary event={event.data} />
+      <section className="mx-auto grid max-w-2xl gap-4 pt-4 sm:pt-6">
         {findBooking}
         <h1 className="display-title text-3xl">Booking not found</h1>
+        <DoorEventSummary event={event.data} />
         <p className="text-muted-foreground">This Booking isn’t part of the selected Event.</p>
       </section>
     );
@@ -185,9 +185,9 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
 
   return (
     <section className="mx-auto grid max-w-2xl gap-5">
-      <DoorEventSummary event={event.data} />
-      <header className="grid gap-2">
+      <header className="grid gap-2 pt-4 sm:pt-6">
         {findBooking}
+        <DoorEventSummary event={event.data} />
         <h1 className="display-title text-3xl sm:text-4xl">
           Booking{" "}
           <span className="font-sans text-[0.8em] font-semibold tracking-[0.08em] text-brass-foreground tabular">

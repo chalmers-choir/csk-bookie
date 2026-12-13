@@ -241,12 +241,14 @@ export function createDiscounts(db: Database) {
           if (values.ticketLimit < confirmed + held)
             return { status: 409, code: "DISCOUNT_LIMIT_BELOW_USED" } as const;
         }
+        const disabledAt =
+          disabled === true ? (code.disabledAt ?? sql`statement_timestamp()`) : null;
         await tx
           .update(discountCodes)
           .set({
             ...values,
             expiresAt,
-            disabledAt: disabled && !code.disabledAt ? sql`statement_timestamp()` : code.disabledAt,
+            disabledAt: disabled === undefined ? undefined : disabledAt,
           })
           .where(scope);
         return { status: 200, id } as const;

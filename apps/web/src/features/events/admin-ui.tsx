@@ -10,6 +10,7 @@ import { type PerformanceTone, performanceStatus } from "./event-status";
 const toneStyles: Record<PerformanceTone, string> = {
   draft: "border-dashed border-muted-foreground/50 text-muted-foreground",
   live: "border-success/25 bg-success/10 text-success",
+  paused: "border-destructive/25 bg-destructive/10 text-destructive",
   held: "border-primary/20 bg-accent text-accent-foreground",
   full: "border-foreground bg-foreground text-background",
   over: "border-border bg-muted text-muted-foreground",

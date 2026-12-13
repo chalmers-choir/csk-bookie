@@ -1,5 +1,16 @@
+import { Dialog } from "@base-ui/react/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import {
+  ChartColumnIcon,
+  CopyIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  PlusIcon,
+  TicketPercentIcon,
+  XIcon,
+} from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { client } from "~/api/client";
 import {
@@ -20,8 +31,9 @@ import { formatInEventTime } from "~/shared/event-time";
 import { formatMoney } from "~/shared/guest-locale";
 import { LoadingRows } from "~/shared/page";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
-import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
+import { Checkbox } from "~/shared/ui/checkbox";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "~/shared/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 
@@ -99,20 +111,16 @@ function DiscountSettings({ eventId }: { eventId: string }) {
 
   const { currency, codes, priceClasses } = settings.data;
   return (
-    <div className="grid max-w-4xl gap-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Guests use a code to unlock a ticket price. Each code’s limit is shared across all
-          Performances.
-        </p>
-        <Button
-          variant="outline"
-          onClick={() => setShowClassForm(!showClassForm)}
-          aria-expanded={showClassForm}
-        >
-          {showClassForm ? "Close Price class form" : "Add code-only Price class"}
-        </Button>
-      </div>
+    <div className="grid gap-6">
+      <Button
+        className="justify-self-end"
+        variant="outline"
+        onClick={() => setShowClassForm(!showClassForm)}
+        aria-expanded={showClassForm}
+      >
+        {!showClassForm && <PlusIcon aria-hidden="true" />}
+        {showClassForm ? "Cancel" : "Add discount"}
+      </Button>
       {showClassForm && (
         <PriceClassForm
           eventId={eventId}
@@ -121,48 +129,58 @@ function DiscountSettings({ eventId }: { eventId: string }) {
         />
       )}
       {priceClasses.length === 0 && !showClassForm && (
-        <p className="border-t pt-5 text-sm">
-          Add a code-only Price class to create your first code.
-        </p>
+        <Empty className="border border-dashed bg-card/60 p-8">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <TicketPercentIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyDescription>No discount codes yet.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
       {priceClasses.map((priceClass) => {
         const classCodes = codes.filter((code) => code.priceClassId === priceClass.id);
         const editing = editingClass === priceClass.id && classCodes.length === 0;
+        const creating = creatingFor === priceClass.id;
         return (
-          <section key={priceClass.id} className="grid gap-4 rounded-2xl border bg-card p-4 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="display-title text-2xl [overflow-wrap:anywhere]">
-                  {priceClass.name}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {formatMoney("en", priceClass.priceMinor, currency)} per ticket
+          <section key={priceClass.id} className="grid gap-4 rounded-2xl border bg-card p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-baseline gap-2 text-sm">
+                <h2 className="font-semibold [overflow-wrap:anywhere]">{priceClass.name}</h2>
+                <p className="shrink-0 text-muted-foreground">
+                  {formatMoney("en", priceClass.priceMinor, currency)}
                 </p>
               </div>
-              {classCodes.length === 0 && (
+              <div className="flex shrink-0 items-center gap-1">
+                {classCodes.length === 0 && (
+                  <Button
+                    size={editing ? "sm" : "icon-sm"}
+                    variant="ghost"
+                    aria-expanded={editing}
+                    aria-label={editing ? undefined : "Edit Price class"}
+                    title={editing ? undefined : "Edit Price class"}
+                    onClick={() => {
+                      setEditingClass(editing ? undefined : priceClass.id);
+                      setCreatingFor(undefined);
+                    }}
+                  >
+                    {editing ? "Cancel" : <PencilIcon aria-hidden="true" />}
+                  </Button>
+                )}
                 <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-expanded={editing}
+                  size="icon-sm"
+                  variant="outline"
+                  aria-expanded={creating}
+                  aria-label={creating ? "Close code form" : "Create code"}
+                  title={creating ? "Close code form" : "Create code"}
                   onClick={() => {
-                    setEditingClass(editing ? undefined : priceClass.id);
-                    setCreatingFor(undefined);
+                    setCreatingFor(creating ? undefined : priceClass.id);
+                    setEditingClass(undefined);
                   }}
                 >
-                  {editing ? "Close Price class form" : "Edit Price class"}
+                  {creating ? <XIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                aria-expanded={creatingFor === priceClass.id}
-                onClick={() => {
-                  setCreatingFor(creatingFor === priceClass.id ? undefined : priceClass.id);
-                  setEditingClass(undefined);
-                }}
-              >
-                {creatingFor === priceClass.id ? "Close code form" : "Create code"}
-              </Button>
+              </div>
             </div>
             {editing && (
               <PriceClassForm
@@ -172,7 +190,7 @@ function DiscountSettings({ eventId }: { eventId: string }) {
                 onSaved={() => setEditingClass(undefined)}
               />
             )}
-            {creatingFor === priceClass.id && (
+            {creating && (
               <CodeForm
                 eventId={eventId}
                 priceClassId={priceClass.id}
@@ -260,7 +278,7 @@ function PriceClassForm({
       )}
       <FormError error={save.error} />
       <Button type="submit" className="justify-self-start" disabled={save.isPending}>
-        {priceClass ? "Save Price class" : "Add Price class"}
+        {priceClass ? "Save Price class" : "Add discounted price"}
       </Button>
     </form>
   );
@@ -336,7 +354,7 @@ function CodeForm({
         </Field>
       )}
       <Field>
-        <FieldLabel htmlFor={`${id}-note`}>Private note</FieldLabel>
+        <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
         <Input id={`${id}-note`} name="note" defaultValue={code?.note ?? ""} maxLength={1000} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -353,17 +371,17 @@ function CodeForm({
             disabled={unlimited}
             defaultValue={code?.ticketLimit ?? ""}
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              aria-labelledby={`${id}-unlimited`}
               checked={unlimited}
-              onChange={(event) => setUnlimited(event.target.checked)}
+              onCheckedChange={setUnlimited}
             />
-            Unlimited usage
+            <span id={`${id}-unlimited`}>Unlimited usage</span>
           </label>
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-expires`}>Expiration in Stockholm time</FieldLabel>
+          <FieldLabel htmlFor={`${id}-expires`}>Expiration</FieldLabel>
           <Input
             id={`${id}-expires`}
             name="expires"
@@ -396,13 +414,14 @@ function CodeForm({
 function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCode }) {
   const [editing, setEditing] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
-  const disable = useDiscountChange(
+  const isDisabled = code.state === "disabled";
+  const updateDisabled = useDiscountChange(
     eventId,
-    () =>
+    (disabled: boolean) =>
       updateDiscountCode({
         client,
         path: { eventId, codeId: code.id },
-        body: { disabled: true },
+        body: { disabled },
       }),
     () => setEditing(false),
   );
@@ -410,16 +429,22 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
   return (
     <article className="grid gap-3 border-t pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">{code.code}</h3>
-          <Badge variant="outline" className="capitalize">
-            {code.state}
-          </Badge>
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex min-w-0 flex-auto items-center gap-1">
+          <span
+            role="img"
+            aria-label={`Code is ${code.state}`}
+            title={`Code is ${code.state}`}
+            className={`mr-1 size-2 shrink-0 rounded-full ${code.state === "active" ? "bg-success" : "bg-destructive"}`}
+          />
+          <h3 className="truncate font-mono text-sm font-semibold" title={code.code}>
+            {code.code}
+          </h3>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon-sm"
+            className="shrink-0"
+            aria-label={`Copy code ${code.code}`}
+            title="Copy code"
             onClick={() => {
               navigator.clipboard.writeText(code.code).then(
                 () => setCopyStatus("Code copied."),
@@ -427,26 +452,40 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
               );
             }}
           >
-            Copy code
+            <CopyIcon aria-hidden="true" />
           </Button>
+          {code.note && (
+            <p
+              className="w-0 flex-1 truncate indent-3 text-sm text-muted-foreground"
+              title={code.note}
+            >
+              {code.note}
+            </p>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <Button
             variant="outline"
-            size="sm"
+            size={editing ? "sm" : "icon-sm"}
             onClick={() => setEditing(!editing)}
             aria-expanded={editing}
+            aria-label={editing ? undefined : "Edit"}
+            title={editing ? undefined : "Edit"}
           >
-            {editing ? "Close edit form" : "Edit code"}
+            {editing ? "Cancel" : <PencilIcon aria-hidden="true" />}
           </Button>
-          {code.state !== "disabled" && (
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={disable.isPending}
-              onClick={() => disable.mutate()}
-            >
-              Disable code
-            </Button>
-          )}
+          <DiscountCodeStatistics code={code} />
+          <Button
+            variant={isDisabled ? "ghost" : "destructive"}
+            className={isDisabled ? "bg-success/10 text-success hover:bg-success/20" : undefined}
+            size="icon-sm"
+            disabled={updateDisabled.isPending}
+            aria-label={isDisabled ? "Enable" : "Disable"}
+            title={isDisabled ? "Enable" : "Disable"}
+            onClick={() => updateDisabled.mutate(!isDisabled)}
+          >
+            {isDisabled ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
+          </Button>
         </div>
       </div>
       {copyStatus && (
@@ -454,59 +493,7 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
           {copyStatus}
         </p>
       )}
-      {code.note && <p className="text-sm [overflow-wrap:anywhere]">{code.note}</p>}
-      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <div>
-          <dt className="text-muted-foreground">Confirmed</dt>
-          <dd>{code.confirmed}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Held</dt>
-          <dd>{code.held}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Quota remaining</dt>
-          <dd>{code.remaining ?? "Unlimited"}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Expires in Stockholm time</dt>
-          <dd>{code.expiresAtLocal?.replace("T", " at ") ?? "No expiration"}</dd>
-        </div>
-      </dl>
-      <details className="text-sm">
-        <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2">
-          Performance usage and Bookings
-        </summary>
-        <ul className="mt-2 divide-y">
-          {code.performances.map((show) => (
-            <li key={show.performanceId} className="py-2">
-              <p>
-                {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
-              </p>
-              <p className="text-muted-foreground">
-                {show.confirmed} confirmed · {show.held} held
-              </p>
-              {show.bookings.length > 0 && (
-                <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                  {show.bookings.map((booking) => (
-                    <li key={booking.id}>
-                      <Link
-                        to="/staff/performances/$performanceId/bookings/$bookingId"
-                        params={{ performanceId: show.performanceId, bookingId: booking.id }}
-                        className="underline"
-                      >
-                        {booking.reference}
-                      </Link>{" "}
-                      ({booking.quantity} discounted)
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
-      <FormError error={disable.error} />
+      <FormError error={updateDisabled.error} />
       {editing && (
         <CodeForm
           eventId={eventId}
@@ -516,5 +503,84 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
         />
       )}
     </article>
+  );
+}
+
+function DiscountCodeStatistics({ code }: { code: OrganizerDiscountCode }) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger
+        render={<Button variant="outline" size="icon-sm" />}
+        aria-label="Statistics"
+        title="Statistics"
+      >
+        <ChartColumnIcon aria-hidden="true" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 supports-backdrop-filter:backdrop-blur-sm" />
+        <Dialog.Popup className="fixed inset-x-4 top-1/2 z-50 mx-auto grid max-h-[calc(100dvh_-_2rem)] max-w-lg -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <Dialog.Title className="text-lg font-semibold">Statistics</Dialog.Title>
+              <Dialog.Description className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                Discount code <span className="font-mono">{code.code}</span>
+              </Dialog.Description>
+            </div>
+            <Dialog.Close
+              render={<Button variant="ghost" size="icon-sm" />}
+              aria-label="Close statistics"
+            >
+              <XIcon aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div>
+              <dt className="text-muted-foreground">Used</dt>
+              <dd>{code.confirmed}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Remaining</dt>
+              <dd>{code.remaining ?? "Unlimited"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Expires</dt>
+              <dd>{code.expiresAtLocal?.replace("T", " at ") ?? "-"}</dd>
+            </div>
+          </dl>
+          <section className="grid gap-2 border-t pt-4 text-sm">
+            <h3 className="font-semibold">Bookings by performance</h3>
+            {code.performances.length === 0 && (
+              <p className="text-muted-foreground">No performances yet.</p>
+            )}
+            <ul className="divide-y">
+              {code.performances.map((show) => (
+                <li key={show.performanceId} className="py-2">
+                  <p>
+                    {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+                  </p>
+                  <p className="text-muted-foreground">{show.confirmed} used</p>
+                  {show.bookings.length > 0 && (
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                      {show.bookings.map((booking) => (
+                        <li key={booking.id}>
+                          <Link
+                            to="/staff/performances/$performanceId/bookings/$bookingId"
+                            params={{ performanceId: show.performanceId, bookingId: booking.id }}
+                            className="underline"
+                          >
+                            {booking.reference}
+                          </Link>{" "}
+                          ({booking.quantity} discounted)
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

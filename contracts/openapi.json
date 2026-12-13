@@ -1407,7 +1407,8 @@
             "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
           },
           "disabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Set to true to disable the code or false to enable it."
           }
         },
         "additionalProperties": false
