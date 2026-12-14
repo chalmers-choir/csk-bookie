@@ -7,5 +7,6 @@ const { app } = createRuntime(process.env, {
   enableTicketDelivery: true,
   web: publicWebConfig(process.env, webTemplate),
   scheduleTicketDelivery: waitUntil,
+  scheduleBackgroundTask: waitUntil,
 });
 export const fetch = app.fetch;

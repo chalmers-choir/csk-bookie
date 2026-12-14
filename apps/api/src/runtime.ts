@@ -1,5 +1,6 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
+import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
@@ -16,22 +17,32 @@ import { createEventImages } from "./features/event-images/service";
 import { createPostgresImageStorage } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
+import { readBookieOrigin } from "./features/public-pages/config";
 import type { PublicWeb } from "./features/public-pages/routes";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
+import { listWebsiteConcerts } from "./features/website/feed";
+import {
+  createWebsiteRevalidation,
+  readWebsiteConfig,
+  websiteRevalidateScope,
+} from "./features/website/revalidation";
 
 export function createRuntime(
   env: NodeJS.ProcessEnv,
   {
     enableTicketDelivery = false,
     scheduleTicketDelivery,
+    scheduleBackgroundTask,
     web,
   }: {
     enableTicketDelivery?: boolean;
     web?: PublicWeb;
     scheduleTicketDelivery?: (task: Promise<unknown>) => void;
+    /** Keeps work after a response alive, such as Vercel's `waitUntil`. */
+    scheduleBackgroundTask?: (task: Promise<unknown>) => void;
   } = {},
 ) {
   const databaseUrl = env.DATABASE_URL;
@@ -43,6 +54,7 @@ export function createRuntime(
   const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieTestConfig(env);
+  const website = readWebsiteConfig(env);
   const { db, close } = connectDatabase(databaseUrl);
 
   const deliveryWorker = mailConfig
@@ -60,6 +72,18 @@ export function createRuntime(
     }
   };
   const reserveBooking = createPublicBooking(db);
+  const revalidation =
+    website && hubConfig
+      ? createWebsiteRevalidation(website, {
+          token: createHubMachineToken(hubConfig, {
+            scope: websiteRevalidateScope,
+            resource: website.resource,
+          }),
+          schedule: scheduleBackgroundTask,
+        })
+      : undefined;
+  const onWebsiteChange = revalidation?.notify;
+  const organizerEvents = createOrganizerEvents(db, undefined, { onWebsiteChange });
 
   const app = createApp({
     web,
@@ -85,8 +109,10 @@ export function createRuntime(
       return result;
     },
     discounts: createDiscounts(db),
-    organizerEvents: createOrganizerEvents(db),
-    eventImages: createEventImages(db, createPostgresImageStorage(db)),
+    organizerEvents,
+    eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
+    websiteConcerts: (origin) => listWebsiteConcerts(db, origin),
+    publicOrigin: readBookieOrigin(env),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,

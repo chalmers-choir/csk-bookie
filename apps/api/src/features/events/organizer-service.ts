@@ -22,7 +22,7 @@ import type {
 import { type Event, locationOverride, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
-import { findPublicEvent } from "./service";
+import { findPublicEvent, isShownToGuests } from "./service";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
@@ -232,7 +232,18 @@ function decideTransition(
   }
 }
 
-export function createOrganizerEvents(db: Database, clock: () => Date = () => new Date()) {
+/** The Performance fields the Choir website shows. */
+const websiteFields = ["status", "startsAt", "timeZone", "venue", "address"];
+
+/**
+ * Organizer reads and writes of Events and Performances. `onWebsiteChange` runs after a write
+ * that changes what the Choir website shows has committed.
+ */
+export function createOrganizerEvents(
+  db: Database,
+  clock: () => Date = () => new Date(),
+  { onWebsiteChange = () => {} }: { onWebsiteChange?: () => void } = {},
+) {
   function readPerformances(connection: Connection, eventIds: string[]) {
     return connection
       .select(performanceColumns)
@@ -291,7 +302,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       | typeof invalidRequest
       | { status: 409; code: PerformanceConflictCode },
   ) {
-    return db.transaction(async (tx) => {
+    let websiteChanged = false;
+    const result = await db.transaction(async (tx) => {
       const locked = await lockPerformanceWithEvent(tx, id);
       if (!locked) return missingPerformance;
       const now = clock();
@@ -303,6 +315,9 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       if (Object.keys(changes).length) {
         await tx.update(performances).set(changes).where(eq(performances.id, id));
       }
+      websiteChanged =
+        (locked.state.performance.status === "published" || changes.status === "published") &&
+        websiteFields.some((field) => field in changes);
       if (changes.status === "published" && !locked.event.firstPublishedAt) {
         await tx
           .update(events)
@@ -314,6 +329,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
         ? { performance: toOrganizerPerformance(updated, locked.event, now) }
         : missingPerformance;
     });
+    if (websiteChanged && "performance" in result) onWebsiteChange();
+    return result;
   }
 
   return {
@@ -368,8 +385,9 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
 
     async update(id: string, input: OrganizerEventPatch) {
       const patch = withPaymentNote(input);
+      let websiteChanged = false;
       try {
-        return await db.transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
           const event = await lockEvent(tx, id);
           if (!event) return missingEvent;
           const { freeEntry = event.freeEntry, priceClasses, currency, allowReservations } = patch;
@@ -423,9 +441,12 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
             ),
           );
           await tx.update(events).set(changes).where(eq(events.id, id));
+          websiteChanged = await isShownToGuests(tx, id);
           const updated = await readEvent(tx, id);
           return updated ? { event: updated } : missingEvent;
         });
+        if (websiteChanged && "event" in result) onWebsiteChange();
+        return result;
       } catch (error) {
         if (isSlugInUse(error)) return conflict("EVENT_SLUG_IN_USE");
         throw error;
@@ -482,8 +503,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       });
     },
 
-    publishPerformances(eventId: string, performanceIds: string[]) {
-      return db.transaction(async (tx) => {
+    async publishPerformances(eventId: string, performanceIds: string[]) {
+      const result = await db.transaction(async (tx) => {
         const event = await lockEvent(tx, eventId);
         if (!event) return missingEvent;
         const ids = Array.from(new Set(performanceIds));
@@ -515,6 +536,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
         const updated = await readEvent(tx, eventId);
         return updated ? { event: updated } : missingEvent;
       });
+      if ("event" in result) onWebsiteChange();
+      return result;
     },
   };
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, exists } from "drizzle-orm";
 import type { Database } from "~/db/client";
+import { isShownToGuests } from "~/features/events/service";
 import { events, performances } from "~/features/events/tables";
 import type { EventImageRecord, FocalPoint } from "./event-image";
 import { inspectImage } from "./image-file";
@@ -42,16 +43,22 @@ function credited(credit: string | null | undefined) {
  * Upload, describe, remove and serve each Event's one image. Files go through `storage`; the
  * Event row keeps the description and the versioned URL.
  */
-export function createEventImages(db: Database, storage: ImageStorage) {
+export function createEventImages(
+  db: Database,
+  storage: ImageStorage,
+  { onWebsiteChange = () => {} }: { onWebsiteChange?: () => void } = {},
+) {
   /**
    * Writes the Event's next image inside a locked transaction. A published Event can't show an
-   * image without alt text, so that change is refused, like Event copy.
+   * image without alt text, so that change is refused, like Event copy. Once the change commits,
+   * the Choir website hears of it if it shows the Event.
    */
   async function changeImage(
     eventId: string,
     next: (current: EventImageRecord | null) => EventImageRecord | null | typeof missingImage,
   ) {
-    return db.transaction(async (tx) => {
+    let shown = false;
+    const result = await db.transaction(async (tx) => {
       const [event] = await tx
         .select({ image: events.image, firstPublishedAt: events.firstPublishedAt })
         .from(events)
@@ -62,8 +69,11 @@ export function createEventImages(db: Database, storage: ImageStorage) {
       if (image && "code" in image) return image;
       if (event.firstPublishedAt && image && !image.alt.trim()) return altRequired;
       await tx.update(events).set({ image }).where(eq(events.id, eventId));
+      shown = await isShownToGuests(tx, eventId);
       return { ...changed, replaced: event.image?.storageKey };
     });
+    if (shown && "changed" in result) onWebsiteChange();
+    return result;
   }
 
   async function forgetFile(key: string | undefined) {

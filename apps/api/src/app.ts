@@ -23,6 +23,7 @@ import { registerEventRoutes, type PublicEventReadModel } from "./features/event
 import { publicPages, type PublicWeb } from "./features/public-pages/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
+import { type ListWebsiteConcerts, registerWebsiteRoutes } from "./features/website/routes";
 
 export const openApiConfig = {
   openapi: "3.0.3",
@@ -57,6 +58,9 @@ interface AppDependencies {
   previewOrganizerSignIn?: ReturnType<typeof createPreviewOrganizerSignIn>;
   signInLimit?: SignInLimit;
   hubSignIn?: ReturnType<typeof createHubSignIn>;
+  websiteConcerts?: ListWebsiteConcerts;
+  /** Bookie's public origin, for absolute links in responses read by other apps. */
+  publicOrigin?: string;
 }
 
 export function createApp({
@@ -75,6 +79,8 @@ export function createApp({
   previewOrganizerSignIn,
   signInLimit,
   hubSignIn,
+  websiteConcerts,
+  publicOrigin,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -92,6 +98,7 @@ export function createApp({
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
   registerEventRoutes(app, events);
+  registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);
   registerHubRoutes(app, hubSignIn);

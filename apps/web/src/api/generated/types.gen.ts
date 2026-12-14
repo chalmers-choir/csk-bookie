@@ -108,6 +108,75 @@ export type PublicPerformance = {
     started: boolean;
 };
 
+export type WebsiteConcert = {
+    slug: string;
+    title: string;
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    paymentNote: string | null;
+    image: {
+        /**
+         * Absolute, versioned URL on Bookie. A new image gets a new URL.
+         */
+        url: string;
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
+    /**
+     * Performing Subchoirs once each, in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
+    /**
+     * Guests attend without a Booking
+     */
+    freeEntry: boolean;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
+    /**
+     * Empty for a Free-entry Event
+     */
+    prices: Array<WebsitePrice>;
+    /**
+     * The Event's page on Bookie. Null for a Free-entry Event.
+     */
+    bookingUrl: string | null;
+    /**
+     * Published Performances in start order, past ones included
+     */
+    performances: Array<WebsitePerformance>;
+};
+
+/**
+ * A publicly selectable Price class. Code-only Price classes are never listed.
+ */
+export type WebsitePrice = {
+    name: string;
+    onlinePriceMinor: number;
+    doorPriceMinor: number | null;
+};
+
+export type WebsitePerformance = {
+    startsAt: string;
+    timeZone: string;
+    location: WebsiteLocation;
+};
+
+/**
+ * The Event's Location, or the Performance's override
+ */
+export type WebsiteLocation = {
+    venue: string;
+    address: string;
+};
+
 export type PublicBookingConfirmation = {
     bookingReference: string;
     ticketCount: number;
@@ -921,6 +990,33 @@ export type GetPublicEventResponses = {
 };
 
 export type GetPublicEventResponse = GetPublicEventResponses[keyof GetPublicEventResponses];
+
+export type ListWebsiteConcertsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/website/concerts';
+};
+
+export type ListWebsiteConcertsErrors = {
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListWebsiteConcertsError = ListWebsiteConcertsErrors[keyof ListWebsiteConcertsErrors];
+
+export type ListWebsiteConcertsResponses = {
+    /**
+     * Events in order of their first published Performance
+     */
+    200: Array<WebsiteConcert>;
+};
+
+export type ListWebsiteConcertsResponse = ListWebsiteConcertsResponses[keyof ListWebsiteConcertsResponses];
 
 export type CreatePublicBookingData = {
     body: PublicBookingInput;

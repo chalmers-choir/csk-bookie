@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { Database } from "~/db/client";
+import type { Database, Transaction } from "~/db/client";
 import {
   organizerImagePath,
   publicImagePath,
@@ -56,6 +56,16 @@ export function toPublicEvent(
       toPublicPerformance(show.performance, event, show.reservedTicketCount, now),
     ),
   };
+}
+
+/** Whether guests, and so the Choir website, see the Event: it has a published Performance. */
+export async function isShownToGuests(connection: Database | Transaction, eventId: string) {
+  const [shown] = await connection
+    .select({ id: performances.id })
+    .from(performances)
+    .where(and(eq(performances.eventId, eventId), eq(performances.status, "published")))
+    .limit(1);
+  return Boolean(shown);
 }
 
 /** Published Events, ordered by their next Performance and then by their most recent past one. */

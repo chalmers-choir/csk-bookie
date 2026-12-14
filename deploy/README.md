@@ -31,6 +31,16 @@ Hub sign-in needs these values in Bookie’s protected deployment environment fi
 
 The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
 
+## Connect the Choir website
+
+The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `BOOKIE_ORIGIN`, or the Vercel hostname when that is unset.
+
+After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
+
+1. Set up Hub sign-in as above. The call uses the same Hub client.
+2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/liamcco/csk-hub/issues/15)).
+3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and roll out Bookie. Leave it empty to turn the call off.
+
 ## Roll out a release
 
 Use the checkout for the Git SHA being deployed when you run the deployment script.

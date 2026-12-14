@@ -296,6 +296,189 @@
         ],
         "additionalProperties": false
       },
+      "WebsiteConcert": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "julkonsert-2026"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "image": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Absolute, versioned URL on Bookie. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/julkonsert-2026/image/Xq3v9sKd2mPa"
+              },
+              "alt": {
+                "type": "string"
+              },
+              "credit": {
+                "type": "string",
+                "nullable": true
+              },
+              "focalPoint": {
+                "$ref": "#/components/schemas/FocalPoint"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "alt",
+              "credit",
+              "focalPoint",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs once each, in the Choir website's order"
+          },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Null for a Free-entry Event"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsitePrice"
+            },
+            "description": "Empty for a Free-entry Event"
+          },
+          "bookingUrl": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "description": "The Event's page on Bookie. Null for a Free-entry Event.",
+            "example": "https://csk-bookie.vercel.app/events/julkonsert-2026"
+          },
+          "performances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsitePerformance"
+            },
+            "description": "Published Performances in start order, past ones included"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "body",
+          "paymentNote",
+          "image",
+          "subchoirs",
+          "freeEntry",
+          "currency",
+          "prices",
+          "bookingUrl",
+          "performances"
+        ],
+        "additionalProperties": false
+      },
+      "WebsitePrice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ordinarie"
+          },
+          "onlinePriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "doorPriceMinor": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "onlinePriceMinor",
+          "doorPriceMinor"
+        ],
+        "additionalProperties": false,
+        "description": "A publicly selectable Price class. Code-only Price classes are never listed."
+      },
+      "WebsitePerformance": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Stockholm"
+          },
+          "location": {
+            "$ref": "#/components/schemas/WebsiteLocation"
+          }
+        },
+        "required": [
+          "startsAt",
+          "timeZone",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "WebsiteLocation": {
+        "type": "object",
+        "properties": {
+          "venue": {
+            "type": "string",
+            "example": "Vasaaulan"
+          },
+          "address": {
+            "type": "string",
+            "example": "Hörsalsvägen 1, Göteborg"
+          }
+        },
+        "required": [
+          "venue",
+          "address"
+        ],
+        "additionalProperties": false,
+        "description": "The Event's Location, or the Performance's override"
+      },
       "PublicBookingConfirmation": {
         "type": "object",
         "properties": {
@@ -2668,6 +2851,57 @@
                   "required": [
                     "code"
                   ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/website/concerts": {
+      "get": {
+        "operationId": "listWebsiteConcerts",
+        "description": "The Choir website's concerts: every Event with a published Performance, past ones included. There is no live availability.",
+        "responses": {
+          "200": {
+            "description": "Events in order of their first published Performance",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, s-maxage=60, stale-while-revalidate=86400"
+                },
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebsiteConcert"
+                  }
                 }
               }
             }
