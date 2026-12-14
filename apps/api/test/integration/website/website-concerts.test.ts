@@ -14,7 +14,7 @@ import {
 } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { websiteConcert } from "~/features/website/contracts";
-import { listWebsiteConcerts } from "~/features/website/feed";
+import { createWebsiteConcerts } from "~/features/website/service";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -38,7 +38,7 @@ beforeAll(async () => {
     organizerEvents: createOrganizerEvents(db, { clock }),
     eventImages: createEventImages(db, createPostgresImageStorage(db)),
     discounts: createDiscounts(db),
-    websiteConcerts: (origin) => listWebsiteConcerts(db, origin),
+    websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: bookieOrigin,
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),

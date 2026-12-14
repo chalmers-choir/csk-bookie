@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
-import { priceClass } from "./price-classes";
+import { currencyCode, priceClass } from "./price-classes";
 import { subchoir } from "./subchoirs";
 
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -59,11 +59,7 @@ export const publicEvent = z
     freeEntry: z.boolean().describe("Guests attend without a Booking"),
     priceClasses: z.array(priceClass).describe("Empty for a Free-entry Event"),
     allowReservations: z.boolean(),
-    currency: z
-      .string()
-      .regex(/^[A-Z]{3}$/)
-      .nullable()
-      .describe("Null for a Free-entry Event"),
+    currency: currencyCode.nullable().describe("Null for a Free-entry Event"),
     subchoirs: z
       .array(subchoir)
       .describe("Performing Subchoirs once each, in the Choir website's order"),

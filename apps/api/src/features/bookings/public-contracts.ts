@@ -6,13 +6,12 @@ import {
   performanceNotFound,
   performanceParams,
 } from "~/features/events/contracts";
-import { priceClass } from "~/features/events/price-classes";
+import { currencyCode, priceClass } from "~/features/events/price-classes";
 import { bookingLine, bookingTicketCount } from "./price";
 
-const currency = z.string().regex(/^[A-Z]{3}$/);
 const email = z.string().trim().pipe(z.email()).openapi({ format: "email" });
 const quote = z.strictObject({
-  currency,
+  currency: currencyCode,
   lines: z
     .array(bookingLine)
     .min(1)
@@ -39,7 +38,7 @@ export const publicBookingConfirmation = z
   .strictObject({
     bookingReference: z.string(),
     ticketCount: z.number().int().min(1).max(10),
-    currency,
+    currency: currencyCode,
     lines: z.array(bookingLine),
     totalDueMinor: z.number().int().nonnegative(),
     paymentState: z.enum(["not_required", "due", "paid"]),
@@ -73,7 +72,7 @@ export const publicBookingConflict = z
       .strictObject({
         code: z.literal("PRICE_CHANGED"),
         priceClasses: z.array(priceClass),
-        currency,
+        currency: currencyCode,
         allowReservations: z.boolean(),
       })
       .openapi("BookingPriceChanged"),

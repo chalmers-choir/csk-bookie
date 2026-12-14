@@ -29,6 +29,19 @@ export function performanceLocation(
 }
 
 export const performanceSelection = { performance: performances, event: events };
+
+/** The Location columns of an Event, and of a Performance's override. */
+export const eventLocationColumns = { venue: events.venue, address: events.address };
+export const performanceLocationColumns = {
+  venue: performances.venue,
+  address: performances.address,
+};
+
+/** What `performanceLocation` needs, for a select that joins Performances to their Event. */
+export const locationSelection = {
+  event: eventLocationColumns,
+  performance: performanceLocationColumns,
+};
 export const performanceEventJoin = eq(performances.eventId, events.id);
 
 /** A Performance guests can book: a showing of a ticketed Event, with capacity and currency. */

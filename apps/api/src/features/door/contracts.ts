@@ -1,6 +1,7 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { bookingLine } from "~/features/bookings/price";
+import { currencyCode } from "~/features/events/price-classes";
 
 const replayed = z
   .boolean()
@@ -32,7 +33,7 @@ export const doorPayment = z
     state: z.enum(["not_required", "due", "paid"]),
     totalDueMinor: z.number().int().nonnegative(),
     amountDueMinor: z.number().int().nonnegative().describe("Zero once paid or when free"),
-    currency: z.string().regex(/^[A-Z]{3}$/),
+    currency: currencyCode,
     paidAt: z.iso.datetime().nullable(),
     paidByStaffId: z.uuid().nullable(),
   })

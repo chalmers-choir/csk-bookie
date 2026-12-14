@@ -23,7 +23,8 @@ import { registerEventRoutes, type PublicEventReadModel } from "./features/event
 import { publicPages, type PublicWeb } from "./features/public-pages/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
-import { type ListWebsiteConcerts, registerWebsiteRoutes } from "./features/website/routes";
+import { registerWebsiteRoutes } from "./features/website/routes";
+import type { WebsiteConcerts } from "./features/website/service";
 
 export const openApiConfig = {
   openapi: "3.0.3",
@@ -58,7 +59,7 @@ interface AppDependencies {
   previewOrganizerSignIn?: ReturnType<typeof createPreviewOrganizerSignIn>;
   signInLimit?: SignInLimit;
   hubSignIn?: ReturnType<typeof createHubSignIn>;
-  websiteConcerts?: ListWebsiteConcerts;
+  websiteConcerts?: WebsiteConcerts;
   /** Bookie's public origin, for absolute links in responses read by other apps. */
   publicOrigin?: string;
 }

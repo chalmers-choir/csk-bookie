@@ -5,7 +5,11 @@ import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { performanceReservedTicketCount } from "~/features/events/reservations";
-import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
+import {
+  locationSelection,
+  performanceEventJoin,
+  performanceLocation,
+} from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type {
   DoorBooking,
@@ -105,8 +109,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .select({
           id: performances.id,
           title: events.title,
-          event: { venue: events.venue, address: events.address },
-          performance: { venue: performances.venue, address: performances.address },
+          ...locationSelection,
           startsAt: performances.startsAt,
           timeZone: performances.timeZone,
         })

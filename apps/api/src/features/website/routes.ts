@@ -1,7 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { listWebsiteConcertsRoute, websiteCacheControl, type WebsiteConcert } from "./contracts";
-
-export type ListWebsiteConcerts = (origin: string) => Promise<WebsiteConcert[]>;
+import { listWebsiteConcertsRoute, websiteCacheControl } from "./contracts";
+import type { WebsiteConcerts } from "./service";
 
 /**
  * The public feed the Choir website renders concerts from. Links use `publicOrigin`, or the
@@ -9,16 +8,16 @@ export type ListWebsiteConcerts = (origin: string) => Promise<WebsiteConcert[]>;
  */
 export function registerWebsiteRoutes(
   app: OpenAPIHono,
-  listConcerts?: ListWebsiteConcerts,
+  concerts?: WebsiteConcerts,
   publicOrigin?: string,
 ) {
-  if (!listConcerts) {
+  if (!concerts) {
     app.openAPIRegistry.registerPath(listWebsiteConcertsRoute);
     return;
   }
   app.openapi(listWebsiteConcertsRoute, async (c) => {
-    const concerts = await listConcerts(publicOrigin ?? new URL(c.req.url).origin);
+    const listed = await concerts.list(publicOrigin ?? new URL(c.req.url).origin);
     c.header("Cache-Control", websiteCacheControl);
-    return c.json(concerts, 200);
+    return c.json(listed, 200);
   });
 }

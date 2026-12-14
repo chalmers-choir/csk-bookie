@@ -7,7 +7,7 @@ import {
 } from "~/features/event-images/event-image";
 import { bookingStateOf } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
-import { type Event, performanceLocation } from "./performance";
+import { type Event, locationSelection, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
@@ -18,7 +18,6 @@ export function toPublicPerformance(
   reservedTicketCount: number,
   now: Date,
 ): PublicPerformance {
-  const { capacity } = performance;
   return {
     id: performance.id,
     ...performanceLocation(performance, event),
@@ -74,8 +73,7 @@ export async function listPublicEvents(
     .select({
       slug: events.slug,
       title: events.title,
-      event: { venue: events.venue, address: events.address },
-      performance: { venue: performances.venue, address: performances.address },
+      ...locationSelection,
       startsAt: performances.startsAt,
       timeZone: performances.timeZone,
     })

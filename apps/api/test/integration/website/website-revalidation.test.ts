@@ -363,5 +363,9 @@ test("without CHOIR_WEBSITE_URL the website call is turned off", () => {
       BOOKIE_HUB_CLIENT_SECRET: clientSecret,
       BOOKIE_ORIGIN: "https://bookie.example",
     }),
-  ).toEqual({ receiver, resource: websiteUrl });
+  ).toEqual({
+    receiver,
+    resource: websiteUrl,
+    hub: expect.objectContaining({ expectedIssuer: issuer }),
+  });
 });

@@ -22,10 +22,9 @@ export function readWebsiteConfig(env: NodeJS.ProcessEnv) {
   if ((url.protocol !== "https:" && !localWebsite) || url.href !== `${url.origin}/`) {
     throw new Error("CHOIR_WEBSITE_URL must be an HTTPS origin without a path");
   }
-  if (!readHubConfig(env)) {
-    throw new Error("CHOIR_WEBSITE_URL needs the BOOKIE_HUB_* sign-in settings");
-  }
-  return { receiver: new URL(receiverPath, url).href, resource: url.origin };
+  const hub = readHubConfig(env);
+  if (!hub) throw new Error("CHOIR_WEBSITE_URL needs the BOOKIE_HUB_* sign-in settings");
+  return { receiver: new URL(receiverPath, url).href, resource: url.origin, hub };
 }
 
 export type WebsiteConfig = NonNullable<ReturnType<typeof readWebsiteConfig>>;

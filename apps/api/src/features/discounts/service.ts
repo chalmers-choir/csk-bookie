@@ -3,7 +3,11 @@ import type { z } from "@hono/zod-openapi";
 import type { Database, Transaction } from "~/db/client";
 import { bookings, onlineCheckouts } from "~/features/bookings/tables";
 import { getBookingWindow } from "~/features/events/booking-state";
-import { performanceLocation } from "~/features/events/performance";
+import {
+  eventLocationColumns,
+  performanceLocation,
+  performanceLocationColumns,
+} from "~/features/events/performance";
 import { formatLocalDateTime, parseLocalDateTime } from "~/features/events/schedule";
 import { events, performances } from "~/features/events/tables";
 import type { discountCodeInput, discountCodePatch, discountPriceClassInput } from "./contracts";
@@ -72,11 +76,13 @@ export function createDiscounts(db: Database) {
 
     async list(eventId: string) {
       const [event] = await db
-        .select({ currency: events.currency, venue: events.venue, address: events.address })
+        .select({ freeEntry: events.freeEntry, currency: events.currency, ...eventLocationColumns })
         .from(events)
         .where(eq(events.id, eventId));
       if (!event) return missingEvent;
-      if (event.currency === null) return freeEntry;
+      // A ticketed Event always has a currency; the null check narrows its type.
+      if (event.freeEntry || event.currency === null) return freeEntry;
+      const { currency } = event;
 
       const [priceClasses, codes, shows, usage] = await Promise.all([
         db
@@ -94,7 +100,7 @@ export function createDiscounts(db: Database) {
             performanceId: performances.id,
             startsAt: performances.startsAt,
             timeZone: performances.timeZone,
-            location: { venue: performances.venue, address: performances.address },
+            location: performanceLocationColumns,
           })
           .from(performances)
           .where(eq(performances.eventId, eventId))
@@ -131,7 +137,7 @@ export function createDiscounts(db: Database) {
       const now = new Date();
       return {
         status: 200 as const,
-        currency: event.currency,
+        currency,
         priceClasses,
         codes: codes.map((code) => {
           const codeUsage = usageByCode.get(code.id) ?? [];

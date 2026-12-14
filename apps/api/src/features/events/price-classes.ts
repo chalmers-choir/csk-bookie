@@ -1,5 +1,8 @@
 import { z } from "@hono/zod-openapi";
 
+/** An ISO 4217 currency code, such as SEK. */
+export const currencyCode = z.string().regex(/^[A-Z]{3}$/);
+
 const minorAmount = z.number().int().nonnegative().max(2_147_483_647);
 
 export const priceClass = z

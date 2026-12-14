@@ -10,7 +10,7 @@ import {
   performanceParams,
   publicEvent,
 } from "./contracts";
-import { priceClasses } from "./price-classes";
+import { currencyCode, priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
 import { subchoir, subchoirs } from "./subchoirs";
 
@@ -64,9 +64,7 @@ const eventFields = z.strictObject({
     ),
   priceClasses: priceClasses.describe("At least one unless free entry. Omit for free entry."),
   allowReservations: z.boolean().optional(),
-  currency: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
+  currency: currencyCode
     .nullable()
     .describe("Required unless free entry. Omit or null for free entry."),
   subchoirs: subchoirs.optional().describe("The performing Subchoirs. Defaults to none."),

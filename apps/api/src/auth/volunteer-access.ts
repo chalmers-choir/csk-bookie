@@ -16,6 +16,13 @@ import {
 } from "./tables";
 
 const volunteerIssuer = "bookie:volunteer";
+const eventNotFound = { status: 404, code: "EVENT_NOT_FOUND" } as const;
+const freeEntryEvent = { status: 409, code: "FREE_ENTRY_EVENT" } as const;
+
+interface GrantPerformance {
+  id: string;
+  startsAt: Date;
+}
 export { volunteerGrantLifetimeMs } from "./sessions";
 const volunteerSessionBufferMs = 30 * 24 * 60 * 60 * 1000;
 
@@ -85,7 +92,7 @@ export function createVolunteerAccess(
       .orderBy(performances.startsAt, performances.id);
   }
 
-  function cutoff(performances: { startsAt: Date }[]) {
+  function cutoff(performances: Pick<GrantPerformance, "startsAt">[]) {
     return performances.length === 0
       ? null
       : new Date(
@@ -94,21 +101,30 @@ export function createVolunteerAccess(
         );
   }
 
-  async function selectPerformances(tx: Transaction, eventId: string, ids: string[]) {
+  /**
+   * The Event's Performances among `ids`, in start order, for a Door Staff grant. Refused for a
+   * missing or Free-entry Event. An unknown id is left out, so callers compare the count.
+   */
+  async function selectGrantPerformances(
+    tx: Transaction,
+    eventId: string,
+    ids: string[],
+  ): Promise<{ performances: GrantPerformance[] } | typeof eventNotFound | typeof freeEntryEvent> {
     const [event] = await tx
       .select({ freeEntry: events.freeEntry })
       .from(events)
       .where(eq(events.id, eventId));
-    if (!event) return null;
-    if (event.freeEntry) return "free_entry" as const;
-    return tx
+    if (!event) return eventNotFound;
+    if (event.freeEntry) return freeEntryEvent;
+    const rows = await tx
       .select({ id: performances.id, startsAt: performances.startsAt })
       .from(performances)
       .where(and(eq(performances.eventId, eventId), inArray(performances.id, ids)))
       .orderBy(performances.startsAt, performances.id);
+    return { performances: rows };
   }
 
-  function present(row: GrantRow, performances: { id: string; startsAt: Date }[], at = now()) {
+  function present(row: GrantRow, performances: GrantPerformance[], at = now()) {
     const expiresAt = cutoff(performances);
     return {
       id: row.id,
@@ -154,11 +170,9 @@ export function createVolunteerAccess(
   function issue(eventId: string, displayName: string, performanceIds: string[]) {
     return db.transaction(async (tx) => {
       const ids = Array.from(new Set(performanceIds));
-      const performances = await selectPerformances(tx, eventId, ids);
-      if (!performances) return { status: 404 as const, code: "EVENT_NOT_FOUND" as const };
-      if (performances === "free_entry") {
-        return { status: 409 as const, code: "FREE_ENTRY_EVENT" as const };
-      }
+      const selected = await selectGrantPerformances(tx, eventId, ids);
+      if ("code" in selected) return selected;
+      const { performances } = selected;
       if (!ids.length || performances.length !== ids.length) {
         return { status: 400 as const, code: "INVALID_REQUEST" as const };
       }
@@ -199,11 +213,15 @@ export function createVolunteerAccess(
       if (grant.revokedAt)
         return { status: 409 as const, code: "DOOR_STAFF_GRANT_INACTIVE" as const };
       const ids = Array.from(new Set(performanceIds));
-      const performances = await selectPerformances(tx, grant.eventId, ids);
-      if (performances === "free_entry") {
-        return { status: 409 as const, code: "FREE_ENTRY_EVENT" as const };
+      const selected = await selectGrantPerformances(tx, grant.eventId, ids);
+      if ("code" in selected) {
+        if (selected.code === "EVENT_NOT_FOUND") {
+          throw new Error("The Door Staff grant's Event is missing");
+        }
+        return selected;
       }
-      if (performances?.length !== ids.length || !ids.length) {
+      const { performances } = selected;
+      if (performances.length !== ids.length || !ids.length) {
         return { status: 400 as const, code: "INVALID_REQUEST" as const };
       }
       await tx

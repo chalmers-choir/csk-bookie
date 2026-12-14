@@ -23,7 +23,7 @@ import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
-import { listWebsiteConcerts } from "./features/website/feed";
+import { createWebsiteConcerts } from "./features/website/service";
 import {
   createWebsiteRevalidation,
   readWebsiteConfig,
@@ -72,16 +72,15 @@ export function createRuntime(
     }
   };
   const reserveBooking = createPublicBooking(db);
-  const revalidation =
-    website && hubConfig
-      ? createWebsiteRevalidation(website, {
-          token: createHubMachineToken(hubConfig, {
-            scope: websiteRevalidateScope,
-            resource: website.resource,
-          }),
-          schedule: scheduleBackgroundTask,
-        })
-      : undefined;
+  const revalidation = website
+    ? createWebsiteRevalidation(website, {
+        token: createHubMachineToken(website.hub, {
+          scope: websiteRevalidateScope,
+          resource: website.resource,
+        }),
+        schedule: scheduleBackgroundTask,
+      })
+    : undefined;
   const onWebsiteChange = revalidation?.notify;
   const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
@@ -111,7 +110,7 @@ export function createRuntime(
     discounts: createDiscounts(db),
     organizerEvents,
     eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
-    websiteConcerts: (origin) => listWebsiteConcerts(db, origin),
+    websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: readBookieOrigin(env),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },

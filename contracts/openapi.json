@@ -465,10 +465,12 @@
         "properties": {
           "venue": {
             "type": "string",
+            "minLength": 1,
             "example": "Vasaaulan"
           },
           "address": {
             "type": "string",
+            "minLength": 1,
             "example": "Hörsalsvägen 1, Göteborg"
           }
         },

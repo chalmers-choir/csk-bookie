@@ -1,16 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError } from "~/errors";
 import { focalPoint } from "~/features/event-images/event-image";
+import { location } from "~/features/events/contracts";
+import { currencyCode } from "~/features/events/price-classes";
 import { subchoir } from "~/features/events/subchoirs";
 
 const minorAmount = z.number().int().nonnegative();
 
-export const websiteLocation = z
-  .strictObject({
-    venue: z.string().openapi({ example: "Vasaaulan" }),
-    address: z.string().openapi({ example: "Hörsalsvägen 1, Göteborg" }),
-  })
-  .openapi("WebsiteLocation");
+/** Bookie's one Location schema, named for the feed, where it is never null. */
+export const websiteLocation = location.openapi("WebsiteLocation");
 
 export const websitePrice = z
   .strictObject({
@@ -55,11 +53,7 @@ export const websiteConcert = z
       .array(subchoir)
       .describe("Performing Subchoirs once each, in the Choir website's order"),
     freeEntry: z.boolean().describe("Guests attend without a Booking"),
-    currency: z
-      .string()
-      .regex(/^[A-Z]{3}$/)
-      .nullable()
-      .describe("Null for a Free-entry Event"),
+    currency: currencyCode.nullable().describe("Null for a Free-entry Event"),
     prices: z.array(websitePrice).describe("Empty for a Free-entry Event"),
     bookingUrl: z
       .url()
