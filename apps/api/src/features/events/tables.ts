@@ -18,7 +18,7 @@ import type { Subchoir } from "./subchoirs";
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
 /**
- * The concert guests find at one link: title, summary, body, payment note, Location, performing
+ * The Event guests find at one link: title, summary, body, payment note, Location, performing
  * Subchoirs and ticket settings. A Free-entry Event has no ticket settings: no Price classes,
  * reservations or currency.
  */

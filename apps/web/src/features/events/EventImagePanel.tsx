@@ -27,7 +27,7 @@ function clampPercent(value: number) {
 
 /**
  * Picks the point to keep in view when the image is cropped. Click the image or use the arrow
- * keys. The two crops below show how cards and the concert page will frame it.
+ * keys. The two crops below show how cards and the Event page will frame it.
  */
 function FocalPointPicker({
   image,
