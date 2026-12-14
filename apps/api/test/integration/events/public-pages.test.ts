@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { findPublicEvent, listPublicEvents } from "~/features/events/service";
-import { performances } from "~/features/events/tables";
+import { events, performances } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -137,4 +137,36 @@ test("sitemap follows publication changes and robots.txt allows public pages", a
   expect(await robots.text()).toBe(
     "User-agent: *\nAllow: /\nSitemap: https://tickets.example.test/sitemap.xml\n",
   );
+});
+
+test("shares a published Event's own image with its alt text", async () => {
+  const { db } = database!;
+  const show = await insertEvent(db, {
+    slug: "pictured-concert",
+    title: "Bildkonsert",
+    venue: "Konserthuset",
+    status: "published",
+  });
+  await db
+    .update(events)
+    .set({
+      image: {
+        storageKey: "00000000-0000-4000-8000-000000000000",
+        version: "v1abc",
+        alt: "Kören på scen",
+        credit: null,
+        focalPoint: { x: 50, y: 50 },
+        width: 1200,
+        height: 800,
+      },
+    })
+    .where(eq(events.id, show.eventId));
+
+  const html = await (await app.request("/events/pictured-concert")).text();
+  expect(html).toContain(
+    '<meta property="og:image" content="https://tickets.example.test/api/events/pictured-concert/image/v1abc" />',
+  );
+  expect(html).toContain('<meta property="og:image:alt" content="Kören på scen" />');
+  expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  expect(html).not.toContain("00000000-0000-4000-8000-000000000000");
 });

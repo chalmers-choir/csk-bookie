@@ -2,6 +2,11 @@ import { and, asc, DrizzleQueryError, eq, inArray, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { staffPerformanceAssignments } from "~/auth/tables";
 import type { Database, Transaction } from "~/db/client";
+import {
+  lacksAltText,
+  organizerImagePath,
+  toEventImage,
+} from "~/features/event-images/event-image";
 import { getBookingState } from "./booking-state";
 import type {
   EventConflictCode,
@@ -73,6 +78,8 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     slug: event.slug,
     title: event.title,
     description: event.description,
+    image:
+      event.image && toEventImage(event.image, (version) => organizerImagePath(event.id, version)),
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
@@ -139,6 +146,7 @@ function decideTransition(
   switch (action) {
     case "publish":
       if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+      if (lacksAltText(event.image)) return conflict("EVENT_IMAGE_ALT_REQUIRED");
       if (performance.startsAt <= now) return conflict("PERFORMANCE_ALREADY_STARTED");
       return {
         changes: {
@@ -370,6 +378,7 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
           .for("update");
         if (selected.length !== ids.length) return missingPerformance;
         if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+        if (lacksAltText(event.image)) return conflict("EVENT_IMAGE_ALT_REQUIRED");
         const now = clock();
         if (selected.some(({ startsAt }) => startsAt <= now)) {
           return conflict("PERFORMANCE_ALREADY_STARTED");

@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import { priceClass } from "./price-classes";
 
@@ -37,6 +38,7 @@ export const publicEvent = z
     slug: z.string(),
     title: z.string(),
     description: z.string(),
+    image: optionalEventImage,
     priceClasses: z.array(priceClass),
     allowReservations: z.boolean(),
     currency: z.string().regex(/^[A-Z]{3}$/),

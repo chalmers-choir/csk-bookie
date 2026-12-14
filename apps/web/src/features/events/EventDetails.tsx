@@ -68,6 +68,23 @@ export function EventDetails({
   return (
     <article className="grid min-w-0 content-start gap-8">
       {/* Organizer-supplied copy is shown as entered in every UI language. */}
+      {event.image && (
+        <motion.figure className="grid gap-2" variants={programmeEntrance} custom={0}>
+          <img
+            src={event.image.url}
+            alt={event.image.alt}
+            width={event.image.width}
+            height={event.image.height}
+            className="aspect-[3/2] w-full rounded-2xl border object-cover"
+            style={{ objectPosition: `${event.image.focalPoint.x}% ${event.image.focalPoint.y}%` }}
+          />
+          {event.image.credit && (
+            <figcaption className="text-xs text-muted-foreground">
+              {t.photoCredit}: {event.image.credit}
+            </figcaption>
+          )}
+        </motion.figure>
+      )}
       <div className="grid gap-5">
         <motion.h1
           className="display-title text-[clamp(2.6rem,8vw,5.25rem)] [font-variation-settings:'opsz'_72]"

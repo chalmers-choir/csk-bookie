@@ -11,6 +11,8 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
+import { createEventImages } from "~/features/event-images/service";
+import { createPostgresImageStorage } from "~/features/event-images/storage";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "~/features/events/service";
 import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
@@ -68,6 +70,7 @@ async function runBrowserTests(template: string) {
       },
       discounts: createDiscounts(database.db),
       organizerEvents: createOrganizerEvents(database.db),
+      eventImages: createEventImages(database.db, createPostgresImageStorage(database.db)),
       ticketDeliveries: createTicketDeliveries(database.db, { onQueued: deliveryWorker.wake }),
       door: { lookup: createDoorLookup(database.db), commands: createDoorCommands(database.db) },
       resolveStaffActor: createStaffResolver(database.db),

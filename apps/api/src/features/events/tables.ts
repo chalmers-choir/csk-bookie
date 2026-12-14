@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { EventImageRecord } from "~/features/event-images/event-image";
 import type { PriceClass } from "./price-classes";
 
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
@@ -27,6 +28,7 @@ export const events = snakeCase.table(
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
     allowReservations: boolean().notNull().default(false),
     currency: text().notNull(),
+    image: jsonb().$type<EventImageRecord>(),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),

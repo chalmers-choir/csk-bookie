@@ -15,6 +15,8 @@ import type { createPublicBooking } from "./features/bookings/public-service";
 import { registerDiscountRoutes } from "./features/discounts/routes";
 import type { createDiscounts } from "./features/discounts/service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
+import { registerEventImageRoutes } from "./features/event-images/routes";
+import type { EventImages } from "./features/event-images/service";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
 import { registerEventRoutes, type PublicEventReadModel } from "./features/events/routes";
@@ -45,6 +47,7 @@ interface AppDependencies {
   reserveBooking: ReturnType<typeof createPublicBooking>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
+  eventImages?: EventImages;
   ticketDeliveries?: TicketDeliveries;
   discounts?: ReturnType<typeof createDiscounts>;
   door?: DoorServices;
@@ -62,6 +65,7 @@ export function createApp({
   reserveBooking,
   onlineCheckout,
   organizerEvents,
+  eventImages,
   ticketDeliveries,
   discounts,
   door,
@@ -100,6 +104,7 @@ export function createApp({
     secureCookie: hubSignIn?.secure,
   });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
+  registerEventImageRoutes(app, eventImages, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

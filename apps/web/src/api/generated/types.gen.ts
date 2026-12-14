@@ -20,11 +20,36 @@ export type PublicEvent = {
     slug: string;
     title: string;
     description: string;
+    /**
+     * The Event's image. Inline in each response, so that it can be null there.
+     */
+    image: {
+        /**
+         * A versioned path on Bookie's origin. A new image gets a new URL.
+         */
+        url: string;
+        /**
+         * Empty until the Organizer writes it. Required to publish.
+         */
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
     mollieTestCheckout?: boolean;
     performances: Array<PublicPerformance>;
+};
+
+/**
+ * The point to keep in view when cropping, as percentages from the top left
+ */
+export type FocalPoint = {
+    x: number;
+    y: number;
 };
 
 export type PriceClass = {
@@ -166,6 +191,23 @@ export type OrganizerEvent = {
     slug: string;
     title: string;
     description: string;
+    /**
+     * The Event's image. Inline in each response, so that it can be null there.
+     */
+    image: {
+        /**
+         * A versioned path on Bookie's origin. A new image gets a new URL.
+         */
+        url: string;
+        /**
+         * Empty until the Organizer writes it. Required to publish.
+         */
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
@@ -235,7 +277,7 @@ export type OrganizerEventPatch = {
 };
 
 export type OrganizerPerformanceConflict = {
-    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
+    code: 'EVENT_COPY_REQUIRED' | 'EVENT_IMAGE_ALT_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
 };
 
 export type PerformanceInput = {
@@ -261,6 +303,27 @@ export type PerformancePatch = {
     venue?: string;
     schedule?: PerformanceScheduleInput;
     capacity?: number;
+};
+
+export type EventImageUpload = {
+    /**
+     * A JPEG, PNG or WebP file of at most 1.5 MB and 2400 px on each side
+     */
+    file: Blob | File;
+    /**
+     * Keeps the current alt text when left out
+     */
+    alt?: string;
+    /**
+     * Keeps the current credit when left out
+     */
+    credit?: string;
+};
+
+export type EventImageDescription = {
+    alt?: string;
+    credit?: string | null;
+    focalPoint?: FocalPoint;
 };
 
 export type TicketDeliverySummary = {
@@ -2041,6 +2104,279 @@ export type ResumePerformanceBookingsResponses = {
 };
 
 export type ResumePerformanceBookingsResponse = ResumePerformanceBookingsResponses[keyof ResumePerformanceBookingsResponses];
+
+export type RemoveEventImageData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type RemoveEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RemoveEventImageError = RemoveEventImageErrors[keyof RemoveEventImageErrors];
+
+export type RemoveEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type RemoveEventImageResponse = RemoveEventImageResponses[keyof RemoveEventImageResponses];
+
+export type DescribeEventImageData = {
+    body: EventImageDescription;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type DescribeEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND' | 'EVENT_IMAGE_NOT_FOUND';
+    };
+    /**
+     * A published Event's image needs alt text
+     */
+    409: {
+        code: 'EVENT_IMAGE_ALT_REQUIRED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type DescribeEventImageError = DescribeEventImageErrors[keyof DescribeEventImageErrors];
+
+export type DescribeEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type DescribeEventImageResponse = DescribeEventImageResponses[keyof DescribeEventImageResponses];
+
+export type UploadEventImageData = {
+    body: EventImageUpload;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type UploadEventImageErrors = {
+    /**
+     * Invalid request, or not a JPEG, PNG or WebP image
+     */
+    400: {
+        code: 'INVALID_REQUEST' | 'IMAGE_UNSUPPORTED';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * A published Event's image needs alt text
+     */
+    409: {
+        code: 'EVENT_IMAGE_ALT_REQUIRED';
+    };
+    /**
+     * The file or its dimensions are too large
+     */
+    413: {
+        code: 'IMAGE_TOO_LARGE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UploadEventImageError = UploadEventImageErrors[keyof UploadEventImageErrors];
+
+export type UploadEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type UploadEventImageResponse = UploadEventImageResponses[keyof UploadEventImageResponses];
+
+export type GetOrganizerEventImageData = {
+    body?: never;
+    path: {
+        eventId: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image/{version}';
+};
+
+export type GetOrganizerEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND' | 'EVENT_IMAGE_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetOrganizerEventImageError = GetOrganizerEventImageErrors[keyof GetOrganizerEventImageErrors];
+
+export type GetOrganizerEventImageResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetOrganizerEventImageResponse = GetOrganizerEventImageResponses[keyof GetOrganizerEventImageResponses];
+
+export type GetPublicEventImageData = {
+    body?: never;
+    path: {
+        slug: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/image/{version}';
+};
+
+export type GetPublicEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetPublicEventImageError = GetPublicEventImageErrors[keyof GetPublicEventImageErrors];
+
+export type GetPublicEventImageResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetPublicEventImageResponse = GetPublicEventImageResponses[keyof GetPublicEventImageResponses];
 
 export type GetTicketDeliveryData = {
     body?: never;

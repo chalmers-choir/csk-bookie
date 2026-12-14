@@ -1,5 +1,10 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
+import {
+  organizerImagePath,
+  publicImagePath,
+  toEventImage,
+} from "~/features/event-images/event-image";
 import { getBookingState } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
 import type { Event } from "./performance";
@@ -27,11 +32,13 @@ export function toPublicEvent(
   event: Event,
   shows: Array<{ performance: typeof performances.$inferSelect; reservedTicketCount: number }>,
   now: Date,
+  imageUrl = (version: string) => publicImagePath(event.slug, version),
 ): PublicEvent {
   return {
     slug: event.slug,
     title: event.title,
     description: event.description,
+    image: event.image && toEventImage(event.image, imageUrl),
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
@@ -108,5 +115,9 @@ export async function findPublicEvent(
     )
     .orderBy(performances.startsAt, performances.id);
   if (!includeDrafts && shows.length === 0) return null;
-  return toPublicEvent(event, shows, now);
+  // A draft's image is private, so the Organizer preview reads it from the staff route.
+  const imageUrl = includeDrafts
+    ? (version: string) => organizerImagePath(event.id, version)
+    : undefined;
+  return toPublicEvent(event, shows, now, imageUrl);
 }

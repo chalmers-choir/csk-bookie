@@ -12,6 +12,8 @@ import { createPublicBooking } from "./features/bookings/public-service";
 import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
+import { createEventImages } from "./features/event-images/service";
+import { createPostgresImageStorage } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import type { PublicWeb } from "./features/public-pages/routes";
@@ -84,6 +86,7 @@ export function createRuntime(
     },
     discounts: createDiscounts(db),
     organizerEvents: createOrganizerEvents(db),
+    eventImages: createEventImages(db, createPostgresImageStorage(db)),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
