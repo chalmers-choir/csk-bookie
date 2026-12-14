@@ -97,7 +97,7 @@ export function createApp({
   });
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
-  registerEventRoutes(app, events);
+  registerEventRoutes(app, events, publicOrigin);
   registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);

@@ -22,7 +22,7 @@ import type {
 import { type Event, locationOverride, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
-import { findPublicEvent, isShownToGuests } from "./service";
+import { findEventPreview, isShownToGuests } from "./service";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
@@ -364,7 +364,7 @@ export function createOrganizerEvents(
     },
 
     preview(id: string) {
-      return findPublicEvent(db, { id }, { now: clock(), includeDrafts: true });
+      return findEventPreview(db, id, clock());
     },
 
     async create({ freeEntry = false, ...input }: OrganizerEventInput) {

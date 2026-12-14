@@ -45,7 +45,7 @@ function appFor(db: Database, clock: () => Date = () => now) {
   return createApp({
     events: {
       list: async () => [],
-      get: (slug) => findPublicEvent(db, { slug }, { now: clock() }),
+      get: (slug, origin) => findPublicEvent(db, { slug }, { origin, now: clock() }),
     },
     reserveBooking: createPublicBooking(db, clock),
   });

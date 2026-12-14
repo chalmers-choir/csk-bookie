@@ -89,8 +89,8 @@ export function createRuntime(
     web,
     events: {
       list: () => listPublicEvents(db),
-      async get(slug) {
-        const event = await findPublicEvent(db, { slug });
+      async get(slug, origin) {
+        const event = await findPublicEvent(db, { slug }, { origin });
         return event && mollie && offersTestCheckout(event)
           ? { ...event, mollieTestCheckout: true }
           : event;

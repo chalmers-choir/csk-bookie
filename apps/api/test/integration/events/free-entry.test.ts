@@ -47,7 +47,7 @@ beforeAll(async () => {
   app = createApp({
     events: {
       list: () => listPublicEvents(db, now),
-      get: (slug) => findPublicEvent(db, { slug }, { now }),
+      get: (slug, origin) => findPublicEvent(db, { slug }, { origin, now }),
     },
     reserveBooking: createPublicBooking(db, clock),
     onlineCheckout: createOnlineCheckout(db, {

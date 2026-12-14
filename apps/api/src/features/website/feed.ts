@@ -1,13 +1,12 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { publicImagePath, toEventImage } from "~/features/event-images/event-image";
+import { publicImageUrl, toEventImage } from "~/features/event-images/event-image";
 import { type Event, performanceLocation } from "~/features/events/performance";
 import { orderSubchoirs } from "~/features/events/subchoirs";
 import { events, performances } from "~/features/events/tables";
 import type { WebsiteConcert } from "./contracts";
 
 function toWebsiteConcert(event: Event, origin: string): WebsiteConcert {
-  const absolute = (path: string) => new URL(path, origin).href;
   return {
     slug: event.slug,
     title: event.title,
@@ -16,7 +15,7 @@ function toWebsiteConcert(event: Event, origin: string): WebsiteConcert {
     paymentNote: event.paymentNote,
     image:
       event.image &&
-      toEventImage(event.image, (version) => absolute(publicImagePath(event.slug, version))),
+      toEventImage(event.image, (version) => publicImageUrl(origin, event.slug, version)),
     subchoirs: orderSubchoirs(event.subchoirs),
     freeEntry: event.freeEntry,
     currency: event.currency,
@@ -26,7 +25,7 @@ function toWebsiteConcert(event: Event, origin: string): WebsiteConcert {
       onlinePriceMinor,
       doorPriceMinor,
     })),
-    bookingUrl: event.freeEntry ? null : absolute(`/events/${event.slug}`),
+    bookingUrl: event.freeEntry ? null : new URL(`/events/${event.slug}`, origin).href,
     performances: [],
   };
 }

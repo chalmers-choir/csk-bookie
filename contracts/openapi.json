@@ -83,8 +83,8 @@
             "properties": {
               "url": {
                 "type": "string",
-                "description": "A versioned path on Bookie's origin. A new image gets a new URL.",
-                "example": "/api/events/winter-concert/image/Xq3v9sKd2mPa"
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
               },
               "alt": {
                 "type": "string",
@@ -982,8 +982,8 @@
             "properties": {
               "url": {
                 "type": "string",
-                "description": "A versioned path on Bookie's origin. A new image gets a new URL.",
-                "example": "/api/events/winter-concert/image/Xq3v9sKd2mPa"
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
               },
               "alt": {
                 "type": "string",

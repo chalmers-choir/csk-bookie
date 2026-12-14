@@ -45,7 +45,7 @@ beforeAll(async () => {
   app = createApp({
     events: {
       list: () => listPublicEvents(db, now),
-      get: (slug) => findPublicEvent(db, { slug }, { now }),
+      get: (slug, origin) => findPublicEvent(db, { slug }, { origin, now }),
     },
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents,
@@ -174,7 +174,7 @@ test("guests reach the image at an immutable URL only while the Event is publish
   const guestEvent = publicEvent.parse(
     await (await app.request(`/api/events/${event.slug}`)).json(),
   );
-  expect(guestEvent.image).toEqual({ ...staffImage, url: publicUrl });
+  expect(guestEvent.image).toEqual({ ...staffImage, url: `http://localhost${publicUrl}` });
   const image = await app.request(publicUrl);
   expect(image.status).toBe(200);
   expect(image.headers.get("content-type")).toBe("image/jpeg");

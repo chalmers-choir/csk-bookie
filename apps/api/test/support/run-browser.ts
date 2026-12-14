@@ -61,7 +61,7 @@ async function runBrowserTests(template: string) {
       web: { template, origin: "https://tickets.example.test" },
       events: {
         list: () => listPublicEvents(database.db),
-        get: (slug) => findPublicEvent(database.db, { slug }),
+        get: (slug, origin) => findPublicEvent(database.db, { slug }, { origin }),
       },
       async reserveBooking(...request) {
         const result = await reserveBooking(...request);

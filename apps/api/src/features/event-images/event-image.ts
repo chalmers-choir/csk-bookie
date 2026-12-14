@@ -11,8 +11,13 @@ export const eventImage = z
   .strictObject({
     url: z
       .string()
-      .describe("A versioned path on Bookie's origin. A new image gets a new URL.")
-      .openapi({ example: "/api/events/winter-concert/image/Xq3v9sKd2mPa" }),
+      .describe(
+        "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. " +
+          "A new image gets a new URL.",
+      )
+      .openapi({
+        example: "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa",
+      }),
     alt: z.string().describe("Empty until the Organizer writes it. Required to publish."),
     credit: z.string().nullable(),
     focalPoint,
@@ -39,6 +44,11 @@ export interface EventImageRecord {
 
 export function publicImagePath(slug: string, version: string) {
   return `/api/events/${slug}/image/${version}`;
+}
+
+/** The image's absolute URL on Bookie's public `origin`, for guests and other apps. */
+export function publicImageUrl(origin: string, slug: string, version: string) {
+  return new URL(publicImagePath(slug, version), origin).href;
 }
 
 export function organizerImagePath(eventId: string, version: string) {

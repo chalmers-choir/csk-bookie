@@ -36,7 +36,7 @@ beforeAll(async () => {
   app = createApp({
     events: {
       list: () => listPublicEvents(db),
-      get: (slug) => findPublicEvent(db, { slug }),
+      get: (slug, origin) => findPublicEvent(db, { slug }, { origin }),
     },
     reserveBooking: createPublicBooking(db),
     web: { template, origin: "https://tickets.example.test" },

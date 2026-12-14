@@ -34,7 +34,7 @@ export type PublicEvent = {
      */
     image: {
         /**
-         * A versioned path on Bookie's origin. A new image gets a new URL.
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.
          */
         url: string;
         /**
@@ -317,7 +317,7 @@ export type OrganizerEvent = {
      */
     image: {
         /**
-         * A versioned path on Bookie's origin. A new image gets a new URL.
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.
          */
         url: string;
         /**

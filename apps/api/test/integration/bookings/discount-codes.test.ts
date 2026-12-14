@@ -181,9 +181,13 @@ test("code-only classes are hidden and codes are scoped, customizable, and Organ
   expect((await show.staff(`/codes/${deadlineId}`, "PATCH", { disabled: false })).status).toBe(200);
   expect((await show.lookUp(show.second.id, "deadline")).status).toBe(409);
   expect(
-    (await findPublicEvent(database.db, { slug: show.first.event.slug }))?.priceClasses.map(
-      ({ name }) => name,
-    ),
+    (
+      await findPublicEvent(
+        database.db,
+        { slug: show.first.event.slug },
+        { origin: "http://localhost" },
+      )
+    )?.priceClasses.map(({ name }) => name),
   ).toEqual(["Ordinary"]);
   const denied = await show.book(show.first.id, { code: "" });
   expect(denied.status).toBe(409);

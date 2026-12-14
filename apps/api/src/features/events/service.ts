@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
 import {
   organizerImagePath,
-  publicImagePath,
+  publicImageUrl,
   toEventImage,
 } from "~/features/event-images/event-image";
 import { getBookingState } from "./booking-state";
@@ -38,7 +38,7 @@ export function toPublicEvent(
   event: Event,
   shows: Array<{ performance: typeof performances.$inferSelect; reservedTicketCount: number }>,
   now: Date,
-  imageUrl = (version: string) => publicImagePath(event.slug, version),
+  imageUrl: (version: string) => string,
 ): PublicEvent {
   return {
     slug: event.slug,
@@ -111,21 +111,8 @@ export async function listPublicEvents(
   return Array.from(listed.values());
 }
 
-/**
- * The Event at `slug` with its Performances in start order. Guests see published Performances
- * only; an Organizer preview passes `includeDrafts`.
- */
-export async function findPublicEvent(
-  db: Database,
-  where: { slug: string } | { id: string },
-  { now = new Date(), includeDrafts = false }: { now?: Date; includeDrafts?: boolean } = {},
-): Promise<PublicEvent | null> {
-  const [event] = await db
-    .select()
-    .from(events)
-    .where("slug" in where ? eq(events.slug, where.slug) : eq(events.id, where.id));
-  if (!event) return null;
-  const shows = await db
+function readPerformances(db: Database, eventId: string, includeDrafts: boolean) {
+  return db
     .select({
       performance: performances,
       reservedTicketCount: performanceCommittedAndHeldTicketCount,
@@ -133,15 +120,40 @@ export async function findPublicEvent(
     .from(performances)
     .where(
       and(
-        eq(performances.eventId, event.id),
+        eq(performances.eventId, eventId),
         includeDrafts ? undefined : eq(performances.status, "published"),
       ),
     )
     .orderBy(performances.startsAt, performances.id);
-  if (!includeDrafts && shows.length === 0) return null;
-  // A draft's image is private, so the Organizer preview reads it from the staff route.
-  const imageUrl = includeDrafts
-    ? (version: string) => organizerImagePath(event.id, version)
-    : undefined;
-  return toPublicEvent(event, shows, now, imageUrl);
+}
+
+/**
+ * The published Event at `slug` with its published Performances in start order. `origin` is
+ * Bookie's public origin, for the image URL.
+ */
+export async function findPublicEvent(
+  db: Database,
+  { slug }: { slug: string },
+  { origin, now = new Date() }: { origin: string; now?: Date },
+): Promise<PublicEvent | null> {
+  const [event] = await db.select().from(events).where(eq(events.slug, slug));
+  if (!event) return null;
+  const shows = await readPerformances(db, event.id, false);
+  if (shows.length === 0) return null;
+  return toPublicEvent(event, shows, now, (version) => publicImageUrl(origin, slug, version));
+}
+
+/**
+ * The Event as guests would see it, draft Performances included, for the Organizer preview. A
+ * draft's image is private, so the preview reads it from the staff route.
+ */
+export async function findEventPreview(
+  db: Database,
+  id: string,
+  now = new Date(),
+): Promise<PublicEvent | null> {
+  const [event] = await db.select().from(events).where(eq(events.id, id));
+  if (!event) return null;
+  const shows = await readPerformances(db, id, true);
+  return toPublicEvent(event, shows, now, (version) => organizerImagePath(id, version));
 }
