@@ -43,7 +43,7 @@ export function pageMetadata(origin: string, event?: PublicEvent) {
   const title = `${event?.title ?? "Konserter och biljetter"} | ${choir}`;
   const description = event?.summary.trim().replace(/\s+/g, " ") || homeDescription;
   const url = new URL(event ? eventPath(event.slug) : "/", origin).href;
-  const image = new URL("/bookie-icon-512.png", origin).href;
+  const image = new URL(event?.image?.url ?? "/bookie-icon-512.png", origin).href;
   const structuredData = event
     ? JSON.stringify({
         "@context": "https://schema.org",
@@ -69,7 +69,8 @@ export function pageMetadata(origin: string, event?: PublicEvent) {
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${image}" />
-    <meta name="twitter:card" content="summary" />
+    ${event?.image ? html`<meta property="og:image:alt" content="${event.image.alt}" />` : ""}
+    <meta name="twitter:card" content="${event?.image ? "summary_large_image" : "summary"}" />
     ${
       structuredData
         ? html`<script type="application/ld+json">

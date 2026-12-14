@@ -109,6 +109,7 @@ test("returns the Event with its published Performances in start order", async (
     summary: "A choral performance.",
     body: "An evening of choral music.",
     paymentNote: null,
+    image: null,
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",
