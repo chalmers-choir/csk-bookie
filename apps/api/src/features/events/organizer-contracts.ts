@@ -11,6 +11,7 @@ import {
 } from "./contracts";
 import { priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
+import { subchoir, subchoirs } from "./subchoirs";
 
 const localTime = z.string().regex(eventLocalTimePattern).openapi({ example: "2027-04-02T19:00" });
 const scheduleInput = z
@@ -42,10 +43,21 @@ export const organizerEventInput = z
   .strictObject({
     slug: z.string().regex(eventSlugPattern),
     title: z.string().trim(),
-    description: z.string().trim(),
+    summary: z
+      .string()
+      .trim()
+      .describe("One or two sentences for cards and the top of the guest page"),
+    body: z.string().trim().describe("Plain-text paragraphs separated by blank lines"),
+    paymentNote: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .describe("How else guests can pay. An empty note is stored as null."),
     priceClasses,
     allowReservations: z.boolean().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    subchoirs: subchoirs.optional().describe("The performing Subchoirs. Defaults to none."),
   })
   .openapi("OrganizerEventInput");
 export const organizerEventPatch = organizerEventInput.partial().openapi("OrganizerEventPatch");
@@ -85,11 +97,14 @@ export const organizerEvent = z
     id: z.uuid(),
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    summary: z.string(),
+    body: z.string(),
+    paymentNote: z.string().nullable(),
     image: optionalEventImage,
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
     currency: z.string(),
+    subchoirs: z.array(subchoir).describe("Performing Subchoirs in the Choir website's order"),
     hasBeenPublished: z
       .boolean()
       .describe("Set when any Performance is first published. Fixes the link and currency."),

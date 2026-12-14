@@ -55,7 +55,8 @@ async function seedEvent(slug: string, overrides: Partial<EventWithPerformanceIn
   const event = await insertEventWithPerformance(database.db, {
     slug,
     title: "Vårkonsert",
-    description: "Sånger om våren",
+    summary: "Sånger om våren",
+    body: "Kören sjunger vårsånger.",
     venue: "Concert Hall",
     capacity: 10,
     startsAt,
@@ -158,7 +159,8 @@ test("publishes shared Event copy and all four availability states without expos
   const swedish = await get(app, event.event.slug);
   expect(swedish).toMatchObject({
     title: event.event.title,
-    description: event.event.description,
+    summary: event.event.summary,
+    body: event.event.body,
     bookingState: "not_yet_open",
   });
   expect(await get(app, event.event.slug, "en")).toEqual(swedish);

@@ -16,7 +16,8 @@ test("an Organizer adds an Event image that guests see with its alt text and cre
     data: {
       slug: "pictured-concert",
       title: "Pictured concert",
-      description: "An evening of choral music.",
+      summary: "An evening of choral music.",
+      body: "Choral music from five centuries.",
       priceClasses: [
         {
           id: "11111111-1111-4111-8111-111111111111",

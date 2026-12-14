@@ -13,26 +13,32 @@ import {
 } from "drizzle-orm/pg-core";
 import type { EventImageRecord } from "~/features/event-images/event-image";
 import type { PriceClass } from "./price-classes";
+import type { Subchoir } from "./subchoirs";
 
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
-/** The concert guests find at one link: title, description and ticket settings. */
+/** The concert guests find at one link: title, summary, body, payment note, performing Subchoirs and ticket settings. */
 export const events = snakeCase.table(
   "events",
   {
     id: uuid().defaultRandom().primaryKey(),
     slug: text().notNull().unique("events_slug_unique"),
     title: text().notNull(),
-    description: text().notNull(),
+    summary: text().notNull(),
+    /** Plain-text paragraphs separated by blank lines. */
+    body: text().notNull(),
+    paymentNote: text(),
     firstPublishedAt: timestamp({ withTimezone: true }),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
     allowReservations: boolean().notNull().default(false),
     currency: text().notNull(),
+    subchoirs: text().$type<Subchoir>().array().notNull().default([]),
     image: jsonb().$type<EventImageRecord>(),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check("events_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check("events_subchoir_codes", sql`${table.subchoirs} <@ array['mk', 'dk', 'kk']`),
   ],
 );
 

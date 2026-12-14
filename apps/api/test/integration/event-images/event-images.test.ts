@@ -83,7 +83,8 @@ async function newShow(overrides: Partial<OrganizerEventInput> = {}) {
   const created = await send("POST", staffEvents, {
     slug: `image-concert-${++slugCount}`,
     title: "Vårkonsert",
-    description: "Körmusik i vår.",
+    summary: "Körmusik i vår.",
+    body: "En kväll med körmusik.",
     priceClasses: [ordinaryPrice()],
     currency: "SEK",
     ...overrides,

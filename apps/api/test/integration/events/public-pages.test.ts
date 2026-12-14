@@ -19,7 +19,9 @@ beforeAll(async () => {
   await insertEvent(db, {
     slug: "winter-concert",
     title: "Vinterkonsert",
-    description: 'Kör & musik "</script><script>alert(1)</script>',
+    summary: 'Kör & musik "</script><script>alert(1)</script>',
+    body: "Kören sjunger julsånger.\n\nEfteråt bjuder vi på glögg.",
+    paymentNote: "Biljetter kan också köpas i dörren med Swish.",
     venue: "Konserthuset",
     status: "published",
   });
@@ -68,6 +70,9 @@ test("serves Event metadata, local date and venue with a Swedish canonical URL",
   expect(html).toContain('<meta name="description" content="Kör &amp; musik &quot;');
   expect(html).not.toContain("hreflang");
   expect(html).toContain("<h1>Vinterkonsert</h1>");
+  expect(html).toContain("<p>Kören sjunger julsånger.</p>");
+  expect(html).toContain("<p>Efteråt bjuder vi på glögg.</p>");
+  expect(html).toContain("Biljetter kan också köpas i dörren med Swish.");
   expect(html).toContain('<time datetime="2027-02-12T18:00:00.000Z">');
   expect(html).toContain("19:00");
   expect(html).toContain("Konserthuset");

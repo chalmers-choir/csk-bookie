@@ -10,6 +10,7 @@ import { Checkbox } from "~/shared/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
+import { subchoirNames, subchoirOrder } from "~/shared/subchoirs";
 import {
   type DraftProblem,
   draftProblemMessages,
@@ -40,7 +41,8 @@ const fieldForProblem: Partial<Record<SaveProblem, EventDetailsField>> = {
 };
 
 /**
- * The title, description, link and ticket prices every Performance of the Event shares. With no
+ * The title, summary, body, payment note, link, performing Subchoirs and ticket prices every
+ * Performance of the Event shares. With no
  * `event` it creates a new draft Event.
  */
 export function EventDetailsForm({
@@ -141,7 +143,7 @@ export function EventDetailsForm({
   }
 
   function text(
-    name: "title" | "description" | "slug",
+    name: "title" | "summary" | "body" | "paymentNote" | "slug",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -188,13 +190,55 @@ export function EventDetailsForm({
           Concert Info
         </h2>
         {text("title", "Title", { autoComplete: "off" })}
-        {text("description", "Description", { kind: "multiline" })}
+        {text("summary", "Summary", {
+          kind: "multiline",
+          hint: "One or two sentences for event cards and the top of the guest page.",
+        })}
+        {text("body", "Body", {
+          kind: "multiline",
+          hint: "The full presentation. Leave a blank line between paragraphs.",
+        })}
+        {text("paymentNote", "Payment note", {
+          hint: "Optional. For example, how guests can pay at the door.",
+          autoComplete: "off",
+        })}
         {!published &&
           text("slug", "Link", {
             prefix: "/events/",
             hint: "Every performance shares this link. You can change it until the first one is published.",
             autoComplete: "off",
           })}
+        <form.Field name="subchoirs">
+          {(field) => (
+            <fieldset className="grid gap-3">
+              <legend className="mb-3 text-sm font-medium">Performing subchoirs</legend>
+              {subchoirOrder.map((code) => (
+                <Field key={code} orientation="horizontal">
+                  <Checkbox
+                    id={`${id}-subchoir-${code}`}
+                    aria-labelledby={`${id}-subchoir-${code}-label`}
+                    checked={field.state.value.includes(code)}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(
+                        subchoirOrder.filter((choir) =>
+                          choir === code ? checked : field.state.value.includes(choir),
+                        ),
+                      );
+                      touched("subchoirs");
+                    }}
+                  />
+                  <FieldLabel
+                    id={`${id}-subchoir-${code}-label`}
+                    htmlFor={`${id}-subchoir-${code}`}
+                    className="cursor-pointer"
+                  >
+                    {subchoirNames[code]}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </fieldset>
+          )}
+        </form.Field>
       </section>
 
       <section aria-labelledby={`${id}-tickets`} className="grid gap-5 border-t pt-6">

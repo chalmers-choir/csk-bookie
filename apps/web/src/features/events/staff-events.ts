@@ -278,7 +278,7 @@ export const problemMessages: Record<
   string
 > = {
   EVENT_SLUG_IN_USE: "Another Event already uses this link.",
-  EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
+  EVENT_COPY_REQUIRED: "Add a title, summary and body to the Event before publishing.",
   EVENT_IMAGE_ALT_REQUIRED:
     "Describe the Event image in its alt text. Guests can’t see the Event until it has one.",
   EVENT_IMAGE_NOT_FOUND: "The image was removed. Upload it again.",

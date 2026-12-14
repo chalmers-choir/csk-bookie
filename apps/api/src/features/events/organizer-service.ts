@@ -23,6 +23,7 @@ import type { Event } from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { findPublicEvent } from "./service";
+import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
 type Connection = Database | Transaction;
@@ -77,12 +78,15 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     id: event.id,
     slug: event.slug,
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote,
     image:
       event.image && toEventImage(event.image, (version) => organizerImagePath(event.id, version)),
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
+    subchoirs: orderSubchoirs(event.subchoirs),
     hasBeenPublished: event.firstPublishedAt !== null,
     publicPath: shows.some(({ performance }) => performance.status === "published")
       ? `/events/${event.slug}`
@@ -91,8 +95,15 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
   };
 }
 
-function hasEventCopy({ title, description }: Pick<Event, "title" | "description">) {
-  return Boolean(title.trim() && description.trim());
+function hasEventCopy({ title, summary, body }: Pick<Event, "title" | "summary" | "body">) {
+  return Boolean(title.trim() && summary.trim() && body.trim());
+}
+
+/** Store an empty payment note as no note. */
+function withPaymentNote<Input extends { paymentNote?: string | null }>(input: Input): Input {
+  return input.paymentNote === undefined
+    ? input
+    : { ...input, paymentNote: input.paymentNote || null };
 }
 
 function isSlugInUse(error: unknown) {
@@ -282,7 +293,7 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
 
     async create(input: OrganizerEventInput) {
       try {
-        const [event] = await db.insert(events).values(input).returning();
+        const [event] = await db.insert(events).values(withPaymentNote(input)).returning();
         if (!event) throw new Error("Event creation did not return a row");
         return { event: toOrganizerEvent(event, [], clock()) };
       } catch (error) {
@@ -291,7 +302,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       }
     },
 
-    async update(id: string, patch: OrganizerEventPatch) {
+    async update(id: string, input: OrganizerEventPatch) {
+      const patch = withPaymentNote(input);
       try {
         return await db.transaction(async (tx) => {
           const event = await lockEvent(tx, id);
