@@ -5,9 +5,10 @@ import type { DoorPerformance, OrganizerEvent } from "~/api/generated/types.gen"
 import type { StaffSession } from "~/auth/staff-session";
 import { LoadingRows, PageHeader } from "~/shared/page";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
+import { Badge } from "~/shared/ui/badge";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
-import { DateStub, formatShowDate, formatShowTime, HouseFill } from "./admin-ui";
+import { DateStub, formatShowTime, HouseFill } from "./admin-ui";
 import { doorEventsQuery, organizerEventsQuery } from "./staff-events";
 
 /** The staff home: Events for Organizers, and the Performances Door Staff can work. */
@@ -34,7 +35,6 @@ function OrganizerEvents() {
     <section>
       <PageHeader
         title="Events"
-        meta="Each Event has one link and one set of prices, with as many performances as you need."
         actions={
           <Link className={buttonVariants()} to="/staff/events/new">
             <PlusIcon aria-hidden="true" />
@@ -68,10 +68,23 @@ function OrganizerEvents() {
   );
 }
 
+/** A short performance tag such as `12 Nov 18.00`. */
+function performanceTag(show: OrganizerEvent["performances"][number]) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: show.timeZone,
+  })
+    .formatToParts(new Date(show.startsAt))
+    .reduce<Record<string, string>>((all, part) => ({ ...all, [part.type]: part.value }), {});
+  return `${parts.day} ${parts.month} ${parts.hour}.${parts.minute}`;
+}
+
 function EventRow({ event }: { event: OrganizerEvent }) {
   const shows = event.performances;
-  const upcoming = shows.filter((show) => !show.started);
-  const next = upcoming[0] ?? shows.at(-1);
   const published = shows.filter((show) => show.status === "published");
   const drafts = shows.length - published.length;
   const reserved = published.reduce((total, show) => total + show.reservedTicketCount, 0);
@@ -83,45 +96,31 @@ function EventRow({ event }: { event: OrganizerEvent }) {
       <Link
         to="/staff/events/$eventId"
         params={{ eventId: event.id }}
-        className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-2xl border bg-card p-4 text-foreground no-underline transition-colors hover:border-primary/40 md:grid-cols-[auto_minmax(0,1fr)_14rem_auto]"
+        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-2xl border bg-card p-4 text-foreground no-underline transition-colors hover:border-primary/40"
       >
-        {next ? (
-          <DateStub
-            startsAt={next.startsAt}
-            timeZone={next.timeZone}
-            draft={next.status === "draft"}
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="grid h-[4.25rem] w-16 place-items-center rounded-xl border border-dashed text-muted-foreground"
-          >
-            <CalendarPlusIcon className="size-5" />
-          </div>
-        )}
         <div className="grid min-w-0 gap-1">
           <h2 className="display-title truncate text-2xl group-hover:text-primary">{title}</h2>
-          <p className="text-sm text-muted-foreground">
-            {shows.length === 0
-              ? "No performances yet. Add the first one."
-              : upcoming.length === 0
-                ? `Last performance ${formatShowDate(shows.at(-1)!.startsAt, shows.at(-1)!.timeZone)}`
-                : `${upcoming.length === 1 ? "Next" : `${upcoming.length} upcoming, next`} ${formatShowDate(upcoming[0]!.startsAt, upcoming[0]!.timeZone)}`}
-          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {[...shows]
+              .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+              .map((show) => (
+                <Badge key={show.id} variant="outline">
+                  {performanceTag(show)}
+                </Badge>
+              ))}
+          </div>
+          <HouseFill reserved={reserved} capacity={capacity} muted={published.length === 0} />
+          {shows.length === 0 && (
+            <p className="text-sm text-muted-foreground">No performances yet. Add the first one.</p>
+          )}
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {event.publicPath ? <span>{event.publicPath}</span> : <span>Not public yet</span>}
+            {!event.publicPath && <span>Not public yet</span>}
             {drafts > 0 && <span>{drafts === 1 ? "1 draft" : `${drafts} drafts`}</span>}
           </p>
         </div>
-        <HouseFill
-          className="col-span-3 md:col-span-1"
-          reserved={reserved}
-          capacity={capacity}
-          muted={published.length === 0}
-        />
         <ChevronRightIcon
           aria-hidden="true"
-          className="col-start-3 row-start-1 size-5 text-muted-foreground group-hover:text-primary md:col-start-4"
+          className="size-5 text-muted-foreground group-hover:text-primary"
         />
       </Link>
     </li>

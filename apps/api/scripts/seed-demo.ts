@@ -1,5 +1,5 @@
 /**
- * Demo Events with several Performances and Bookings, for local development and Preview.
+ * Demo Event with several Performances and Bookings, for local development, Preview and production.
  * Safe to run again: an Event whose link already exists is left as it is.
  *
  *   DATABASE_URL=… bun scripts/seed-demo.ts
@@ -72,8 +72,8 @@ const guests = [
 
 const demoEvents: DemoEvent[] = [
   {
-    slug: "varkonsert-2027",
-    title: "Vårkonsert 2027",
+    slug: "varkonsert-demo",
+    title: "Vårkonsert (demo)",
     description:
       "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
@@ -81,7 +81,7 @@ const demoEvents: DemoEvent[] = [
     performances: [
       {
         venue: "Annedalskyrkan, Göteborg",
-        startsAt: "2027-04-23T17:00:00Z",
+        startsAt: "2026-12-18T18:00:00Z",
         capacity: 220,
         bookings: [
           [2, 0],
@@ -96,7 +96,7 @@ const demoEvents: DemoEvent[] = [
       },
       {
         venue: "Annedalskyrkan, Göteborg",
-        startsAt: "2027-04-24T13:00:00Z",
+        startsAt: "2026-12-19T14:00:00Z",
         capacity: 220,
         bookings: [
           [2, 0],
@@ -108,47 +108,9 @@ const demoEvents: DemoEvent[] = [
       },
       {
         venue: "Annedalskyrkan, Göteborg",
-        startsAt: "2027-04-24T17:00:00Z",
+        startsAt: "2026-12-20T16:00:00Z",
         capacity: 220,
         draft: true,
-      },
-    ],
-  },
-  {
-    slug: "julkonsert-2027",
-    title: "Julkonsert 2027",
-    description:
-      "Levande ljus, julsånger och Lucia. Ta med familjen till årets julkonsert med Chalmers Sångkör.",
-    priceClasses: [price("Vuxen", 200, 240), price("Barn under 12", 50)],
-    allowReservations: true,
-    performances: [
-      {
-        venue: "Vasakyrkan, Göteborg",
-        startsAt: "2027-12-11T16:00:00Z",
-        capacity: 320,
-        bookingOpensAt: "2027-11-01T08:00:00Z",
-      },
-      {
-        venue: "Vasakyrkan, Göteborg",
-        startsAt: "2027-12-12T14:00:00Z",
-        capacity: 320,
-        bookingOpensAt: "2027-11-01T08:00:00Z",
-      },
-    ],
-  },
-  {
-    slug: "oppen-repetition",
-    title: "Öppen repetition",
-    description:
-      "Kom och lyssna när kören repeterar inför vårkonserten. Fri entré, begränsat antal platser.",
-    priceClasses: [price("Fri entré", 0)],
-    allowReservations: false,
-    performances: [
-      {
-        venue: "Chalmers Kårhus, Göteborg",
-        startsAt: "2027-03-10T17:30:00Z",
-        capacity: 12,
-        bookings: [[2], [3], [1], [4], [2]],
       },
     ],
   },
