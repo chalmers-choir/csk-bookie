@@ -18,6 +18,7 @@ import type { Event } from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { findPublicEvent } from "./service";
+import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
 type Connection = Database | Transaction;
@@ -78,6 +79,7 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
+    subchoirs: orderSubchoirs(event.subchoirs),
     hasBeenPublished: event.firstPublishedAt !== null,
     publicPath: shows.some(({ performance }) => performance.status === "published")
       ? `/events/${event.slug}`

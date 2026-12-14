@@ -4,6 +4,7 @@ import { getBookingState } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
 import type { Event } from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
+import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
 export function toPublicPerformance(
@@ -37,6 +38,7 @@ export function toPublicEvent(
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
+    subchoirs: orderSubchoirs(event.subchoirs),
     performances: shows.map((show) =>
       toPublicPerformance(show.performance, show.reservedTicketCount, now),
     ),

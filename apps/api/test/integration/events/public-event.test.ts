@@ -109,6 +109,7 @@ test("returns the Event with its published Performances in start order", async (
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",
+    subchoirs: [],
     performances: [
       {
         id: publishedId,

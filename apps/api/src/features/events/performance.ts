@@ -37,6 +37,7 @@ export async function insertEventWithPerformance(
     priceClasses,
     allowReservations,
     currency,
+    subchoirs,
     ...performance
   } = input;
   return db.transaction(async (tx) => {
@@ -51,6 +52,7 @@ export async function insertEventWithPerformance(
         priceClasses,
         allowReservations,
         currency,
+        subchoirs,
         firstPublishedAt: performance.firstPublishedAt,
       })
       .returning();

@@ -5,9 +5,14 @@ import type {
   OrganizerPerformance,
   PerformanceInput,
   PerformancePatch,
+  Subchoir,
 } from "~/api/generated/types.gen";
+import { subchoirOrder } from "~/shared/subchoirs";
 
-/** What the Organizer edits for the whole Event: the copy, the link and the ticket settings. */
+/**
+ * What the Organizer edits for the whole Event: the copy, the link, the performing Subchoirs and
+ * the ticket settings.
+ */
 export interface EventDetailsValues {
   title: string;
   /** One or two sentences for cards and the top of the guest page. */
@@ -17,6 +22,7 @@ export interface EventDetailsValues {
   /** Optional. Blank means no note. */
   paymentNote: string;
   slug: string;
+  subchoirs: Subchoir[];
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
 }
@@ -54,6 +60,7 @@ export function newEventDetails(): EventDetailsValues {
     body: "",
     paymentNote: "",
     slug: "",
+    subchoirs: [],
     priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
     allowReservations: false,
   };
@@ -124,6 +131,7 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
     body: event.body,
     paymentNote: event.paymentNote ?? "",
     slug: event.slug,
+    subchoirs: event.subchoirs,
     priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
       id,
       name,
@@ -249,6 +257,7 @@ function editableEventInput(values: EventDetailsValues, currency: string) {
     summary: values.summary.trim(),
     body: values.body.trim(),
     paymentNote: values.paymentNote.trim() || null,
+    subchoirs: subchoirOrder.filter((code) => values.subchoirs.includes(code)),
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),

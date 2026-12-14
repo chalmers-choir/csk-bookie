@@ -10,6 +10,7 @@ import { Checkbox } from "~/shared/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
+import { subchoirNames, subchoirOrder } from "~/shared/subchoirs";
 import {
   type DraftProblem,
   draftProblemMessages,
@@ -40,7 +41,8 @@ const fieldForProblem: Partial<Record<SaveProblem, EventDetailsField>> = {
 };
 
 /**
- * The title, summary, body, payment note, link and ticket prices every Performance of the Event shares. With no
+ * The title, summary, body, payment note, link, performing Subchoirs and ticket prices every
+ * Performance of the Event shares. With no
  * `event` it creates a new draft Event.
  */
 export function EventDetailsForm({
@@ -206,6 +208,37 @@ export function EventDetailsForm({
             hint: "Every performance shares this link. You can change it until the first one is published.",
             autoComplete: "off",
           })}
+        <form.Field name="subchoirs">
+          {(field) => (
+            <fieldset className="grid gap-3">
+              <legend className="mb-3 text-sm font-medium">Performing subchoirs</legend>
+              {subchoirOrder.map((code) => (
+                <Field key={code} orientation="horizontal">
+                  <Checkbox
+                    id={`${id}-subchoir-${code}`}
+                    aria-labelledby={`${id}-subchoir-${code}-label`}
+                    checked={field.state.value.includes(code)}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(
+                        subchoirOrder.filter((choir) =>
+                          choir === code ? checked : field.state.value.includes(choir),
+                        ),
+                      );
+                      touched("subchoirs");
+                    }}
+                  />
+                  <FieldLabel
+                    id={`${id}-subchoir-${code}-label`}
+                    htmlFor={`${id}-subchoir-${code}`}
+                    className="cursor-pointer"
+                  >
+                    {subchoirNames[code]}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </fieldset>
+          )}
+        </form.Field>
       </section>
 
       <section aria-labelledby={`${id}-tickets`} className="grid gap-5 border-t pt-6">
