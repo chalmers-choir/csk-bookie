@@ -1,8 +1,16 @@
 import * as oidc from "openid-client";
 import { createHubDiscovery, type HubConfig } from "./hub-sign-in";
 
-/** A cached token is replaced this long before it expires. */
+/** A cached token is replaced this long before it expires, or halfway for a short-lived one. */
 const renewBeforeMs = 60 * 1000;
+/** How long to reuse a token when CSK Hub doesn't say when it expires. */
+const unstatedLifetimeMs = 60 * 1000;
+
+function reuseFor(expiresIn: number | undefined) {
+  if (expiresIn === undefined) return unstatedLifetimeMs;
+  const lifetimeMs = expiresIn * 1000;
+  return lifetimeMs - Math.min(renewBeforeMs, lifetimeMs / 2);
+}
 
 export interface MachineTokenRequest {
   /** The `api:` scope the call needs. */
@@ -34,8 +42,7 @@ export function createHubMachineToken(
         scope: request.scope,
         resource: request.resource,
       });
-      const lifetimeMs = (response.expires_in ?? 0) * 1000;
-      cached = { token: response.access_token, renewAt: now() + lifetimeMs - renewBeforeMs };
+      cached = { token: response.access_token, renewAt: now() + reuseFor(response.expires_in) };
       return cached.token;
     },
   };
