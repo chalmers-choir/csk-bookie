@@ -1,0 +1,58 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ea1210e6-814f-49c4-85a5-4326aa39535f",
+  "prevIds": ["036d282d-da11-4ed8-a9ea-4235a63bf140"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "subchoirs"],
+      "writes": [
+        "s|col|public.events.subchoirs",
+        "n|col|public.events.subchoirs",
+        "e|col|public.events.subchoirs"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_subchoir_codes",
+        "n|ck|public.events.events_subchoir_codes",
+        "e|ck|public.events.events_subchoir_codes",
+        "n|con|public.events.events_subchoir_codes"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.subchoirs"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "subchoirs",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_subchoir_codes",
+        "value": "\"subchoirs\" <@ array['mk', 'dk', 'kk']",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

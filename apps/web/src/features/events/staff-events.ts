@@ -223,7 +223,7 @@ export async function publishSelected(
 /** What each Organizer-facing problem means, in one place for every screen. */
 export const problemMessages: Record<EventProblem | PerformanceProblem | "failed", string> = {
   EVENT_SLUG_IN_USE: "Another Event already uses this link.",
-  EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
+  EVENT_COPY_REQUIRED: "Add a title, summary and body to the Event before publishing.",
   EVENT_SLUG_OR_CURRENCY_LOCKED:
     "The link and currency were fixed when the first performance was published. Your other changes weren’t saved.",
   EVENT_HAS_BOOKINGS:

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a9878138-f20f-4a30-ac82-cdd71687ce00",
+  "prevIds": ["ea1210e6-814f-49c4-85a5-4326aa39535f"],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": ["column", "public", "events", "description"],
+      "writes": [
+        "s|col|public.events.description",
+        "n|col|public.events.description",
+        "s|col|public.events.summary",
+        "n|col|public.events.summary"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "body"],
+      "writes": [
+        "s|col|public.events.body",
+        "n|col|public.events.body",
+        "e|col|public.events.body"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "payment_note"],
+      "writes": [
+        "s|col|public.events.payment_note",
+        "n|col|public.events.payment_note",
+        "e|col|public.events.payment_note"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"events\",\"description\"]",
+      "set": {
+        "name": "summary"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "payment_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

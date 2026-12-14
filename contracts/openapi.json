@@ -61,8 +61,16 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
           },
           "freeEntry": {
             "type": "boolean",
@@ -84,6 +92,13 @@
             "pattern": "^[A-Z]{3}$",
             "description": "Null for a Free-entry Event"
           },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs once each, in the Choir website's order"
+          },
           "mollieTestCheckout": {
             "type": "boolean"
           },
@@ -97,11 +112,14 @@
         "required": [
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
           "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "performances"
         ],
         "additionalProperties": false
@@ -137,6 +155,15 @@
           "doorPriceMinor"
         ],
         "additionalProperties": false
+      },
+      "Subchoir": {
+        "type": "string",
+        "enum": [
+          "mk",
+          "dk",
+          "kk"
+        ],
+        "description": "mk is Manskören, dk Damkören and kk Kammarkören"
       },
       "PublicPerformance": {
         "type": "object",
@@ -671,8 +698,15 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
           },
           "freeEntry": {
             "type": "boolean"
@@ -690,6 +724,13 @@
             "type": "string",
             "nullable": true,
             "description": "Null for a Free-entry Event"
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs in the Choir website's order"
           },
           "hasBeenPublished": {
             "type": "boolean",
@@ -713,11 +754,14 @@
           "id",
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
           "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "hasBeenPublished",
           "publicPath",
           "performances"
@@ -875,8 +919,18 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
           },
           "freeEntry": {
             "type": "boolean",
@@ -897,12 +951,20 @@
             "nullable": true,
             "pattern": "^[A-Z]{3}$",
             "description": "Required unless free entry. Omit or null for free entry."
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "required": [
           "slug",
           "title",
-          "description"
+          "summary",
+          "body"
         ],
         "additionalProperties": false
       },
@@ -916,8 +978,18 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
           },
           "freeEntry": {
             "type": "boolean",
@@ -938,6 +1010,13 @@
             "nullable": true,
             "pattern": "^[A-Z]{3}$",
             "description": "Required unless free entry. Omit or null for free entry."
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "additionalProperties": false

@@ -42,18 +42,31 @@ export async function insertEventWithPerformance(
   db: Database | Transaction,
   input: EventWithPerformanceInput,
 ): Promise<Performance> {
-  const { slug, title, description, priceClasses, allowReservations, currency, ...performance } =
-    input;
+  const {
+    slug,
+    title,
+    summary,
+    body,
+    paymentNote,
+    priceClasses,
+    allowReservations,
+    currency,
+    subchoirs,
+    ...performance
+  } = input;
   return db.transaction(async (tx) => {
     const [event] = await tx
       .insert(events)
       .values({
         slug,
         title,
-        description,
+        summary,
+        body,
+        paymentNote,
         priceClasses,
         allowReservations,
         currency,
+        subchoirs,
         firstPublishedAt: performance.firstPublishedAt,
       })
       .returning();

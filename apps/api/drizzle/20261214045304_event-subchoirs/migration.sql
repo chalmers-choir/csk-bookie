@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "subchoirs" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_subchoir_codes" CHECK ("subchoirs" <@ array['mk', 'dk', 'kk']);

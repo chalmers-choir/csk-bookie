@@ -96,7 +96,8 @@ async function createEvent(slug: string, input: Partial<OrganizerEventInput> = {
   const response = await send("POST", "/api/staff/events", {
     slug,
     title: "Open rehearsal",
-    description: "Come and listen.",
+    summary: "Come and listen.",
+    body: "An open rehearsal.",
     freeEntry: true,
     ...input,
   });
@@ -278,7 +279,8 @@ test("a Free-entry Event takes no ticket settings", async () => {
   const withPrices = await send("POST", "/api/staff/events", {
     slug: "priced-free-event",
     title: "Open rehearsal",
-    description: "Come and listen.",
+    summary: "Come and listen.",
+    body: "An open rehearsal.",
     freeEntry: true,
     ...ticketSettings,
   });

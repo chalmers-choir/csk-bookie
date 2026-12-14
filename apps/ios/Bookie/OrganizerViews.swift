@@ -401,7 +401,11 @@ private struct OrganizerPreviewView: View {
                         Text(organizerDate(show.startsAt, zone: show.timeZone)).font(.headline)
                         Text(show.venue).font(.title3)
                     }
-                    Text(preview.description)
+                    Text(preview.summary).font(.headline)
+                    Text(preview.body)
+                    if let paymentNote = preview.paymentNote {
+                        Text(paymentNote).foregroundStyle(.secondary)
+                    }
                     Divider()
                     Text("Tickets").font(.title2.bold())
                     if let currency = preview.currency {
@@ -475,7 +479,7 @@ private struct OrganizerPreviewView: View {
                 await loadPreview()
             } else {
                 publishMessage =
-                    "Couldn’t publish. Check the Event title and description, and that no selected Performance has started."
+                    "Couldn’t publish. Check the Event title, summary and body, and that no selected Performance has started."
             }
         } catch {
             publishMessage = "Couldn’t publish the selected Performances. Try again."
@@ -686,7 +690,9 @@ private struct OrganizerEventForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var slug = ""
     @State private var title = ""
-    @State private var description = ""
+    @State private var summary = ""
+    @State private var eventBody = ""
+    @State private var paymentNote = ""
     @State private var venue = ""
     @State private var timeZone = "Europe/Stockholm"
     @State private var startsAt = ""
@@ -731,7 +737,9 @@ private struct OrganizerEventForm: View {
                     TextField("Event link (slug)", text: $slug).textInputAutocapitalization(.never)
                         .disabled(fieldsLocked)
                     TextField("Title", text: $title)
-                    TextField("Description", text: $description, axis: .vertical).lineLimit(3...8)
+                    TextField("Summary", text: $summary, axis: .vertical).lineLimit(2...4)
+                    TextField("Body", text: $eventBody, axis: .vertical).lineLimit(3...12)
+                    TextField("Payment note (optional)", text: $paymentNote, axis: .vertical)
                 }
                 if !freeEntry {
                     Section("Shared ticket settings") {
@@ -822,7 +830,9 @@ private struct OrganizerEventForm: View {
         if let event {
             slug = event.slug
             title = event.title
-            description = event.description
+            summary = event.summary
+            eventBody = event.body
+            paymentNote = event.paymentNote ?? ""
             allowReservations = event.allowReservations
             if let eventCurrency = event.currency {
                 currency = eventCurrency
@@ -856,7 +866,10 @@ private struct OrganizerEventForm: View {
         let copy: [String: Any] = [
             "slug": slug,
             "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
-            "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+            "summary": summary.trimmingCharacters(in: .whitespacesAndNewlines),
+            "body": eventBody.trimmingCharacters(in: .whitespacesAndNewlines),
+            "paymentNote": paymentNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? NSNull() : paymentNote.trimmingCharacters(in: .whitespacesAndNewlines) as Any,
         ]
         if freeEntry {
             guard !slug.isEmpty else {
@@ -952,7 +965,8 @@ private struct OrganizerEventForm: View {
         } catch DoorStore.OrganizerRequestError.rejected(let code) {
             switch code {
             case "EVENT_SLUG_IN_USE": message = "Another Event already uses this link."
-            case "EVENT_COPY_REQUIRED": message = "A published Event needs a title and description."
+            case "EVENT_COPY_REQUIRED":
+                message = "A published Event needs a title, summary and body."
             case "EVENT_SLUG_OR_CURRENCY_LOCKED":
                 message =
                     "The link and currency were fixed when the first Performance was published."

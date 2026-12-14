@@ -21,7 +21,8 @@ try {
     const performance = await insertEventWithPerformance(tx, {
       slug,
       title: "Preview Door Test",
-      description: "Test event for Preview sign-in.",
+      summary: "Test event for Preview sign-in.",
+      body: "A test Event for Preview sign-in.",
       venue: "Test venue",
       startsAt,
       timeZone: "Europe/Stockholm",
