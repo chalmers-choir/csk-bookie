@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { findPublicEvent, listPublicEvents } from "~/features/events/service";
-import { performances } from "~/features/events/tables";
+import { events, performances } from "~/features/events/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -19,8 +19,11 @@ beforeAll(async () => {
   await insertEvent(db, {
     slug: "winter-concert",
     title: "Vinterkonsert",
-    description: 'Kör & musik "</script><script>alert(1)</script>',
+    summary: 'Kör & musik "</script><script>alert(1)</script>',
+    body: "Kören sjunger julsånger.\n\nEfteråt bjuder vi på glögg.",
+    paymentNote: "Biljetter kan också köpas i dörren med Swish.",
     venue: "Konserthuset",
+    address: "Götaplatsen 8, Göteborg",
     status: "published",
   });
   const draft = await insertEvent(db, {
@@ -33,7 +36,7 @@ beforeAll(async () => {
   app = createApp({
     events: {
       list: () => listPublicEvents(db),
-      get: (slug) => findPublicEvent(db, { slug }),
+      get: (slug, origin) => findPublicEvent(db, { slug }, { origin }),
     },
     reserveBooking: createPublicBooking(db),
     web: { template, origin: "https://tickets.example.test" },
@@ -68,9 +71,12 @@ test("serves Event metadata, local date and venue with a Swedish canonical URL",
   expect(html).toContain('<meta name="description" content="Kör &amp; musik &quot;');
   expect(html).not.toContain("hreflang");
   expect(html).toContain("<h1>Vinterkonsert</h1>");
+  expect(html).toContain("<p>Kören sjunger julsånger.</p>");
+  expect(html).toContain("<p>Efteråt bjuder vi på glögg.</p>");
+  expect(html).toContain("Biljetter kan också köpas i dörren med Swish.");
   expect(html).toContain('<time datetime="2027-02-12T18:00:00.000Z">');
   expect(html).toContain("19:00");
-  expect(html).toContain("Konserthuset");
+  expect(html).toContain("Konserthuset, Götaplatsen 8, Göteborg");
   expect(html).not.toContain("<script>alert(1)</script>");
   const json = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
   expect(JSON.parse(json ?? "")).toMatchObject({
@@ -81,7 +87,11 @@ test("serves Event metadata, local date and venue with a Swedish canonical URL",
         name: "Vinterkonsert",
         description: 'Kör & musik "</script><script>alert(1)</script>',
         startDate: "2027-02-12T18:00:00.000Z",
-        location: { "@type": "Place", name: "Konserthuset" },
+        location: {
+          "@type": "Place",
+          name: "Konserthuset",
+          address: "Götaplatsen 8, Göteborg",
+        },
       },
     ],
   });
@@ -137,4 +147,36 @@ test("sitemap follows publication changes and robots.txt allows public pages", a
   expect(await robots.text()).toBe(
     "User-agent: *\nAllow: /\nSitemap: https://tickets.example.test/sitemap.xml\n",
   );
+});
+
+test("shares a published Event's own image with its alt text", async () => {
+  const { db } = database!;
+  const show = await insertEvent(db, {
+    slug: "pictured-concert",
+    title: "Bildkonsert",
+    venue: "Konserthuset",
+    status: "published",
+  });
+  await db
+    .update(events)
+    .set({
+      image: {
+        storageKey: "00000000-0000-4000-8000-000000000000",
+        version: "v1abc",
+        alt: "Kören på scen",
+        credit: null,
+        focalPoint: { x: 50, y: 50 },
+        width: 1200,
+        height: 800,
+      },
+    })
+    .where(eq(events.id, show.eventId));
+
+  const html = await (await app.request("/events/pictured-concert")).text();
+  expect(html).toContain(
+    '<meta property="og:image" content="https://tickets.example.test/api/events/pictured-concert/image/v1abc" />',
+  );
+  expect(html).toContain('<meta property="og:image:alt" content="Kören på scen" />');
+  expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  expect(html).not.toContain("00000000-0000-4000-8000-000000000000");
 });

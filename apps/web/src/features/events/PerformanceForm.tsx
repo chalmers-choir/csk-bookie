@@ -6,6 +6,8 @@ import type { OrganizerPerformance } from "~/api/generated/types.gen";
 import { Reveal } from "~/shared/motion";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Checkbox } from "~/shared/ui/checkbox";
+import { Field, FieldLabel } from "~/shared/ui/field";
 import { Spinner } from "~/shared/ui/spinner";
 import {
   type DraftProblem,
@@ -44,6 +46,7 @@ const staleProblems: SaveProblem[] = [
 
 const lockReasons: Partial<Record<PerformanceField, string>> = {
   venue: "Fixed after the first booking.",
+  address: "Fixed after the first booking.",
   startsAt: "Fixed after the first booking.",
   capacity: "Fixed once the performance has started.",
   bookingOpensAt: "Fixed once the performance has started.",
@@ -56,6 +59,7 @@ const lockReasons: Partial<Record<PerformanceField, string>> = {
  */
 export function PerformanceForm({
   eventId,
+  freeEntry,
   performance,
   defaults = newPerformance,
   onSaved,
@@ -63,6 +67,8 @@ export function PerformanceForm({
   onStale,
 }: {
   eventId: string;
+  /** A Free-entry Performance has no seats or booking window to edit. */
+  freeEntry: boolean;
   performance: OrganizerPerformance | null;
   defaults?: PerformanceValues;
   onSaved: (performance: OrganizerPerformance) => void;
@@ -81,8 +87,8 @@ export function PerformanceForm({
     mutationFn: (values: PerformanceValues) => {
       const scheduleValues = { ...values, timeZone: savedValues.timeZone };
       return performance
-        ? savePerformance(performance.id, performancePatch(performance, scheduleValues))
-        : addPerformance(eventId, performanceInput(scheduleValues));
+        ? savePerformance(performance.id, performancePatch(performance, scheduleValues, freeEntry))
+        : addPerformance(eventId, performanceInput(scheduleValues, freeEntry));
     },
     retry: false,
   });
@@ -94,6 +100,7 @@ export function PerformanceForm({
       onDynamic: ({ value }) => {
         const problems = validatePerformance(value, {
           reservedTicketCount: performance?.reservedTicketCount ?? 0,
+          freeEntry,
         });
         for (const field of locked) delete problems[field];
         return Object.keys(problems).length ? { fields: problems } : undefined;
@@ -156,7 +163,7 @@ export function PerformanceForm({
   }
 
   function text(
-    name: "venue" | "capacity",
+    name: "venue" | "address" | "capacity",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -225,40 +232,80 @@ export function PerformanceForm({
         void form.handleSubmit();
       }}
     >
-      <div className="max-w-md">{text("venue", "Venue", { autoComplete: "off" })}</div>
-      {dateTime("startsAt", "Starts")}
-      <div className="max-w-48">
-        {text("capacity", "Seats", {
-          hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
-          type: "number",
-          inputMode: "numeric",
-          min: performance?.reservedTicketCount ?? 0,
-          step: 1,
-        })}
-      </div>
-      <div className="grid gap-6 border-t pt-5">
-        {dateTime("bookingOpensAt", "Booking opens", {
-          emptyHint: (
-            <span className="inline-flex items-start gap-1.5">
-              <TriangleAlertIcon
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-brass-foreground"
+      <div className="grid max-w-md gap-4">
+        <form.Field name="differentLocation">
+          {(field) => (
+            <Field orientation="horizontal" data-disabled={locked.has("differentLocation")}>
+              <Checkbox
+                id={`${id}-different-location`}
+                aria-labelledby={`${id}-different-location-label`}
+                checked={field.state.value}
+                disabled={locked.has("differentLocation")}
+                onCheckedChange={(checked) => {
+                  field.handleChange(checked);
+                  touched("differentLocation");
+                }}
               />
-              Guests can book as soon as you publish.
-            </span>
-          ),
-          clearLabel: "Open on publish",
-        })}
-        {dateTime("bookingClosesAt", "Booking closes", {
-          emptyHint: (
-            <span className="inline-flex items-start gap-1.5">
-              <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              Booking closes when the performance starts.
-            </span>
-          ),
-          clearLabel: "Close at start",
-        })}
+              <FieldLabel
+                id={`${id}-different-location-label`}
+                htmlFor={`${id}-different-location`}
+                className="cursor-pointer"
+              >
+                Different location
+              </FieldLabel>
+            </Field>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.differentLocation}>
+          {(differentLocation) => (
+            <Reveal show={differentLocation}>
+              {differentLocation && (
+                <div className="grid gap-4">
+                  {text("venue", "Venue", { autoComplete: "off" })}
+                  {text("address", "Address", { autoComplete: "off" })}
+                </div>
+              )}
+            </Reveal>
+          )}
+        </form.Subscribe>
       </div>
+      {dateTime("startsAt", "Starts")}
+      {!freeEntry && (
+        <>
+          <div className="max-w-48">
+            {text("capacity", "Seats", {
+              hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
+              type: "number",
+              inputMode: "numeric",
+              min: performance?.reservedTicketCount ?? 0,
+              step: 1,
+            })}
+          </div>
+          <div className="grid gap-6 border-t pt-5">
+            {dateTime("bookingOpensAt", "Booking opens", {
+              emptyHint: (
+                <span className="inline-flex items-start gap-1.5">
+                  <TriangleAlertIcon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-brass-foreground"
+                  />
+                  Guests can book as soon as you publish.
+                </span>
+              ),
+              clearLabel: "Open on publish",
+            })}
+            {dateTime("bookingClosesAt", "Booking closes", {
+              emptyHint: (
+                <span className="inline-flex items-start gap-1.5">
+                  <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  Booking closes when the performance starts.
+                </span>
+              ),
+              clearLabel: "Close at start",
+            })}
+          </div>
+        </>
+      )}
 
       <Reveal show={problem !== null}>
         {problem && (

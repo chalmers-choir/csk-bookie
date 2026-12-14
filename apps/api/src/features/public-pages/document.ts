@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
+import { bodyParagraphs } from "~/features/events/body";
 import type { PublicEvent, PublicPerformance } from "~/features/events/contracts";
 
 const choir = "Chalmers Sångkör";
@@ -23,11 +24,16 @@ export function eventContent(event: PublicEvent) {
   return html`<main class="site-width public-document">
     <p><a href="/">${choir} – konserter</a></p>
     <h1>${event.title}</h1>
-    <p class="public-event-description">${event.description}</p>
+    <p class="public-event-summary">${event.summary}</p>
+    ${bodyParagraphs(event.body).map((paragraph) => html`<p>${paragraph}</p>`)}
+    ${event.paymentNote ? html`<p class="public-event-payment-note">${event.paymentNote}</p>` : ""}
     <h2>Föreställningar</h2>
     <ul>
       ${event.performances.map(
-        (performance) => html`<li>${performanceTime(performance)} · ${performance.venue}</li>`,
+        (performance) =>
+          html`<li>
+            ${performanceTime(performance)} · ${performance.venue}, ${performance.address}
+          </li>`,
       )}
     </ul>
   </main>`;
@@ -35,19 +41,19 @@ export function eventContent(event: PublicEvent) {
 
 export function pageMetadata(origin: string, event?: PublicEvent) {
   const title = `${event?.title ?? "Konserter och biljetter"} | ${choir}`;
-  const description = event?.description.trim().replace(/\s+/g, " ") || homeDescription;
+  const description = event?.summary.trim().replace(/\s+/g, " ") || homeDescription;
   const url = new URL(event ? eventPath(event.slug) : "/", origin).href;
-  const image = new URL("/bookie-icon-512.png", origin).href;
+  const image = new URL(event?.image?.url ?? "/bookie-icon-512.png", origin).href;
   const structuredData = event
     ? JSON.stringify({
         "@context": "https://schema.org",
         "@graph": event.performances.map((performance) => ({
           "@type": "MusicEvent",
           name: event.title,
-          description: event.description,
+          description: event.summary,
           url,
           startDate: performance.startsAt,
-          location: { "@type": "Place", name: performance.venue },
+          location: { "@type": "Place", name: performance.venue, address: performance.address },
           organizer: { "@type": "Organization", name: choir },
         })),
       }).replaceAll("<", "\\u003c")
@@ -63,7 +69,8 @@ export function pageMetadata(origin: string, event?: PublicEvent) {
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${image}" />
-    <meta name="twitter:card" content="summary" />
+    ${event?.image ? html`<meta property="og:image:alt" content="${event.image.alt}" />` : ""}
+    <meta name="twitter:card" content="${event?.image ? "summary_large_image" : "summary"}" />
     ${
       structuredData
         ? html`<script type="application/ld+json">

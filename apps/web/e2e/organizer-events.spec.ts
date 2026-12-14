@@ -46,7 +46,15 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page.getByRole("link", { name: "New Event" }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Description").fill("An evening of choral music.");
+  await page.getByLabel("Summary").fill("An evening of choral music.");
+  await page
+    .getByLabel("Body")
+    .fill("The choir sings songs of spring.\n\nStay for coffee in the interval.");
+  await page
+    .getByLabel("Payment note")
+    .fill("Biljetter kan också köpas i dörren med Swish eller kontanter.");
+  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill(slug);
   await page.getByLabel("Online price (SEK)", { exact: true }).fill("120");
   await page.getByRole("checkbox", { name: "Let guests pay at the door" }).check();
@@ -54,7 +62,7 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 
   await expect(page.getByRole("heading", { name: "Add the first performance" })).toBeVisible();
-  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await expect(page.getByRole("checkbox", { name: "Different location" })).not.toBeChecked();
   await expect(page.getByLabel("Time zone")).toHaveCount(0);
   await pickDate(page, "Starts", 5, 17);
   await page.getByLabel("Starts time").fill("19:00");
@@ -107,6 +115,12 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await page.getByRole("link", { name: "Preview guest page" }).click();
   await expect(page.getByText("Private preview")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Preview concert" })).toBeVisible();
+  await expect(page.getByText("An evening of choral music.")).toBeVisible();
+  await expect(page.getByText("The choir sings songs of spring.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Stay for coffee in the interval.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Biljetter kan också köpas i dörren med Swish eller kontanter."),
+  ).toBeVisible();
   await expect(page.getByText("Chalmers Kårhus")).toBeVisible();
   await expect(page.getByText(/120\s*kr/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bokningen är stängd" })).toBeVisible();
@@ -135,7 +149,7 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
 
   await page.goto("/staff");
-  const row = page.getByRole("listitem").filter({ hasText: "/events/org-preview-concert" });
+  const row = page.getByRole("listitem").filter({ hasText: "Preview concert" });
   await expect(row).toContainText("0 of 40 reserved");
 });
 
@@ -191,7 +205,7 @@ test("after the first Booking the performance is fixed, unpublish is refused and
   await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
   await expect(performances(page).first()).toContainText("2 of 5 reserved");
 
-  await expect(page.getByLabel("Venue")).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Different location" })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Starts date/ })).toBeDisabled();
   await expect(page.getByLabel("Starts time")).toBeDisabled();
   await expect(page.getByText("Fixed after the first booking.").first()).toBeVisible();
@@ -286,7 +300,7 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
 });
 
-test("a venue edit rejected by a first Booking resets the locked field", async ({
+test("a location edit rejected by a first Booking resets the locked fields", async ({
   page,
   browser,
   baseURL,
@@ -295,16 +309,20 @@ test("a venue edit rejected by a first Booking resets the locked field", async (
   await createDraft(page, { slug: "org-relocated-concert", title: "Relocated concert" });
   await publish(page);
   await edit(page);
-  await expect(page.getByLabel("Venue")).toBeEnabled();
+  const differentLocation = page.getByRole("checkbox", { name: "Different location" });
+  await expect(differentLocation).toBeEnabled();
 
   const guest = await guestPage(browser, baseURL, "org-relocated-concert");
   await book(guest, 1);
 
+  await differentLocation.check();
   await page.getByLabel("Venue").fill("Another hall");
+  await page.getByLabel("Address").fill("Annan gata 1, Göteborg");
   await page.getByRole("button", { name: "Save performance" }).click();
-  await expect(page.getByRole("alert")).toContainText("venue are fixed");
-  await expect(page.getByLabel("Venue")).toBeDisabled();
-  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
+  await expect(page.getByRole("alert")).toContainText("location are fixed");
+  await expect(differentLocation).toBeDisabled();
+  await expect(differentLocation).not.toBeChecked();
+  await expect(performances(page).first()).toContainText("Chalmers Kårhus");
   await expect(performances(page).first()).toContainText("1 of 40 reserved");
 });
 
@@ -318,12 +336,12 @@ test("Organizer validates, reorders and removes price classes", async ({ page })
   await expect(saveDetails).toBeHidden();
   await editDetails.click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
-  await page.getByLabel("Description", { exact: true }).fill("Unsaved description");
+  await page.getByLabel("Summary", { exact: true }).fill("Unsaved summary");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(editDetails).toBeFocused();
   await expect(page.getByText("An evening of choral music.", { exact: true })).toBeVisible();
   await editDetails.click();
-  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Summary", { exact: true })).toHaveValue(
     "An evening of choral music.",
   );
   await page.getByRole("button", { name: "Add price class" }).click();
@@ -369,9 +387,10 @@ test("publishes two Performances together and routes guests to the chosen show",
 
   await expect(page.getByRole("region", { name: "Add the first performance" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add performance" }).click();
-  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
   await expect(page.getByLabel("Seats")).toHaveValue("40");
+  await page.getByRole("checkbox", { name: "Different location" }).check();
   await page.getByLabel("Venue").fill("Second Hall");
+  await page.getByLabel("Address").fill("Andra gatan 2, Göteborg");
   await pickDate(page, "Starts", 5, 18);
   await page.getByLabel("Starts time").fill("19:00");
   await page
@@ -491,4 +510,42 @@ test("an Organizer creates a Friends code and a guest can revise their selection
     await lateGuest.context().close();
     await firstGuest.context().close();
   }
+});
+
+test("a Free-entry Event publishes with its schedule and no booking path", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await page.getByRole("link", { name: "New Event" }).click();
+  await page.getByLabel("Title").fill("Open rehearsal");
+  await page.getByLabel("Summary").fill("Come and listen to us rehearse.");
+  await page.getByLabel("Body").fill("We rehearse for the spring concert.");
+  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
+  await page.getByLabel("Link", { exact: true }).fill("org-open-rehearsal");
+  await page.getByRole("checkbox", { name: "Free entry" }).check();
+  await expect(page.getByLabel("Online price (SEK)", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create Event" }).click();
+  await expect(page.getByRole("heading", { name: "Open rehearsal", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Discount codes" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Door volunteers" })).toHaveCount(0);
+
+  await pickDate(page, "Starts", 5, 17);
+  await page.getByLabel("Starts time").fill("19:00");
+  await expect(page.getByLabel("Seats")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Booking opens date/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add performance" }).click();
+  await expect(performances(page)).toHaveCount(1);
+
+  await performances(page).first().getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publish" }).click();
+  await expect(performances(page).first()).toContainText("Free entry");
+
+  const guest = await guestPage(browser, baseURL, "org-open-rehearsal");
+  await expect(guest.getByRole("heading", { name: "Open rehearsal" })).toBeVisible();
+  await expect(guest.getByText("Chalmers Kårhus")).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Fri entré" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Fortsätt till kassan" })).toHaveCount(0);
 });

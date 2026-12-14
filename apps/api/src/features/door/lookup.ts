@@ -5,7 +5,11 @@ import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { performanceReservedTicketCount } from "~/features/events/reservations";
-import { performanceEventJoin } from "~/features/events/performance";
+import {
+  locationSelection,
+  performanceEventJoin,
+  performanceLocation,
+} from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type {
   DoorBooking,
@@ -99,13 +103,13 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
 
 export function createDoorLookup(db: Database, clock: () => Date = () => new Date()) {
   return {
-    /** Published Performances the Staff Actor can operate. */
+    /** Published Performances of ticketed Events that the Staff Actor can operate. */
     async listPerformances(actor: StaffActor) {
       const rows = await db
         .select({
           id: performances.id,
           title: events.title,
-          venue: performances.venue,
+          ...locationSelection,
           startsAt: performances.startsAt,
           timeZone: performances.timeZone,
         })
@@ -114,22 +118,33 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .where(
           and(
             eq(performances.status, "published"),
+            eq(events.freeEntry, false),
             actor.role === "door" ? inArray(performances.id, actor.performanceIds) : undefined,
           ),
         );
-      return orderDoorPerformances(rows, clock()).map((event) => ({
-        ...event,
-        startsAt: event.startsAt.toISOString(),
+      return orderDoorPerformances(rows, clock()).map((show) => ({
+        id: show.id,
+        title: show.title,
+        ...performanceLocation(show.performance, show.event),
+        startsAt: show.startsAt.toISOString(),
+        timeZone: show.timeZone,
       }));
     },
 
-    /** Door operations are available for published Performances only. */
+    /** Door operations are available for published Performances of ticketed Events only. */
     async isDoorPerformance(performanceId: string) {
-      const count = await db.$count(
-        performances,
-        and(eq(performances.id, performanceId), eq(performances.status, "published")),
-      );
-      return count > 0;
+      const [row] = await db
+        .select({ id: performances.id })
+        .from(performances)
+        .innerJoin(events, performanceEventJoin)
+        .where(
+          and(
+            eq(performances.id, performanceId),
+            eq(performances.status, "published"),
+            eq(events.freeEntry, false),
+          ),
+        );
+      return row !== undefined;
     },
 
     async getPerformanceStatus(performanceId: string) {

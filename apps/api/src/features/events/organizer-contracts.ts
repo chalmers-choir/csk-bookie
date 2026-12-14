@@ -1,15 +1,18 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import {
   eventNotFound,
   eventSlugPattern,
+  location,
   performanceNotFound,
   performanceParams,
   publicEvent,
 } from "./contracts";
-import { priceClasses } from "./price-classes";
+import { currencyCode, priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
+import { subchoir, subchoirs } from "./subchoirs";
 
 const localTime = z.string().regex(eventLocalTimePattern).openapi({ example: "2027-04-02T19:00" });
 const scheduleInput = z
@@ -37,23 +40,51 @@ const schedule = z
 
 const nonnegativeInt = z.number().int().nonnegative().max(2_147_483_647);
 
-export const organizerEventInput = z
-  .strictObject({
-    slug: z.string().regex(eventSlugPattern),
-    title: z.string().trim(),
-    description: z.string().trim(),
-    priceClasses,
-    allowReservations: z.boolean().optional(),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-  })
+const eventFields = z.strictObject({
+  slug: z.string().regex(eventSlugPattern),
+  title: z.string().trim(),
+  summary: z
+    .string()
+    .trim()
+    .describe("One or two sentences for cards and the top of the guest page"),
+  body: z.string().trim().describe("Plain-text paragraphs separated by blank lines"),
+  paymentNote: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe("How else guests can pay. An empty note is stored as null."),
+  venue: z.string().trim().optional().describe("Required before a Performance is published"),
+  address: z.string().trim().optional().describe("Required before a Performance is published"),
+  freeEntry: z
+    .boolean()
+    .optional()
+    .describe(
+      "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.",
+    ),
+  priceClasses: priceClasses.describe("At least one unless free entry. Omit for free entry."),
+  allowReservations: z.boolean().optional(),
+  currency: currencyCode
+    .nullable()
+    .describe("Required unless free entry. Omit or null for free entry."),
+  subchoirs: subchoirs.optional().describe("The performing Subchoirs. Defaults to none."),
+});
+
+export const organizerEventInput = eventFields
+  .partial({ priceClasses: true, currency: true })
   .openapi("OrganizerEventInput");
-export const organizerEventPatch = organizerEventInput.partial().openapi("OrganizerEventPatch");
+export const organizerEventPatch = eventFields.partial().openapi("OrganizerEventPatch");
 
 export const performanceInput = z
   .strictObject({
-    venue: z.string().trim().min(1),
+    locationOverride: location
+      .nullable()
+      .optional()
+      .describe("A Location that replaces the Event's. Null or absent uses the Event's."),
     schedule: scheduleInput,
-    capacity: nonnegativeInt,
+    capacity: nonnegativeInt
+      .optional()
+      .describe("Required for a ticketed Event. Omit for a Free-entry Event."),
   })
   .openapi("PerformanceInput");
 export const performancePatch = performanceInput.partial().openapi("PerformancePatch");
@@ -62,16 +93,18 @@ export const organizerPerformance = z
   .strictObject({
     id: z.uuid(),
     eventId: z.uuid(),
-    venue: z.string(),
+    locationOverride: location.nullable(),
+    venue: z.string().describe("The venue of the Performance's Location, after any override"),
+    address: z.string().describe("The address of the Performance's Location, after any override"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     bookingOpensAt: z.iso.datetime().nullable(),
     bookingClosesAt: z.iso.datetime().nullable(),
     schedule,
-    capacity: nonnegativeInt,
+    capacity: nonnegativeInt.nullable().describe("Null for a Free-entry Event"),
     status: z.enum(["draft", "published"]),
     bookingsPaused: z.boolean(),
-    bookingState: z.enum(bookingStates),
+    bookingState: z.enum(bookingStates).nullable().describe("Null for a Free-entry Event"),
     started: z.boolean(),
     reservedTicketCount: z.number().int().nonnegative(),
     hasBookings: z.boolean(),
@@ -84,10 +117,17 @@ export const organizerEvent = z
     id: z.uuid(),
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    summary: z.string(),
+    body: z.string(),
+    paymentNote: z.string().nullable(),
+    venue: z.string(),
+    address: z.string(),
+    image: optionalEventImage,
+    freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
-    currency: z.string(),
+    currency: z.string().nullable().describe("Null for a Free-entry Event"),
+    subchoirs: z.array(subchoir).describe("Performing Subchoirs in the Choir website's order"),
     hasBeenPublished: z
       .boolean()
       .describe("Set when any Performance is first published. Fixes the link and currency."),
@@ -109,7 +149,13 @@ export type PerformancePatch = z.infer<typeof performancePatch>;
 
 const eventConflict = z
   .object({
-    code: z.enum(["EVENT_SLUG_IN_USE", "EVENT_COPY_REQUIRED", "EVENT_SLUG_OR_CURRENCY_LOCKED"]),
+    code: z.enum([
+      "EVENT_SLUG_IN_USE",
+      "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
+      "EVENT_SLUG_OR_CURRENCY_LOCKED",
+      "EVENT_HAS_BOOKINGS",
+    ]),
   })
   .openapi("OrganizerEventConflict");
 
@@ -117,12 +163,15 @@ const performanceConflict = z
   .object({
     code: z.enum([
       "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
+      "EVENT_IMAGE_ALT_REQUIRED",
       "PERFORMANCE_NOT_PUBLISHED",
       "PERFORMANCE_HAS_BOOKINGS",
       "PERFORMANCE_PUBLISHED",
       "PERFORMANCE_LOCKED",
       "PERFORMANCE_ALREADY_STARTED",
       "PERFORMANCE_CAPACITY_BELOW_RESERVED",
+      "FREE_ENTRY_EVENT",
     ]),
   })
   .openapi("OrganizerPerformanceConflict");

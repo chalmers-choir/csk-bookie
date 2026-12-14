@@ -88,7 +88,7 @@ function EventRow({ event }: { event: OrganizerEvent }) {
   const published = shows.filter((show) => show.status === "published");
   const drafts = shows.length - published.length;
   const reserved = published.reduce((total, show) => total + show.reservedTicketCount, 0);
-  const capacity = published.reduce((total, show) => total + show.capacity, 0);
+  const capacity = published.reduce((total, show) => total + (show.capacity ?? 0), 0);
   const title = event.title || "Untitled Event";
 
   return (
@@ -109,7 +109,11 @@ function EventRow({ event }: { event: OrganizerEvent }) {
                 </Badge>
               ))}
           </div>
-          <HouseFill reserved={reserved} capacity={capacity} muted={published.length === 0} />
+          {event.freeEntry ? (
+            <p className="text-sm text-muted-foreground">Free entry</p>
+          ) : (
+            <HouseFill reserved={reserved} capacity={capacity} muted={published.length === 0} />
+          )}
           {shows.length === 0 && (
             <p className="text-sm text-muted-foreground">No performances yet. Add the first one.</p>
           )}

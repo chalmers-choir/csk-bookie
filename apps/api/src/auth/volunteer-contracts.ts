@@ -1,6 +1,6 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { eventNotFound } from "~/features/events/contracts";
+import { eventNotFound, freeEntryEvent } from "~/features/events/contracts";
 import { staffRoles } from "./staff";
 
 function jsonResponse<Schema extends z.ZodType>(description: string, schema: Schema) {
@@ -160,8 +160,8 @@ export const issueDoorStaffGrantRoute = createRoute({
     201: jsonResponse("Grant issued", issuedDoorStaffGrant),
     404: jsonResponse("Event not found", eventNotFound),
     409: jsonResponse(
-      "Every selected Performance started more than six hours ago",
-      z.object({ code: z.literal("EVENT_ACCESS_ENDED") }),
+      "Every selected Performance started more than six hours ago, or the Event is free entry",
+      z.union([z.object({ code: z.literal("EVENT_ACCESS_ENDED") }), freeEntryEvent]),
     ),
   },
 });
@@ -221,8 +221,8 @@ export const updateDoorStaffAssignmentsRoute = createRoute({
     200: jsonResponse("Performance assignments updated", doorStaffGrant),
     404: grantNotFound,
     409: jsonResponse(
-      "The code has been revoked",
-      z.object({ code: z.literal("DOOR_STAFF_GRANT_INACTIVE") }),
+      "The code has been revoked, or the Event is free entry",
+      z.union([z.object({ code: z.literal("DOOR_STAFF_GRANT_INACTIVE") }), freeEntryEvent]),
     ),
   },
 });

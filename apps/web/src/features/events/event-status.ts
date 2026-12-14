@@ -17,6 +17,8 @@ export function performanceStatus(show: OrganizerPerformance): {
   if (show.started) return { label: "Started", tone: "over" };
   if (show.bookingsPaused) return { label: "Paused", tone: "paused" };
   switch (show.bookingState) {
+    case null:
+      return { label: "Free entry", tone: "live" };
     case "open":
       return { label: "On sale", tone: "live" };
     case "sold_out":

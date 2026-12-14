@@ -1,11 +1,17 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
-import { priceClass } from "./price-classes";
+import { currencyCode, priceClass } from "./price-classes";
+import { subchoir } from "./subchoirs";
 
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
 export const performanceNotFound = z.object({ code: z.literal("PERFORMANCE_NOT_FOUND") });
+export const freeEntryEvent = z
+  .strictObject({ code: z.literal("FREE_ENTRY_EVENT") })
+  .describe("Guests attend a Free-entry Event without a Booking, so it has no ticket features")
+  .openapi("FreeEntryEvent");
 
 const slug = z
   .string()
@@ -17,15 +23,25 @@ export const performanceParams = z.object({
   performanceId: z.uuid().openapi({ param: { name: "performanceId", in: "path" } }),
 });
 
+/**
+ * A venue name and street address. Left unnamed in the contract: OpenAPI 3.0 can't mark a
+ * referenced schema nullable, and the Performance override is nullable.
+ */
+export const location = z.strictObject({
+  venue: z.string().trim().min(1).openapi({ example: "Vasaaulan" }),
+  address: z.string().trim().min(1).openapi({ example: "Hörsalsvägen 1, Göteborg" }),
+});
+
 export const publicPerformance = z
   .strictObject({
     id: z.uuid(),
-    venue: z.string(),
+    venue: z.string().describe("The venue of the Performance's Location"),
+    address: z.string().describe("The street address of the Performance's Location"),
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
     bookingOpensAt: z.iso.datetime().nullable(),
     bookingClosesAt: z.iso.datetime().nullable(),
-    bookingState: z.enum(bookingStates),
+    bookingState: z.enum(bookingStates).nullable().describe("Null for a Free-entry Event"),
     started: z.boolean(),
   })
   .openapi("PublicPerformance");
@@ -36,10 +52,17 @@ export const publicEvent = z
   .strictObject({
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
-    priceClasses: z.array(priceClass),
+    summary: z.string(),
+    body: z.string().describe("Plain-text paragraphs separated by blank lines"),
+    paymentNote: z.string().nullable(),
+    image: optionalEventImage,
+    freeEntry: z.boolean().describe("Guests attend without a Booking"),
+    priceClasses: z.array(priceClass).describe("Empty for a Free-entry Event"),
     allowReservations: z.boolean(),
-    currency: z.string().regex(/^[A-Z]{3}$/),
+    currency: currencyCode.nullable().describe("Null for a Free-entry Event"),
+    subchoirs: z
+      .array(subchoir)
+      .describe("Performing Subchoirs once each, in the Choir website's order"),
     mollieTestCheckout: z.boolean().optional(),
     performances: z.array(publicPerformance),
   })
@@ -52,6 +75,7 @@ export const publicEventSummary = z
     slug: z.string(),
     title: z.string(),
     venue: z.string().describe("Venue of the next Performance, or the last one when all are past"),
+    address: z.string().describe("Address of the same Performance's Location"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     upcomingCount: z.number().int().nonnegative(),

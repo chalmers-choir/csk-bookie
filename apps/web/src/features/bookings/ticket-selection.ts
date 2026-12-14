@@ -4,10 +4,9 @@ import type {
   PublicDiscount,
 } from "~/api/generated/types.gen";
 
-export type TicketCatalog = Pick<
-  GetPublicEventResponse,
-  "priceClasses" | "currency" | "allowReservations"
->;
+export type TicketCatalog = Pick<GetPublicEventResponse, "priceClasses" | "allowReservations"> & {
+  currency: string;
+};
 export type AppliedDiscount = PublicDiscount & { code: string };
 export type TicketQuantities = Record<string, string>;
 

@@ -12,7 +12,13 @@ import {
   StandardFonts,
 } from "pdf-lib";
 import QRCode from "qrcode";
-import { formatEventStart, paymentSummary, type TicketDeliveryContent, ticketCopy } from "./copy";
+import {
+  formatEventStart,
+  formatLocation,
+  paymentSummary,
+  type TicketDeliveryContent,
+  ticketCopy,
+} from "./copy";
 
 const pageSize: [number, number] = [595.28, 841.89];
 const margin = 56;
@@ -112,7 +118,7 @@ export async function renderTicketPdf(
   write(`${label} · ${ticket.priceClassName}`, bold, 14, muted, 14);
   write(content.event.title, bold, 26, ink, 12);
   write(`${copy.when}: ${formatEventStart(content)}`, regular, 13);
-  write(`${copy.where}: ${content.event.venue}`, regular, 13, ink, 24);
+  write(`${copy.where}: ${formatLocation(content)}`, regular, 13, ink, 24);
 
   y -= drawQr(page, ticket.scanCode, margin, y) + 24;
 

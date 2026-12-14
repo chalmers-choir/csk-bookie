@@ -11,6 +11,10 @@ export type PublicEventSummary = {
      * Venue of the next Performance, or the last one when all are past
      */
     venue: string;
+    /**
+     * Address of the same Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     upcomingCount: number;
@@ -19,12 +23,56 @@ export type PublicEventSummary = {
 export type PublicEvent = {
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    paymentNote: string | null;
+    /**
+     * The Event's image. Inline in each response, so that it can be null there.
+     */
+    image: {
+        /**
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.
+         */
+        url: string;
+        /**
+         * Empty until the Organizer writes it. Required to publish.
+         */
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
+    /**
+     * Guests attend without a Booking
+     */
+    freeEntry: boolean;
+    /**
+     * Empty for a Free-entry Event
+     */
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
-    currency: string;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
+    /**
+     * Performing Subchoirs once each, in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
     mollieTestCheckout?: boolean;
     performances: Array<PublicPerformance>;
+};
+
+/**
+ * The point to keep in view when cropping, as percentages from the top left
+ */
+export type FocalPoint = {
+    x: number;
+    y: number;
 };
 
 export type PriceClass = {
@@ -34,15 +82,99 @@ export type PriceClass = {
     doorPriceMinor: number | null;
 };
 
+/**
+ * mk is Manskören, dk Damkören and kk Kammarkören
+ */
+export type Subchoir = 'mk' | 'dk' | 'kk';
+
 export type PublicPerformance = {
     id: string;
+    /**
+     * The venue of the Performance's Location
+     */
     venue: string;
+    /**
+     * The street address of the Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    /**
+     * Null for a Free-entry Event
+     */
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out' | null;
     started: boolean;
+};
+
+export type WebsiteConcert = {
+    slug: string;
+    title: string;
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    paymentNote: string | null;
+    image: {
+        /**
+         * Absolute, versioned URL on Bookie. A new image gets a new URL.
+         */
+        url: string;
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
+    /**
+     * Performing Subchoirs once each, in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
+    /**
+     * Guests attend without a Booking
+     */
+    freeEntry: boolean;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
+    /**
+     * Empty for a Free-entry Event
+     */
+    prices: Array<WebsitePrice>;
+    /**
+     * The Event's page on Bookie. Null for a Free-entry Event.
+     */
+    bookingUrl: string | null;
+    /**
+     * Published Performances in start order, past ones included
+     */
+    performances: Array<WebsitePerformance>;
+};
+
+/**
+ * A publicly selectable Price class. Code-only Price classes are never listed.
+ */
+export type WebsitePrice = {
+    name: string;
+    onlinePriceMinor: number;
+    doorPriceMinor: number | null;
+};
+
+export type WebsitePerformance = {
+    startsAt: string;
+    timeZone: string;
+    location: WebsiteLocation;
+};
+
+/**
+ * The Event's Location, or the Performance's override
+ */
+export type WebsiteLocation = {
+    venue: string;
+    address: string;
 };
 
 export type PublicBookingConfirmation = {
@@ -62,6 +194,7 @@ export type PublicBookingConfirmation = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
     };
 };
 
@@ -88,7 +221,9 @@ export type PublicBookingConflict = ({
     code: 'PRICE_CHANGED';
 } & BookingPriceChanged) | ({
     code: 'PAYMENT_UNAVAILABLE';
-} & BookingPaymentUnavailable);
+} & BookingPaymentUnavailable) | ({
+    code: 'FREE_ENTRY_EVENT';
+} & FreeEntryEvent);
 
 export type DiscountUnavailable = {
     code: 'DISCOUNT_UNAVAILABLE';
@@ -125,6 +260,13 @@ export type BookingPriceChanged = {
 
 export type BookingPaymentUnavailable = {
     code: 'PAYMENT_UNAVAILABLE';
+};
+
+/**
+ * Guests attend a Free-entry Event without a Booking, so it has no ticket features
+ */
+export type FreeEntryEvent = {
+    code: 'FREE_ENTRY_EVENT';
 };
 
 export type PublicBookingInput = {
@@ -165,10 +307,39 @@ export type OrganizerEvent = {
     id: string;
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    body: string;
+    paymentNote: string | null;
+    venue: string;
+    address: string;
+    /**
+     * The Event's image. Inline in each response, so that it can be null there.
+     */
+    image: {
+        /**
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.
+         */
+        url: string;
+        /**
+         * Empty until the Organizer writes it. Required to publish.
+         */
+        alt: string;
+        credit: string | null;
+        focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
+    freeEntry: boolean;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
-    currency: string;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
+    /**
+     * Performing Subchoirs in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
     /**
      * Set when any Performance is first published. Fixes the link and currency.
      */
@@ -186,16 +357,33 @@ export type OrganizerEvent = {
 export type OrganizerPerformance = {
     id: string;
     eventId: string;
+    locationOverride: {
+        venue: string;
+        address: string;
+    } | null;
+    /**
+     * The venue of the Performance's Location, after any override
+     */
     venue: string;
+    /**
+     * The address of the Performance's Location, after any override
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
     schedule: PerformanceSchedule;
-    capacity: number;
+    /**
+     * Null for a Free-entry Event
+     */
+    capacity: number | null;
     status: 'draft' | 'published';
     bookingsPaused: boolean;
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    /**
+     * Null for a Free-entry Event
+     */
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out' | null;
     started: boolean;
     reservedTicketCount: number;
     hasBookings: boolean;
@@ -213,35 +401,110 @@ export type PerformanceSchedule = {
 };
 
 export type OrganizerEventConflict = {
-    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED';
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_HAS_BOOKINGS';
 };
 
 export type OrganizerEventInput = {
     slug: string;
     title: string;
-    description: string;
-    priceClasses: Array<PriceClass>;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
+    /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
+    /**
+     * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
+     */
+    freeEntry?: boolean;
+    /**
+     * At least one unless free entry. Omit for free entry.
+     */
+    priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
-    currency: string;
+    /**
+     * Required unless free entry. Omit or null for free entry.
+     */
+    currency?: string | null;
+    /**
+     * The performing Subchoirs. Defaults to none.
+     */
+    subchoirs?: Array<Subchoir>;
 };
 
 export type OrganizerEventPatch = {
     slug?: string;
     title?: string;
-    description?: string;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary?: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body?: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
+    /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
+    /**
+     * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
+     */
+    freeEntry?: boolean;
+    /**
+     * At least one unless free entry. Omit for free entry.
+     */
     priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
-    currency?: string;
+    /**
+     * Required unless free entry. Omit or null for free entry.
+     */
+    currency?: string | null;
+    /**
+     * The performing Subchoirs. Defaults to none.
+     */
+    subchoirs?: Array<Subchoir>;
 };
 
 export type OrganizerPerformanceConflict = {
-    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
+    code: 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'EVENT_IMAGE_ALT_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED' | 'FREE_ENTRY_EVENT';
 };
 
 export type PerformanceInput = {
-    venue: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule: PerformanceScheduleInput;
-    capacity: number;
+    /**
+     * Required for a ticketed Event. Omit for a Free-entry Event.
+     */
+    capacity?: number;
 };
 
 export type PerformanceScheduleInput = {
@@ -258,9 +521,39 @@ export type PerformanceScheduleInput = {
 };
 
 export type PerformancePatch = {
-    venue?: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule?: PerformanceScheduleInput;
+    /**
+     * Required for a ticketed Event. Omit for a Free-entry Event.
+     */
     capacity?: number;
+};
+
+export type EventImageUpload = {
+    /**
+     * A JPEG, PNG or WebP file of at most 1.5 MB and 2400 px on each side
+     */
+    file: Blob | File;
+    /**
+     * Keeps the current alt text when left out
+     */
+    alt?: string;
+    /**
+     * Keeps the current credit when left out
+     */
+    credit?: string;
+};
+
+export type EventImageDescription = {
+    alt?: string;
+    credit?: string | null;
+    focalPoint?: FocalPoint;
 };
 
 export type TicketDeliverySummary = {
@@ -349,6 +642,7 @@ export type OrganizerDiscountCode = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
         confirmed: number;
         held: number;
         bookings: Array<{
@@ -378,6 +672,7 @@ export type DoorPerformance = {
     id: string;
     title: string;
     venue: string;
+    address: string;
     startsAt: string;
     timeZone: string;
 };
@@ -695,6 +990,33 @@ export type GetPublicEventResponses = {
 };
 
 export type GetPublicEventResponse = GetPublicEventResponses[keyof GetPublicEventResponses];
+
+export type ListWebsiteConcertsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/website/concerts';
+};
+
+export type ListWebsiteConcertsErrors = {
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListWebsiteConcertsError = ListWebsiteConcertsErrors[keyof ListWebsiteConcertsErrors];
+
+export type ListWebsiteConcertsResponses = {
+    /**
+     * Events in order of their first published Performance
+     */
+    200: Array<WebsiteConcert>;
+};
+
+export type ListWebsiteConcertsResponse = ListWebsiteConcertsResponses[keyof ListWebsiteConcertsResponses];
 
 export type CreatePublicBookingData = {
     body: PublicBookingInput;
@@ -1134,11 +1456,11 @@ export type IssueDoorStaffGrantErrors = {
         code: 'EVENT_NOT_FOUND';
     };
     /**
-     * Every selected Performance started more than six hours ago
+     * Every selected Performance started more than six hours ago, or the Event is free entry
      */
     409: {
         code: 'EVENT_ACCESS_ENDED';
-    };
+    } | FreeEntryEvent;
     /**
      * The request failed
      */
@@ -1195,11 +1517,11 @@ export type UpdateDoorStaffAssignmentsErrors = {
         code: 'DOOR_STAFF_GRANT_NOT_FOUND';
     };
     /**
-     * The code has been revoked
+     * The code has been revoked, or the Event is free entry
      */
     409: {
         code: 'DOOR_STAFF_GRANT_INACTIVE';
-    };
+    } | FreeEntryEvent;
     /**
      * The request failed
      */
@@ -2042,6 +2364,279 @@ export type ResumePerformanceBookingsResponses = {
 
 export type ResumePerformanceBookingsResponse = ResumePerformanceBookingsResponses[keyof ResumePerformanceBookingsResponses];
 
+export type RemoveEventImageData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type RemoveEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RemoveEventImageError = RemoveEventImageErrors[keyof RemoveEventImageErrors];
+
+export type RemoveEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type RemoveEventImageResponse = RemoveEventImageResponses[keyof RemoveEventImageResponses];
+
+export type DescribeEventImageData = {
+    body: EventImageDescription;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type DescribeEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND' | 'EVENT_IMAGE_NOT_FOUND';
+    };
+    /**
+     * A published Event's image needs alt text
+     */
+    409: {
+        code: 'EVENT_IMAGE_ALT_REQUIRED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type DescribeEventImageError = DescribeEventImageErrors[keyof DescribeEventImageErrors];
+
+export type DescribeEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type DescribeEventImageResponse = DescribeEventImageResponses[keyof DescribeEventImageResponses];
+
+export type UploadEventImageData = {
+    body: EventImageUpload;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image';
+};
+
+export type UploadEventImageErrors = {
+    /**
+     * Invalid request, or not a JPEG, PNG or WebP image
+     */
+    400: {
+        code: 'INVALID_REQUEST' | 'IMAGE_UNSUPPORTED';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * A published Event's image needs alt text
+     */
+    409: {
+        code: 'EVENT_IMAGE_ALT_REQUIRED';
+    };
+    /**
+     * The file or its dimensions are too large
+     */
+    413: {
+        code: 'IMAGE_TOO_LARGE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UploadEventImageError = UploadEventImageErrors[keyof UploadEventImageErrors];
+
+export type UploadEventImageResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type UploadEventImageResponse = UploadEventImageResponses[keyof UploadEventImageResponses];
+
+export type GetOrganizerEventImageData = {
+    body?: never;
+    path: {
+        eventId: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/image/{version}';
+};
+
+export type GetOrganizerEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND' | 'EVENT_IMAGE_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetOrganizerEventImageError = GetOrganizerEventImageErrors[keyof GetOrganizerEventImageErrors];
+
+export type GetOrganizerEventImageResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetOrganizerEventImageResponse = GetOrganizerEventImageResponses[keyof GetOrganizerEventImageResponses];
+
+export type GetPublicEventImageData = {
+    body?: never;
+    path: {
+        slug: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/image/{version}';
+};
+
+export type GetPublicEventImageErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetPublicEventImageError = GetPublicEventImageErrors[keyof GetPublicEventImageErrors];
+
+export type GetPublicEventImageResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetPublicEventImageResponse = GetPublicEventImageResponses[keyof GetPublicEventImageResponses];
+
 export type GetTicketDeliveryData = {
     body?: never;
     path: {
@@ -2185,11 +2780,11 @@ export type CreateDiscountCodeErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
-     * Code is already used for this Event
+     * Code is already used for this Event, or the Event is free entry
      */
     409: {
         code: 'DISCOUNT_CODE_IN_USE' | 'DISCOUNT_LIMIT_BELOW_USED';
-    };
+    } | FreeEntryEvent;
     /**
      * Request failed
      */
@@ -2248,6 +2843,10 @@ export type CreateDiscountPriceClassErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
+     * A Free-entry Event has no Discount codes
+     */
+    409: FreeEntryEvent;
+    /**
      * Request failed
      */
     500: {
@@ -2303,6 +2902,10 @@ export type ListOrganizerDiscountsErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
+     * A Free-entry Event has no Discount codes
+     */
+    409: FreeEntryEvent;
+    /**
      * Request failed
      */
     500: {
@@ -2346,9 +2949,9 @@ export type LookUpDiscountErrors = {
         code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
-     * Code unavailable for this Performance
+     * Code unavailable for this Performance, or the Event is free entry
      */
-    409: DiscountUnavailable;
+    409: DiscountUnavailable | FreeEntryEvent;
     /**
      * Request failed
      */

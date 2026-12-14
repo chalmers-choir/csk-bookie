@@ -7,11 +7,17 @@ import { buttonVariants } from "~/shared/ui/button";
 import { ShareLink } from "./admin-ui";
 import { organizerEventQuery } from "./staff-events";
 
+/** Discount codes and door volunteers only apply to ticketed Events. */
 const sections = [
-  { to: "/staff/events/$eventId", label: "Performances", exact: true },
-  { to: "/staff/events/$eventId/details", label: "Event details", exact: false },
-  { to: "/staff/events/$eventId/discounts", label: "Discount codes", exact: false },
-  { to: "/staff/events/$eventId/volunteers", label: "Door volunteers", exact: false },
+  { to: "/staff/events/$eventId", label: "Performances", exact: true, ticketed: false },
+  { to: "/staff/events/$eventId/details", label: "Event details", exact: false, ticketed: false },
+  { to: "/staff/events/$eventId/discounts", label: "Discount codes", exact: false, ticketed: true },
+  {
+    to: "/staff/events/$eventId/volunteers",
+    label: "Door volunteers",
+    exact: false,
+    ticketed: true,
+  },
 ] as const;
 
 /** Loads the Event for every Organizer screen under it. `null` means it no longer exists. */
@@ -67,23 +73,25 @@ export function EventLayout({ eventId }: { eventId: string }) {
       />
       <nav aria-label="Event sections" className="mb-6 border-b">
         <ul className="flex flex-wrap gap-x-1">
-          {sections.map(({ to, label, exact }) => (
-            <li key={to}>
-              <Link
-                to={to}
-                params={{ eventId }}
-                activeOptions={{ exact }}
-                className="relative -mb-px inline-flex h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
-              >
-                {label}
-                {to === "/staff/events/$eventId" && (
-                  <span className="ml-1.5 rounded-full bg-muted px-1.5 text-xs tabular text-muted-foreground">
-                    {current.performances.length}
-                  </span>
-                )}
-              </Link>
-            </li>
-          ))}
+          {sections
+            .filter(({ ticketed }) => !ticketed || !current.freeEntry)
+            .map(({ to, label, exact }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  params={{ eventId }}
+                  activeOptions={{ exact }}
+                  className="relative -mb-px inline-flex h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+                >
+                  {label}
+                  {to === "/staff/events/$eventId" && (
+                    <span className="ml-1.5 rounded-full bg-muted px-1.5 text-xs tabular text-muted-foreground">
+                      {current.performances.length}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
         </ul>
       </nav>
       <Outlet />

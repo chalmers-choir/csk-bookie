@@ -21,8 +21,24 @@ func decodesPublicEventWithNullableBookingDates(fractionalSeconds: Double) async
     #expect(performance.bookingState == .open)
 }
 
+@Test
+func decodesFreeEntryEventWithoutTicketSettings() async throws {
+    let client = BookieAPI.makeClient(
+        serverURL: URL(string: "https://bookie.example")!,
+        transport: PublicEventTransport(timestamp: "2026-12-25T19:00:00Z", freeEntry: true)
+    )
+
+    let event = try await client.getPublicEvent(path: .init(slug: "winter-concert")).ok.body.json
+
+    #expect(event.freeEntry)
+    #expect(event.currency == nil)
+    #expect(event.priceClasses.isEmpty)
+    #expect(try #require(event.performances.first).bookingState == nil)
+}
+
 private struct PublicEventTransport: ClientTransport {
     let timestamp: String
+    var freeEntry = false
 
     func send(
         _ request: HTTPRequest,
@@ -39,18 +55,23 @@ private struct PublicEventTransport: ClientTransport {
                 {
                     "slug": "winter-concert",
                     "title": "Winter Concert",
-                    "description": "",
-                    "priceClasses": [{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}],
+                    "summary": "",
+                    "body": "",
+                    "paymentNote": null,
+                    "subchoirs": [],
+                    "freeEntry": \(freeEntry),
+                    "priceClasses": \(freeEntry ? "[]" : #"[{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}]"#),
                     "allowReservations": false,
-                    "currency": "SEK",
+                    "currency": \(freeEntry ? "null" : #""SEK""#),
                     "performances": [{
                         "id": "22222222-2222-4222-8222-222222222222",
                         "venue": "Gothenburg",
+                        "address": "Götaplatsen 8, Göteborg",
                         "startsAt": "\(timestamp)",
                         "timeZone": "Europe/Stockholm",
                         "bookingOpensAt": null,
                         "bookingClosesAt": null,
-                        "bookingState": "open",
+                        "bookingState": \(freeEntry ? "null" : #""open""#),
                         "started": false
                     }]
                 }

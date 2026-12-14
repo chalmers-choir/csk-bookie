@@ -15,12 +15,16 @@ import type { createPublicBooking } from "./features/bookings/public-service";
 import { registerDiscountRoutes } from "./features/discounts/routes";
 import type { createDiscounts } from "./features/discounts/service";
 import { type DoorServices, registerDoorRoutes } from "./features/door/routes";
+import { registerEventImageRoutes } from "./features/event-images/routes";
+import type { EventImages } from "./features/event-images/service";
 import { registerOrganizerEventRoutes } from "./features/events/organizer-routes";
 import type { createOrganizerEvents } from "./features/events/organizer-service";
 import { registerEventRoutes, type PublicEventReadModel } from "./features/events/routes";
 import { publicPages, type PublicWeb } from "./features/public-pages/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
+import { registerWebsiteRoutes } from "./features/website/routes";
+import type { WebsiteConcerts } from "./features/website/service";
 
 export const openApiConfig = {
   openapi: "3.0.3",
@@ -45,6 +49,7 @@ interface AppDependencies {
   reserveBooking: ReturnType<typeof createPublicBooking>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
+  eventImages?: EventImages;
   ticketDeliveries?: TicketDeliveries;
   discounts?: ReturnType<typeof createDiscounts>;
   door?: DoorServices;
@@ -54,6 +59,9 @@ interface AppDependencies {
   previewOrganizerSignIn?: ReturnType<typeof createPreviewOrganizerSignIn>;
   signInLimit?: SignInLimit;
   hubSignIn?: ReturnType<typeof createHubSignIn>;
+  websiteConcerts?: WebsiteConcerts;
+  /** Bookie's public origin, for absolute links in responses read by other apps. */
+  publicOrigin?: string;
 }
 
 export function createApp({
@@ -62,6 +70,7 @@ export function createApp({
   reserveBooking,
   onlineCheckout,
   organizerEvents,
+  eventImages,
   ticketDeliveries,
   discounts,
   door,
@@ -71,6 +80,8 @@ export function createApp({
   previewOrganizerSignIn,
   signInLimit,
   hubSignIn,
+  websiteConcerts,
+  publicOrigin,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -87,7 +98,8 @@ export function createApp({
   });
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
-  registerEventRoutes(app, events);
+  registerEventRoutes(app, events, publicOrigin);
+  registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);
   registerHubRoutes(app, hubSignIn);
@@ -100,6 +112,7 @@ export function createApp({
     secureCookie: hubSignIn?.secure,
   });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
+  registerEventImageRoutes(app, eventImages, organizerEvents, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

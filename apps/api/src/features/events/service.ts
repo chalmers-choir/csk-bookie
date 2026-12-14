@@ -1,24 +1,31 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { Database } from "~/db/client";
-import { getBookingState } from "./booking-state";
+import type { Database, Transaction } from "~/db/client";
+import {
+  organizerImagePath,
+  publicImageUrl,
+  toEventImage,
+} from "~/features/event-images/event-image";
+import { bookingStateOf } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
-import type { Event } from "./performance";
+import { type Event, locationSelection, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
+import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
 export function toPublicPerformance(
   performance: typeof performances.$inferSelect,
+  event: Event,
   reservedTicketCount: number,
   now: Date,
 ): PublicPerformance {
   return {
     id: performance.id,
-    venue: performance.venue,
+    ...performanceLocation(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
-    bookingState: getBookingState(performance, reservedTicketCount, now),
+    bookingState: bookingStateOf(performance, reservedTicketCount, now),
     started: performance.startsAt <= now,
   };
 }
@@ -27,18 +34,34 @@ export function toPublicEvent(
   event: Event,
   shows: Array<{ performance: typeof performances.$inferSelect; reservedTicketCount: number }>,
   now: Date,
+  imageUrl: (version: string) => string,
 ): PublicEvent {
   return {
     slug: event.slug,
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote,
+    image: event.image && toEventImage(event.image, imageUrl),
+    freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
+    subchoirs: orderSubchoirs(event.subchoirs),
     performances: shows.map((show) =>
-      toPublicPerformance(show.performance, show.reservedTicketCount, now),
+      toPublicPerformance(show.performance, event, show.reservedTicketCount, now),
     ),
   };
+}
+
+/** Whether guests, and so the Choir website, see the Event: it has a published Performance. */
+export async function isShownToGuests(connection: Database | Transaction, eventId: string) {
+  const [shown] = await connection
+    .select({ id: performances.id })
+    .from(performances)
+    .where(and(eq(performances.eventId, eventId), eq(performances.status, "published")))
+    .limit(1);
+  return Boolean(shown);
 }
 
 /** Published Events, ordered by their next Performance and then by their most recent past one. */
@@ -50,7 +73,7 @@ export async function listPublicEvents(
     .select({
       slug: events.slug,
       title: events.title,
-      venue: performances.venue,
+      ...locationSelection,
       startsAt: performances.startsAt,
       timeZone: performances.timeZone,
     })
@@ -71,8 +94,11 @@ export async function listPublicEvents(
       if (upcoming) event.upcomingCount++;
     } else {
       listed.set(show.slug, {
-        ...show,
+        slug: show.slug,
+        title: show.title,
+        ...performanceLocation(show.performance, show.event),
         startsAt: show.startsAt.toISOString(),
+        timeZone: show.timeZone,
         upcomingCount: upcoming ? 1 : 0,
       });
     }
@@ -80,21 +106,8 @@ export async function listPublicEvents(
   return Array.from(listed.values());
 }
 
-/**
- * The Event at `slug` with its Performances in start order. Guests see published Performances
- * only; an Organizer preview passes `includeDrafts`.
- */
-export async function findPublicEvent(
-  db: Database,
-  where: { slug: string } | { id: string },
-  { now = new Date(), includeDrafts = false }: { now?: Date; includeDrafts?: boolean } = {},
-): Promise<PublicEvent | null> {
-  const [event] = await db
-    .select()
-    .from(events)
-    .where("slug" in where ? eq(events.slug, where.slug) : eq(events.id, where.id));
-  if (!event) return null;
-  const shows = await db
+function readPerformances(db: Database, eventId: string, includeDrafts: boolean) {
+  return db
     .select({
       performance: performances,
       reservedTicketCount: performanceCommittedAndHeldTicketCount,
@@ -102,11 +115,40 @@ export async function findPublicEvent(
     .from(performances)
     .where(
       and(
-        eq(performances.eventId, event.id),
+        eq(performances.eventId, eventId),
         includeDrafts ? undefined : eq(performances.status, "published"),
       ),
     )
     .orderBy(performances.startsAt, performances.id);
-  if (!includeDrafts && shows.length === 0) return null;
-  return toPublicEvent(event, shows, now);
+}
+
+/**
+ * The published Event at `slug` with its published Performances in start order. `origin` is
+ * Bookie's public origin, for the image URL.
+ */
+export async function findPublicEvent(
+  db: Database,
+  { slug }: { slug: string },
+  { origin, now = new Date() }: { origin: string; now?: Date },
+): Promise<PublicEvent | null> {
+  const [event] = await db.select().from(events).where(eq(events.slug, slug));
+  if (!event) return null;
+  const shows = await readPerformances(db, event.id, false);
+  if (shows.length === 0) return null;
+  return toPublicEvent(event, shows, now, (version) => publicImageUrl(origin, slug, version));
+}
+
+/**
+ * The Event as guests would see it, draft Performances included, for the Organizer preview. A
+ * draft's image is private, so the preview reads it from the staff route.
+ */
+export async function findEventPreview(
+  db: Database,
+  id: string,
+  now = new Date(),
+): Promise<PublicEvent | null> {
+  const [event] = await db.select().from(events).where(eq(events.id, id));
+  if (!event) return null;
+  const shows = await readPerformances(db, id, true);
+  return toPublicEvent(event, shows, now, (version) => organizerImagePath(id, version));
 }

@@ -1,6 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { eventNotFound, performanceNotFound, performanceParams } from "~/features/events/contracts";
+import {
+  eventNotFound,
+  freeEntryEvent,
+  performanceNotFound,
+  performanceParams,
+} from "~/features/events/contracts";
 import { priceClass } from "~/features/events/price-classes";
 
 export const discountCodeText = z
@@ -52,6 +57,7 @@ const discountPerformance = z.strictObject({
   startsAt: dateTime,
   timeZone: z.string(),
   venue: z.string(),
+  address: z.string(),
   confirmed: count,
   held: count,
   bookings: z.array(z.strictObject({ id: z.uuid(), reference: z.string(), quantity: count })),
@@ -127,7 +133,11 @@ export const listDiscountsRoute = createRoute({
   path,
   operationId: "listOrganizerDiscounts",
   request: { params: staffParams },
-  responses: { 200: response("Event discount settings and usage", discountSettings), ...errors },
+  responses: {
+    200: response("Event discount settings and usage", discountSettings),
+    409: response("A Free-entry Event has no Discount codes", freeEntryEvent),
+    ...errors,
+  },
 });
 
 export const createDiscountPriceClassRoute = createRoute({
@@ -135,7 +145,11 @@ export const createDiscountPriceClassRoute = createRoute({
   path: `${path}/price-classes`,
   operationId: "createDiscountPriceClass",
   request: { params: staffParams, body: body(discountPriceClassInput) },
-  responses: { 201: response("Price class created", discountPriceClass), ...errors },
+  responses: {
+    201: response("Price class created", discountPriceClass),
+    409: response("A Free-entry Event has no Discount codes", freeEntryEvent),
+    ...errors,
+  },
 });
 
 export const updateDiscountPriceClassRoute = createRoute({
@@ -162,7 +176,10 @@ export const createDiscountCodeRoute = createRoute({
   request: { params: staffParams, body: body(discountCodeInput) },
   responses: {
     201: response("Discount code created", z.strictObject({ id: z.uuid() })),
-    409: response("Code is already used for this Event", discountConflict),
+    409: response(
+      "Code is already used for this Event, or the Event is free entry",
+      z.union([discountConflict, freeEntryEvent]),
+    ),
     ...errors,
   },
 });
@@ -188,7 +205,10 @@ export const lookUpDiscountRoute = createRoute({
     200: response("Price class unlocked by code", publicDiscount),
     400: response("Invalid code format", invalidRequest),
     404: response("Performance not found", performanceNotFound),
-    409: response("Code unavailable for this Performance", discountUnavailable),
+    409: response(
+      "Code unavailable for this Performance, or the Event is free entry",
+      z.union([discountUnavailable, freeEntryEvent]),
+    ),
     500: response("Request failed", internalError),
   },
 });

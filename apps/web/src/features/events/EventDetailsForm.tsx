@@ -10,6 +10,7 @@ import { Checkbox } from "~/shared/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
+import { subchoirNames, subchoirOrder } from "~/shared/subchoirs";
 import {
   type DraftProblem,
   draftProblemMessages,
@@ -40,7 +41,8 @@ const fieldForProblem: Partial<Record<SaveProblem, EventDetailsField>> = {
 };
 
 /**
- * The title, description, link and ticket prices every Performance of the Event shares. With no
+ * The title, summary, body, payment note, Location, link, performing Subchoirs and ticket prices
+ * every Performance of the Event shares. With no
  * `event` it creates a new draft Event.
  */
 export function EventDetailsForm({
@@ -60,6 +62,8 @@ export function EventDetailsForm({
   const savedValues = event ? eventDetailsFrom(event) : initial;
   const published = event?.hasBeenPublished ?? false;
   const currency = event?.currency ?? newEventCurrency;
+  // The server refuses to switch free entry once a Performance has Bookings or Seat holds.
+  const entryLocked = event?.performances.some(({ hasBookings }) => hasBookings) ?? false;
   const inputs = useRef<Partial<Record<EventDetailsField, HTMLElement | null>>>({});
   const editingExistingEvent = event !== null;
   const [problem, setProblem] = useState<SaveProblem | null>(null);
@@ -141,7 +145,7 @@ export function EventDetailsForm({
   }
 
   function text(
-    name: "title" | "description" | "slug",
+    name: "title" | "summary" | "body" | "paymentNote" | "venue" | "address" | "slug",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -188,138 +192,239 @@ export function EventDetailsForm({
           Concert Info
         </h2>
         {text("title", "Title", { autoComplete: "off" })}
-        {text("description", "Description", { kind: "multiline" })}
+        {text("summary", "Summary", {
+          kind: "multiline",
+          hint: "One or two sentences for event cards and the top of the guest page.",
+        })}
+        {text("body", "Body", {
+          kind: "multiline",
+          hint: "The full presentation. Leave a blank line between paragraphs.",
+        })}
+        {text("paymentNote", "Payment note", {
+          hint: "Optional. For example, how guests can pay at the door.",
+          autoComplete: "off",
+        })}
         {!published &&
           text("slug", "Link", {
             prefix: "/events/",
             hint: "Every performance shares this link. You can change it until the first one is published.",
             autoComplete: "off",
           })}
+        <form.Field name="subchoirs">
+          {(field) => (
+            <fieldset className="grid gap-3">
+              <legend className="mb-3 text-sm font-medium">Performing subchoirs</legend>
+              {subchoirOrder.map((code) => (
+                <Field key={code} orientation="horizontal">
+                  <Checkbox
+                    id={`${id}-subchoir-${code}`}
+                    aria-labelledby={`${id}-subchoir-${code}-label`}
+                    checked={field.state.value.includes(code)}
+                    onCheckedChange={(checked) => {
+                      field.handleChange(
+                        subchoirOrder.filter((choir) =>
+                          choir === code ? checked : field.state.value.includes(choir),
+                        ),
+                      );
+                      touched("subchoirs");
+                    }}
+                  />
+                  <FieldLabel
+                    id={`${id}-subchoir-${code}-label`}
+                    htmlFor={`${id}-subchoir-${code}`}
+                    className="cursor-pointer"
+                  >
+                    {subchoirNames[code]}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </fieldset>
+          )}
+        </form.Field>
+      </section>
+
+      <section aria-labelledby={`${id}-location`} className="grid gap-5 border-t pt-6">
+        <h2 id={`${id}-location`} className="text-xl font-semibold">
+          Location
+        </h2>
+        <div className="grid max-w-md gap-5">
+          {text("venue", "Venue", {
+            autoComplete: "off",
+            hint: "Every performance takes place here unless you give it a different location.",
+          })}
+          {text("address", "Address", { autoComplete: "off" })}
+        </div>
       </section>
 
       <section aria-labelledby={`${id}-tickets`} className="grid gap-5 border-t pt-6">
         <h2 id={`${id}-tickets`} className="text-xl font-semibold">
           Tickets
         </h2>
-        <form.Field name="priceClasses">
-          {(field) => {
-            const classes = field.state.value;
-            const error = fieldError("priceClasses", field.state.meta.errors);
-            return (
-              <div className="grid gap-3">
-                <p className="text-sm font-medium">Price classes</p>
-                <ol className="grid gap-4">
-                  {classes.map((priceClass, index) => (
-                    <li
-                      className="grid items-end gap-3 border-t pt-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
-                      key={priceClass.id}
-                    >
-                      {(
-                        [
-                          ["name", "Class name"],
-                          ["online", `Online price (${currency})`],
-                          ["door", `Door price (${currency})`],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <Field key={key}>
-                          <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>{label}</FieldLabel>
-                          <Input
-                            id={`${id}-${priceClass.id}-${key}`}
-                            value={priceClass[key]}
-                            placeholder={key === "door" ? "Same as online" : undefined}
-                            ref={
-                              index === 0 && key === "name"
-                                ? (element) => {
-                                    inputs.current.priceClasses = element;
-                                  }
-                                : undefined
-                            }
-                            maxLength={key === "name" ? 80 : undefined}
-                            inputMode={key === "name" ? undefined : "decimal"}
-                            onChange={(change) => {
-                              field.replaceValue(index, {
-                                ...priceClass,
-                                [key]: change.target.value,
-                              });
-                              touched("priceClasses");
-                            }}
-                          />
-                        </Field>
-                      ))}
-                      <div className="flex gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Move ${priceClass.name || "class"} up`}
-                          disabled={index === 0}
-                          onClick={() => field.moveValue(index, index - 1)}
-                        >
-                          <ArrowUpIcon aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Move ${priceClass.name || "class"} down`}
-                          disabled={index === classes.length - 1}
-                          onClick={() => field.moveValue(index, index + 1)}
-                        >
-                          <ArrowDownIcon aria-hidden="true" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove ${priceClass.name || "class"}`}
-                          disabled={classes.length === 1}
-                          onClick={() => field.removeValue(index)}
-                        >
-                          <Trash2Icon aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-                {error && <FieldError>{error}</FieldError>}
-                <Button
-                  className="justify-self-start"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    field.pushValue({ id: crypto.randomUUID(), name: "", online: "", door: "" })
-                  }
-                >
-                  <PlusIcon aria-hidden="true" />
-                  Add price class
-                </Button>
-              </div>
-            );
-          }}
-        </form.Field>
-        <form.Field name="allowReservations">
+        <form.Field name="freeEntry">
           {(field) => (
             <Field orientation="horizontal">
               <Checkbox
-                id={`${id}-reservations`}
-                aria-labelledby={`${id}-reservations-label`}
+                id={`${id}-free-entry`}
+                aria-labelledby={`${id}-free-entry-label`}
+                aria-describedby={`${id}-free-entry-hint`}
                 checked={field.state.value}
+                disabled={entryLocked}
                 onCheckedChange={(checked) => {
                   field.handleChange(checked);
-                  touched("allowReservations");
+                  touched("freeEntry");
                 }}
               />
-              <FieldLabel
-                id={`${id}-reservations-label`}
-                htmlFor={`${id}-reservations`}
-                className="cursor-pointer"
-              >
-                Let guests pay at the door
-              </FieldLabel>
+              <div className="grid gap-1">
+                <FieldLabel
+                  id={`${id}-free-entry-label`}
+                  htmlFor={`${id}-free-entry`}
+                  className="cursor-pointer"
+                >
+                  Free entry
+                </FieldLabel>
+                <p id={`${id}-free-entry-hint`} className="text-sm text-muted-foreground">
+                  {entryLocked
+                    ? "Fixed now that guests have booked."
+                    : "Guests come without booking. There are no prices, seats, discount codes or door list."}
+                </p>
+              </div>
             </Field>
           )}
         </form.Field>
+        <form.Subscribe selector={(state) => state.values.freeEntry}>
+          {(freeEntry) =>
+            !freeEntry && (
+              <>
+                <form.Field name="priceClasses">
+                  {(field) => {
+                    const classes = field.state.value;
+                    const error = fieldError("priceClasses", field.state.meta.errors);
+                    return (
+                      <div className="grid gap-3">
+                        <p className="text-sm font-medium">Price classes</p>
+                        <ol className="grid gap-4">
+                          {classes.map((priceClass, index) => (
+                            <li
+                              className="grid items-end gap-3 border-t pt-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                              key={priceClass.id}
+                            >
+                              {(
+                                [
+                                  ["name", "Class name"],
+                                  ["online", `Online price (${currency})`],
+                                  ["door", `Door price (${currency})`],
+                                ] as const
+                              ).map(([key, label]) => (
+                                <Field key={key}>
+                                  <FieldLabel htmlFor={`${id}-${priceClass.id}-${key}`}>
+                                    {label}
+                                  </FieldLabel>
+                                  <Input
+                                    id={`${id}-${priceClass.id}-${key}`}
+                                    value={priceClass[key]}
+                                    placeholder={key === "door" ? "Same as online" : undefined}
+                                    ref={
+                                      index === 0 && key === "name"
+                                        ? (element) => {
+                                            inputs.current.priceClasses = element;
+                                          }
+                                        : undefined
+                                    }
+                                    maxLength={key === "name" ? 80 : undefined}
+                                    inputMode={key === "name" ? undefined : "decimal"}
+                                    onChange={(change) => {
+                                      field.replaceValue(index, {
+                                        ...priceClass,
+                                        [key]: change.target.value,
+                                      });
+                                      touched("priceClasses");
+                                    }}
+                                  />
+                                </Field>
+                              ))}
+                              <div className="flex gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Move ${priceClass.name || "class"} up`}
+                                  disabled={index === 0}
+                                  onClick={() => field.moveValue(index, index - 1)}
+                                >
+                                  <ArrowUpIcon aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Move ${priceClass.name || "class"} down`}
+                                  disabled={index === classes.length - 1}
+                                  onClick={() => field.moveValue(index, index + 1)}
+                                >
+                                  <ArrowDownIcon aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Remove ${priceClass.name || "class"}`}
+                                  disabled={classes.length === 1}
+                                  onClick={() => field.removeValue(index)}
+                                >
+                                  <Trash2Icon aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                        {error && <FieldError>{error}</FieldError>}
+                        <Button
+                          className="justify-self-start"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            field.pushValue({
+                              id: crypto.randomUUID(),
+                              name: "",
+                              online: "",
+                              door: "",
+                            })
+                          }
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          Add price class
+                        </Button>
+                      </div>
+                    );
+                  }}
+                </form.Field>
+                <form.Field name="allowReservations">
+                  {(field) => (
+                    <Field orientation="horizontal">
+                      <Checkbox
+                        id={`${id}-reservations`}
+                        aria-labelledby={`${id}-reservations-label`}
+                        checked={field.state.value}
+                        onCheckedChange={(checked) => {
+                          field.handleChange(checked);
+                          touched("allowReservations");
+                        }}
+                      />
+                      <FieldLabel
+                        id={`${id}-reservations-label`}
+                        htmlFor={`${id}-reservations`}
+                        className="cursor-pointer"
+                      >
+                        Let guests pay at the door
+                      </FieldLabel>
+                    </Field>
+                  )}
+                </form.Field>
+              </>
+            )
+          }
+        </form.Subscribe>
       </section>
 
       <Reveal show={problem !== null}>

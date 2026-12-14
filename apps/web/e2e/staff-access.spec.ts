@@ -16,13 +16,16 @@ async function signInWithCode(page: Page, code: string) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-function eventRow(page: Page, slug: string) {
-  return page.getByRole("listitem").filter({ hasText: `/events/${slug}` });
-}
-
-/** Opens the Event's Door volunteers tab and returns the Event's staff path. */
+/**
+ * Opens the Event's Door volunteers tab and returns the Event's staff path. Fixture Events share
+ * a title and the staff list doesn't show slugs, so the Event is found by slug through the API.
+ */
 async function openVolunteerAccess(page: Page, slug: string) {
-  await eventRow(page, slug).getByRole("link").click();
+  const response = await page.request.get("/api/staff/events");
+  const events = (await response.json()) as { id: string; slug: string }[];
+  const event = events.find((candidate) => candidate.slug === slug);
+  expect(event, `staff Event ${slug}`).toBeDefined();
+  await page.goto(`/staff/events/${event!.id}`);
   await page.getByRole("link", { name: "Door volunteers" }).click();
   await expect(page.getByRole("button", { name: "Add a volunteer" })).toBeVisible();
   return new URL(page.url()).pathname.replace(/\/volunteers$/, "");

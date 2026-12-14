@@ -39,7 +39,8 @@ function price(name: string, online: number, door: number | null = null): PriceC
 }
 
 interface DemoPerformance {
-  venue: string;
+  /** A Location that replaces the Event's. */
+  locationOverride?: { venue: string; address: string };
   startsAt: string;
   capacity: number;
   draft?: boolean;
@@ -51,7 +52,11 @@ interface DemoPerformance {
 interface DemoEvent {
   slug: string;
   title: string;
-  description: string;
+  summary: string;
+  body: string;
+  paymentNote?: string;
+  venue: string;
+  address: string;
   priceClasses: PriceClass[];
   allowReservations: boolean;
   performances: DemoPerformance[];
@@ -74,13 +79,15 @@ const demoEvents: DemoEvent[] = [
   {
     slug: "varkonsert-demo",
     title: "Vårkonsert (demo)",
-    description:
-      "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
+    summary: "Chalmers Sångkör välkomnar våren med svensk körmusik och folkvisor.",
+    body: "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
+    paymentNote: "Biljetter kan också köpas i dörren med Swish eller kontanter.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
     allowReservations: true,
+    venue: "Annedalskyrkan",
+    address: "Övre Husargatan 21, Göteborg",
     performances: [
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-18T18:00:00Z",
         capacity: 220,
         bookings: [
@@ -95,7 +102,6 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-19T14:00:00Z",
         capacity: 220,
         bookings: [
@@ -107,7 +113,7 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
+        locationOverride: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
         startsAt: "2026-12-20T16:00:00Z",
         capacity: 220,
         draft: true,
@@ -136,7 +142,11 @@ try {
         .values({
           slug: demo.slug,
           title: demo.title,
-          description: demo.description,
+          summary: demo.summary,
+          body: demo.body,
+          paymentNote: demo.paymentNote ?? null,
+          venue: demo.venue,
+          address: demo.address,
           priceClasses: demo.priceClasses,
           allowReservations: demo.allowReservations,
           currency: "SEK",
@@ -151,7 +161,7 @@ try {
           .insert(performances)
           .values({
             eventId: event.id,
-            venue: show.venue,
+            ...show.locationOverride,
             startsAt: new Date(show.startsAt),
             timeZone: zone,
             capacity: show.capacity,

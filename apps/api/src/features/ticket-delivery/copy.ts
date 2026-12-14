@@ -1,4 +1,5 @@
 import { type BookingLine, bookingTotalDue } from "~/features/bookings/price";
+import type { Location } from "~/features/events/performance";
 
 export type DeliveryLocale = "sv" | "en";
 
@@ -13,7 +14,14 @@ export interface TicketDeliveryContent {
     paidAtDoor?: boolean;
     paidOnline?: boolean;
   };
-  event: { title: string; description: string; venue: string; startsAt: Date; timeZone: string };
+  event: {
+    title: string;
+    summary: string;
+    paymentNote: string | null;
+    location: Location;
+    startsAt: Date;
+    timeZone: string;
+  };
   tickets: { number: number; scanCode: string; priceClassName: string }[];
 }
 
@@ -27,6 +35,10 @@ export function formatEventStart(content: TicketDeliveryContent) {
   }).format(content.event.startsAt);
 }
 
+export function formatLocation({ event: { location } }: TicketDeliveryContent) {
+  return `${location.venue}, ${location.address}`;
+}
+
 export function formatMoney(content: TicketDeliveryContent, minor: number) {
   const formatter = new Intl.NumberFormat(intlLocale[content.locale], {
     style: "currency",
@@ -34,6 +46,15 @@ export function formatMoney(content: TicketDeliveryContent, minor: number) {
   });
   const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
   return formatter.format(minor / 10 ** digits);
+}
+
+/** Whether the party still owes money that the door collects. */
+export function isDueAtDoor(content: TicketDeliveryContent) {
+  return (
+    bookingTotalDue(content.booking.lines) > 0 &&
+    !content.booking.paidOnline &&
+    !content.booking.paidAtDoor
+  );
 }
 
 /** The payment line shared by the email and each Ticket: one payment covers the whole party. */

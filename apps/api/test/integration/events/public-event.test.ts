@@ -27,6 +27,7 @@ beforeAll(async () => {
     {
       eventId: published.eventId,
       venue: "Second Hall",
+      address: "Andra gatan 2, Göteborg",
       startsAt: new Date("2027-02-13T18:00:00Z"),
       timeZone: "Europe/Stockholm",
       capacity: 10,
@@ -36,6 +37,7 @@ beforeAll(async () => {
     {
       eventId: published.eventId,
       venue: "Draft Hall",
+      address: "Utkastgatan 3, Göteborg",
       startsAt: new Date("2027-02-14T18:00:00Z"),
       timeZone: "Europe/Stockholm",
       capacity: 10,
@@ -65,7 +67,7 @@ beforeAll(async () => {
   app = createApp({
     events: {
       list: () => listPublicEvents(testDatabase.db, clock()),
-      get: (slug) => findPublicEvent(testDatabase.db, { slug }, { now: clock() }),
+      get: (slug, origin) => findPublicEvent(testDatabase.db, { slug }, { origin, now: clock() }),
     },
     reserveBooking: createPublicBooking(testDatabase.db, clock),
   });
@@ -89,6 +91,7 @@ test("lists Events with a published Performance, including paused and past ones,
     slug: "published-performance",
     title: "Published performance",
     venue: "Concert Hall",
+    address: "Testgatan 1, Göteborg",
     startsAt: "2027-02-12T18:00:00.000Z",
     timeZone: "Europe/Stockholm",
     upcomingCount: 2,
@@ -103,14 +106,20 @@ test("returns the Event with its published Performances in start order", async (
   expect(event).toEqual({
     slug: "published-performance",
     title: "Published performance",
-    description: "A choral performance.",
+    summary: "A choral performance.",
+    body: "An evening of choral music.",
+    paymentNote: null,
+    image: null,
+    freeEntry: false,
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",
+    subchoirs: [],
     performances: [
       {
         id: publishedId,
         venue: "Concert Hall",
+        address: "Testgatan 1, Göteborg",
         startsAt: "2027-02-12T18:00:00.000Z",
         timeZone: "Europe/Stockholm",
         bookingOpensAt: null,
@@ -118,7 +127,11 @@ test("returns the Event with its published Performances in start order", async (
         bookingState: "open",
         started: false,
       },
-      expect.objectContaining({ venue: "Second Hall", bookingState: "open" }),
+      expect.objectContaining({
+        venue: "Second Hall",
+        address: "Andra gatan 2, Göteborg",
+        bookingState: "open",
+      }),
     ],
   });
 });

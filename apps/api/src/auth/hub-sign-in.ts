@@ -49,15 +49,13 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
 
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
 
-export function createHubSignIn(
-  db: Database,
-  settings: HubConfig,
-  fetchDiscoveryAndTokens?: oidc.CustomFetch,
-) {
-  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
+/**
+ * CSK Hub's server metadata for Bookie's client, fetched once and fetched again after a failure.
+ * `fetchHub` replaces `fetch` for discovery and every later Hub request, for tests.
+ */
+export function createHubDiscovery(settings: HubConfig, fetchHub?: oidc.CustomFetch) {
   let discovery: Promise<oidc.Configuration> | undefined;
-
-  function discover() {
+  return function discover() {
     discovery ??= oidc
       .discovery(
         settings.issuer,
@@ -67,7 +65,7 @@ export function createHubSignIn(
         {
           timeout: 10,
           execute: [oidc.enableNonRepudiationChecks],
-          [oidc.customFetch]: fetchDiscoveryAndTokens,
+          [oidc.customFetch]: fetchHub,
         },
       )
       .then((config) => {
@@ -81,7 +79,16 @@ export function createHubSignIn(
         throw error;
       });
     return discovery;
-  }
+  };
+}
+
+export function createHubSignIn(
+  db: Database,
+  settings: HubConfig,
+  fetchDiscoveryAndTokens?: oidc.CustomFetch,
+) {
+  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
+  const discover = createHubDiscovery(settings, fetchDiscoveryAndTokens);
 
   async function begin(prompt?: "none") {
     const config = await discover();

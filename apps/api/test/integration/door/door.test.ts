@@ -41,7 +41,7 @@ const auth = {} as Record<"organizer" | "door" | "matineeDoor", Record<string, s
 function appFor(db: Database) {
   return createApp({
     reserveBooking: createPublicBooking(db, clock),
-    organizerEvents: createOrganizerEvents(db, clock),
+    organizerEvents: createOrganizerEvents(db, { clock }),
     door: { lookup: createDoorLookup(db, clock), commands: createDoorCommands(db, clock) },
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
@@ -51,8 +51,10 @@ function appFor(db: Database) {
 async function insertEvent(values: Partial<EventWithPerformanceInput> & { slug: string }) {
   const event = await insertEventWithPerformance(database.db, {
     title: values.slug,
-    description: "A choral performance.",
+    summary: "A choral performance.",
+    body: "An evening of choral music.",
     venue: "Konserthuset",
+    address: "Götaplatsen 8, Göteborg",
     capacity: 200,
     startsAt: new Date("2027-12-04T18:00:00Z"),
     timeZone: "Europe/Stockholm",
@@ -83,7 +85,7 @@ beforeAll(async () => {
   ids.matinee = await insertEvent({
     slug: "winter-matinee",
     title: "Secret matinee",
-    venue: "Hidden Hall",
+    locationOverride: { venue: "Hidden Hall", address: "Gömda gatan 5, Göteborg" },
     startsAt: new Date("2027-12-05T13:00:00Z"),
   });
   ids.freeEvent = await insertEvent({
@@ -152,7 +154,7 @@ async function book(eventId: string, quantity: number, name = `Guest ${++booking
       bookerName: name,
       bookerEmail: `guest-${bookingCount}@example.com`,
       lines: [ordinaryLine(quantity, event!.priceClasses[0]!.onlinePriceMinor)],
-      currency: event!.currency,
+      currency: event!.currency!,
     })
     .returning();
   const issued = await database.db
@@ -244,7 +246,12 @@ describe("Event selection and access", () => {
       "open-rehearsal",
       "last-spring",
     ]);
+    expect(organizer.body[1]).toMatchObject({
+      venue: "Hidden Hall",
+      address: "Gömda gatan 5, Göteborg",
+    });
     expect(Object.keys(organizer.body[0]).sort()).toEqual([
+      "address",
       "id",
       "startsAt",
       "timeZone",
@@ -258,6 +265,7 @@ describe("Event selection and access", () => {
         id: ids.concert,
         title: "Vinterkonsert",
         venue: "Konserthuset",
+        address: "Götaplatsen 8, Göteborg",
         startsAt: "2027-12-04T18:00:00.000Z",
         timeZone: "Europe/Stockholm",
       },

@@ -98,7 +98,8 @@ private struct PublicBookingTransport: ClientTransport {
                         "id": "\(performanceID)",
                         "startsAt": "2027-02-12T18:00:00.125Z",
                         "timeZone": "Europe/Stockholm",
-                        "venue": "Concert Hall"
+                        "venue": "Concert Hall",
+                        "address": "Götaplatsen 8, Göteborg"
                     }
                 }
                 """

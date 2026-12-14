@@ -8,6 +8,7 @@ import {
   type GuestLocale,
 } from "~/shared/guest-locale";
 import { easeOut } from "~/shared/motion";
+import { formatSubchoirs } from "~/shared/subchoirs";
 
 /** The page-load sequence for a guest Event: programme first, then the facts, then the ticket. */
 export const programmeEntrance = {
@@ -18,6 +19,14 @@ export const programmeEntrance = {
     transition: { duration: 0.7, ease: easeOut, delay: 0.08 + step * 0.09 },
   }),
 };
+
+/** The body's paragraphs. Blank lines separate them. */
+function bodyParagraphs(body: string) {
+  return body
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
 
 /** The guest-facing Event article, shared by the public page and the Organizer preview. */
 export function EventDetails({
@@ -30,6 +39,7 @@ export function EventDetails({
   showPerformance?: boolean;
 }) {
   const t = guestMessages[locale];
+  const { currency } = event;
   const facts = [
     ...(showPerformance
       ? [
@@ -42,32 +52,62 @@ export function EventDetails({
               </time>
             ),
           },
-          { icon: MapPinIcon, label: t.where, value: event.venue },
+          {
+            icon: MapPinIcon,
+            label: t.where,
+            value: (
+              <>
+                {event.venue}
+                <br />
+                {event.address}
+              </>
+            ),
+          },
         ]
       : []),
     {
       icon: TicketIcon,
       label: t.tickets,
-      value: (
-        <ul>
-          {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
-            <li key={id}>
-              {name} ·{" "}
-              {onlinePriceMinor === 0
-                ? t.freeAdmission
-                : formatMoney(locale, onlinePriceMinor, event.currency)}
-              {doorPriceMinor !== null &&
-                ` · ${t.doorPrice} ${formatMoney(locale, doorPriceMinor, event.currency)}`}
-            </li>
-          ))}
-        </ul>
-      ),
+      value:
+        currency === null ? (
+          t.freeAdmission
+        ) : (
+          <ul>
+            {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
+              <li key={id}>
+                {name} ·{" "}
+                {onlinePriceMinor === 0
+                  ? t.freeAdmission
+                  : formatMoney(locale, onlinePriceMinor, currency)}
+                {doorPriceMinor !== null &&
+                  ` · ${t.doorPrice} ${formatMoney(locale, doorPriceMinor, currency)}`}
+              </li>
+            ))}
+          </ul>
+        ),
     },
   ];
 
   return (
     <article className="grid min-w-0 content-start gap-8">
       {/* Organizer-supplied copy is shown as entered in every UI language. */}
+      {event.image && (
+        <motion.figure className="grid gap-2" variants={programmeEntrance} custom={0}>
+          <img
+            src={event.image.url}
+            alt={event.image.alt}
+            width={event.image.width}
+            height={event.image.height}
+            className="aspect-[3/2] w-full rounded-2xl border object-cover"
+            style={{ objectPosition: `${event.image.focalPoint.x}% ${event.image.focalPoint.y}%` }}
+          />
+          {event.image.credit && (
+            <figcaption className="text-xs text-muted-foreground">
+              {t.photoCredit}: {event.image.credit}
+            </figcaption>
+          )}
+        </motion.figure>
+      )}
       <div className="grid gap-5">
         <motion.h1
           className="display-title text-[clamp(2.6rem,8vw,5.25rem)] [font-variation-settings:'opsz'_72]"
@@ -81,8 +121,17 @@ export function EventDetails({
           variants={programmeEntrance}
           custom={1}
         >
-          {event.description}
+          {event.summary}
         </motion.p>
+        {event.subchoirs.length > 0 && (
+          <motion.p
+            className="text-sm font-medium text-muted-foreground"
+            variants={programmeEntrance}
+            custom={1}
+          >
+            {t.performers(formatSubchoirs(event.subchoirs, locale))}
+          </motion.p>
+        )}
       </div>
       <motion.dl
         className={
@@ -103,6 +152,16 @@ export function EventDetails({
           </div>
         ))}
       </motion.dl>
+      <motion.div
+        className="grid max-w-[60ch] gap-4 leading-relaxed whitespace-pre-line"
+        variants={programmeEntrance}
+        custom={3}
+      >
+        {bodyParagraphs(event.body).map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
+        {event.paymentNote && <p className="text-muted-foreground">{event.paymentNote}</p>}
+      </motion.div>
     </article>
   );
 }

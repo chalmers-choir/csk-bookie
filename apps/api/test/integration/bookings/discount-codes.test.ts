@@ -24,8 +24,10 @@ async function fixture(slug: string, priceMinor = 7500) {
   const first = await insertEventWithPerformance(db, {
     slug,
     title: "Spring concert",
-    description: "Songs of spring",
+    summary: "Songs of spring",
+    body: "An evening of spring songs.",
     venue: "Concert Hall",
+    address: "Götaplatsen 8, Göteborg",
     startsAt: new Date(Date.now() + 60 * 60_000),
     capacity: 10,
     status: "published",
@@ -40,7 +42,8 @@ async function fixture(slug: string, priceMinor = 7500) {
     .insert(performances)
     .values({
       eventId: first.eventId,
-      venue: first.venue,
+      venue: "Vasaaulan",
+      address: "Hörsalsvägen 1, Göteborg",
       capacity: 10,
       startsAt: new Date(Date.now() + 25 * 60 * 60_000),
       status: "published",
@@ -178,9 +181,13 @@ test("code-only classes are hidden and codes are scoped, customizable, and Organ
   expect((await show.staff(`/codes/${deadlineId}`, "PATCH", { disabled: false })).status).toBe(200);
   expect((await show.lookUp(show.second.id, "deadline")).status).toBe(409);
   expect(
-    (await findPublicEvent(database.db, { slug: show.first.event.slug }))?.priceClasses.map(
-      ({ name }) => name,
-    ),
+    (
+      await findPublicEvent(
+        database.db,
+        { slug: show.first.event.slug },
+        { origin: "http://localhost" },
+      )
+    )?.priceClasses.map(({ name }) => name),
   ).toEqual(["Ordinary"]);
   const denied = await show.book(show.first.id, { code: "" });
   expect(denied.status).toBe(409);
@@ -228,7 +235,18 @@ test("two Performances compete for the same quota, while mixing prices and repla
       confirmed: 2,
       held: 0,
       remaining: 1,
-      performances: [{ confirmed: winner === 0 ? 2 : 0 }, { confirmed: winner === 1 ? 2 : 0 }],
+      performances: [
+        {
+          venue: "Concert Hall",
+          address: "Götaplatsen 8, Göteborg",
+          confirmed: winner === 0 ? 2 : 0,
+        },
+        {
+          venue: "Vasaaulan",
+          address: "Hörsalsvägen 1, Göteborg",
+          confirmed: winner === 1 ? 2 : 0,
+        },
+      ],
     },
   ]);
   expect(codes[0].performances[winner].bookings).toMatchObject([

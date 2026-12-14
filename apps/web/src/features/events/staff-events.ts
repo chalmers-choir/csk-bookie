@@ -4,6 +4,7 @@ import {
   createOrganizerEvent,
   createPerformance,
   deletePerformance,
+  describeEventImage,
   getOrganizerEvent,
   listDoorPerformances,
   listOrganizerEvents,
@@ -11,12 +12,15 @@ import {
   previewOrganizerEvent,
   publishPerformance,
   publishPerformances,
+  removeEventImage,
   resumePerformanceBookings,
   unpublishPerformance,
   updateOrganizerEvent,
   updatePerformance,
+  uploadEventImage,
 } from "~/api/generated/sdk.gen";
 import type {
+  EventImageDescription,
   OrganizerEvent,
   OrganizerEventConflict,
   OrganizerEventInput,
@@ -115,19 +119,24 @@ export type PerformanceOutcome =
 const eventProblems: Record<EventProblem, true> = {
   EVENT_SLUG_IN_USE: true,
   EVENT_COPY_REQUIRED: true,
+  EVENT_LOCATION_REQUIRED: true,
   EVENT_SLUG_OR_CURRENCY_LOCKED: true,
+  EVENT_HAS_BOOKINGS: true,
   EVENT_NOT_FOUND: true,
   INVALID_REQUEST: true,
 };
 
 const performanceProblems: Record<PerformanceProblem, true> = {
   EVENT_COPY_REQUIRED: true,
+  EVENT_LOCATION_REQUIRED: true,
+  EVENT_IMAGE_ALT_REQUIRED: true,
   EVENT_NOT_FOUND: true,
   PERFORMANCE_NOT_FOUND: true,
   PERFORMANCE_NOT_PUBLISHED: true,
   PERFORMANCE_HAS_BOOKINGS: true,
   PERFORMANCE_PUBLISHED: true,
   PERFORMANCE_LOCKED: true,
+  FREE_ENTRY_EVENT: true,
   PERFORMANCE_ALREADY_STARTED: true,
   PERFORMANCE_CAPACITY_BELOW_RESERVED: true,
   INVALID_REQUEST: true,
@@ -218,12 +227,72 @@ export async function publishSelected(
   };
 }
 
+export type ImageProblem =
+  | "EVENT_IMAGE_ALT_REQUIRED"
+  | "EVENT_IMAGE_NOT_FOUND"
+  | "EVENT_NOT_FOUND"
+  | "IMAGE_UNSUPPORTED"
+  | "IMAGE_TOO_LARGE"
+  | "INVALID_REQUEST";
+
+const imageProblems: Record<ImageProblem, true> = {
+  EVENT_IMAGE_ALT_REQUIRED: true,
+  EVENT_IMAGE_NOT_FOUND: true,
+  EVENT_NOT_FOUND: true,
+  IMAGE_UNSUPPORTED: true,
+  IMAGE_TOO_LARGE: true,
+  INVALID_REQUEST: true,
+};
+
+/** Uploads or replaces the Event image. Left-out alt text and credit keep their current values. */
+export async function uploadImage(
+  eventId: string,
+  file: File,
+  description: { alt?: string; credit?: string } = {},
+): Promise<{ event: OrganizerEvent } | { problem: ImageProblem }> {
+  const result = await uploadEventImage({
+    client,
+    path: { eventId },
+    body: { file, ...description },
+  });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(imageProblems, result.error, "Could not upload the image") };
+}
+
+export async function describeImage(
+  eventId: string,
+  body: EventImageDescription,
+): Promise<{ event: OrganizerEvent } | { problem: ImageProblem }> {
+  const result = await describeEventImage({ client, path: { eventId }, body });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(imageProblems, result.error, "Could not save the image") };
+}
+
+export async function removeImage(
+  eventId: string,
+): Promise<{ event: OrganizerEvent } | { problem: ImageProblem }> {
+  const result = await removeEventImage({ client, path: { eventId } });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(imageProblems, result.error, "Could not remove the image") };
+}
+
 /** What each Organizer-facing problem means, in one place for every screen. */
-export const problemMessages: Record<EventProblem | PerformanceProblem | "failed", string> = {
+export const problemMessages: Record<
+  EventProblem | PerformanceProblem | ImageProblem | "failed",
+  string
+> = {
   EVENT_SLUG_IN_USE: "Another Event already uses this link.",
-  EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
+  EVENT_COPY_REQUIRED: "Add a title, summary and body to the Event before publishing.",
+  EVENT_LOCATION_REQUIRED: "Add a venue and address to the Event before publishing.",
+  EVENT_IMAGE_ALT_REQUIRED:
+    "Describe the Event image in its alt text. Guests can’t see the Event until it has one.",
+  EVENT_IMAGE_NOT_FOUND: "The image was removed. Upload it again.",
+  IMAGE_UNSUPPORTED: "Choose a JPEG, PNG or WebP image.",
+  IMAGE_TOO_LARGE: "The image is too large. Choose a smaller one.",
   EVENT_SLUG_OR_CURRENCY_LOCKED:
     "The link and currency were fixed when the first performance was published. Your other changes weren’t saved.",
+  EVENT_HAS_BOOKINGS:
+    "This Event has bookings or guests in checkout, so free entry can’t be switched. Your changes weren’t saved.",
   EVENT_NOT_FOUND: "This Event no longer exists.",
   PERFORMANCE_NOT_FOUND: "This performance no longer exists.",
   PERFORMANCE_NOT_PUBLISHED: "Publish the performance before pausing or resuming bookings.",
@@ -232,9 +301,11 @@ export const problemMessages: Record<EventProblem | PerformanceProblem | "failed
   PERFORMANCE_PUBLISHED:
     "This performance has been published, so it can’t be deleted. Unpublish it to hide it.",
   PERFORMANCE_LOCKED:
-    "This performance has bookings, so its date, time, time zone and venue are fixed. Your changes weren’t saved.",
+    "This performance has bookings, so its date, time, time zone and location are fixed. Your changes weren’t saved.",
   PERFORMANCE_ALREADY_STARTED:
     "The performance has started, so it can’t be published and its capacity and booking window are fixed.",
+  FREE_ENTRY_EVENT:
+    "Guests come to a free-entry Event without booking, so there’s nothing to pause.",
   PERFORMANCE_CAPACITY_BELOW_RESERVED:
     "Capacity can’t go below the tickets already reserved. Existing bookings are unchanged.",
   INVALID_REQUEST:

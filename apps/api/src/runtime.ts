@@ -1,5 +1,6 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
+import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
@@ -12,24 +13,36 @@ import { createPublicBooking } from "./features/bookings/public-service";
 import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
+import { createEventImages } from "./features/event-images/service";
+import { createPostgresImageStorage } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
+import { readBookieOrigin } from "./features/public-pages/config";
 import type { PublicWeb } from "./features/public-pages/routes";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
+import { createWebsiteConcerts } from "./features/website/service";
+import {
+  createWebsiteRevalidation,
+  readWebsiteConfig,
+  websiteRevalidateScope,
+} from "./features/website/revalidation";
 
 export function createRuntime(
   env: NodeJS.ProcessEnv,
   {
     enableTicketDelivery = false,
     scheduleTicketDelivery,
+    scheduleBackgroundTask,
     web,
   }: {
     enableTicketDelivery?: boolean;
     web?: PublicWeb;
     scheduleTicketDelivery?: (task: Promise<unknown>) => void;
+    /** Keeps work after a response alive, such as Vercel's `waitUntil`. */
+    scheduleBackgroundTask?: (task: Promise<unknown>) => void;
   } = {},
 ) {
   const databaseUrl = env.DATABASE_URL;
@@ -41,6 +54,7 @@ export function createRuntime(
   const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieTestConfig(env);
+  const website = readWebsiteConfig(env);
   const { db, close } = connectDatabase(databaseUrl);
 
   const deliveryWorker = mailConfig
@@ -58,13 +72,24 @@ export function createRuntime(
     }
   };
   const reserveBooking = createPublicBooking(db);
+  const revalidation = website
+    ? createWebsiteRevalidation(website, {
+        token: createHubMachineToken(website.hub, {
+          scope: websiteRevalidateScope,
+          resource: website.resource,
+        }),
+        schedule: scheduleBackgroundTask,
+      })
+    : undefined;
+  const onWebsiteChange = revalidation?.notify;
+  const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
   const app = createApp({
     web,
     events: {
       list: () => listPublicEvents(db),
-      async get(slug) {
-        const event = await findPublicEvent(db, { slug });
+      async get(slug, origin) {
+        const event = await findPublicEvent(db, { slug }, { origin });
         return event && mollie && offersTestCheckout(event)
           ? { ...event, mollieTestCheckout: true }
           : event;
@@ -83,7 +108,10 @@ export function createRuntime(
       return result;
     },
     discounts: createDiscounts(db),
-    organizerEvents: createOrganizerEvents(db),
+    organizerEvents,
+    eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
+    websiteConcerts: createWebsiteConcerts(db),
+    publicOrigin: readBookieOrigin(env),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,

@@ -7,7 +7,12 @@ import {
   lockPerformance,
   performanceCommittedAndHeldTicketCount,
 } from "~/features/events/reservations";
-import type { Performance } from "~/features/events/performance";
+import {
+  asBookable,
+  type BookablePerformance,
+  type Performance,
+  performanceLocation,
+} from "~/features/events/performance";
 import { performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { type BookingLine, bookingTicketCount, bookingTotalDue } from "./price";
@@ -53,7 +58,7 @@ function bookingConfirmation(
       id: performance.id,
       startsAt: performance.startsAt.toISOString(),
       timeZone: performance.timeZone,
-      venue: performance.venue,
+      ...performanceLocation(performance, performance.event),
     },
   };
 }
@@ -88,7 +93,9 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
       }
 
       if (performance.status !== "published") return { status: 404 };
-      const quote = await prepareBooking(tx, performance, input, clock);
+      const bookable = asBookable(performance);
+      if (!bookable) return reject({ code: "FREE_ENTRY_EVENT" });
+      const quote = await prepareBooking(tx, bookable, input, clock);
       if ("code" in quote) return reject(quote);
       if (input.payment === "online" && bookingTotalDue(quote.lines) > 0) {
         return reject({ code: "PAYMENT_UNAVAILABLE" });
@@ -100,7 +107,7 @@ export function createPublicBooking(db: Database, clock: () => Date = () => new 
         bookerEmail: email,
         lines: quote.lines,
         ...quote.discount,
-        currency: performance.event.currency,
+        currency: bookable.event.currency,
         idempotencyKey,
         requestFingerprint,
         deliveryLocale,
@@ -141,7 +148,7 @@ function closedBookingWindow(
 
 export async function prepareBooking(
   tx: Transaction,
-  performance: Performance,
+  performance: BookablePerformance,
   { payment, quote, discountCode }: PublicBookingInput,
   clock: () => Date | Promise<Date>,
 ): Promise<

@@ -27,6 +27,18 @@ export function getBookingWindow(
   return { state: "open" } as const;
 }
 
+/** The booking state of a ticketed Performance, or null for a Free-entry one without capacity. */
+export function bookingStateOf(
+  performance: Omit<PerformanceAvailability, "capacity"> & { capacity: number | null },
+  reservedTickets: number,
+  now: Date,
+) {
+  const { capacity } = performance;
+  return capacity === null
+    ? null
+    : getBookingState({ ...performance, capacity }, reservedTickets, now);
+}
+
 export function getBookingState(
   performance: PerformanceAvailability,
   reservedTickets: number,

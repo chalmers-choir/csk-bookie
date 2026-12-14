@@ -1,7 +1,9 @@
 import {
   emailCopy,
   formatEventStart,
+  formatLocation,
   formatMoney,
+  isDueAtDoor,
   paymentSummary,
   type TicketDeliveryContent,
   ticketCopy,
@@ -44,7 +46,7 @@ export async function composeTicketEmail(
   const details: [string, string][] = [
     [copy.event, event.title],
     [tickets.when, formatEventStart(content)],
-    [tickets.where, event.venue],
+    [tickets.where, formatLocation(content)],
     [tickets.reference, booking.reference],
     [copy.quantity, String(count)],
     ...booking.lines.map(({ name, quantity, unitPriceMinor }): [string, string] => [
@@ -60,11 +62,14 @@ export async function composeTicketEmail(
     help: copy.help(settings.supportEmail),
   };
 
+  const paymentNote = isDueAtDoor(content) ? event.paymentNote : null;
+
   const text = [
     paragraphs.greeting,
     paragraphs.intro,
-    event.description,
+    event.summary,
     details.map(([label, value]) => `${label}: ${value}`).join("\n"),
+    paymentNote,
     paragraphs.attachments,
     paragraphs.help,
   ]
@@ -76,13 +81,14 @@ export async function composeTicketEmail(
     `<!doctype html><html lang="${content.locale}"><body style="font-family:Helvetica,Arial,sans-serif;color:#1a1a1f;line-height:1.5">`,
     paragraph(paragraphs.greeting),
     paragraph(paragraphs.intro),
-    event.description ? paragraph(event.description) : "",
+    event.summary ? paragraph(event.summary) : "",
     '<table role="presentation" style="border-collapse:collapse">',
     ...details.map(
       ([label, value]) =>
         `<tr><th scope="row" style="text-align:left;padding:2px 16px 2px 0">${escapeHtml(label)}</th><td style="padding:2px 0">${escapeHtml(value)}</td></tr>`,
     ),
     "</table>",
+    paymentNote ? paragraph(paymentNote) : "",
     paragraph(paragraphs.attachments),
     paragraph(paragraphs.help),
     "</body></html>",

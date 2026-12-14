@@ -3,6 +3,11 @@ import type { z } from "@hono/zod-openapi";
 import type { Database, Transaction } from "~/db/client";
 import { bookings, onlineCheckouts } from "~/features/bookings/tables";
 import { getBookingWindow } from "~/features/events/booking-state";
+import {
+  eventLocationColumns,
+  performanceLocation,
+  performanceLocationColumns,
+} from "~/features/events/performance";
 import { formatLocalDateTime, parseLocalDateTime } from "~/features/events/schedule";
 import { events, performances } from "~/features/events/tables";
 import type { discountCodeInput, discountCodePatch, discountPriceClassInput } from "./contracts";
@@ -20,6 +25,7 @@ const missingEvent = { status: 404, code: "EVENT_NOT_FOUND" } as const;
 const missingPerformance = { status: 404, code: "PERFORMANCE_NOT_FOUND" } as const;
 const missingDiscount = { status: 404, code: "DISCOUNT_NOT_FOUND" } as const;
 const invalid = { status: 400, code: "INVALID_REQUEST" } as const;
+const freeEntry = { status: 409, code: "FREE_ENTRY_EVENT" } as const;
 
 function parseDeadline(value: string | null | undefined) {
   if (value == null) return value;
@@ -39,7 +45,7 @@ const priceClassSelection = {
 
 async function lockEvent(tx: Transaction, eventId: string) {
   const [event] = await tx
-    .select({ id: events.id })
+    .select({ id: events.id, freeEntry: events.freeEntry })
     .from(events)
     .where(eq(events.id, eventId))
     .for("update");
@@ -49,28 +55,34 @@ async function lockEvent(tx: Transaction, eventId: string) {
 export function createDiscounts(db: Database) {
   return {
     async lookUp(performanceId: string, code: string) {
-      const [performance] = await db
-        .select()
+      const [row] = await db
+        .select({ performance: performances, freeEntry: events.freeEntry })
         .from(performances)
+        .innerJoin(events, eq(events.id, performances.eventId))
         .where(and(eq(performances.id, performanceId), eq(performances.status, "published")));
-      if (!performance) return missingPerformance;
+      if (!row) return missingPerformance;
+      if (row.freeEntry) return freeEntry;
+      const { performance } = row;
 
       const unavailable = { status: 409, code: "DISCOUNT_UNAVAILABLE", remaining: 0 } as const;
       if (getBookingWindow(performance, new Date()).state !== "open") return unavailable;
       const offer = await readDiscountOffer(db, performance.eventId, code, false);
       if (!offer || offer.remaining === 0) return unavailable;
       return {
-        status: 200,
+        status: 200 as const,
         offer: { priceClass: offer.priceClass, remaining: offer.remaining },
       } as const;
     },
 
     async list(eventId: string) {
       const [event] = await db
-        .select({ currency: events.currency })
+        .select({ freeEntry: events.freeEntry, currency: events.currency, ...eventLocationColumns })
         .from(events)
         .where(eq(events.id, eventId));
-      if (!event) return null;
+      if (!event) return missingEvent;
+      // A ticketed Event always has a currency; the null check narrows its type.
+      if (event.freeEntry || event.currency === null) return freeEntry;
+      const { currency } = event;
 
       const [priceClasses, codes, shows, usage] = await Promise.all([
         db
@@ -88,7 +100,7 @@ export function createDiscounts(db: Database) {
             performanceId: performances.id,
             startsAt: performances.startsAt,
             timeZone: performances.timeZone,
-            venue: performances.venue,
+            location: performanceLocationColumns,
           })
           .from(performances)
           .where(eq(performances.eventId, eventId))
@@ -124,11 +136,12 @@ export function createDiscounts(db: Database) {
       }
       const now = new Date();
       return {
-        currency: event.currency,
+        status: 200 as const,
+        currency,
         priceClasses,
         codes: codes.map((code) => {
           const codeUsage = usageByCode.get(code.id) ?? [];
-          const breakdown = shows.map(({ startsAt, ...performance }) => {
+          const breakdown = shows.map(({ startsAt, location, ...performance }) => {
             const rows = codeUsage.filter((row) => row.performanceId === performance.performanceId);
             const bookings = rows.flatMap((row) =>
               row.bookingId && row.reference
@@ -137,6 +150,7 @@ export function createDiscounts(db: Database) {
             );
             return {
               ...performance,
+              ...performanceLocation(location, event),
               startsAt: startsAt.toISOString(),
               confirmed: bookings.reduce((count, booking) => count + booking.quantity, 0),
               held: rows.find((row) => row.bookingId === null)?.quantity ?? 0,
@@ -163,7 +177,12 @@ export function createDiscounts(db: Database) {
     },
 
     async createPriceClass(eventId: string, values: z.infer<typeof discountPriceClassInput>) {
-      if (!(await db.$count(events, eq(events.id, eventId)))) return missingEvent;
+      const [event] = await db
+        .select({ freeEntry: events.freeEntry })
+        .from(events)
+        .where(eq(events.id, eventId));
+      if (!event) return missingEvent;
+      if (event.freeEntry) return freeEntry;
       const [price] = await db
         .insert(discountPriceClasses)
         .values({ eventId, ...values })
@@ -203,7 +222,9 @@ export function createDiscounts(db: Database) {
       const expiresAt = parseDeadline(expiresAtLocal);
       if (expiresAt && "invalid" in expiresAt) return invalid;
       return db.transaction(async (tx) => {
-        if (!(await lockEvent(tx, eventId))) return missingEvent;
+        const event = await lockEvent(tx, eventId);
+        if (!event) return missingEvent;
+        if (event.freeEntry) return freeEntry;
         if (
           !(await tx.$count(
             discountPriceClasses,

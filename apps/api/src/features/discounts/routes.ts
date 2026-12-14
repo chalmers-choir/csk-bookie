@@ -54,18 +54,26 @@ export function registerDiscountRoutes(
     );
     if (result.status === 200) return c.json(result.offer, 200);
     if (result.status === 404) return c.json({ code: result.code }, 404);
+    if (result.code === "FREE_ENTRY_EVENT") return c.json({ code: result.code }, 409);
     return c.json({ code: result.code, remaining: result.remaining }, 409);
   });
   app.openapi({ ...listDiscountsRoute, middleware: staffRead }, async (c) => {
     const result = await discounts.list(c.req.valid("param").eventId);
-    return result ? c.json(result, 200) : c.json({ code: "EVENT_NOT_FOUND" }, 404);
+    if (result.status === 200) {
+      const { status: _, ...settings } = result;
+      return c.json(settings, 200);
+    }
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
   });
   app.openapi({ ...createDiscountPriceClassRoute, middleware: staffWrite }, async (c) => {
     const result = await discounts.createPriceClass(
       c.req.valid("param").eventId,
       c.req.valid("json"),
     );
-    return result.status === 201 ? c.json(result.price, 201) : c.json({ code: result.code }, 404);
+    if (result.status === 201) return c.json(result.price, 201);
+    if (result.status === 404) return c.json({ code: result.code }, 404);
+    return c.json({ code: result.code }, 409);
   });
   app.openapi({ ...updateDiscountPriceClassRoute, middleware: staffWrite }, async (c) => {
     const { eventId, priceClassId } = c.req.valid("param");

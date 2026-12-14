@@ -229,6 +229,8 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
                 </time>
                 <br />
                 {draft.venue}
+                <br />
+                {draft.address}
               </p>
             </div>
             <dl className="grid gap-2 text-sm">

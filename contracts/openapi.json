@@ -30,6 +30,10 @@
             "type": "string",
             "description": "Venue of the next Performance, or the last one when all are past"
           },
+          "address": {
+            "type": "string",
+            "description": "Address of the same Performance's Location"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -46,6 +50,7 @@
           "slug",
           "title",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "upcomingCount"
@@ -61,21 +66,85 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "image": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
+              },
+              "alt": {
+                "type": "string",
+                "description": "Empty until the Organizer writes it. Required to publish."
+              },
+              "credit": {
+                "type": "string",
+                "nullable": true
+              },
+              "focalPoint": {
+                "$ref": "#/components/schemas/FocalPoint"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "alt",
+              "credit",
+              "focalPoint",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "The Event's image. Inline in each response, so that it can be null there."
+          },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking"
           },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
-            }
+            },
+            "description": "Empty for a Free-entry Event"
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Null for a Free-entry Event"
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs once each, in the Choir website's order"
           },
           "mollieTestCheckout": {
             "type": "boolean"
@@ -90,13 +159,39 @@
         "required": [
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
+          "image",
+          "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "performances"
         ],
         "additionalProperties": false
+      },
+      "FocalPoint": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false,
+        "description": "The point to keep in view when cropping, as percentages from the top left"
       },
       "PriceClass": {
         "type": "object",
@@ -130,6 +225,15 @@
         ],
         "additionalProperties": false
       },
+      "Subchoir": {
+        "type": "string",
+        "enum": [
+          "mk",
+          "dk",
+          "kk"
+        ],
+        "description": "mk is Manskören, dk Damkören and kk Kammarkören"
+      },
       "PublicPerformance": {
         "type": "object",
         "properties": {
@@ -138,7 +242,12 @@
             "format": "uuid"
           },
           "venue": {
-            "type": "string"
+            "type": "string",
+            "description": "The venue of the Performance's Location"
+          },
+          "address": {
+            "type": "string",
+            "description": "The street address of the Performance's Location"
           },
           "startsAt": {
             "type": "string",
@@ -160,12 +269,15 @@
           },
           "bookingState": {
             "type": "string",
+            "nullable": true,
             "enum": [
               "open",
               "not_yet_open",
               "closed",
-              "sold_out"
-            ]
+              "sold_out",
+              null
+            ],
+            "description": "Null for a Free-entry Event"
           },
           "started": {
             "type": "boolean"
@@ -174,6 +286,7 @@
         "required": [
           "id",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -182,6 +295,191 @@
           "started"
         ],
         "additionalProperties": false
+      },
+      "WebsiteConcert": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "julkonsert-2026"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "image": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Absolute, versioned URL on Bookie. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/julkonsert-2026/image/Xq3v9sKd2mPa"
+              },
+              "alt": {
+                "type": "string"
+              },
+              "credit": {
+                "type": "string",
+                "nullable": true
+              },
+              "focalPoint": {
+                "$ref": "#/components/schemas/FocalPoint"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "alt",
+              "credit",
+              "focalPoint",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs once each, in the Choir website's order"
+          },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Null for a Free-entry Event"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsitePrice"
+            },
+            "description": "Empty for a Free-entry Event"
+          },
+          "bookingUrl": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "description": "The Event's page on Bookie. Null for a Free-entry Event.",
+            "example": "https://csk-bookie.vercel.app/events/julkonsert-2026"
+          },
+          "performances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsitePerformance"
+            },
+            "description": "Published Performances in start order, past ones included"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "body",
+          "paymentNote",
+          "image",
+          "subchoirs",
+          "freeEntry",
+          "currency",
+          "prices",
+          "bookingUrl",
+          "performances"
+        ],
+        "additionalProperties": false
+      },
+      "WebsitePrice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ordinarie"
+          },
+          "onlinePriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "doorPriceMinor": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "onlinePriceMinor",
+          "doorPriceMinor"
+        ],
+        "additionalProperties": false,
+        "description": "A publicly selectable Price class. Code-only Price classes are never listed."
+      },
+      "WebsitePerformance": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Stockholm"
+          },
+          "location": {
+            "$ref": "#/components/schemas/WebsiteLocation"
+          }
+        },
+        "required": [
+          "startsAt",
+          "timeZone",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "WebsiteLocation": {
+        "type": "object",
+        "properties": {
+          "venue": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Vasaaulan"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Hörsalsvägen 1, Göteborg"
+          }
+        },
+        "required": [
+          "venue",
+          "address"
+        ],
+        "additionalProperties": false,
+        "description": "The Event's Location, or the Performance's override"
       },
       "PublicBookingConfirmation": {
         "type": "object",
@@ -252,13 +550,17 @@
               },
               "venue": {
                 "type": "string"
+              },
+              "address": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "startsAt",
               "timeZone",
-              "venue"
+              "venue",
+              "address"
             ],
             "additionalProperties": false
           }
@@ -329,6 +631,9 @@
           },
           {
             "$ref": "#/components/schemas/BookingPaymentUnavailable"
+          },
+          {
+            "$ref": "#/components/schemas/FreeEntryEvent"
           }
         ],
         "discriminator": {
@@ -341,7 +646,8 @@
             "SOLD_OUT": "#/components/schemas/BookingSoldOut",
             "INSUFFICIENT_CAPACITY": "#/components/schemas/BookingInsufficientCapacity",
             "PRICE_CHANGED": "#/components/schemas/BookingPriceChanged",
-            "PAYMENT_UNAVAILABLE": "#/components/schemas/BookingPaymentUnavailable"
+            "PAYMENT_UNAVAILABLE": "#/components/schemas/BookingPaymentUnavailable",
+            "FREE_ENTRY_EVENT": "#/components/schemas/FreeEntryEvent"
           }
         }
       },
@@ -490,6 +796,22 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "FreeEntryEvent": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "FREE_ENTRY_EVENT"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Guests attend a Free-entry Event without a Booking, so it has no ticket features"
       },
       "PublicBookingInput": {
         "type": "object",
@@ -640,8 +962,66 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "venue": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "image": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
+                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
+              },
+              "alt": {
+                "type": "string",
+                "description": "Empty until the Organizer writes it. Required to publish."
+              },
+              "credit": {
+                "type": "string",
+                "nullable": true
+              },
+              "focalPoint": {
+                "$ref": "#/components/schemas/FocalPoint"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "alt",
+              "credit",
+              "focalPoint",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "The Event's image. Inline in each response, so that it can be null there."
+          },
+          "freeEntry": {
+            "type": "boolean"
           },
           "priceClasses": {
             "type": "array",
@@ -653,7 +1033,16 @@
             "type": "boolean"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a Free-entry Event"
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs in the Choir website's order"
           },
           "hasBeenPublished": {
             "type": "boolean",
@@ -677,10 +1066,17 @@
           "id",
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
+          "venue",
+          "address",
+          "image",
+          "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "hasBeenPublished",
           "publicPath",
           "performances"
@@ -698,8 +1094,34 @@
             "type": "string",
             "format": "uuid"
           },
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false
+          },
           "venue": {
-            "type": "string"
+            "type": "string",
+            "description": "The venue of the Performance's Location, after any override"
+          },
+          "address": {
+            "type": "string",
+            "description": "The address of the Performance's Location, after any override"
           },
           "startsAt": {
             "type": "string",
@@ -723,8 +1145,10 @@
           },
           "capacity": {
             "type": "integer",
+            "nullable": true,
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Null for a Free-entry Event"
           },
           "status": {
             "type": "string",
@@ -738,12 +1162,15 @@
           },
           "bookingState": {
             "type": "string",
+            "nullable": true,
             "enum": [
               "open",
               "not_yet_open",
               "closed",
-              "sold_out"
-            ]
+              "sold_out",
+              null
+            ],
+            "description": "Null for a Free-entry Event"
           },
           "started": {
             "type": "boolean"
@@ -762,7 +1189,9 @@
         "required": [
           "id",
           "eventId",
+          "locationOverride",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -814,7 +1243,9 @@
             "enum": [
               "EVENT_SLUG_IN_USE",
               "EVENT_COPY_REQUIRED",
-              "EVENT_SLUG_OR_CURRENCY_LOCKED"
+              "EVENT_LOCATION_REQUIRED",
+              "EVENT_SLUG_OR_CURRENCY_LOCKED",
+              "EVENT_HAS_BOOKINGS"
             ]
           }
         },
@@ -832,30 +1263,60 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
+          },
+          "venue": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "address": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
           },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
             },
-            "minItems": 1
+            "description": "At least one unless free entry. Omit for free entry."
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Required unless free entry. Omit or null for free entry."
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "required": [
           "slug",
           "title",
-          "description",
-          "priceClasses",
-          "currency"
+          "summary",
+          "body"
         ],
         "additionalProperties": false
       },
@@ -869,22 +1330,53 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
+          },
+          "venue": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "address": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
           },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
             },
-            "minItems": 1
+            "description": "At least one unless free entry. Omit for free entry."
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Required unless free entry. Omit or null for free entry."
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "additionalProperties": false
@@ -896,12 +1388,15 @@
             "type": "string",
             "enum": [
               "EVENT_COPY_REQUIRED",
+              "EVENT_LOCATION_REQUIRED",
+              "EVENT_IMAGE_ALT_REQUIRED",
               "PERFORMANCE_NOT_PUBLISHED",
               "PERFORMANCE_HAS_BOOKINGS",
               "PERFORMANCE_PUBLISHED",
               "PERFORMANCE_LOCKED",
               "PERFORMANCE_ALREADY_STARTED",
-              "PERFORMANCE_CAPACITY_BELOW_RESERVED"
+              "PERFORMANCE_CAPACITY_BELOW_RESERVED",
+              "FREE_ENTRY_EVENT"
             ]
           }
         },
@@ -912,9 +1407,27 @@
       "PerformanceInput": {
         "type": "object",
         "properties": {
-          "venue": {
-            "type": "string",
-            "minLength": 1
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false,
+            "description": "A Location that replaces the Event's. Null or absent uses the Event's."
           },
           "schedule": {
             "$ref": "#/components/schemas/PerformanceScheduleInput"
@@ -922,13 +1435,12 @@
           "capacity": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Required for a ticketed Event. Omit for a Free-entry Event."
           }
         },
         "required": [
-          "venue",
-          "schedule",
-          "capacity"
+          "schedule"
         ],
         "additionalProperties": false
       },
@@ -971,9 +1483,27 @@
       "PerformancePatch": {
         "type": "object",
         "properties": {
-          "venue": {
-            "type": "string",
-            "minLength": 1
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false,
+            "description": "A Location that replaces the Event's. Null or absent uses the Event's."
           },
           "schedule": {
             "$ref": "#/components/schemas/PerformanceScheduleInput"
@@ -981,7 +1511,45 @@
           "capacity": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Required for a ticketed Event. Omit for a Free-entry Event."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EventImageUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "A JPEG, PNG or WebP file of at most 1.5 MB and 2400 px on each side"
+          },
+          "alt": {
+            "type": "string",
+            "description": "Keeps the current alt text when left out"
+          },
+          "credit": {
+            "type": "string",
+            "description": "Keeps the current credit when left out"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "EventImageDescription": {
+        "type": "object",
+        "properties": {
+          "alt": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string",
+            "nullable": true
+          },
+          "focalPoint": {
+            "$ref": "#/components/schemas/FocalPoint"
           }
         },
         "additionalProperties": false
@@ -1307,6 +1875,9 @@
                 "venue": {
                   "type": "string"
                 },
+                "address": {
+                  "type": "string"
+                },
                 "confirmed": {
                   "type": "integer",
                   "minimum": 0
@@ -1346,6 +1917,7 @@
                 "startsAt",
                 "timeZone",
                 "venue",
+                "address",
                 "confirmed",
                 "held",
                 "bookings"
@@ -1426,6 +1998,9 @@
           "venue": {
             "type": "string"
           },
+          "address": {
+            "type": "string"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -1439,6 +2014,7 @@
           "id",
           "title",
           "venue",
+          "address",
           "startsAt",
           "timeZone"
         ],
@@ -2277,6 +2853,57 @@
                   "required": [
                     "code"
                   ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/website/concerts": {
+      "get": {
+        "operationId": "listWebsiteConcerts",
+        "description": "The Choir website's concerts: every Event with a published Performance, past ones included. There is no live availability.",
+        "responses": {
+          "200": {
+            "description": "Events in order of their first published Performance",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, s-maxage=60, stale-while-revalidate=86400"
+                },
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebsiteConcert"
+                  }
                 }
               }
             }
@@ -3595,21 +4222,28 @@
             }
           },
           "409": {
-            "description": "Every selected Performance started more than six hours ago",
+            "description": "Every selected Performance started more than six hours ago, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "EVENT_ACCESS_ENDED"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "EVENT_ACCESS_ENDED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
                       ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
                   ]
                 }
               }
@@ -3784,21 +4418,28 @@
             }
           },
           "409": {
-            "description": "The code has been revoked",
+            "description": "The code has been revoked, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "DOOR_STAFF_GRANT_INACTIVE"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DOOR_STAFF_GRANT_INACTIVE"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
                       ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
                   ]
                 }
               }
@@ -6093,6 +6734,806 @@
         }
       }
     },
+    "/api/staff/events/{eventId}/image": {
+      "put": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "uploadEventImage",
+        "description": "Upload or replace the Event's image. A new image gets a new URL.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EventImageUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or not a JPEG, PNG or WebP image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST",
+                        "IMAGE_UNSUPPORTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A published Event's image needs alt text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_IMAGE_ALT_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file or its dimensions are too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "IMAGE_TOO_LARGE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "describeEventImage",
+        "description": "Change the image's alt text, credit or focal point. Its URL stays the same.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventImageDescription"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or image unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND",
+                        "EVENT_IMAGE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A published Event's image needs alt text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_IMAGE_ALT_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "removeEventImage",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/image/{version}": {
+      "get": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "getOrganizerEventImage",
+        "description": "The Event's image, also while the Event is a draft.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$",
+              "example": "Xq3v9sKd2mPa"
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or image unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND",
+                        "EVENT_IMAGE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{slug}/image/{version}": {
+      "get": {
+        "operationId": "getPublicEventImage",
+        "description": "A published Event's image. Each version is immutable. Unpublished Events answer 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "example": "winter-concert"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$",
+              "example": "Xq3v9sKd2mPa"
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or image unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/staff/bookings/{bookingId}/ticket-delivery": {
       "get": {
         "tags": [
@@ -6521,24 +7962,31 @@
             }
           },
           "409": {
-            "description": "Code is already used for this Event",
+            "description": "Code is already used for this Event, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "DISCOUNT_CODE_IN_USE",
-                        "DISCOUNT_LIMIT_BELOW_USED"
-                      ]
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DISCOUNT_CODE_IN_USE",
+                            "DISCOUNT_LIMIT_BELOW_USED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -6707,6 +8155,16 @@
               }
             }
           },
+          "409": {
+            "description": "A Free-entry Event has no Discount codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeEntryEvent"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request failed",
             "content": {
@@ -6861,6 +8319,16 @@
               }
             }
           },
+          "409": {
+            "description": "A Free-entry Event has no Discount codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeEntryEvent"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request failed",
             "content": {
@@ -6973,11 +8441,18 @@
             }
           },
           "409": {
-            "description": "Code unavailable for this Performance",
+            "description": "Code unavailable for this Performance, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DiscountUnavailable"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DiscountUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
+                    }
+                  ]
                 }
               }
             }

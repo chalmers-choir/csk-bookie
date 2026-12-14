@@ -68,7 +68,7 @@ export function publicPages(
 
   async function eventPage(c: Context) {
     const slug = c.req.param("slug") ?? "";
-    const event = eventSlugPattern.test(slug) ? await events.get(slug) : null;
+    const event = eventSlugPattern.test(slug) ? await events.get(slug, origin) : null;
     if (!event) return unavailableEvent(c);
     return document(c, pageMetadata(origin, event), { content: eventContent(event) });
   }

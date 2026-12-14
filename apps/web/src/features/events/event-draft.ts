@@ -5,13 +5,28 @@ import type {
   OrganizerPerformance,
   PerformanceInput,
   PerformancePatch,
+  Subchoir,
 } from "~/api/generated/types.gen";
+import { subchoirOrder } from "~/shared/subchoirs";
 
-/** What the Organizer edits for the whole Event: the copy, the link and the ticket settings. */
+/**
+ * What the Organizer edits for the whole Event: the copy, the Location, the link, the performing
+ * Subchoirs and the ticket settings. A Free-entry Event keeps its price drafts in the form but
+ * doesn't save them.
+ */
 export interface EventDetailsValues {
   title: string;
-  description: string;
+  /** One or two sentences for cards and the top of the guest page. */
+  summary: string;
+  /** Plain-text paragraphs separated by blank lines. */
+  body: string;
+  /** Optional. Blank means no note. */
+  paymentNote: string;
+  venue: string;
+  address: string;
   slug: string;
+  subchoirs: Subchoir[];
+  freeEntry: boolean;
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
 }
@@ -22,7 +37,10 @@ export interface EventDetailsValues {
  * means the server default applies.
  */
 export interface PerformanceValues {
+  /** Whether the Performance replaces the Event's Location with `venue` and `address`. */
+  differentLocation: boolean;
   venue: string;
+  address: string;
   timeZone: string;
   startsAt: string;
   bookingOpensAt: string;
@@ -42,18 +60,30 @@ export type PerformanceField = keyof PerformanceValues;
 
 export const newEventCurrency = "SEK";
 
+function newPriceClasses(): PriceClassDraft[] {
+  return [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }];
+}
+
 export function newEventDetails(): EventDetailsValues {
   return {
     title: "",
-    description: "",
+    summary: "",
+    body: "",
+    paymentNote: "",
+    venue: "",
+    address: "",
     slug: "",
-    priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
+    subchoirs: [],
+    freeEntry: false,
+    priceClasses: newPriceClasses(),
     allowReservations: false,
   };
 }
 
 export const newPerformance: PerformanceValues = {
+  differentLocation: false,
   venue: "",
+  address: "",
   timeZone: "Europe/Stockholm",
   startsAt: "",
   bookingOpensAt: "",
@@ -111,28 +141,39 @@ function parseCapacity(value: string) {
 }
 
 export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
+  const currency = event.currency ?? newEventCurrency;
   return {
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote ?? "",
+    venue: event.venue,
+    address: event.address,
     slug: event.slug,
-    priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
-      id,
-      name,
-      online: formatPrice(onlinePriceMinor, event.currency),
-      door: doorPriceMinor === null ? "" : formatPrice(doorPriceMinor, event.currency),
-    })),
+    subchoirs: event.subchoirs,
+    freeEntry: event.freeEntry,
+    priceClasses: event.freeEntry
+      ? newPriceClasses()
+      : event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
+          id,
+          name,
+          online: formatPrice(onlinePriceMinor, currency),
+          door: doorPriceMinor === null ? "" : formatPrice(doorPriceMinor, currency),
+        })),
     allowReservations: event.allowReservations,
   };
 }
 
 export function performanceValuesFrom(show: OrganizerPerformance): PerformanceValues {
   return {
-    venue: show.venue,
+    differentLocation: show.locationOverride !== null,
+    venue: show.locationOverride?.venue ?? "",
+    address: show.locationOverride?.address ?? "",
     timeZone: show.schedule.timeZone,
     startsAt: show.schedule.startsAtLocal,
     bookingOpensAt: show.schedule.bookingOpensAtLocal ?? "",
     bookingClosesAt: show.schedule.bookingClosesAtLocal ?? "",
-    capacity: String(show.capacity),
+    capacity: show.capacity === null ? "" : String(show.capacity),
   };
 }
 
@@ -140,7 +181,9 @@ export function lockedPerformanceFields(show: OrganizerPerformance | null) {
   const locked = new Set<PerformanceField>();
   if (!show) return locked;
   if (show.hasBookings) {
-    for (const field of ["venue", "startsAt"] as const) locked.add(field);
+    for (const field of ["differentLocation", "venue", "address", "startsAt"] as const) {
+      locked.add(field);
+    }
   }
   if (show.status === "published" && show.started) {
     for (const field of ["capacity", "bookingOpensAt", "bookingClosesAt"] as const) {
@@ -154,6 +197,8 @@ export type DraftProblem =
   | "copyRequired"
   | "slugInvalid"
   | "venueRequired"
+  | "addressRequired"
+  | "locationRequired"
   | "dateTimeIncomplete"
   | "closesAfterStart"
   | "opensAfterClose"
@@ -164,9 +209,11 @@ export type DraftProblem =
   | "doorPriceInvalid";
 
 export const draftProblemMessages: Record<DraftProblem, string> = {
-  copyRequired: "A published Event needs a title and description.",
+  copyRequired: "A published Event needs a title, summary and body.",
   slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
   venueRequired: "Enter the venue.",
+  addressRequired: "Enter the street address.",
+  locationRequired: "A published Event needs a venue and an address.",
   dateTimeIncomplete: "Choose both a date and a time.",
   closesAfterStart: "Booking must close no later than the performance start.",
   opensAfterClose: "Booking must open before it closes.",
@@ -184,8 +231,12 @@ export function validateEventDetails(
 ) {
   const problems: Partial<Record<EventDetailsField, DraftProblem>> = {};
   if (published && !values.title.trim()) problems.title = "copyRequired";
-  if (published && !values.description.trim()) problems.description = "copyRequired";
+  if (published && !values.summary.trim()) problems.summary = "copyRequired";
+  if (published && !values.body.trim()) problems.body = "copyRequired";
+  if (published && !values.venue.trim()) problems.venue = "locationRequired";
+  if (published && !values.address.trim()) problems.address = "locationRequired";
   if (!slugPattern.test(values.slug)) problems.slug = "slugInvalid";
+  if (values.freeEntry) return problems;
   if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
     problems.priceClasses = "priceClassRequired";
   } else {
@@ -201,13 +252,14 @@ export function validateEventDetails(
   return problems;
 }
 
-/** Checks a Performance the way the server will. */
+/** Checks a Performance the way the server will. A Free-entry Performance has no tickets. */
 export function validatePerformance(
   values: PerformanceValues,
-  { reservedTicketCount }: { reservedTicketCount: number },
+  { reservedTicketCount, freeEntry }: { reservedTicketCount: number; freeEntry: boolean },
 ) {
   const problems: Partial<Record<PerformanceField, DraftProblem>> = {};
-  if (!values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.address.trim()) problems.address = "addressRequired";
 
   for (const field of ["startsAt", "bookingOpensAt", "bookingClosesAt"] as const) {
     const value = values[field];
@@ -226,17 +278,33 @@ export function validatePerformance(
     problems.bookingOpensAt = "opensAfterClose";
   }
 
+  if (freeEntry) {
+    delete problems.bookingOpensAt;
+    delete problems.bookingClosesAt;
+    return problems;
+  }
   const capacity = parseCapacity(values.capacity);
   if (capacity === null) problems.capacity = "capacityInvalid";
   else if (capacity < reservedTicketCount) problems.capacity = "capacityBelowReserved";
   return problems;
 }
 
-function editableEventInput(values: EventDetailsValues, currency: string) {
-  return {
+/** The Event body. A Free-entry Event sends no ticket settings; the server clears them. */
+function editableEventInput(values: EventDetailsValues, currency: string): OrganizerEventInput {
+  const copy = {
     slug: values.slug,
     title: values.title.trim(),
-    description: values.description.trim(),
+    summary: values.summary.trim(),
+    body: values.body.trim(),
+    paymentNote: values.paymentNote.trim() || null,
+    subchoirs: subchoirOrder.filter((code) => values.subchoirs.includes(code)),
+    venue: values.venue.trim(),
+    address: values.address.trim(),
+    freeEntry: values.freeEntry,
+  };
+  if (values.freeEntry) return copy;
+  return {
+    ...copy,
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),
@@ -244,23 +312,31 @@ function editableEventInput(values: EventDetailsValues, currency: string) {
       doorPriceMinor: parsePrice(door, currency),
     })),
     allowReservations: values.allowReservations,
+    currency,
   };
 }
 
 /** Builds the create body. Call only after `validateEventDetails` reports no problems. */
 export function eventInput(values: EventDetailsValues): OrganizerEventInput {
-  return { ...editableEventInput(values, newEventCurrency), currency: newEventCurrency };
+  return editableEventInput(values, newEventCurrency);
 }
 
-export function performanceInput(values: PerformanceValues): PerformanceInput {
+export function performanceInput(values: PerformanceValues, freeEntry: boolean): PerformanceInput {
+  const schedule = {
+    timeZone: values.timeZone,
+    startsAtLocal: values.startsAt,
+    bookingOpensAtLocal: freeEntry ? null : values.bookingOpensAt || null,
+    bookingClosesAtLocal: freeEntry ? null : values.bookingClosesAt || null,
+  };
+  const place = {
+    locationOverride: values.differentLocation
+      ? { venue: values.venue.trim(), address: values.address.trim() }
+      : null,
+  };
+  if (freeEntry) return { ...place, schedule };
   return {
-    venue: values.venue.trim(),
-    schedule: {
-      timeZone: values.timeZone,
-      startsAtLocal: values.startsAt,
-      bookingOpensAtLocal: values.bookingOpensAt || null,
-      bookingClosesAtLocal: values.bookingClosesAt || null,
-    },
+    ...place,
+    schedule,
     capacity: parseCapacity(values.capacity) ?? 0,
   };
 }
@@ -275,15 +351,20 @@ function changedOnly<Body extends object>(next: Body, before: Body): Partial<Bod
 }
 
 export function eventPatch(saved: OrganizerEvent, values: EventDetailsValues): OrganizerEventPatch {
-  return changedOnly(
-    editableEventInput(values, saved.currency),
-    editableEventInput(eventDetailsFrom(saved), saved.currency),
+  const currency = saved.currency ?? newEventCurrency;
+  return changedOnly<OrganizerEventPatch>(
+    editableEventInput(values, currency),
+    editableEventInput(eventDetailsFrom(saved), currency),
   );
 }
 
 export function performancePatch(
   saved: OrganizerPerformance,
   values: PerformanceValues,
+  freeEntry: boolean,
 ): PerformancePatch {
-  return changedOnly(performanceInput(values), performanceInput(performanceValuesFrom(saved)));
+  return changedOnly<PerformancePatch>(
+    performanceInput(values, freeEntry),
+    performanceInput(performanceValuesFrom(saved), freeEntry),
+  );
 }
