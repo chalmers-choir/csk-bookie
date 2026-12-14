@@ -492,3 +492,39 @@ test("an Organizer creates a Friends code and a guest can revise their selection
     await firstGuest.context().close();
   }
 });
+
+test("a Free-entry Event publishes with its schedule and no booking path", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await page.getByRole("link", { name: "New Event" }).click();
+  await page.getByLabel("Title").fill("Open rehearsal");
+  await page.getByLabel("Description").fill("Come and listen to us rehearse.");
+  await page.getByLabel("Link", { exact: true }).fill("org-open-rehearsal");
+  await page.getByRole("checkbox", { name: "Free entry" }).check();
+  await expect(page.getByLabel("Online price (SEK)", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create Event" }).click();
+  await expect(page.getByRole("heading", { name: "Open rehearsal", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Discount codes" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Door volunteers" })).toHaveCount(0);
+
+  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await pickDate(page, "Starts", 5, 17);
+  await page.getByLabel("Starts time").fill("19:00");
+  await expect(page.getByLabel("Seats")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Booking opens date/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add performance" }).click();
+  await expect(performances(page)).toHaveCount(1);
+
+  await performances(page).first().getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publish" }).click();
+  await expect(performances(page).first()).toContainText("Free entry");
+
+  const guest = await guestPage(browser, baseURL, "org-open-rehearsal");
+  await expect(guest.getByRole("heading", { name: "Open rehearsal" })).toBeVisible();
+  await expect(guest.getByText("Chalmers Kårhus")).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Fri entré" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Fortsätt till kassan" })).toHaveCount(0);
+});

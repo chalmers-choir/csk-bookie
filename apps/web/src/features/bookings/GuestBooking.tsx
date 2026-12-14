@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CheckIcon, LockIcon, TicketXIcon } from "lucide-react";
+import { CalendarClockIcon, CheckIcon, DoorOpenIcon, LockIcon, TicketXIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MinusIcon, PlusIcon } from "lucide-react";
@@ -36,6 +36,8 @@ import { type AppliedDiscount, ticketSelection } from "./ticket-selection";
 /** The guest-facing heading for an Event's booking state. */
 export function bookingStateHeading(state: GuestPerformance["bookingState"], t: GuestMessages) {
   switch (state) {
+    case null:
+      return t.freeAdmission;
     case "open":
       return t.bookTickets;
     case "not_yet_open":
@@ -84,14 +86,46 @@ function TicketStub({
   );
 }
 
+/** A Performance guests book, of a ticketed Event. */
+type BookablePerformance = GuestPerformance & {
+  currency: string;
+  bookingState: NonNullable<GuestPerformance["bookingState"]>;
+};
+
 interface GuestBookingProps {
-  event: GuestPerformance;
+  event: BookablePerformance;
   freshSelection?: boolean;
   locale: GuestLocale;
   t: GuestMessages;
 }
 
-export function GuestBooking({ event, locale, t, freshSelection }: GuestBookingProps) {
+export function GuestBooking({
+  event,
+  ...props
+}: Omit<GuestBookingProps, "event"> & { event: GuestPerformance }) {
+  const { currency, bookingState } = event;
+  if (currency === null || bookingState === null) {
+    return <FreeEntry t={props.t} />;
+  }
+  return <TicketedBooking event={{ ...event, currency, bookingState }} {...props} />;
+}
+
+/** Guests come to a Free-entry Event without booking, so the ticket only says so. */
+function FreeEntry({ t }: { t: GuestMessages }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId}>
+      <BookingStateTicket headingId={headingId} heading={t.freeAdmission}>
+        <div className="flex gap-3 text-sm text-muted-foreground">
+          <DoorOpenIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>{t.freeEntryBody}</p>
+        </div>
+      </BookingStateTicket>
+    </section>
+  );
+}
+
+function TicketedBooking({ event, locale, t, freshSelection }: GuestBookingProps) {
   const headingId = useId();
   const session = readCheckout(event.slug);
   const draft = session && "draft" in session ? session.draft : null;
@@ -322,7 +356,7 @@ function ClosedState({
   locale,
   t,
 }: {
-  event: GuestPerformance;
+  event: BookablePerformance;
   locale: GuestLocale;
   t: GuestMessages;
 }) {

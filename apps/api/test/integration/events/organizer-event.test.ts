@@ -364,7 +364,7 @@ test("preserves the Performance, Ticket inventory and snapshotted price after a 
       bookerName: "Test Booking contact",
       bookerEmail: "guest@example.test",
       lines: [ordinaryLine(2, event.priceClasses[0]!.onlinePriceMinor)],
-      currency: event.currency,
+      currency: event.currency!,
     })
     .returning();
   if (!booking) throw new Error("Missing test Booking");
@@ -545,7 +545,7 @@ test("a capacity edit waits for the Performance lock and counts a newly committe
         bookerName: "Test Booking contact",
         bookerEmail: "guest@example.test",
         lines: [ordinaryLine(1, event.priceClasses[0]!.onlinePriceMinor)],
-        currency: event.currency,
+        currency: event.currency!,
       })
       .returning();
     if (!holder || !booking) throw new Error("Missing reservation fixture");

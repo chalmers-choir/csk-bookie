@@ -56,6 +56,7 @@ const lockReasons: Partial<Record<PerformanceField, string>> = {
  */
 export function PerformanceForm({
   eventId,
+  freeEntry,
   performance,
   defaults = newPerformance,
   onSaved,
@@ -63,6 +64,8 @@ export function PerformanceForm({
   onStale,
 }: {
   eventId: string;
+  /** A Free-entry Performance has no seats or booking window to edit. */
+  freeEntry: boolean;
   performance: OrganizerPerformance | null;
   defaults?: PerformanceValues;
   onSaved: (performance: OrganizerPerformance) => void;
@@ -81,8 +84,8 @@ export function PerformanceForm({
     mutationFn: (values: PerformanceValues) => {
       const scheduleValues = { ...values, timeZone: savedValues.timeZone };
       return performance
-        ? savePerformance(performance.id, performancePatch(performance, scheduleValues))
-        : addPerformance(eventId, performanceInput(scheduleValues));
+        ? savePerformance(performance.id, performancePatch(performance, scheduleValues, freeEntry))
+        : addPerformance(eventId, performanceInput(scheduleValues, freeEntry));
     },
     retry: false,
   });
@@ -94,6 +97,7 @@ export function PerformanceForm({
       onDynamic: ({ value }) => {
         const problems = validatePerformance(value, {
           reservedTicketCount: performance?.reservedTicketCount ?? 0,
+          freeEntry,
         });
         for (const field of locked) delete problems[field];
         return Object.keys(problems).length ? { fields: problems } : undefined;
@@ -227,38 +231,42 @@ export function PerformanceForm({
     >
       <div className="max-w-md">{text("venue", "Venue", { autoComplete: "off" })}</div>
       {dateTime("startsAt", "Starts")}
-      <div className="max-w-48">
-        {text("capacity", "Seats", {
-          hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
-          type: "number",
-          inputMode: "numeric",
-          min: performance?.reservedTicketCount ?? 0,
-          step: 1,
-        })}
-      </div>
-      <div className="grid gap-6 border-t pt-5">
-        {dateTime("bookingOpensAt", "Booking opens", {
-          emptyHint: (
-            <span className="inline-flex items-start gap-1.5">
-              <TriangleAlertIcon
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-brass-foreground"
-              />
-              Guests can book as soon as you publish.
-            </span>
-          ),
-          clearLabel: "Open on publish",
-        })}
-        {dateTime("bookingClosesAt", "Booking closes", {
-          emptyHint: (
-            <span className="inline-flex items-start gap-1.5">
-              <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              Booking closes when the performance starts.
-            </span>
-          ),
-          clearLabel: "Close at start",
-        })}
-      </div>
+      {!freeEntry && (
+        <>
+          <div className="max-w-48">
+            {text("capacity", "Seats", {
+              hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
+              type: "number",
+              inputMode: "numeric",
+              min: performance?.reservedTicketCount ?? 0,
+              step: 1,
+            })}
+          </div>
+          <div className="grid gap-6 border-t pt-5">
+            {dateTime("bookingOpensAt", "Booking opens", {
+              emptyHint: (
+                <span className="inline-flex items-start gap-1.5">
+                  <TriangleAlertIcon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-brass-foreground"
+                  />
+                  Guests can book as soon as you publish.
+                </span>
+              ),
+              clearLabel: "Open on publish",
+            })}
+            {dateTime("bookingClosesAt", "Booking closes", {
+              emptyHint: (
+                <span className="inline-flex items-start gap-1.5">
+                  <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  Booking closes when the performance starts.
+                </span>
+              ),
+              clearLabel: "Close at start",
+            })}
+          </div>
+        </>
+      )}
 
       <Reveal show={problem !== null}>
         {problem && (

@@ -1,6 +1,7 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { lockDiscountCode } from "~/features/discounts/redemption";
+import { asBookable } from "~/features/events/performance";
 import { lockPerformance } from "~/features/events/reservations";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
 import { bookingTicketCount, bookingTotalDue } from "./price";
@@ -32,7 +33,7 @@ type StartFailure = { status: 404 } | { status: 409; conflict: PublicBookingConf
 
 type StartResult = { status: 200; checkoutId: string; checkoutUrl: string | null } | StartFailure;
 
-export function offersTestCheckout(event: { currency: string }) {
+export function offersTestCheckout(event: { currency: string | null }) {
   return event.currency === "SEK";
 }
 
@@ -87,14 +88,15 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             : { status: 409, conflict: { code: "IDEMPOTENCY_CONFLICT" } };
         }
 
-        if (performance.status !== "published" || !offersTestCheckout(performance.event)) {
-          return { status: 404 };
-        }
+        if (performance.status !== "published") return { status: 404 };
+        const bookable = asBookable(performance);
+        if (!bookable) return { status: 409, conflict: { code: "FREE_ENTRY_EVENT" } };
+        if (!offersTestCheckout(bookable.event)) return { status: 404 };
 
         if (input.payment !== "online") {
           return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
         }
-        const quote = await prepareBooking(tx, performance, input, () => databaseTime(tx));
+        const quote = await prepareBooking(tx, bookable, input, () => databaseTime(tx));
         if ("code" in quote) return { status: 409, conflict: quote };
         if (bookingTotalDue(quote.lines) === 0) {
           return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
@@ -110,7 +112,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             quantity: bookingTicketCount(quote.lines),
             lines: quote.lines,
             ...quote.discount,
-            currency: performance.event.currency,
+            currency: bookable.event.currency,
             deliveryLocale: input.deliveryLocale,
             expiresAt: new Date(
               Math.min(quote.checkedAt.getTime() + holdDurationMs, performance.startsAt.getTime()),

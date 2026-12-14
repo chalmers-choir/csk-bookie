@@ -64,18 +64,25 @@
           "description": {
             "type": "string"
           },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking"
+          },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
-            }
+            },
+            "description": "Empty for a Free-entry Event"
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Null for a Free-entry Event"
           },
           "mollieTestCheckout": {
             "type": "boolean"
@@ -91,6 +98,7 @@
           "slug",
           "title",
           "description",
+          "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
@@ -160,12 +168,15 @@
           },
           "bookingState": {
             "type": "string",
+            "nullable": true,
             "enum": [
               "open",
               "not_yet_open",
               "closed",
-              "sold_out"
-            ]
+              "sold_out",
+              null
+            ],
+            "description": "Null for a Free-entry Event"
           },
           "started": {
             "type": "boolean"
@@ -329,6 +340,9 @@
           },
           {
             "$ref": "#/components/schemas/BookingPaymentUnavailable"
+          },
+          {
+            "$ref": "#/components/schemas/FreeEntryEvent"
           }
         ],
         "discriminator": {
@@ -341,7 +355,8 @@
             "SOLD_OUT": "#/components/schemas/BookingSoldOut",
             "INSUFFICIENT_CAPACITY": "#/components/schemas/BookingInsufficientCapacity",
             "PRICE_CHANGED": "#/components/schemas/BookingPriceChanged",
-            "PAYMENT_UNAVAILABLE": "#/components/schemas/BookingPaymentUnavailable"
+            "PAYMENT_UNAVAILABLE": "#/components/schemas/BookingPaymentUnavailable",
+            "FREE_ENTRY_EVENT": "#/components/schemas/FreeEntryEvent"
           }
         }
       },
@@ -490,6 +505,22 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "FreeEntryEvent": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "FREE_ENTRY_EVENT"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Guests attend a Free-entry Event without a Booking, so it has no ticket features"
       },
       "PublicBookingInput": {
         "type": "object",
@@ -643,6 +674,9 @@
           "description": {
             "type": "string"
           },
+          "freeEntry": {
+            "type": "boolean"
+          },
           "priceClasses": {
             "type": "array",
             "items": {
@@ -653,7 +687,9 @@
             "type": "boolean"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a Free-entry Event"
           },
           "hasBeenPublished": {
             "type": "boolean",
@@ -678,6 +714,7 @@
           "slug",
           "title",
           "description",
+          "freeEntry",
           "priceClasses",
           "allowReservations",
           "currency",
@@ -723,8 +760,10 @@
           },
           "capacity": {
             "type": "integer",
+            "nullable": true,
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Null for a Free-entry Event"
           },
           "status": {
             "type": "string",
@@ -738,12 +777,15 @@
           },
           "bookingState": {
             "type": "string",
+            "nullable": true,
             "enum": [
               "open",
               "not_yet_open",
               "closed",
-              "sold_out"
-            ]
+              "sold_out",
+              null
+            ],
+            "description": "Null for a Free-entry Event"
           },
           "started": {
             "type": "boolean"
@@ -814,7 +856,8 @@
             "enum": [
               "EVENT_SLUG_IN_USE",
               "EVENT_COPY_REQUIRED",
-              "EVENT_SLUG_OR_CURRENCY_LOCKED"
+              "EVENT_SLUG_OR_CURRENCY_LOCKED",
+              "EVENT_HAS_BOOKINGS"
             ]
           }
         },
@@ -835,27 +878,31 @@
           "description": {
             "type": "string"
           },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
+          },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
             },
-            "minItems": 1
+            "description": "At least one unless free entry. Omit for free entry."
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Required unless free entry. Omit or null for free entry."
           }
         },
         "required": [
           "slug",
           "title",
-          "description",
-          "priceClasses",
-          "currency"
+          "description"
         ],
         "additionalProperties": false
       },
@@ -872,19 +919,25 @@
           "description": {
             "type": "string"
           },
+          "freeEntry": {
+            "type": "boolean",
+            "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
+          },
           "priceClasses": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PriceClass"
             },
-            "minItems": 1
+            "description": "At least one unless free entry. Omit for free entry."
           },
           "allowReservations": {
             "type": "boolean"
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$",
+            "description": "Required unless free entry. Omit or null for free entry."
           }
         },
         "additionalProperties": false
@@ -901,7 +954,8 @@
               "PERFORMANCE_PUBLISHED",
               "PERFORMANCE_LOCKED",
               "PERFORMANCE_ALREADY_STARTED",
-              "PERFORMANCE_CAPACITY_BELOW_RESERVED"
+              "PERFORMANCE_CAPACITY_BELOW_RESERVED",
+              "FREE_ENTRY_EVENT"
             ]
           }
         },
@@ -922,13 +976,13 @@
           "capacity": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Required for a ticketed Event. Omit for a Free-entry Event."
           }
         },
         "required": [
           "venue",
-          "schedule",
-          "capacity"
+          "schedule"
         ],
         "additionalProperties": false
       },
@@ -981,7 +1035,8 @@
           "capacity": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "description": "Required for a ticketed Event. Omit for a Free-entry Event."
           }
         },
         "additionalProperties": false
@@ -3595,21 +3650,28 @@
             }
           },
           "409": {
-            "description": "Every selected Performance started more than six hours ago",
+            "description": "Every selected Performance started more than six hours ago, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "EVENT_ACCESS_ENDED"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "EVENT_ACCESS_ENDED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
                       ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
                   ]
                 }
               }
@@ -3784,21 +3846,28 @@
             }
           },
           "409": {
-            "description": "The code has been revoked",
+            "description": "The code has been revoked, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "DOOR_STAFF_GRANT_INACTIVE"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DOOR_STAFF_GRANT_INACTIVE"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
                       ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
                   ]
                 }
               }
@@ -6521,24 +6590,31 @@
             }
           },
           "409": {
-            "description": "Code is already used for this Event",
+            "description": "Code is already used for this Event, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "DISCOUNT_CODE_IN_USE",
-                        "DISCOUNT_LIMIT_BELOW_USED"
-                      ]
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DISCOUNT_CODE_IN_USE",
+                            "DISCOUNT_LIMIT_BELOW_USED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
                     }
-                  },
-                  "required": [
-                    "code"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -6707,6 +6783,16 @@
               }
             }
           },
+          "409": {
+            "description": "A Free-entry Event has no Discount codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeEntryEvent"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request failed",
             "content": {
@@ -6861,6 +6947,16 @@
               }
             }
           },
+          "409": {
+            "description": "A Free-entry Event has no Discount codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeEntryEvent"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request failed",
             "content": {
@@ -6973,11 +7069,18 @@
             }
           },
           "409": {
-            "description": "Code unavailable for this Performance",
+            "description": "Code unavailable for this Performance, or the Event is free entry",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DiscountUnavailable"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DiscountUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FreeEntryEvent"
+                    }
+                  ]
                 }
               }
             }

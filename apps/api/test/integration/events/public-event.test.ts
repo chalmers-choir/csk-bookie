@@ -104,6 +104,7 @@ test("returns the Event with its published Performances in start order", async (
     slug: "published-performance",
     title: "Published performance",
     description: "A choral performance.",
+    freeEntry: false,
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",

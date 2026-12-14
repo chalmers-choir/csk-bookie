@@ -10,6 +10,20 @@ export type Performance = typeof performances.$inferSelect & { event: Event };
 export const performanceSelection = { performance: performances, event: events };
 export const performanceEventJoin = eq(performances.eventId, events.id);
 
+/** A Performance guests can book: a showing of a ticketed Event, with capacity and currency. */
+export type BookablePerformance = Performance & {
+  capacity: number;
+  event: Event & { currency: string };
+};
+
+/** The Performance as bookable, or null when it belongs to a Free-entry Event. */
+export function asBookable(performance: Performance): BookablePerformance | null {
+  const { capacity, event } = performance;
+  const { currency } = event;
+  if (event.freeEntry || capacity === null || currency === null) return null;
+  return { ...performance, capacity, event: { ...event, currency } };
+}
+
 export function withEvent({
   performance,
   event,

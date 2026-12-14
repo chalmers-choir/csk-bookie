@@ -116,6 +116,7 @@ const eventProblems: Record<EventProblem, true> = {
   EVENT_SLUG_IN_USE: true,
   EVENT_COPY_REQUIRED: true,
   EVENT_SLUG_OR_CURRENCY_LOCKED: true,
+  EVENT_HAS_BOOKINGS: true,
   EVENT_NOT_FOUND: true,
   INVALID_REQUEST: true,
 };
@@ -128,6 +129,7 @@ const performanceProblems: Record<PerformanceProblem, true> = {
   PERFORMANCE_HAS_BOOKINGS: true,
   PERFORMANCE_PUBLISHED: true,
   PERFORMANCE_LOCKED: true,
+  FREE_ENTRY_EVENT: true,
   PERFORMANCE_ALREADY_STARTED: true,
   PERFORMANCE_CAPACITY_BELOW_RESERVED: true,
   INVALID_REQUEST: true,
@@ -224,6 +226,8 @@ export const problemMessages: Record<EventProblem | PerformanceProblem | "failed
   EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
   EVENT_SLUG_OR_CURRENCY_LOCKED:
     "The link and currency were fixed when the first performance was published. Your other changes weren’t saved.",
+  EVENT_HAS_BOOKINGS:
+    "This Event has bookings or guests in checkout, so free entry can’t be switched. Your changes weren’t saved.",
   EVENT_NOT_FOUND: "This Event no longer exists.",
   PERFORMANCE_NOT_FOUND: "This performance no longer exists.",
   PERFORMANCE_NOT_PUBLISHED: "Publish the performance before pausing or resuming bookings.",
@@ -235,6 +239,8 @@ export const problemMessages: Record<EventProblem | PerformanceProblem | "failed
     "This performance has bookings, so its date, time, time zone and venue are fixed. Your changes weren’t saved.",
   PERFORMANCE_ALREADY_STARTED:
     "The performance has started, so it can’t be published and its capacity and booking window are fixed.",
+  FREE_ENTRY_EVENT:
+    "Guests come to a free-entry Event without booking, so there’s nothing to pause.",
   PERFORMANCE_CAPACITY_BELOW_RESERVED:
     "Capacity can’t go below the tickets already reserved. Existing bookings are unchanged.",
   INVALID_REQUEST:

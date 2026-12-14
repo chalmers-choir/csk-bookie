@@ -79,12 +79,14 @@ export function registerOrganizerEventRoutes(
   app.openapi({ ...createOrganizerEventRoute, middleware: organizerWrite }, async (c) => {
     const result = await organizerEvents.create(c.req.valid("json"));
     if ("event" in result) return c.json(result.event, 201);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
     return c.json({ code: result.code }, 409);
   });
 
   app.openapi({ ...updateOrganizerEventRoute, middleware: organizerWrite }, async (c) => {
     const result = await organizerEvents.update(c.req.valid("param").eventId, c.req.valid("json"));
     if ("event" in result) return c.json(result.event, 200);
+    if (result.status === 400) return c.json({ code: result.code }, 400);
     if (result.status === 404) return c.json({ code: result.code }, 404);
     return c.json({ code: result.code }, 409);
   });

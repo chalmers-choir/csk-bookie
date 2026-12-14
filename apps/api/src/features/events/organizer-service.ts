@@ -47,6 +47,7 @@ function toOrganizerPerformance(
   { performance, hasBookings, reservedTicketCount }: PerformanceState,
   now: Date,
 ): OrganizerPerformance {
+  const { capacity } = performance;
   return {
     id: performance.id,
     eventId: performance.eventId,
@@ -56,10 +57,13 @@ function toOrganizerPerformance(
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
     schedule: formatEventSchedule(performance),
-    capacity: performance.capacity,
+    capacity,
     status: performance.status,
     bookingsPaused: performance.bookingsPaused,
-    bookingState: getBookingState(performance, reservedTicketCount, now),
+    bookingState:
+      capacity === null
+        ? null
+        : getBookingState({ ...performance, capacity }, reservedTicketCount, now),
     started: performance.startsAt <= now,
     reservedTicketCount,
     hasBookings,
@@ -73,6 +77,7 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     slug: event.slug,
     title: event.title,
     description: event.description,
+    freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
@@ -97,11 +102,49 @@ function isSlugInUse(error: unknown) {
   );
 }
 
+/**
+ * Ticket settings that fit the Event's entry: a Free-entry Event has none, and a ticketed Event
+ * needs Price classes and a currency. Null when the request contradicts the entry.
+ */
+function resolveTicketSettings(
+  freeEntry: boolean,
+  requested: Pick<OrganizerEventPatch, "priceClasses" | "currency" | "allowReservations">,
+  current?: Pick<Event, "priceClasses" | "currency" | "allowReservations">,
+) {
+  if (freeEntry) {
+    if (requested.priceClasses?.length || requested.currency || requested.allowReservations) {
+      return null;
+    }
+    return { priceClasses: [], currency: null, allowReservations: false };
+  }
+  const settings = {
+    priceClasses: requested.priceClasses ?? current?.priceClasses ?? [],
+    currency: requested.currency === undefined ? (current?.currency ?? null) : requested.currency,
+    allowReservations: requested.allowReservations ?? current?.allowReservations ?? false,
+  };
+  return settings.priceClasses.length && settings.currency ? settings : null;
+}
+
+/** A Free-entry Performance has no capacity or booking window; a ticketed one needs a capacity. */
+function fitsEntry(
+  freeEntry: boolean,
+  { capacity, schedule }: PerformancePatch,
+  requireCapacity: boolean,
+) {
+  if (!freeEntry) return !requireCapacity || capacity !== undefined;
+  return (
+    capacity === undefined && !schedule?.bookingOpensAtLocal && !schedule?.bookingClosesAtLocal
+  );
+}
+
 function decidePerformanceUpdate(
   { performance, hasBookings, reservedTicketCount }: PerformanceState,
-  { schedule, venue, capacity }: PerformancePatch,
+  event: Event,
+  patch: PerformancePatch,
   now: Date,
 ) {
+  const { schedule, venue, capacity } = patch;
+  if (!fitsEntry(event.freeEntry, patch, false)) return invalidRequest;
   const times = schedule && parseEventSchedule(schedule);
   if (times === null) return invalidRequest;
 
@@ -124,7 +167,7 @@ function decidePerformanceUpdate(
   ) {
     return conflict("PERFORMANCE_ALREADY_STARTED");
   }
-  if (capacityChanged && capacity < reservedTicketCount) {
+  if (capacityChanged && capacity !== undefined && capacity < reservedTicketCount) {
     return conflict("PERFORMANCE_CAPACITY_BELOW_RESERVED");
   }
   return { changes: { venue, capacity, ...times } };
@@ -151,6 +194,7 @@ function decideTransition(
       return { changes: { status: "draft" as const } };
     case "pause":
     case "resume":
+      if (event.freeEntry) return conflict("FREE_ENTRY_EVENT");
       if (performance.status !== "published") return conflict("PERFORMANCE_NOT_PUBLISHED");
       return { changes: { bookingsPaused: action === "pause" } };
   }
@@ -272,9 +316,14 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       return findPublicEvent(db, { id }, { now: clock(), includeDrafts: true });
     },
 
-    async create(input: OrganizerEventInput) {
+    async create({ freeEntry = false, ...input }: OrganizerEventInput) {
+      const settings = resolveTicketSettings(freeEntry, input);
+      if (!settings) return invalidRequest;
       try {
-        const [event] = await db.insert(events).values(input).returning();
+        const [event] = await db
+          .insert(events)
+          .values({ ...input, ...settings, freeEntry })
+          .returning();
         if (!event) throw new Error("Event creation did not return a row");
         return { event: toOrganizerEvent(event, [], clock()) };
       } catch (error) {
@@ -288,21 +337,54 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
         return await db.transaction(async (tx) => {
           const event = await lockEvent(tx, id);
           if (!event) return missingEvent;
+          const { freeEntry = event.freeEntry, priceClasses, currency, allowReservations } = patch;
+          const switching = freeEntry !== event.freeEntry;
+          const settings = resolveTicketSettings(
+            freeEntry,
+            { priceClasses, currency, allowReservations },
+            switching ? undefined : event,
+          );
+          if (!settings) return invalidRequest;
           if (
             event.firstPublishedAt &&
             ((patch.slug !== undefined && patch.slug !== event.slug) ||
-              (patch.currency !== undefined && patch.currency !== event.currency))
+              (!switching && settings.currency !== event.currency))
           ) {
             return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
           }
           const next = { ...event, ...patch };
           if (event.firstPublishedAt && !hasEventCopy(next)) return conflict("EVENT_COPY_REQUIRED");
-          const changes = Object.fromEntries(
-            Object.entries(patch).filter(([, value]) => value !== undefined),
-          );
-          if (Object.keys(changes).length) {
-            await tx.update(events).set(changes).where(eq(events.id, id));
+          if (switching) {
+            // Bookings lock their Performance row, so lock every Performance before counting them.
+            await tx
+              .select({ id: performances.id })
+              .from(performances)
+              .where(eq(performances.eventId, id))
+              .for("update");
+            const shows = await readPerformances(tx, [id]);
+            if (shows.some(({ hasBookings }) => hasBookings)) {
+              return conflict("EVENT_HAS_BOOKINGS");
+            }
+            await tx
+              .update(performances)
+              .set(
+                freeEntry
+                  ? {
+                      capacity: null,
+                      bookingOpensAt: null,
+                      bookingClosesAt: null,
+                      bookingsPaused: false,
+                    }
+                  : { capacity: 0 },
+              )
+              .where(eq(performances.eventId, id));
           }
+          const changes = Object.fromEntries(
+            Object.entries({ ...patch, ...settings, freeEntry }).filter(
+              ([, value]) => value !== undefined,
+            ),
+          );
+          await tx.update(events).set(changes).where(eq(events.id, id));
           const updated = await readEvent(tx, id);
           return updated ? { event: updated } : missingEvent;
         });
@@ -315,8 +397,12 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
     async createPerformance(eventId: string, { schedule, ...input }: PerformanceInput) {
       const times = parseEventSchedule(schedule);
       if (!times) return invalidRequest;
-      const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+      const [event] = await db
+        .select({ freeEntry: events.freeEntry })
+        .from(events)
+        .where(eq(events.id, eventId));
       if (!event) return missingEvent;
+      if (!fitsEntry(event.freeEntry, { schedule, ...input }, true)) return invalidRequest;
       const [performance] = await db
         .insert(performances)
         .values({ ...input, ...times, eventId })
@@ -331,8 +417,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
     },
 
     updatePerformance(id: string, patch: PerformancePatch) {
-      return changePerformance(id, (state, _event, now) =>
-        decidePerformanceUpdate(state, patch, now),
+      return changePerformance(id, (state, event, now) =>
+        decidePerformanceUpdate(state, event, patch, now),
       );
     },
 

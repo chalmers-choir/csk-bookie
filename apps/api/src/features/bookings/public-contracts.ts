@@ -1,7 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { discountCodeText, discountUnavailable } from "~/features/discounts/contracts";
-import { performanceNotFound, performanceParams } from "~/features/events/contracts";
+import {
+  freeEntryEvent,
+  performanceNotFound,
+  performanceParams,
+} from "~/features/events/contracts";
 import { priceClass } from "~/features/events/price-classes";
 import { bookingLine, bookingTicketCount } from "./price";
 
@@ -73,6 +77,7 @@ export const publicBookingConflict = z
       })
       .openapi("BookingPriceChanged"),
     z.strictObject({ code: z.literal("PAYMENT_UNAVAILABLE") }).openapi("BookingPaymentUnavailable"),
+    freeEntryEvent,
   ])
   .openapi("PublicBookingConflict");
 

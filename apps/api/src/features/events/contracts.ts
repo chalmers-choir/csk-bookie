@@ -6,6 +6,10 @@ import { priceClass } from "./price-classes";
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
 export const performanceNotFound = z.object({ code: z.literal("PERFORMANCE_NOT_FOUND") });
+export const freeEntryEvent = z
+  .strictObject({ code: z.literal("FREE_ENTRY_EVENT") })
+  .describe("Guests attend a Free-entry Event without a Booking, so it has no ticket features")
+  .openapi("FreeEntryEvent");
 
 const slug = z
   .string()
@@ -25,7 +29,7 @@ export const publicPerformance = z
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
     bookingOpensAt: z.iso.datetime().nullable(),
     bookingClosesAt: z.iso.datetime().nullable(),
-    bookingState: z.enum(bookingStates),
+    bookingState: z.enum(bookingStates).nullable().describe("Null for a Free-entry Event"),
     started: z.boolean(),
   })
   .openapi("PublicPerformance");
@@ -37,9 +41,14 @@ export const publicEvent = z
     slug: z.string(),
     title: z.string(),
     description: z.string(),
-    priceClasses: z.array(priceClass),
+    freeEntry: z.boolean().describe("Guests attend without a Booking"),
+    priceClasses: z.array(priceClass).describe("Empty for a Free-entry Event"),
     allowReservations: z.boolean(),
-    currency: z.string().regex(/^[A-Z]{3}$/),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .nullable()
+      .describe("Null for a Free-entry Event"),
     mollieTestCheckout: z.boolean().optional(),
     performances: z.array(publicPerformance),
   })

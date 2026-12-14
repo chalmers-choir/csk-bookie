@@ -152,7 +152,7 @@ async function book(eventId: string, quantity: number, name = `Guest ${++booking
       bookerName: name,
       bookerEmail: `guest-${bookingCount}@example.com`,
       lines: [ordinaryLine(quantity, event!.priceClasses[0]!.onlinePriceMinor)],
-      currency: event!.currency,
+      currency: event!.currency!,
     })
     .returning();
   const issued = await database.db

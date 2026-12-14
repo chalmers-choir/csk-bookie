@@ -99,7 +99,7 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
 
 export function createDoorLookup(db: Database, clock: () => Date = () => new Date()) {
   return {
-    /** Published Performances the Staff Actor can operate. */
+    /** Published Performances of ticketed Events that the Staff Actor can operate. */
     async listPerformances(actor: StaffActor) {
       const rows = await db
         .select({
@@ -114,6 +114,7 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .where(
           and(
             eq(performances.status, "published"),
+            eq(events.freeEntry, false),
             actor.role === "door" ? inArray(performances.id, actor.performanceIds) : undefined,
           ),
         );
@@ -123,13 +124,20 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       }));
     },
 
-    /** Door operations are available for published Performances only. */
+    /** Door operations are available for published Performances of ticketed Events only. */
     async isDoorPerformance(performanceId: string) {
-      const count = await db.$count(
-        performances,
-        and(eq(performances.id, performanceId), eq(performances.status, "published")),
-      );
-      return count > 0;
+      const [row] = await db
+        .select({ id: performances.id })
+        .from(performances)
+        .innerJoin(events, performanceEventJoin)
+        .where(
+          and(
+            eq(performances.id, performanceId),
+            eq(performances.status, "published"),
+            eq(events.freeEntry, false),
+          ),
+        );
+      return row !== undefined;
     },
 
     async getPerformanceStatus(performanceId: string) {

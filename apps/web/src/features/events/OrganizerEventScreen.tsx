@@ -108,35 +108,49 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
       </section>
       <section className="grid gap-5 border-t pt-6">
         <h2 className="text-xl font-semibold">Tickets</h2>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Price class</TableHead>
-              <TableHead scope="col">Online price</TableHead>
-              <TableHead scope="col">Door price</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
-              <TableRow key={id}>
-                <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
-                  {name}
-                </TableCell>
-                <TableCell>{formatMoney("en", onlinePriceMinor, event.currency)}</TableCell>
-                <TableCell>
-                  {doorPriceMinor === null
-                    ? "Same as online"
-                    : formatMoney("en", doorPriceMinor, event.currency)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-          <dt className="font-medium">Guests can pay at the door</dt>
-          <dd className="text-muted-foreground">{event.allowReservations ? "Yes" : "No"}</dd>
-        </dl>
+        {event.currency === null ? (
+          <p className="text-sm text-muted-foreground">
+            Free entry. Guests come without booking, so there are no prices, seats or door list.
+          </p>
+        ) : (
+          <TicketSettings event={event} currency={event.currency} />
+        )}
       </section>
     </div>
+  );
+}
+
+function TicketSettings({ event, currency }: { event: OrganizerEvent; currency: string }) {
+  return (
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Price class</TableHead>
+            <TableHead scope="col">Online price</TableHead>
+            <TableHead scope="col">Door price</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
+            <TableRow key={id}>
+              <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
+                {name}
+              </TableCell>
+              <TableCell>{formatMoney("en", onlinePriceMinor, currency)}</TableCell>
+              <TableCell>
+                {doorPriceMinor === null
+                  ? "Same as online"
+                  : formatMoney("en", doorPriceMinor, currency)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        <dt className="font-medium">Guests can pay at the door</dt>
+        <dd className="text-muted-foreground">{event.allowReservations ? "Yes" : "No"}</dd>
+      </dl>
+    </>
   );
 }

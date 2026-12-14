@@ -35,9 +35,8 @@ struct OrganizerHomeView: View {
                                     )
                                     .font(.headline)
                                     Text(performance.venue).font(.subheadline)
-                                    Text(
-                                        "\(bookingLabel(performance)) · \(performance.reservedTicketCount) of \(performance.capacity) reserved"
-                                    ).font(.caption).foregroundStyle(.secondary)
+                                    Text(reservationSummary(performance))
+                                        .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                             .swipeActions(edge: .trailing) {
@@ -181,9 +180,11 @@ private struct OrganizerEventManageView: View {
                     value: current.status == .published
                         ? "Published" : (current.hasBeenPublished ? "Unpublished" : "Draft"))
                 LabeledContent("Bookings", value: bookingLabel(current))
-                LabeledContent(
-                    "Tickets reserved",
-                    value: "\(current.reservedTicketCount) of \(current.capacity)")
+                if let capacity = current.capacity {
+                    LabeledContent(
+                        "Tickets reserved",
+                        value: "\(current.reservedTicketCount) of \(capacity)")
+                }
                 if let path = event.publicPath, let url = store.publicEventURL(path: path) {
                     ShareLink(item: url) {
                         Label("Share Event link", systemImage: "square.and.arrow.up")
@@ -205,9 +206,14 @@ private struct OrganizerEventManageView: View {
                 LabeledContent(
                     "Starts", value: organizerDate(current.startsAt, zone: current.timeZone))
                 LabeledContent("Time zone", value: current.timeZone)
-                LabeledContent("Capacity", value: "\(current.capacity)")
-                LabeledContent(
-                    "Price classes", value: event.priceClasses.map(\.name).joined(separator: ", "))
+                if event.freeEntry {
+                    LabeledContent("Entry", value: "Free entry")
+                } else {
+                    LabeledContent("Capacity", value: current.capacity.map(String.init) ?? "")
+                    LabeledContent(
+                        "Price classes",
+                        value: event.priceClasses.map(\.name).joined(separator: ", "))
+                }
             }
             Section("Other Performances") {
                 ForEach(event.performances.filter { $0.id != current.id }, id: \.id) { show in
@@ -398,12 +404,16 @@ private struct OrganizerPreviewView: View {
                     Text(preview.description)
                     Divider()
                     Text("Tickets").font(.title2.bold())
-                    ForEach(preview.priceClasses, id: \.id) { price in
-                        HStack {
-                            Text(price.name)
-                            Spacer()
-                            Text(money(price.onlinePriceMinor, currency: preview.currency))
-                        }.padding(.vertical, 5)
+                    if let currency = preview.currency {
+                        ForEach(preview.priceClasses, id: \.id) { price in
+                            HStack {
+                                Text(price.name)
+                                Spacer()
+                                Text(money(price.onlinePriceMinor, currency: currency))
+                            }.padding(.vertical, 5)
+                        }
+                    } else {
+                        Text("Free entry")
                     }
                     if let show {
                         Label(bookingLabel(show.bookingState), systemImage: "ticket")
@@ -709,6 +719,8 @@ private struct OrganizerEventForm: View {
         return nil
     }
     private var fieldsLocked: Bool { event?.hasBeenPublished == true }
+    /// A Free-entry Event has no ticket settings, capacity or booking window to edit here.
+    private var freeEntry: Bool { event?.freeEntry == true }
     private var scheduleLocked: Bool { performance?.hasBookings == true }
     private var started: Bool { performance.map { $0.status == .published && $0.started } ?? false }
 
@@ -721,45 +733,54 @@ private struct OrganizerEventForm: View {
                     TextField("Title", text: $title)
                     TextField("Description", text: $description, axis: .vertical).lineLimit(3...8)
                 }
-                Section("Shared ticket settings") {
-                    TextField("Currency", text: $currency).textInputAutocapitalization(.characters)
+                if !freeEntry {
+                    Section("Shared ticket settings") {
+                        TextField("Currency", text: $currency).textInputAutocapitalization(
+                            .characters
+                        )
                         .disabled(fieldsLocked)
-                    ForEach($priceClasses) { $price in
-                        VStack(alignment: .leading) {
-                            HStack {
-                                TextField("Price class name", text: $price.name)
-                                Button(role: .destructive) {
-                                    priceClasses.removeAll { $0.id == price.id }
-                                } label: {
-                                    Image(systemName: "minus.circle")
+                        ForEach($priceClasses) { $price in
+                            VStack(alignment: .leading) {
+                                HStack {
+                                    TextField("Price class name", text: $price.name)
+                                    Button(role: .destructive) {
+                                        priceClasses.removeAll { $0.id == price.id }
+                                    } label: {
+                                        Image(systemName: "minus.circle")
+                                    }
+                                    .accessibilityLabel("Remove \(price.name)")
                                 }
-                                .accessibilityLabel("Remove \(price.name)")
+                                TextField("Online price", text: $price.online).keyboardType(
+                                    .decimalPad)
+                                TextField("Door price · optional", text: $price.door).keyboardType(
+                                    .decimalPad)
                             }
-                            TextField("Online price", text: $price.online).keyboardType(.decimalPad)
-                            TextField("Door price · optional", text: $price.door).keyboardType(
-                                .decimalPad)
                         }
+                        Button {
+                            priceClasses.append(
+                                .init(id: UUID().uuidString, name: "", online: "", door: ""))
+                        } label: {
+                            Label("Add price class", systemImage: "plus")
+                        }
+                        Toggle("Allow reservations", isOn: $allowReservations)
                     }
-                    Button {
-                        priceClasses.append(
-                            .init(id: UUID().uuidString, name: "", online: "", door: ""))
-                    } label: {
-                        Label("Add price class", systemImage: "plus")
-                    }
-                    Toggle("Allow reservations", isOn: $allowReservations)
                 }
             } else {
                 Section("Performance schedule") {
                     TextField("Venue", text: $venue).disabled(scheduleLocked)
-                    TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(
-                        started)
+                    if !freeEntry {
+                        TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(
+                            started)
+                    }
                     TextField("Time zone", text: $timeZone).disabled(scheduleLocked)
                     TextField("Starts at · YYYY-MM-DDTHH:mm", text: $startsAt)
                         .textInputAutocapitalization(.never).disabled(scheduleLocked)
-                    TextField("Bookings open · optional", text: $opensAt)
-                        .textInputAutocapitalization(.never).disabled(started)
-                    TextField("Bookings close · optional", text: $closesAt)
-                        .textInputAutocapitalization(.never).disabled(started)
+                    if !freeEntry {
+                        TextField("Bookings open · optional", text: $opensAt)
+                            .textInputAutocapitalization(.never).disabled(started)
+                        TextField("Bookings close · optional", text: $closesAt)
+                            .textInputAutocapitalization(.never).disabled(started)
+                    }
                     Text(
                         "Times use the Performance time zone. Leave booking times blank to use the defaults."
                     ).font(.caption).foregroundStyle(.secondary)
@@ -802,13 +823,15 @@ private struct OrganizerEventForm: View {
             slug = event.slug
             title = event.title
             description = event.description
-            currency = event.currency
             allowReservations = event.allowReservations
-            priceClasses = event.priceClasses.map { price in
-                PriceClassDraft(
-                    id: price.id, name: price.name,
-                    online: major(price.onlinePriceMinor, currency: event.currency),
-                    door: price.doorPriceMinor.map { major($0, currency: event.currency) } ?? "")
+            if let eventCurrency = event.currency {
+                currency = eventCurrency
+                priceClasses = event.priceClasses.map { price in
+                    PriceClassDraft(
+                        id: price.id, name: price.name,
+                        online: major(price.onlinePriceMinor, currency: eventCurrency),
+                        door: price.doorPriceMinor.map { major($0, currency: eventCurrency) } ?? "")
+                }
             }
         }
         let show: Performance?
@@ -820,7 +843,7 @@ private struct OrganizerEventForm: View {
         if let show {
             venue = show.venue
             timeZone = show.schedule.timeZone
-            capacity = String(show.capacity)
+            capacity = show.capacity.map(String.init) ?? ""
             if performance != nil {
                 startsAt = show.schedule.startsAtLocal
                 opensAt = show.schedule.bookingOpensAtLocal ?? ""
@@ -830,6 +853,18 @@ private struct OrganizerEventForm: View {
     }
 
     private func eventPayload() -> [String: Any]? {
+        let copy: [String: Any] = [
+            "slug": slug,
+            "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
+            "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+        ]
+        if freeEntry {
+            guard !slug.isEmpty else {
+                message = "Enter the Event link."
+                return nil
+            }
+            return copy
+        }
         guard !slug.isEmpty, !priceClasses.isEmpty else {
             message = "Enter the Event link and at least one price class."
             return nil
@@ -849,10 +884,7 @@ private struct OrganizerEventForm: View {
                 "Each price class needs a name and valid prices. Door prices must be higher than online prices."
             return nil
         }
-        return [
-            "slug": slug,
-            "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
-            "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+        return copy.merging([
             "priceClasses": prices.map { price in
                 [
                     "id": price.id,
@@ -863,11 +895,12 @@ private struct OrganizerEventForm: View {
             },
             "allowReservations": allowReservations,
             "currency": currency,
-        ]
+        ]) { _, ticketed in ticketed }
     }
 
     private func performancePayload() -> [String: Any]? {
-        guard let places = Int(capacity), places >= (performance?.reservedTicketCount ?? 0),
+        let places = Int(capacity)
+        guard freeEntry || (places.map { $0 >= (performance?.reservedTicketCount ?? 0) } ?? false),
             !venue.trimmingCharacters(in: .whitespaces).isEmpty,
             validLocal(startsAt), opensAt.isEmpty || validLocal(opensAt),
             closesAt.isEmpty || validLocal(closesAt),
@@ -876,16 +909,17 @@ private struct OrganizerEventForm: View {
             message = "Check the venue, dates and capacity."
             return nil
         }
-        return [
+        var payload: [String: Any] = [
             "venue": venue.trimmingCharacters(in: .whitespacesAndNewlines),
             "schedule": [
                 "timeZone": timeZone,
                 "startsAtLocal": startsAt,
-                "bookingOpensAtLocal": opensAt.isEmpty ? NSNull() : opensAt as Any,
-                "bookingClosesAtLocal": closesAt.isEmpty ? NSNull() : closesAt as Any,
+                "bookingOpensAtLocal": opensAt.isEmpty || freeEntry ? NSNull() : opensAt as Any,
+                "bookingClosesAtLocal": closesAt.isEmpty || freeEntry ? NSNull() : closesAt as Any,
             ] as [String: Any],
-            "capacity": places,
         ]
+        if !freeEntry, let places { payload["capacity"] = places }
+        return payload
     }
 
     private func save() async {
@@ -989,10 +1023,16 @@ private func organizerDate(_ date: Date, zone: String) -> String {
     return date.formatted(style)
 }
 
+private func reservationSummary(_ show: Performance) -> String {
+    guard let capacity = show.capacity else { return bookingLabel(show) }
+    return "\(bookingLabel(show)) · \(show.reservedTicketCount) of \(capacity) reserved"
+}
+
 private func bookingLabel(_ show: Performance) -> String {
     if show.status == .draft { return "Draft" }
     if show.bookingsPaused { return "Paused" }
     switch show.bookingState {
+    case nil, ._empty: return "Free entry"
     case .open: return "Booking open"
     case .not_yet_open: return "Not yet open"
     case .closed: return "Booking closed"
@@ -1000,10 +1040,11 @@ private func bookingLabel(_ show: Performance) -> String {
     }
 }
 
-private func bookingLabel(_ state: Components.Schemas.PublicPerformance.bookingStatePayload)
+private func bookingLabel(_ state: Components.Schemas.PublicPerformance.bookingStatePayload?)
     -> String
 {
     switch state {
+    case nil, ._empty: "Free entry"
     case .open: "Bookings open"
     case .not_yet_open: "Bookings not yet open"
     case .closed: "Bookings closed"

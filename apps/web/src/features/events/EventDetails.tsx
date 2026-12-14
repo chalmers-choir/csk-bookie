@@ -30,6 +30,7 @@ export function EventDetails({
   showPerformance?: boolean;
 }) {
   const t = guestMessages[locale];
+  const { currency } = event;
   const facts = [
     ...(showPerformance
       ? [
@@ -48,20 +49,23 @@ export function EventDetails({
     {
       icon: TicketIcon,
       label: t.tickets,
-      value: (
-        <ul>
-          {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
-            <li key={id}>
-              {name} ·{" "}
-              {onlinePriceMinor === 0
-                ? t.freeAdmission
-                : formatMoney(locale, onlinePriceMinor, event.currency)}
-              {doorPriceMinor !== null &&
-                ` · ${t.doorPrice} ${formatMoney(locale, doorPriceMinor, event.currency)}`}
-            </li>
-          ))}
-        </ul>
-      ),
+      value:
+        currency === null ? (
+          t.freeAdmission
+        ) : (
+          <ul>
+            {event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => (
+              <li key={id}>
+                {name} ·{" "}
+                {onlinePriceMinor === 0
+                  ? t.freeAdmission
+                  : formatMoney(locale, onlinePriceMinor, currency)}
+                {doorPriceMinor !== null &&
+                  ` · ${t.doorPrice} ${formatMoney(locale, doorPriceMinor, currency)}`}
+              </li>
+            ))}
+          </ul>
+        ),
     },
   ];
 

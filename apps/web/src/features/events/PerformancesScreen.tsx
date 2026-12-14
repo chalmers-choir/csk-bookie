@@ -231,6 +231,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
             <PerformanceForm
               key={JSON.stringify(adding)}
               eventId={event.id}
+              freeEntry={event.freeEntry}
               performance={null}
               defaults={adding ?? newPerformance}
               onSaved={(show) => {
@@ -278,7 +279,7 @@ function Overview({ event }: { event: OrganizerEvent }) {
     (show) => !show.started && !show.bookingsPaused && show.bookingState === "open",
   );
   const reserved = published.reduce((total, show) => total + show.reservedTicketCount, 0);
-  const capacity = published.reduce((total, show) => total + show.capacity, 0);
+  const capacity = published.reduce((total, show) => total + (show.capacity ?? 0), 0);
   if (!event.performances.length) return null;
   return (
     <dl className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-[1fr_1fr_2fr]">
@@ -362,12 +363,14 @@ function PerformanceRow({
           <span className="sr-only">{formatShowDate(show.startsAt, show.timeZone)}.</span>
           <StatusChip show={show} />
         </div>
-        <HouseFill
-          className="col-span-2 min-w-0 xl:col-span-1"
-          reserved={show.reservedTicketCount}
-          capacity={show.capacity}
-          muted={draft}
-        />
+        {show.capacity !== null && (
+          <HouseFill
+            className="col-span-2 min-w-0 xl:col-span-1"
+            reserved={show.reservedTicketCount}
+            capacity={show.capacity}
+            muted={draft}
+          />
+        )}
         <div className="col-span-2 flex flex-wrap items-center gap-2 xl:col-span-3 xl:justify-end">
           {primary && (
             <Button
@@ -407,6 +410,7 @@ function PerformanceRow({
         <div id={panelId} className="grid gap-6 border-t px-4 pt-5 pb-5 sm:px-6">
           <PerformanceForm
             eventId={event.id}
+            freeEntry={event.freeEntry}
             performance={show}
             onSaved={(saved) => storePerformance(queryClient, saved)}
             onStale={() => void queryClient.invalidateQueries({ queryKey: staffDataKey })}
@@ -478,8 +482,9 @@ function ConfirmCopy({ request, event }: { request: Confirmable; event: Organize
   const locking = firstPublication ? (
     <>
       {" "}
-      This is the Event’s first publication, so the link <strong>{link}</strong> and the currency{" "}
-      {event.currency} are fixed from now on.
+      This is the Event’s first publication, so the link <strong>{link}</strong>
+      {event.currency && ` and the currency ${event.currency}`} {event.freeEntry ? "is" : "are"}{" "}
+      fixed from now on.
     </>
   ) : null;
   switch (request.kind) {

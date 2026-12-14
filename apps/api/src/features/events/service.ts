@@ -11,6 +11,7 @@ export function toPublicPerformance(
   reservedTicketCount: number,
   now: Date,
 ): PublicPerformance {
+  const { capacity } = performance;
   return {
     id: performance.id,
     venue: performance.venue,
@@ -18,7 +19,10 @@ export function toPublicPerformance(
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
-    bookingState: getBookingState(performance, reservedTicketCount, now),
+    bookingState:
+      capacity === null
+        ? null
+        : getBookingState({ ...performance, capacity }, reservedTicketCount, now),
     started: performance.startsAt <= now,
   };
 }
@@ -32,6 +36,7 @@ export function toPublicEvent(
     slug: event.slug,
     title: event.title,
     description: event.description,
+    freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,

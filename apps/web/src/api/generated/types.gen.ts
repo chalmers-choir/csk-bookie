@@ -20,9 +20,19 @@ export type PublicEvent = {
     slug: string;
     title: string;
     description: string;
+    /**
+     * Guests attend without a Booking
+     */
+    freeEntry: boolean;
+    /**
+     * Empty for a Free-entry Event
+     */
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
-    currency: string;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
     mollieTestCheckout?: boolean;
     performances: Array<PublicPerformance>;
 };
@@ -41,7 +51,10 @@ export type PublicPerformance = {
     timeZone: string;
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    /**
+     * Null for a Free-entry Event
+     */
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out' | null;
     started: boolean;
 };
 
@@ -88,7 +101,9 @@ export type PublicBookingConflict = ({
     code: 'PRICE_CHANGED';
 } & BookingPriceChanged) | ({
     code: 'PAYMENT_UNAVAILABLE';
-} & BookingPaymentUnavailable);
+} & BookingPaymentUnavailable) | ({
+    code: 'FREE_ENTRY_EVENT';
+} & FreeEntryEvent);
 
 export type DiscountUnavailable = {
     code: 'DISCOUNT_UNAVAILABLE';
@@ -125,6 +140,13 @@ export type BookingPriceChanged = {
 
 export type BookingPaymentUnavailable = {
     code: 'PAYMENT_UNAVAILABLE';
+};
+
+/**
+ * Guests attend a Free-entry Event without a Booking, so it has no ticket features
+ */
+export type FreeEntryEvent = {
+    code: 'FREE_ENTRY_EVENT';
 };
 
 export type PublicBookingInput = {
@@ -166,9 +188,13 @@ export type OrganizerEvent = {
     slug: string;
     title: string;
     description: string;
+    freeEntry: boolean;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
-    currency: string;
+    /**
+     * Null for a Free-entry Event
+     */
+    currency: string | null;
     /**
      * Set when any Performance is first published. Fixes the link and currency.
      */
@@ -192,10 +218,16 @@ export type OrganizerPerformance = {
     bookingOpensAt: string | null;
     bookingClosesAt: string | null;
     schedule: PerformanceSchedule;
-    capacity: number;
+    /**
+     * Null for a Free-entry Event
+     */
+    capacity: number | null;
     status: 'draft' | 'published';
     bookingsPaused: boolean;
-    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out';
+    /**
+     * Null for a Free-entry Event
+     */
+    bookingState: 'open' | 'not_yet_open' | 'closed' | 'sold_out' | null;
     started: boolean;
     reservedTicketCount: number;
     hasBookings: boolean;
@@ -213,35 +245,58 @@ export type PerformanceSchedule = {
 };
 
 export type OrganizerEventConflict = {
-    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED';
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_HAS_BOOKINGS';
 };
 
 export type OrganizerEventInput = {
     slug: string;
     title: string;
     description: string;
-    priceClasses: Array<PriceClass>;
+    /**
+     * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
+     */
+    freeEntry?: boolean;
+    /**
+     * At least one unless free entry. Omit for free entry.
+     */
+    priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
-    currency: string;
+    /**
+     * Required unless free entry. Omit or null for free entry.
+     */
+    currency?: string | null;
 };
 
 export type OrganizerEventPatch = {
     slug?: string;
     title?: string;
     description?: string;
+    /**
+     * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
+     */
+    freeEntry?: boolean;
+    /**
+     * At least one unless free entry. Omit for free entry.
+     */
     priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
-    currency?: string;
+    /**
+     * Required unless free entry. Omit or null for free entry.
+     */
+    currency?: string | null;
 };
 
 export type OrganizerPerformanceConflict = {
-    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
+    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED' | 'FREE_ENTRY_EVENT';
 };
 
 export type PerformanceInput = {
     venue: string;
     schedule: PerformanceScheduleInput;
-    capacity: number;
+    /**
+     * Required for a ticketed Event. Omit for a Free-entry Event.
+     */
+    capacity?: number;
 };
 
 export type PerformanceScheduleInput = {
@@ -260,6 +315,9 @@ export type PerformanceScheduleInput = {
 export type PerformancePatch = {
     venue?: string;
     schedule?: PerformanceScheduleInput;
+    /**
+     * Required for a ticketed Event. Omit for a Free-entry Event.
+     */
     capacity?: number;
 };
 
@@ -1134,11 +1192,11 @@ export type IssueDoorStaffGrantErrors = {
         code: 'EVENT_NOT_FOUND';
     };
     /**
-     * Every selected Performance started more than six hours ago
+     * Every selected Performance started more than six hours ago, or the Event is free entry
      */
     409: {
         code: 'EVENT_ACCESS_ENDED';
-    };
+    } | FreeEntryEvent;
     /**
      * The request failed
      */
@@ -1195,11 +1253,11 @@ export type UpdateDoorStaffAssignmentsErrors = {
         code: 'DOOR_STAFF_GRANT_NOT_FOUND';
     };
     /**
-     * The code has been revoked
+     * The code has been revoked, or the Event is free entry
      */
     409: {
         code: 'DOOR_STAFF_GRANT_INACTIVE';
-    };
+    } | FreeEntryEvent;
     /**
      * The request failed
      */
@@ -2185,11 +2243,11 @@ export type CreateDiscountCodeErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
-     * Code is already used for this Event
+     * Code is already used for this Event, or the Event is free entry
      */
     409: {
         code: 'DISCOUNT_CODE_IN_USE' | 'DISCOUNT_LIMIT_BELOW_USED';
-    };
+    } | FreeEntryEvent;
     /**
      * Request failed
      */
@@ -2248,6 +2306,10 @@ export type CreateDiscountPriceClassErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
+     * A Free-entry Event has no Discount codes
+     */
+    409: FreeEntryEvent;
+    /**
      * Request failed
      */
     500: {
@@ -2303,6 +2365,10 @@ export type ListOrganizerDiscountsErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
+     * A Free-entry Event has no Discount codes
+     */
+    409: FreeEntryEvent;
+    /**
      * Request failed
      */
     500: {
@@ -2346,9 +2412,9 @@ export type LookUpDiscountErrors = {
         code: 'PERFORMANCE_NOT_FOUND';
     };
     /**
-     * Code unavailable for this Performance
+     * Code unavailable for this Performance, or the Event is free entry
      */
-    409: DiscountUnavailable;
+    409: DiscountUnavailable | FreeEntryEvent;
     /**
      * Request failed
      */

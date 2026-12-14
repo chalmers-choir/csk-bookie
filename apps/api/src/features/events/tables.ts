@@ -15,7 +15,10 @@ import type { PriceClass } from "./price-classes";
 
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
-/** The concert guests find at one link: title, description and ticket settings. */
+/**
+ * The concert guests find at one link: title, description and ticket settings. A Free-entry Event
+ * has no ticket settings: no Price classes, reservations or currency.
+ */
 export const events = snakeCase.table(
   "events",
   {
@@ -24,17 +27,27 @@ export const events = snakeCase.table(
     title: text().notNull(),
     description: text().notNull(),
     firstPublishedAt: timestamp({ withTimezone: true }),
+    freeEntry: boolean().notNull().default(false),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
     allowReservations: boolean().notNull().default(false),
-    currency: text().notNull(),
+    currency: text(),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check("events_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      "events_ticket_settings",
+      sql`case when ${table.freeEntry}
+        then ${table.currency} is null and ${table.priceClasses} = '[]'::jsonb and not ${table.allowReservations}
+        else ${table.currency} is not null and jsonb_array_length(${table.priceClasses}) > 0 end`,
+    ),
   ],
 );
 
-/** One bookable showing of an Event, with its own capacity, booking window and admission. */
+/**
+ * One showing of an Event. A bookable Performance has its own capacity, booking window and
+ * admission; a Performance of a Free-entry Event has none of them.
+ */
 export const performances = snakeCase.table(
   "performances",
   {
@@ -45,7 +58,7 @@ export const performances = snakeCase.table(
     venue: text().notNull(),
     startsAt: timestamp({ withTimezone: true }).notNull(),
     timeZone: text().notNull(),
-    capacity: integer().notNull(),
+    capacity: integer(),
     status: performanceStatus().notNull().default("draft"),
     firstPublishedAt: timestamp({ withTimezone: true }),
     bookingsPaused: boolean().notNull().default(false),

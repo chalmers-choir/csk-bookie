@@ -1,0 +1,93 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4ee93554-0bb9-4e6f-9c7a-b5b2f5c12555",
+  "prevIds": ["036d282d-da11-4ed8-a9ea-4235a63bf140"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "free_entry"],
+      "writes": [
+        "s|col|public.events.free_entry",
+        "n|col|public.events.free_entry",
+        "e|col|public.events.free_entry"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "events", "currency"],
+      "writes": ["s|colprop|public.events.currency.notNull"],
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.currency"],
+      "sqlHash": "8b7971c01e793b7b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "performances", "capacity"],
+      "writes": ["s|colprop|public.performances.capacity.notNull"],
+      "reads": ["n|tbl|public.performances", "n|sch|public", "n|col|public.performances.capacity"],
+      "sqlHash": "595da3b7a5f497af"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_ticket_settings",
+        "n|ck|public.events.events_ticket_settings",
+        "e|ck|public.events.events_ticket_settings",
+        "n|con|public.events.events_ticket_settings"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.free_entry",
+        "n|col|public.events.currency",
+        "n|col|public.events.price_classes",
+        "n|col|public.events.allow_reservations"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "free_entry",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_ticket_settings",
+        "value": "case when \"free_entry\"\n        then \"currency\" is null and \"price_classes\" = '[]'::jsonb and not \"allow_reservations\"\n        else \"currency\" is not null and jsonb_array_length(\"price_classes\") > 0 end",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"events\",\"currency\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"performances\",\"capacity\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

@@ -13,7 +13,6 @@ export const priceClass = z
 
 export const priceClasses = z
   .array(priceClass)
-  .min(1)
   .refine(
     (classes) =>
       new Set(classes.map(({ id }) => id)).size === classes.length &&

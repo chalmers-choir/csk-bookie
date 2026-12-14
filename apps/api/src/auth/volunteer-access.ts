@@ -95,8 +95,12 @@ export function createVolunteerAccess(
   }
 
   async function selectPerformances(tx: Transaction, eventId: string, ids: string[]) {
-    const [event] = await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+    const [event] = await tx
+      .select({ freeEntry: events.freeEntry })
+      .from(events)
+      .where(eq(events.id, eventId));
     if (!event) return null;
+    if (event.freeEntry) return "free_entry" as const;
     return tx
       .select({ id: performances.id, startsAt: performances.startsAt })
       .from(performances)
@@ -152,6 +156,9 @@ export function createVolunteerAccess(
       const ids = Array.from(new Set(performanceIds));
       const performances = await selectPerformances(tx, eventId, ids);
       if (!performances) return { status: 404 as const, code: "EVENT_NOT_FOUND" as const };
+      if (performances === "free_entry") {
+        return { status: 409 as const, code: "FREE_ENTRY_EVENT" as const };
+      }
       if (!ids.length || performances.length !== ids.length) {
         return { status: 400 as const, code: "INVALID_REQUEST" as const };
       }
@@ -193,6 +200,9 @@ export function createVolunteerAccess(
         return { status: 409 as const, code: "DOOR_STAFF_GRANT_INACTIVE" as const };
       const ids = Array.from(new Set(performanceIds));
       const performances = await selectPerformances(tx, grant.eventId, ids);
+      if (performances === "free_entry") {
+        return { status: 409 as const, code: "FREE_ENTRY_EVENT" as const };
+      }
       if (performances?.length !== ids.length || !ids.length) {
         return { status: 400 as const, code: "INVALID_REQUEST" as const };
       }
