@@ -15,7 +15,7 @@ function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDelivery
     event: {
       title: "Vårkonsert",
       description: "Sånger om våren <och> sommaren",
-      venue: "Konserthuset",
+      location: { venue: "Konserthuset", address: "Götaplatsen 8, Göteborg" },
       startsAt: new Date("2027-02-12T18:00:00Z"),
       timeZone: "Europe/Stockholm",
     },
@@ -39,7 +39,7 @@ test("renders a Swedish Ticket whose QR holds only the scan code", async () => {
     "Biljett 2 av 3 · Ordinary",
     "Vårkonsert",
     "Tid: fredag 12 februari 2027 19:00",
-    "Plats: Konserthuset",
+    "Plats: Konserthuset, Götaplatsen 8, Göteborg",
     "Bokningsreferens: ABCDEFGH23",
     "Betalning: 375,00 kr betalas i entrén, en gång för hela sällskapet",
     "Visa QR-koden i entrén. Biljetten gäller för en person.",
@@ -62,7 +62,7 @@ test("renders an English Ticket with free admission", async () => {
     "Ticket 1 of 3 · Ordinary",
     "Vårkonsert",
     "When: Friday, 12 February 2027 at 19:00",
-    "Where: Konserthuset",
+    "Where: Konserthuset, Götaplatsen 8, Göteborg",
     "Booking reference: ABCDEFGH23",
     "Payment: Free admission",
     "Show the QR code at the entrance. This ticket admits one person.",
@@ -91,6 +91,7 @@ test("composes one Swedish email with a separate PDF per Ticket", async () => {
   expect(email.text).toContain("Hej Ada Lind!");
   expect(email.text).toContain("Bokningsreferens: ABCDEFGH23");
   expect(email.text).toContain("Antal biljetter: 3");
+  expect(email.text).toContain("Plats: Konserthuset, Götaplatsen 8, Göteborg");
   expect(plainSpaces(email.text)).toContain(
     "375,00 kr betalas i entrén, en gång för hela sällskapet",
   );

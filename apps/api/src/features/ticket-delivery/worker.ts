@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { bookings, tickets } from "~/features/bookings/tables";
-import { performanceEventJoin } from "~/features/events/performance";
+import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type { TicketDeliveryContent } from "./copy";
 import { composeTicketEmail, type TicketMailSettings } from "./email";
@@ -68,7 +68,7 @@ export async function loadTicketDeliveryContent(
     event: {
       title: event.title,
       description: event.description,
-      venue: performance.venue,
+      location: performanceLocation(performance, event),
       startsAt: performance.startsAt,
       timeZone: performance.timeZone,
     },

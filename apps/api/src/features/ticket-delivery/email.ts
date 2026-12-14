@@ -1,6 +1,7 @@
 import {
   emailCopy,
   formatEventStart,
+  formatLocation,
   formatMoney,
   paymentSummary,
   type TicketDeliveryContent,
@@ -44,7 +45,7 @@ export async function composeTicketEmail(
   const details: [string, string][] = [
     [copy.event, event.title],
     [tickets.when, formatEventStart(content)],
-    [tickets.where, event.venue],
+    [tickets.where, formatLocation(content)],
     [tickets.reference, booking.reference],
     [copy.quantity, String(count)],
     ...booking.lines.map(({ name, quantity, unitPriceMinor }): [string, string] => [

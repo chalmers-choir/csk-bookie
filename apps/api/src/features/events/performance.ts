@@ -7,6 +7,27 @@ export type Event = typeof events.$inferSelect;
 /** A Performance with the Event whose title, prices and currency apply to it. */
 export type Performance = typeof performances.$inferSelect & { event: Event };
 
+/** A venue name and street address. */
+export interface Location {
+  venue: string;
+  address: string;
+}
+
+type PerformanceLocationFields = Pick<typeof performances.$inferSelect, "venue" | "address">;
+
+/** The Performance's own Location override, or null when it takes its Event's. */
+export function locationOverride({ venue, address }: PerformanceLocationFields): Location | null {
+  return venue !== null && address !== null ? { venue, address } : null;
+}
+
+/** Where a Performance takes place: its override if it has one, otherwise its Event's Location. */
+export function performanceLocation(
+  performance: PerformanceLocationFields,
+  event: Pick<Event, "venue" | "address">,
+): Location {
+  return locationOverride(performance) ?? { venue: event.venue, address: event.address };
+}
+
 export const performanceSelection = { performance: performances, event: events };
 export const performanceEventJoin = eq(performances.eventId, events.id);
 
@@ -21,15 +42,27 @@ export function withEvent({
 }
 
 export type EventWithPerformanceInput = Omit<typeof events.$inferInsert, "id"> &
-  Omit<typeof performances.$inferInsert, "id" | "eventId">;
+  Omit<typeof performances.$inferInsert, "id" | "eventId" | "venue" | "address"> & {
+    locationOverride?: Location;
+  };
 
 /** Create an Event with one Performance, for seeds and test fixtures. */
 export async function insertEventWithPerformance(
   db: Database | Transaction,
   input: EventWithPerformanceInput,
 ): Promise<Performance> {
-  const { slug, title, description, priceClasses, allowReservations, currency, ...performance } =
-    input;
+  const {
+    slug,
+    title,
+    description,
+    venue,
+    address,
+    priceClasses,
+    allowReservations,
+    currency,
+    locationOverride,
+    ...performance
+  } = input;
   return db.transaction(async (tx) => {
     const [event] = await tx
       .insert(events)
@@ -37,6 +70,8 @@ export async function insertEventWithPerformance(
         slug,
         title,
         description,
+        venue,
+        address,
         priceClasses,
         allowReservations,
         currency,
@@ -46,7 +81,7 @@ export async function insertEventWithPerformance(
     if (!event) throw new Error("Event creation did not return a row");
     const [created] = await tx
       .insert(performances)
-      .values({ ...performance, eventId: event.id })
+      .values({ ...performance, ...locationOverride, eventId: event.id })
       .returning();
     if (!created) throw new Error("Performance creation did not return a row");
     return withEvent({ performance: created, event });

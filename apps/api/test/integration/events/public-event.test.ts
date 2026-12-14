@@ -27,6 +27,7 @@ beforeAll(async () => {
     {
       eventId: published.eventId,
       venue: "Second Hall",
+      address: "Andra gatan 2, Göteborg",
       startsAt: new Date("2027-02-13T18:00:00Z"),
       timeZone: "Europe/Stockholm",
       capacity: 10,
@@ -36,6 +37,7 @@ beforeAll(async () => {
     {
       eventId: published.eventId,
       venue: "Draft Hall",
+      address: "Utkastgatan 3, Göteborg",
       startsAt: new Date("2027-02-14T18:00:00Z"),
       timeZone: "Europe/Stockholm",
       capacity: 10,
@@ -89,6 +91,7 @@ test("lists Events with a published Performance, including paused and past ones,
     slug: "published-performance",
     title: "Published performance",
     venue: "Concert Hall",
+    address: "Testgatan 1, Göteborg",
     startsAt: "2027-02-12T18:00:00.000Z",
     timeZone: "Europe/Stockholm",
     upcomingCount: 2,
@@ -111,6 +114,7 @@ test("returns the Event with its published Performances in start order", async (
       {
         id: publishedId,
         venue: "Concert Hall",
+        address: "Testgatan 1, Göteborg",
         startsAt: "2027-02-12T18:00:00.000Z",
         timeZone: "Europe/Stockholm",
         bookingOpensAt: null,
@@ -118,7 +122,11 @@ test("returns the Event with its published Performances in start order", async (
         bookingState: "open",
         started: false,
       },
-      expect.objectContaining({ venue: "Second Hall", bookingState: "open" }),
+      expect.objectContaining({
+        venue: "Second Hall",
+        address: "Andra gatan 2, Göteborg",
+        bookingState: "open",
+      }),
     ],
   });
 });

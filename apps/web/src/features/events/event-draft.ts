@@ -7,10 +7,12 @@ import type {
   PerformancePatch,
 } from "~/api/generated/types.gen";
 
-/** What the Organizer edits for the whole Event: the copy, the link and the ticket settings. */
+/** What the Organizer edits for the whole Event: the copy, Location, link and ticket settings. */
 export interface EventDetailsValues {
   title: string;
   description: string;
+  venue: string;
+  address: string;
   slug: string;
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
@@ -22,7 +24,10 @@ export interface EventDetailsValues {
  * means the server default applies.
  */
 export interface PerformanceValues {
+  /** Whether the Performance replaces the Event's Location with `venue` and `address`. */
+  differentLocation: boolean;
   venue: string;
+  address: string;
   timeZone: string;
   startsAt: string;
   bookingOpensAt: string;
@@ -46,6 +51,8 @@ export function newEventDetails(): EventDetailsValues {
   return {
     title: "",
     description: "",
+    venue: "",
+    address: "",
     slug: "",
     priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
     allowReservations: false,
@@ -53,7 +60,9 @@ export function newEventDetails(): EventDetailsValues {
 }
 
 export const newPerformance: PerformanceValues = {
+  differentLocation: false,
   venue: "",
+  address: "",
   timeZone: "Europe/Stockholm",
   startsAt: "",
   bookingOpensAt: "",
@@ -114,6 +123,8 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
   return {
     title: event.title,
     description: event.description,
+    venue: event.venue,
+    address: event.address,
     slug: event.slug,
     priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
       id,
@@ -127,7 +138,9 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
 
 export function performanceValuesFrom(show: OrganizerPerformance): PerformanceValues {
   return {
-    venue: show.venue,
+    differentLocation: show.locationOverride !== null,
+    venue: show.locationOverride?.venue ?? "",
+    address: show.locationOverride?.address ?? "",
     timeZone: show.schedule.timeZone,
     startsAt: show.schedule.startsAtLocal,
     bookingOpensAt: show.schedule.bookingOpensAtLocal ?? "",
@@ -140,7 +153,9 @@ export function lockedPerformanceFields(show: OrganizerPerformance | null) {
   const locked = new Set<PerformanceField>();
   if (!show) return locked;
   if (show.hasBookings) {
-    for (const field of ["venue", "startsAt"] as const) locked.add(field);
+    for (const field of ["differentLocation", "venue", "address", "startsAt"] as const) {
+      locked.add(field);
+    }
   }
   if (show.status === "published" && show.started) {
     for (const field of ["capacity", "bookingOpensAt", "bookingClosesAt"] as const) {
@@ -154,6 +169,8 @@ export type DraftProblem =
   | "copyRequired"
   | "slugInvalid"
   | "venueRequired"
+  | "addressRequired"
+  | "locationRequired"
   | "dateTimeIncomplete"
   | "closesAfterStart"
   | "opensAfterClose"
@@ -167,6 +184,8 @@ export const draftProblemMessages: Record<DraftProblem, string> = {
   copyRequired: "A published Event needs a title and description.",
   slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
   venueRequired: "Enter the venue.",
+  addressRequired: "Enter the street address.",
+  locationRequired: "A published Event needs a venue and an address.",
   dateTimeIncomplete: "Choose both a date and a time.",
   closesAfterStart: "Booking must close no later than the performance start.",
   opensAfterClose: "Booking must open before it closes.",
@@ -185,6 +204,8 @@ export function validateEventDetails(
   const problems: Partial<Record<EventDetailsField, DraftProblem>> = {};
   if (published && !values.title.trim()) problems.title = "copyRequired";
   if (published && !values.description.trim()) problems.description = "copyRequired";
+  if (published && !values.venue.trim()) problems.venue = "locationRequired";
+  if (published && !values.address.trim()) problems.address = "locationRequired";
   if (!slugPattern.test(values.slug)) problems.slug = "slugInvalid";
   if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
     problems.priceClasses = "priceClassRequired";
@@ -207,7 +228,8 @@ export function validatePerformance(
   { reservedTicketCount }: { reservedTicketCount: number },
 ) {
   const problems: Partial<Record<PerformanceField, DraftProblem>> = {};
-  if (!values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.address.trim()) problems.address = "addressRequired";
 
   for (const field of ["startsAt", "bookingOpensAt", "bookingClosesAt"] as const) {
     const value = values[field];
@@ -237,6 +259,8 @@ function editableEventInput(values: EventDetailsValues, currency: string) {
     slug: values.slug,
     title: values.title.trim(),
     description: values.description.trim(),
+    venue: values.venue.trim(),
+    address: values.address.trim(),
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),
@@ -254,7 +278,9 @@ export function eventInput(values: EventDetailsValues): OrganizerEventInput {
 
 export function performanceInput(values: PerformanceValues): PerformanceInput {
   return {
-    venue: values.venue.trim(),
+    locationOverride: values.differentLocation
+      ? { venue: values.venue.trim(), address: values.address.trim() }
+      : null,
     schedule: {
       timeZone: values.timeZone,
       startsAtLocal: values.startsAt,

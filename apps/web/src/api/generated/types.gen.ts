@@ -11,6 +11,10 @@ export type PublicEventSummary = {
      * Venue of the next Performance, or the last one when all are past
      */
     venue: string;
+    /**
+     * Address of the same Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     upcomingCount: number;
@@ -36,7 +40,14 @@ export type PriceClass = {
 
 export type PublicPerformance = {
     id: string;
+    /**
+     * The venue of the Performance's Location
+     */
     venue: string;
+    /**
+     * The street address of the Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -62,6 +73,7 @@ export type PublicBookingConfirmation = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
     };
 };
 
@@ -166,6 +178,8 @@ export type OrganizerEvent = {
     slug: string;
     title: string;
     description: string;
+    venue: string;
+    address: string;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
@@ -186,7 +200,18 @@ export type OrganizerEvent = {
 export type OrganizerPerformance = {
     id: string;
     eventId: string;
+    locationOverride: {
+        venue: string;
+        address: string;
+    } | null;
+    /**
+     * The venue of the Performance's Location, after any override
+     */
     venue: string;
+    /**
+     * The address of the Performance's Location, after any override
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -213,13 +238,21 @@ export type PerformanceSchedule = {
 };
 
 export type OrganizerEventConflict = {
-    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED';
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED';
 };
 
 export type OrganizerEventInput = {
     slug: string;
     title: string;
     description: string;
+    /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
     priceClasses: Array<PriceClass>;
     allowReservations?: boolean;
     currency: string;
@@ -229,17 +262,31 @@ export type OrganizerEventPatch = {
     slug?: string;
     title?: string;
     description?: string;
+    /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
     priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
     currency?: string;
 };
 
 export type OrganizerPerformanceConflict = {
-    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
+    code: 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED';
 };
 
 export type PerformanceInput = {
-    venue: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule: PerformanceScheduleInput;
     capacity: number;
 };
@@ -258,7 +305,13 @@ export type PerformanceScheduleInput = {
 };
 
 export type PerformancePatch = {
-    venue?: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule?: PerformanceScheduleInput;
     capacity?: number;
 };
@@ -349,6 +402,7 @@ export type OrganizerDiscountCode = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
         confirmed: number;
         held: number;
         bookings: Array<{
@@ -378,6 +432,7 @@ export type DoorPerformance = {
     id: string;
     title: string;
     venue: string;
+    address: string;
     startsAt: string;
     timeZone: string;
 };

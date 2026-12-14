@@ -162,6 +162,7 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
         startsAt: event.startsAt,
         timeZone: event.timeZone,
         venue: event.venue,
+        address: event.address,
         catalog: {
           currency: event.currency,
           priceClasses: event.priceClasses,
@@ -413,6 +414,8 @@ export function BookingReceipt({
                   </time>
                   <br />
                   {confirmation.performance.venue}
+                  <br />
+                  {confirmation.performance.address}
                 </dd>
               </div>
               <div className="grid grid-cols-2 gap-4">

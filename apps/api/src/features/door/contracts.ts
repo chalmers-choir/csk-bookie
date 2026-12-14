@@ -11,6 +11,7 @@ export const doorPerformance = z
     id: z.uuid(),
     title: z.string(),
     venue: z.string(),
+    address: z.string(),
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
   })

@@ -3,6 +3,7 @@ import type { z } from "@hono/zod-openapi";
 import type { Database, Transaction } from "~/db/client";
 import { bookings, onlineCheckouts } from "~/features/bookings/tables";
 import { getBookingWindow } from "~/features/events/booking-state";
+import { performanceLocation } from "~/features/events/performance";
 import { formatLocalDateTime, parseLocalDateTime } from "~/features/events/schedule";
 import { events, performances } from "~/features/events/tables";
 import type { discountCodeInput, discountCodePatch, discountPriceClassInput } from "./contracts";
@@ -67,7 +68,7 @@ export function createDiscounts(db: Database) {
 
     async list(eventId: string) {
       const [event] = await db
-        .select({ currency: events.currency })
+        .select({ currency: events.currency, venue: events.venue, address: events.address })
         .from(events)
         .where(eq(events.id, eventId));
       if (!event) return null;
@@ -88,7 +89,7 @@ export function createDiscounts(db: Database) {
             performanceId: performances.id,
             startsAt: performances.startsAt,
             timeZone: performances.timeZone,
-            venue: performances.venue,
+            location: { venue: performances.venue, address: performances.address },
           })
           .from(performances)
           .where(eq(performances.eventId, eventId))
@@ -128,7 +129,7 @@ export function createDiscounts(db: Database) {
         priceClasses,
         codes: codes.map((code) => {
           const codeUsage = usageByCode.get(code.id) ?? [];
-          const breakdown = shows.map(({ startsAt, ...performance }) => {
+          const breakdown = shows.map(({ startsAt, location, ...performance }) => {
             const rows = codeUsage.filter((row) => row.performanceId === performance.performanceId);
             const bookings = rows.flatMap((row) =>
               row.bookingId && row.reference
@@ -137,6 +138,7 @@ export function createDiscounts(db: Database) {
             );
             return {
               ...performance,
+              ...performanceLocation(location, event),
               startsAt: startsAt.toISOString(),
               confirmed: bookings.reduce((count, booking) => count + booking.quantity, 0),
               held: rows.find((row) => row.bookingId === null)?.quantity ?? 0,

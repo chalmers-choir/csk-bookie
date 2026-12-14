@@ -115,6 +115,7 @@ export type PerformanceOutcome =
 const eventProblems: Record<EventProblem, true> = {
   EVENT_SLUG_IN_USE: true,
   EVENT_COPY_REQUIRED: true,
+  EVENT_LOCATION_REQUIRED: true,
   EVENT_SLUG_OR_CURRENCY_LOCKED: true,
   EVENT_NOT_FOUND: true,
   INVALID_REQUEST: true,
@@ -122,6 +123,7 @@ const eventProblems: Record<EventProblem, true> = {
 
 const performanceProblems: Record<PerformanceProblem, true> = {
   EVENT_COPY_REQUIRED: true,
+  EVENT_LOCATION_REQUIRED: true,
   EVENT_NOT_FOUND: true,
   PERFORMANCE_NOT_FOUND: true,
   PERFORMANCE_NOT_PUBLISHED: true,
@@ -222,6 +224,7 @@ export async function publishSelected(
 export const problemMessages: Record<EventProblem | PerformanceProblem | "failed", string> = {
   EVENT_SLUG_IN_USE: "Another Event already uses this link.",
   EVENT_COPY_REQUIRED: "Add a title and description to the Event before publishing.",
+  EVENT_LOCATION_REQUIRED: "Add a venue and address to the Event before publishing.",
   EVENT_SLUG_OR_CURRENCY_LOCKED:
     "The link and currency were fixed when the first performance was published. Your other changes weren’t saved.",
   EVENT_NOT_FOUND: "This Event no longer exists.",
@@ -232,7 +235,7 @@ export const problemMessages: Record<EventProblem | PerformanceProblem | "failed
   PERFORMANCE_PUBLISHED:
     "This performance has been published, so it can’t be deleted. Unpublish it to hide it.",
   PERFORMANCE_LOCKED:
-    "This performance has bookings, so its date, time, time zone and venue are fixed. Your changes weren’t saved.",
+    "This performance has bookings, so its date, time, time zone and location are fixed. Your changes weren’t saved.",
   PERFORMANCE_ALREADY_STARTED:
     "The performance has started, so it can’t be published and its capacity and booking window are fixed.",
   PERFORMANCE_CAPACITY_BELOW_RESERVED:

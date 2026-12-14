@@ -7,7 +7,7 @@ import {
   lockPerformance,
   performanceCommittedAndHeldTicketCount,
 } from "~/features/events/reservations";
-import type { Performance } from "~/features/events/performance";
+import { type Performance, performanceLocation } from "~/features/events/performance";
 import { performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { type BookingLine, bookingTicketCount, bookingTotalDue } from "./price";
@@ -53,7 +53,7 @@ function bookingConfirmation(
       id: performance.id,
       startsAt: performance.startsAt.toISOString(),
       timeZone: performance.timeZone,
-      venue: performance.venue,
+      ...performanceLocation(performance, performance.event),
     },
   };
 }

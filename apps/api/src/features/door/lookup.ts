@@ -5,7 +5,7 @@ import type { Database } from "~/db/client";
 import { bookingTotalDue } from "~/features/bookings/price";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { performanceReservedTicketCount } from "~/features/events/reservations";
-import { performanceEventJoin } from "~/features/events/performance";
+import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type {
   DoorBooking,
@@ -105,7 +105,8 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         .select({
           id: performances.id,
           title: events.title,
-          venue: performances.venue,
+          event: { venue: events.venue, address: events.address },
+          performance: { venue: performances.venue, address: performances.address },
           startsAt: performances.startsAt,
           timeZone: performances.timeZone,
         })
@@ -117,9 +118,12 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
             actor.role === "door" ? inArray(performances.id, actor.performanceIds) : undefined,
           ),
         );
-      return orderDoorPerformances(rows, clock()).map((event) => ({
-        ...event,
-        startsAt: event.startsAt.toISOString(),
+      return orderDoorPerformances(rows, clock()).map((show) => ({
+        id: show.id,
+        title: show.title,
+        ...performanceLocation(show.performance, show.event),
+        startsAt: show.startsAt.toISOString(),
+        timeZone: show.timeZone,
       }));
     },
 

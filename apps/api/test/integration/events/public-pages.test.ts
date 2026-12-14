@@ -21,6 +21,7 @@ beforeAll(async () => {
     title: "Vinterkonsert",
     description: 'Kör & musik "</script><script>alert(1)</script>',
     venue: "Konserthuset",
+    address: "Götaplatsen 8, Göteborg",
     status: "published",
   });
   const draft = await insertEvent(db, {
@@ -70,7 +71,7 @@ test("serves Event metadata, local date and venue with a Swedish canonical URL",
   expect(html).toContain("<h1>Vinterkonsert</h1>");
   expect(html).toContain('<time datetime="2027-02-12T18:00:00.000Z">');
   expect(html).toContain("19:00");
-  expect(html).toContain("Konserthuset");
+  expect(html).toContain("Konserthuset, Götaplatsen 8, Göteborg");
   expect(html).not.toContain("<script>alert(1)</script>");
   const json = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
   expect(JSON.parse(json ?? "")).toMatchObject({
@@ -81,7 +82,11 @@ test("serves Event metadata, local date and venue with a Swedish canonical URL",
         name: "Vinterkonsert",
         description: 'Kör & musik "</script><script>alert(1)</script>',
         startDate: "2027-02-12T18:00:00.000Z",
-        location: { "@type": "Place", name: "Konserthuset" },
+        location: {
+          "@type": "Place",
+          name: "Konserthuset",
+          address: "Götaplatsen 8, Göteborg",
+        },
       },
     ],
   });

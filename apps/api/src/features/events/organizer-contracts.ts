@@ -4,6 +4,7 @@ import { bookingStates } from "./booking-state";
 import {
   eventNotFound,
   eventSlugPattern,
+  location,
   performanceNotFound,
   performanceParams,
   publicEvent,
@@ -42,6 +43,8 @@ export const organizerEventInput = z
     slug: z.string().regex(eventSlugPattern),
     title: z.string().trim(),
     description: z.string().trim(),
+    venue: z.string().trim().optional().describe("Required before a Performance is published"),
+    address: z.string().trim().optional().describe("Required before a Performance is published"),
     priceClasses,
     allowReservations: z.boolean().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
@@ -51,7 +54,10 @@ export const organizerEventPatch = organizerEventInput.partial().openapi("Organi
 
 export const performanceInput = z
   .strictObject({
-    venue: z.string().trim().min(1),
+    locationOverride: location
+      .nullable()
+      .optional()
+      .describe("A Location that replaces the Event's. Null or absent uses the Event's."),
     schedule: scheduleInput,
     capacity: nonnegativeInt,
   })
@@ -62,7 +68,9 @@ export const organizerPerformance = z
   .strictObject({
     id: z.uuid(),
     eventId: z.uuid(),
-    venue: z.string(),
+    locationOverride: location.nullable(),
+    venue: z.string().describe("The venue of the Performance's Location, after any override"),
+    address: z.string().describe("The address of the Performance's Location, after any override"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     bookingOpensAt: z.iso.datetime().nullable(),
@@ -85,6 +93,8 @@ export const organizerEvent = z
     slug: z.string(),
     title: z.string(),
     description: z.string(),
+    venue: z.string(),
+    address: z.string(),
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
     currency: z.string(),
@@ -109,7 +119,12 @@ export type PerformancePatch = z.infer<typeof performancePatch>;
 
 const eventConflict = z
   .object({
-    code: z.enum(["EVENT_SLUG_IN_USE", "EVENT_COPY_REQUIRED", "EVENT_SLUG_OR_CURRENCY_LOCKED"]),
+    code: z.enum([
+      "EVENT_SLUG_IN_USE",
+      "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
+      "EVENT_SLUG_OR_CURRENCY_LOCKED",
+    ]),
   })
   .openapi("OrganizerEventConflict");
 
@@ -117,6 +132,7 @@ const performanceConflict = z
   .object({
     code: z.enum([
       "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
       "PERFORMANCE_NOT_PUBLISHED",
       "PERFORMANCE_HAS_BOOKINGS",
       "PERFORMANCE_PUBLISHED",

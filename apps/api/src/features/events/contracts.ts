@@ -17,10 +17,20 @@ export const performanceParams = z.object({
   performanceId: z.uuid().openapi({ param: { name: "performanceId", in: "path" } }),
 });
 
+/**
+ * A venue name and street address. Left unnamed in the contract: OpenAPI 3.0 can't mark a
+ * referenced schema nullable, and the Performance override is nullable.
+ */
+export const location = z.strictObject({
+  venue: z.string().trim().min(1).openapi({ example: "Vasaaulan" }),
+  address: z.string().trim().min(1).openapi({ example: "Hörsalsvägen 1, Göteborg" }),
+});
+
 export const publicPerformance = z
   .strictObject({
     id: z.uuid(),
-    venue: z.string(),
+    venue: z.string().describe("The venue of the Performance's Location"),
+    address: z.string().describe("The street address of the Performance's Location"),
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
     bookingOpensAt: z.iso.datetime().nullable(),
@@ -52,6 +62,7 @@ export const publicEventSummary = z
     slug: z.string(),
     title: z.string(),
     venue: z.string().describe("Venue of the next Performance, or the last one when all are past"),
+    address: z.string().describe("Address of the same Performance's Location"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     upcomingCount: z.number().int().nonnegative(),

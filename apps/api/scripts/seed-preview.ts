@@ -23,6 +23,7 @@ try {
       title: "Preview Door Test",
       description: "Test event for Preview sign-in.",
       venue: "Test venue",
+      address: "Testgatan 1, Göteborg",
       startsAt,
       timeZone: "Europe/Stockholm",
       capacity: 10,

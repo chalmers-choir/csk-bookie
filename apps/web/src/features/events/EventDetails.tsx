@@ -42,7 +42,17 @@ export function EventDetails({
               </time>
             ),
           },
-          { icon: MapPinIcon, label: t.where, value: event.venue },
+          {
+            icon: MapPinIcon,
+            label: t.where,
+            value: (
+              <>
+                {event.venue}
+                <br />
+                {event.address}
+              </>
+            ),
+          },
         ]
       : []),
     {

@@ -39,7 +39,8 @@ function price(name: string, online: number, door: number | null = null): PriceC
 }
 
 interface DemoPerformance {
-  venue: string;
+  /** A Location that replaces the Event's. */
+  locationOverride?: { venue: string; address: string };
   startsAt: string;
   capacity: number;
   draft?: boolean;
@@ -52,6 +53,8 @@ interface DemoEvent {
   slug: string;
   title: string;
   description: string;
+  venue: string;
+  address: string;
   priceClasses: PriceClass[];
   allowReservations: boolean;
   performances: DemoPerformance[];
@@ -78,9 +81,10 @@ const demoEvents: DemoEvent[] = [
       "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
     allowReservations: true,
+    venue: "Annedalskyrkan",
+    address: "Övre Husargatan 21, Göteborg",
     performances: [
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-18T18:00:00Z",
         capacity: 220,
         bookings: [
@@ -95,7 +99,6 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-19T14:00:00Z",
         capacity: 220,
         bookings: [
@@ -107,7 +110,7 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
+        locationOverride: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
         startsAt: "2026-12-20T16:00:00Z",
         capacity: 220,
         draft: true,
@@ -137,6 +140,8 @@ try {
           slug: demo.slug,
           title: demo.title,
           description: demo.description,
+          venue: demo.venue,
+          address: demo.address,
           priceClasses: demo.priceClasses,
           allowReservations: demo.allowReservations,
           currency: "SEK",
@@ -151,7 +156,7 @@ try {
           .insert(performances)
           .values({
             eventId: event.id,
-            venue: show.venue,
+            ...show.locationOverride,
             startsAt: new Date(show.startsAt),
             timeZone: zone,
             capacity: show.capacity,

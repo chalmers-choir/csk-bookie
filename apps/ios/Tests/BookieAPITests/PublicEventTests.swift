@@ -46,6 +46,7 @@ private struct PublicEventTransport: ClientTransport {
                     "performances": [{
                         "id": "22222222-2222-4222-8222-222222222222",
                         "venue": "Gothenburg",
+                        "address": "Götaplatsen 8, Göteborg",
                         "startsAt": "\(timestamp)",
                         "timeZone": "Europe/Stockholm",
                         "bookingOpensAt": null,

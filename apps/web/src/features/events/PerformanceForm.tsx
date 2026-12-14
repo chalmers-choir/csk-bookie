@@ -6,6 +6,8 @@ import type { OrganizerPerformance } from "~/api/generated/types.gen";
 import { Reveal } from "~/shared/motion";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Checkbox } from "~/shared/ui/checkbox";
+import { Field, FieldLabel } from "~/shared/ui/field";
 import { Spinner } from "~/shared/ui/spinner";
 import {
   type DraftProblem,
@@ -44,6 +46,7 @@ const staleProblems: SaveProblem[] = [
 
 const lockReasons: Partial<Record<PerformanceField, string>> = {
   venue: "Fixed after the first booking.",
+  address: "Fixed after the first booking.",
   startsAt: "Fixed after the first booking.",
   capacity: "Fixed once the performance has started.",
   bookingOpensAt: "Fixed once the performance has started.",
@@ -156,7 +159,7 @@ export function PerformanceForm({
   }
 
   function text(
-    name: "venue" | "capacity",
+    name: "venue" | "address" | "capacity",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -225,7 +228,43 @@ export function PerformanceForm({
         void form.handleSubmit();
       }}
     >
-      <div className="max-w-md">{text("venue", "Venue", { autoComplete: "off" })}</div>
+      <div className="grid max-w-md gap-4">
+        <form.Field name="differentLocation">
+          {(field) => (
+            <Field orientation="horizontal" data-disabled={locked.has("differentLocation")}>
+              <Checkbox
+                id={`${id}-different-location`}
+                aria-labelledby={`${id}-different-location-label`}
+                checked={field.state.value}
+                disabled={locked.has("differentLocation")}
+                onCheckedChange={(checked) => {
+                  field.handleChange(checked);
+                  touched("differentLocation");
+                }}
+              />
+              <FieldLabel
+                id={`${id}-different-location-label`}
+                htmlFor={`${id}-different-location`}
+                className="cursor-pointer"
+              >
+                Different location
+              </FieldLabel>
+            </Field>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.differentLocation}>
+          {(differentLocation) => (
+            <Reveal show={differentLocation}>
+              {differentLocation && (
+                <div className="grid gap-4">
+                  {text("venue", "Venue", { autoComplete: "off" })}
+                  {text("address", "Address", { autoComplete: "off" })}
+                </div>
+              )}
+            </Reveal>
+          )}
+        </form.Subscribe>
+      </div>
       {dateTime("startsAt", "Starts")}
       <div className="max-w-48">
         {text("capacity", "Seats", {

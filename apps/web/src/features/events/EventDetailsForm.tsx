@@ -40,7 +40,7 @@ const fieldForProblem: Partial<Record<SaveProblem, EventDetailsField>> = {
 };
 
 /**
- * The title, description, link and ticket prices every Performance of the Event shares. With no
+ * The title, description, Location, link and ticket prices every Performance of the Event shares. With no
  * `event` it creates a new draft Event.
  */
 export function EventDetailsForm({
@@ -141,7 +141,7 @@ export function EventDetailsForm({
   }
 
   function text(
-    name: "title" | "description" | "slug",
+    name: "title" | "description" | "venue" | "address" | "slug",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -195,6 +195,19 @@ export function EventDetailsForm({
             hint: "Every performance shares this link. You can change it until the first one is published.",
             autoComplete: "off",
           })}
+      </section>
+
+      <section aria-labelledby={`${id}-location`} className="grid gap-5 border-t pt-6">
+        <h2 id={`${id}-location`} className="text-xl font-semibold">
+          Location
+        </h2>
+        <div className="grid max-w-md gap-5">
+          {text("venue", "Venue", {
+            autoComplete: "off",
+            hint: "Every performance takes place here unless you give it a different location.",
+          })}
+          {text("address", "Address", { autoComplete: "off" })}
+        </div>
       </section>
 
       <section aria-labelledby={`${id}-tickets`} className="grid gap-5 border-t pt-6">

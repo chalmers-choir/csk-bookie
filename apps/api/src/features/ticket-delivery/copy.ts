@@ -1,4 +1,5 @@
 import { type BookingLine, bookingTotalDue } from "~/features/bookings/price";
+import type { Location } from "~/features/events/performance";
 
 export type DeliveryLocale = "sv" | "en";
 
@@ -13,7 +14,13 @@ export interface TicketDeliveryContent {
     paidAtDoor?: boolean;
     paidOnline?: boolean;
   };
-  event: { title: string; description: string; venue: string; startsAt: Date; timeZone: string };
+  event: {
+    title: string;
+    description: string;
+    location: Location;
+    startsAt: Date;
+    timeZone: string;
+  };
   tickets: { number: number; scanCode: string; priceClassName: string }[];
 }
 
@@ -25,6 +32,10 @@ export function formatEventStart(content: TicketDeliveryContent) {
     timeStyle: "short",
     timeZone: content.event.timeZone,
   }).format(content.event.startsAt);
+}
+
+export function formatLocation({ event: { location } }: TicketDeliveryContent) {
+  return `${location.venue}, ${location.address}`;
 }
 
 export function formatMoney(content: TicketDeliveryContent, minor: number) {

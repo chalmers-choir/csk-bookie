@@ -202,6 +202,7 @@ private struct OrganizerEventManageView: View {
                 LabeledContent(
                     "Event", value: event.title.isEmpty ? "Untitled Event" : event.title)
                 LabeledContent("Venue", value: current.venue)
+                LabeledContent("Address", value: current.address)
                 LabeledContent(
                     "Starts", value: organizerDate(current.startsAt, zone: current.timeZone))
                 LabeledContent("Time zone", value: current.timeZone)
@@ -677,7 +678,11 @@ private struct OrganizerEventForm: View {
     @State private var slug = ""
     @State private var title = ""
     @State private var description = ""
+    @State private var eventVenue = ""
+    @State private var eventAddress = ""
+    @State private var differentLocation = false
     @State private var venue = ""
+    @State private var address = ""
     @State private var timeZone = "Europe/Stockholm"
     @State private var startsAt = ""
     @State private var opensAt = ""
@@ -721,6 +726,10 @@ private struct OrganizerEventForm: View {
                     TextField("Title", text: $title)
                     TextField("Description", text: $description, axis: .vertical).lineLimit(3...8)
                 }
+                Section("Location") {
+                    TextField("Venue", text: $eventVenue)
+                    TextField("Address", text: $eventAddress)
+                }
                 Section("Shared ticket settings") {
                     TextField("Currency", text: $currency).textInputAutocapitalization(.characters)
                         .disabled(fieldsLocked)
@@ -750,7 +759,11 @@ private struct OrganizerEventForm: View {
                 }
             } else {
                 Section("Performance schedule") {
-                    TextField("Venue", text: $venue).disabled(scheduleLocked)
+                    Toggle("Different location", isOn: $differentLocation).disabled(scheduleLocked)
+                    if differentLocation {
+                        TextField("Venue", text: $venue).disabled(scheduleLocked)
+                        TextField("Address", text: $address).disabled(scheduleLocked)
+                    }
                     TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(
                         started)
                     TextField("Time zone", text: $timeZone).disabled(scheduleLocked)
@@ -802,6 +815,8 @@ private struct OrganizerEventForm: View {
             slug = event.slug
             title = event.title
             description = event.description
+            eventVenue = event.venue
+            eventAddress = event.address
             currency = event.currency
             allowReservations = event.allowReservations
             priceClasses = event.priceClasses.map { price in
@@ -818,7 +833,9 @@ private struct OrganizerEventForm: View {
         default: show = nil
         }
         if let show {
-            venue = show.venue
+            differentLocation = show.locationOverride != nil
+            venue = show.locationOverride?.venue ?? ""
+            address = show.locationOverride?.address ?? ""
             timeZone = show.schedule.timeZone
             capacity = String(show.capacity)
             if performance != nil {
@@ -853,6 +870,8 @@ private struct OrganizerEventForm: View {
             "slug": slug,
             "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
             "description": description.trimmingCharacters(in: .whitespacesAndNewlines),
+            "venue": eventVenue.trimmingCharacters(in: .whitespacesAndNewlines),
+            "address": eventAddress.trimmingCharacters(in: .whitespacesAndNewlines),
             "priceClasses": prices.map { price in
                 [
                     "id": price.id,
@@ -868,16 +887,22 @@ private struct OrganizerEventForm: View {
 
     private func performancePayload() -> [String: Any]? {
         guard let places = Int(capacity), places >= (performance?.reservedTicketCount ?? 0),
-            !venue.trimmingCharacters(in: .whitespaces).isEmpty,
+            !differentLocation
+                || (!venue.trimmingCharacters(in: .whitespaces).isEmpty
+                    && !address.trimmingCharacters(in: .whitespaces).isEmpty),
             validLocal(startsAt), opensAt.isEmpty || validLocal(opensAt),
             closesAt.isEmpty || validLocal(closesAt),
             TimeZone(identifier: timeZone) != nil
         else {
-            message = "Check the venue, dates and capacity."
+            message = "Check the location, dates and capacity."
             return nil
         }
         return [
-            "venue": venue.trimmingCharacters(in: .whitespacesAndNewlines),
+            "locationOverride": differentLocation
+                ? [
+                    "venue": venue.trimmingCharacters(in: .whitespacesAndNewlines),
+                    "address": address.trimmingCharacters(in: .whitespacesAndNewlines),
+                ] as Any : NSNull(),
             "schedule": [
                 "timeZone": timeZone,
                 "startsAtLocal": startsAt,
@@ -924,7 +949,7 @@ private struct OrganizerEventForm: View {
                     "The link and currency were fixed when the first Performance was published."
             case "PERFORMANCE_LOCKED":
                 message =
-                    "The date, time, time zone and venue were fixed when the first Booking was made."
+                    "The date, time, time zone and location were fixed when the first Booking was made."
             case "PERFORMANCE_ALREADY_STARTED":
                 message = "Capacity and booking times are fixed after the performance starts."
             case "PERFORMANCE_CAPACITY_BELOW_RESERVED":

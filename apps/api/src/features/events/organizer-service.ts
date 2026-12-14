@@ -14,7 +14,7 @@ import type {
   PerformanceInput,
   PerformancePatch,
 } from "./organizer-contracts";
-import type { Event } from "./performance";
+import { type Event, locationOverride, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { findPublicEvent } from "./service";
@@ -45,12 +45,14 @@ interface PerformanceState {
 
 function toOrganizerPerformance(
   { performance, hasBookings, reservedTicketCount }: PerformanceState,
+  event: Event,
   now: Date,
 ): OrganizerPerformance {
   return {
     id: performance.id,
     eventId: performance.eventId,
-    venue: performance.venue,
+    locationOverride: locationOverride(performance),
+    ...performanceLocation(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
@@ -73,6 +75,8 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     slug: event.slug,
     title: event.title,
     description: event.description,
+    venue: event.venue,
+    address: event.address,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
@@ -80,12 +84,16 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     publicPath: shows.some(({ performance }) => performance.status === "published")
       ? `/events/${event.slug}`
       : null,
-    performances: shows.map((show) => toOrganizerPerformance(show, now)),
+    performances: shows.map((show) => toOrganizerPerformance(show, event, now)),
   };
 }
 
 function hasEventCopy({ title, description }: Pick<Event, "title" | "description">) {
   return Boolean(title.trim() && description.trim());
+}
+
+function hasEventLocation({ venue, address }: Pick<Event, "venue" | "address">) {
+  return Boolean(venue.trim() && address.trim());
 }
 
 function isSlugInUse(error: unknown) {
@@ -99,7 +107,7 @@ function isSlugInUse(error: unknown) {
 
 function decidePerformanceUpdate(
   { performance, hasBookings, reservedTicketCount }: PerformanceState,
-  { schedule, venue, capacity }: PerformancePatch,
+  { schedule, locationOverride: override, capacity }: PerformancePatch,
   now: Date,
 ) {
   const times = schedule && parseEventSchedule(schedule);
@@ -107,14 +115,17 @@ function decidePerformanceUpdate(
 
   const startsAtChanged = times && times.startsAt.getTime() !== performance.startsAt.getTime();
   const timeZoneChanged = times && times.timeZone !== performance.timeZone;
-  const venueChanged = venue !== undefined && venue !== performance.venue;
+  const current = locationOverride(performance);
+  const locationChanged =
+    override !== undefined &&
+    (override?.venue !== current?.venue || override?.address !== current?.address);
   const windowChanged =
     times &&
     (times.bookingOpensAt?.getTime() !== performance.bookingOpensAt?.getTime() ||
       times.bookingClosesAt?.getTime() !== performance.bookingClosesAt?.getTime());
   const capacityChanged = capacity !== undefined && capacity !== performance.capacity;
 
-  if (hasBookings && (startsAtChanged || timeZoneChanged || venueChanged)) {
+  if (hasBookings && (startsAtChanged || timeZoneChanged || locationChanged)) {
     return conflict("PERFORMANCE_LOCKED");
   }
   if (
@@ -127,7 +138,8 @@ function decidePerformanceUpdate(
   if (capacityChanged && capacity < reservedTicketCount) {
     return conflict("PERFORMANCE_CAPACITY_BELOW_RESERVED");
   }
-  return { changes: { venue, capacity, ...times } };
+  const location = override === undefined ? {} : (override ?? { venue: null, address: null });
+  return { changes: { ...location, capacity, ...times } };
 }
 
 function decideTransition(
@@ -139,6 +151,7 @@ function decideTransition(
   switch (action) {
     case "publish":
       if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+      if (!hasEventLocation(event)) return conflict("EVENT_LOCATION_REQUIRED");
       if (performance.startsAt <= now) return conflict("PERFORMANCE_ALREADY_STARTED");
       return {
         changes: {
@@ -234,7 +247,9 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
           .where(eq(events.id, locked.event.id));
       }
       const updated = await readPerformance(tx, id);
-      return updated ? { performance: toOrganizerPerformance(updated, now) } : missingPerformance;
+      return updated
+        ? { performance: toOrganizerPerformance(updated, locked.event, now) }
+        : missingPerformance;
     });
   }
 
@@ -297,6 +312,9 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
           }
           const next = { ...event, ...patch };
           if (event.firstPublishedAt && !hasEventCopy(next)) return conflict("EVENT_COPY_REQUIRED");
+          if (event.firstPublishedAt && !hasEventLocation(next)) {
+            return conflict("EVENT_LOCATION_REQUIRED");
+          }
           const changes = Object.fromEntries(
             Object.entries(patch).filter(([, value]) => value !== undefined),
           );
@@ -312,19 +330,23 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       }
     },
 
-    async createPerformance(eventId: string, { schedule, ...input }: PerformanceInput) {
+    async createPerformance(
+      eventId: string,
+      { schedule, locationOverride: override, capacity }: PerformanceInput,
+    ) {
       const times = parseEventSchedule(schedule);
       if (!times) return invalidRequest;
-      const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
+      const [event] = await db.select().from(events).where(eq(events.id, eventId));
       if (!event) return missingEvent;
       const [performance] = await db
         .insert(performances)
-        .values({ ...input, ...times, eventId })
+        .values({ ...override, capacity, ...times, eventId })
         .returning();
       if (!performance) throw new Error("Performance creation did not return a row");
       return {
         performance: toOrganizerPerformance(
           { performance, hasBookings: false, reservedTicketCount: 0 },
+          event,
           clock(),
         ),
       };
@@ -370,6 +392,7 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
           .for("update");
         if (selected.length !== ids.length) return missingPerformance;
         if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+        if (!hasEventLocation(event)) return conflict("EVENT_LOCATION_REQUIRED");
         const now = clock();
         if (selected.some(({ startsAt }) => startsAt <= now)) {
           return conflict("PERFORMANCE_ALREADY_STARTED");

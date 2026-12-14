@@ -11,6 +11,7 @@ import { staffActors } from "~/auth/tables";
 import type { Database } from "~/db/client";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
+import { performances } from "~/features/events/tables";
 import type { TicketEmail } from "~/features/ticket-delivery/email";
 import { TicketDeliveryError } from "~/features/ticket-delivery/mail-transport";
 import { ticketDeliverySummary } from "~/features/ticket-delivery/staff-contracts";
@@ -46,6 +47,7 @@ beforeAll(async () => {
       title: "Vinterkonsert",
       description: "Julsånger med Chalmers Sångkör.",
       venue: "Konserthuset",
+      address: "Götaplatsen 8, Göteborg",
       capacity: 200,
       startsAt: new Date("2027-12-04T18:00:00Z"),
       timeZone: "Europe/Stockholm",
@@ -119,8 +121,9 @@ async function book(
   quantity: number,
   deliveryLocale: "sv" | "en" = "sv",
   key: string = randomUUID(),
+  performance = performanceId,
 ) {
-  const response = await app.request(`/api/performances/${performanceId}/bookings`, {
+  const response = await app.request(`/api/performances/${performance}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": key },
     body: JSON.stringify({
@@ -198,6 +201,10 @@ test("emails each Swedish Ticket as its own PDF and records acceptance", async (
     `biljett-3-av-3-${booking.reference}.pdf`,
   ]);
   const pdfs = await Promise.all(email!.attachments.map(({ content }) => readTicketPdf(content)));
+  expect(email!.text).toContain("Plats: Konserthuset, Götaplatsen 8, Göteborg");
+  expect(pdfs.map(({ text }) => text[3])).toEqual(
+    Array(3).fill("Plats: Konserthuset, Götaplatsen 8, Göteborg"),
+  );
   expect(pdfs.map(({ text }) => text.slice(0, 2))).toEqual([
     ["Biljett 1 av 3 · Ordinary", "Vinterkonsert"],
     ["Biljett 2 av 3 · Ordinary", "Vinterkonsert"],
@@ -228,6 +235,39 @@ test("emails each Swedish Ticket as its own PDF and records acceptance", async (
       errorCategory: null,
     },
   ]);
+});
+
+test("a Performance's own Location replaces the Event's on the email and every Ticket", async () => {
+  await drain();
+  const [eventRow] = await database.db
+    .select({ eventId: performances.eventId })
+    .from(performances)
+    .where(eq(performances.id, performanceId));
+  const [away] = await database.db
+    .insert(performances)
+    .values({
+      eventId: eventRow!.eventId,
+      venue: "Vasaaulan",
+      address: "Hörsalsvägen 1, Göteborg",
+      capacity: 50,
+      startsAt: new Date("2027-12-05T18:00:00Z"),
+      timeZone: "Europe/Stockholm",
+      status: "published",
+      firstPublishedAt: start,
+    })
+    .returning();
+  await book(2, "sv", randomUUID(), away!.id);
+  const { worker, outbox } = workerFor();
+
+  expect(await worker.runDue()).toBe(1);
+
+  const [email] = outbox;
+  expect(email!.text).toContain("Plats: Vasaaulan, Hörsalsvägen 1, Göteborg");
+  expect(email!.text).not.toContain("Konserthuset");
+  const pdfs = await Promise.all(email!.attachments.map(({ content }) => readTicketPdf(content)));
+  expect(pdfs.map(({ text }) => text[3])).toEqual(
+    Array(2).fill("Plats: Vasaaulan, Hörsalsvägen 1, Göteborg"),
+  );
 });
 
 test("a worker on database time sends a delivery committed moments earlier", async () => {
