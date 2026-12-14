@@ -10,16 +10,15 @@ export function StaffLayout() {
   return (
     <>
       <SiteHeader label="Staff" home={{ to: "/staff", search: {} }} navLabel="Staff navigation">
-        {session.data ? (
-          <StaffSessionControls session={session.data} />
-        ) : (
+        <div className="flex items-center gap-4">
           <Link
             to="/"
             className="text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
           >
             Public site
           </Link>
-        )}
+          {session.data && <StaffSessionControls session={session.data} />}
+        </div>
       </SiteHeader>
       <main className="site-width pb-16">
         <Outlet />
