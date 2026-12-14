@@ -12,10 +12,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { PriceClass } from "./price-classes";
+import type { Subchoir } from "./subchoirs";
 
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
-/** The concert guests find at one link: title, description and ticket settings. */
+/** The concert guests find at one link: title, description, performing Subchoirs and ticket settings. */
 export const events = snakeCase.table(
   "events",
   {
@@ -27,10 +28,12 @@ export const events = snakeCase.table(
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
     allowReservations: boolean().notNull().default(false),
     currency: text().notNull(),
+    subchoirs: text().$type<Subchoir>().array().notNull().default([]),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check("events_currency_code", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check("events_subchoir_codes", sql`${table.subchoirs} <@ array['mk', 'dk', 'kk']`),
   ],
 );
 

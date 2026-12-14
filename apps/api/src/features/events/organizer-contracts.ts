@@ -10,6 +10,7 @@ import {
 } from "./contracts";
 import { priceClasses } from "./price-classes";
 import { eventLocalTimePattern } from "./schedule";
+import { subchoir, subchoirs } from "./subchoirs";
 
 const localTime = z.string().regex(eventLocalTimePattern).openapi({ example: "2027-04-02T19:00" });
 const scheduleInput = z
@@ -45,6 +46,7 @@ export const organizerEventInput = z
     priceClasses,
     allowReservations: z.boolean().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    subchoirs: subchoirs.optional().describe("The performing Subchoirs. Defaults to none."),
   })
   .openapi("OrganizerEventInput");
 export const organizerEventPatch = organizerEventInput.partial().openapi("OrganizerEventPatch");
@@ -88,6 +90,7 @@ export const organizerEvent = z
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
     currency: z.string(),
+    subchoirs: z.array(subchoir).describe("Performing Subchoirs in the Choir website's order"),
     hasBeenPublished: z
       .boolean()
       .describe("Set when any Performance is first published. Fixes the link and currency."),

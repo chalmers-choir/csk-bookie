@@ -5,13 +5,19 @@ import type {
   OrganizerPerformance,
   PerformanceInput,
   PerformancePatch,
+  Subchoir,
 } from "~/api/generated/types.gen";
+import { subchoirOrder } from "~/shared/subchoirs";
 
-/** What the Organizer edits for the whole Event: the copy, the link and the ticket settings. */
+/**
+ * What the Organizer edits for the whole Event: the copy, the link, the performing Subchoirs and
+ * the ticket settings.
+ */
 export interface EventDetailsValues {
   title: string;
   description: string;
   slug: string;
+  subchoirs: Subchoir[];
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
 }
@@ -47,6 +53,7 @@ export function newEventDetails(): EventDetailsValues {
     title: "",
     description: "",
     slug: "",
+    subchoirs: [],
     priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
     allowReservations: false,
   };
@@ -115,6 +122,7 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
     title: event.title,
     description: event.description,
     slug: event.slug,
+    subchoirs: event.subchoirs,
     priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
       id,
       name,
@@ -237,6 +245,7 @@ function editableEventInput(values: EventDetailsValues, currency: string) {
     slug: values.slug,
     title: values.title.trim(),
     description: values.description.trim(),
+    subchoirs: subchoirOrder.filter((code) => values.subchoirs.includes(code)),
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),

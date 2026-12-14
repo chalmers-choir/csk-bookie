@@ -77,6 +77,13 @@
             "type": "string",
             "pattern": "^[A-Z]{3}$"
           },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs once each, in the Choir website's order"
+          },
           "mollieTestCheckout": {
             "type": "boolean"
           },
@@ -94,6 +101,7 @@
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "performances"
         ],
         "additionalProperties": false
@@ -129,6 +137,15 @@
           "doorPriceMinor"
         ],
         "additionalProperties": false
+      },
+      "Subchoir": {
+        "type": "string",
+        "enum": [
+          "mk",
+          "dk",
+          "kk"
+        ],
+        "description": "mk is Manskören, dk Damkören and kk Kammarkören"
       },
       "PublicPerformance": {
         "type": "object",
@@ -655,6 +672,13 @@
           "currency": {
             "type": "string"
           },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "Performing Subchoirs in the Choir website's order"
+          },
           "hasBeenPublished": {
             "type": "boolean",
             "description": "Set when any Performance is first published. Fixes the link and currency."
@@ -681,6 +705,7 @@
           "priceClasses",
           "allowReservations",
           "currency",
+          "subchoirs",
           "hasBeenPublished",
           "publicPath",
           "performances"
@@ -848,6 +873,13 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "required": [
@@ -885,6 +917,13 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "subchoirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subchoir"
+            },
+            "description": "The performing Subchoirs. Defaults to none."
           }
         },
         "additionalProperties": false

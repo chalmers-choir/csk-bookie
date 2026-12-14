@@ -633,3 +633,28 @@ test("publishes selected Performances together and shares prices while availabil
   expect((await app.request(path)).status).toBe(404);
   now = new Date(currentTime);
 });
+
+test("an Organizer names any combination of performing Subchoirs, and guests see them in the website's order", async () => {
+  const none = await newEvent({ slug: "subchoir-concert" });
+  expect(none.subchoirs).toEqual([]);
+
+  const all = await updatedEvent(await editEvent(none.id, { subchoirs: ["kk", "dk", "mk", "kk"] }));
+  expect(all.subchoirs).toEqual(["mk", "dk", "kk"]);
+
+  const show = await addPerformance(none.id);
+  const { id } = organizerPerformance.parse(await show.json());
+  await updated(await action(id, "publish"));
+  const guest = await app.request("/api/events/subchoir-concert");
+  expect((await guest.json()).subchoirs).toEqual(["mk", "dk", "kk"]);
+
+  const chamber = await updatedEvent(await editEvent(none.id, { subchoirs: ["kk"] }));
+  expect(chamber.subchoirs).toEqual(["kk"]);
+  const cleared = await updatedEvent(await editEvent(none.id, { subchoirs: [] }));
+  expect(cleared.subchoirs).toEqual([]);
+
+  await expectError(
+    await editEvent(none.id, { subchoirs: ["choir" as "kk"] }),
+    400,
+    "INVALID_REQUEST",
+  );
+});

@@ -8,6 +8,7 @@ import {
   type GuestLocale,
 } from "~/shared/guest-locale";
 import { easeOut } from "~/shared/motion";
+import { formatSubchoirs } from "~/shared/subchoirs";
 
 /** The page-load sequence for a guest Event: programme first, then the facts, then the ticket. */
 export const programmeEntrance = {
@@ -83,6 +84,15 @@ export function EventDetails({
         >
           {event.description}
         </motion.p>
+        {event.subchoirs.length > 0 && (
+          <motion.p
+            className="text-sm font-medium text-muted-foreground"
+            variants={programmeEntrance}
+            custom={1}
+          >
+            {t.performers(formatSubchoirs(event.subchoirs, locale))}
+          </motion.p>
+        )}
       </div>
       <motion.dl
         className={
