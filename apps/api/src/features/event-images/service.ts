@@ -1,0 +1,153 @@
+import { randomBytes } from "node:crypto";
+import { and, eq, exists } from "drizzle-orm";
+import type { Database } from "~/db/client";
+import { events, performances } from "~/features/events/tables";
+import type { EventImageRecord, FocalPoint } from "./event-image";
+import { inspectImage } from "./image-file";
+import type { ImageStorage, StoredImageFile } from "./storage";
+
+/** The browser resizes and re-encodes before upload, so a larger file was not prepared by Bookie. */
+export const maxImageBytes = 1_536 * 1024;
+export const maxImageEdge = 2400;
+
+const centre: FocalPoint = { x: 50, y: 50 };
+const missingEvent = { status: 404, code: "EVENT_NOT_FOUND" } as const;
+const missingImage = { status: 404, code: "EVENT_IMAGE_NOT_FOUND" } as const;
+const altRequired = { status: 409, code: "EVENT_IMAGE_ALT_REQUIRED" } as const;
+const unsupported = { status: 400, code: "IMAGE_UNSUPPORTED" } as const;
+const tooLarge = { status: 413, code: "IMAGE_TOO_LARGE" } as const;
+const changed = { changed: true } as const;
+
+export interface ImageUpload {
+  bytes: Uint8Array<ArrayBuffer>;
+  alt?: string;
+  credit?: string;
+}
+
+export interface ImageDescription {
+  alt?: string;
+  credit?: string | null;
+  focalPoint?: FocalPoint;
+}
+
+function newVersion() {
+  return randomBytes(9).toString("base64url");
+}
+
+function credited(credit: string | null | undefined) {
+  return credit?.trim() || null;
+}
+
+/**
+ * Upload, describe, remove and serve each Event's one image. Files go through `storage`; the
+ * Event row keeps the description and the versioned URL.
+ */
+export function createEventImages(db: Database, storage: ImageStorage) {
+  /**
+   * Writes the Event's next image inside a locked transaction. A published Event can't show an
+   * image without alt text, so that change is refused, like Event copy.
+   */
+  async function changeImage(
+    eventId: string,
+    next: (current: EventImageRecord | null) => EventImageRecord | null | typeof missingImage,
+  ) {
+    return db.transaction(async (tx) => {
+      const [event] = await tx
+        .select({ image: events.image, firstPublishedAt: events.firstPublishedAt })
+        .from(events)
+        .where(eq(events.id, eventId))
+        .for("update");
+      if (!event) return missingEvent;
+      const image = next(event.image);
+      if (image && "code" in image) return image;
+      if (event.firstPublishedAt && image && !image.alt.trim()) return altRequired;
+      await tx.update(events).set({ image }).where(eq(events.id, eventId));
+      return { ...changed, replaced: event.image?.storageKey };
+    });
+  }
+
+  async function forgetFile(key: string | undefined) {
+    if (key) await storage.delete(key);
+  }
+
+  return {
+    async upload(eventId: string, { bytes, alt, credit }: ImageUpload) {
+      if (bytes.length > maxImageBytes) return tooLarge;
+      const facts = inspectImage(bytes);
+      if (!facts) return unsupported;
+      if (facts.width > maxImageEdge || facts.height > maxImageEdge) return tooLarge;
+
+      const file: StoredImageFile = { bytes, contentType: facts.contentType };
+      const storageKey = await storage.put(file);
+      let result: Awaited<ReturnType<typeof changeImage>> | undefined;
+      try {
+        result = await changeImage(eventId, (current) => ({
+          storageKey,
+          version: newVersion(),
+          alt: alt?.trim() ?? current?.alt ?? "",
+          credit: credit === undefined ? (current?.credit ?? null) : credited(credit),
+          focalPoint: centre,
+          width: facts.width,
+          height: facts.height,
+        }));
+      } finally {
+        if (!result || !("changed" in result)) await forgetFile(storageKey);
+      }
+      if (!("changed" in result)) return result;
+      await forgetFile(result.replaced);
+      return changed;
+    },
+
+    async describe(eventId: string, { alt, credit, focalPoint }: ImageDescription) {
+      const result = await changeImage(eventId, (current) => {
+        if (!current) return missingImage;
+        return {
+          ...current,
+          alt: alt === undefined ? current.alt : alt.trim(),
+          credit: credit === undefined ? current.credit : credited(credit),
+          focalPoint: focalPoint ?? current.focalPoint,
+        };
+      });
+      return "changed" in result ? changed : result;
+    },
+
+    async remove(eventId: string) {
+      const result = await changeImage(eventId, () => null);
+      if (!("changed" in result)) return result;
+      await forgetFile(result.replaced);
+      return changed;
+    },
+
+    /** The file for an Organizer, whether or not the Event is published. */
+    async readForOrganizer(eventId: string, version: string) {
+      const [event] = await db
+        .select({ image: events.image })
+        .from(events)
+        .where(eq(events.id, eventId));
+      return event?.image?.version === version ? storage.get(event.image.storageKey) : null;
+    },
+
+    /** The file for guests, only while a Performance of its Event is published. */
+    async readPublished(slug: string, version: string) {
+      const [event] = await db
+        .select({ image: events.image })
+        .from(events)
+        .where(
+          and(
+            eq(events.slug, slug),
+            exists(
+              db
+                .select({ id: performances.id })
+                .from(performances)
+                .where(
+                  and(eq(performances.eventId, events.id), eq(performances.status, "published")),
+                ),
+            ),
+          ),
+        );
+      return event?.image?.version === version ? storage.get(event.image.storageKey) : null;
+    },
+  };
+}
+
+export type EventImages = ReturnType<typeof createEventImages>;

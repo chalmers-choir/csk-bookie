@@ -1,5 +1,6 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
+import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import {
   eventNotFound,
@@ -123,6 +124,7 @@ export const organizerEvent = z
     paymentNote: z.string().nullable(),
     venue: z.string(),
     address: z.string(),
+    image: optionalEventImage,
     freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
@@ -164,6 +166,7 @@ const performanceConflict = z
     code: z.enum([
       "EVENT_COPY_REQUIRED",
       "EVENT_LOCATION_REQUIRED",
+      "EVENT_IMAGE_ALT_REQUIRED",
       "PERFORMANCE_NOT_PUBLISHED",
       "PERFORMANCE_HAS_BOOKINGS",
       "PERFORMANCE_PUBLISHED",

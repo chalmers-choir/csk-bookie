@@ -1,0 +1,351 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createApp } from "~/app";
+import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
+import { createStaffResolver } from "~/auth/sessions";
+import { createEventImages } from "~/features/event-images/service";
+import { createPostgresImageStorage, type ImageStorage } from "~/features/event-images/storage";
+import { publicEvent } from "~/features/events/contracts";
+import {
+  organizerEvent,
+  organizerPerformance,
+  type OrganizerEventInput,
+} from "~/features/events/organizer-contracts";
+import { createOrganizerEvents } from "~/features/events/organizer-service";
+import { findPublicEvent, listPublicEvents } from "~/features/events/service";
+import { createPublicBooking } from "~/features/bookings/public-service";
+import { insertEvent } from "../../support/fixtures";
+import { ordinaryPrice } from "../../support/pricing-fixtures";
+import { createTestDatabase } from "../../support/test-db";
+
+const staffEvents = "/api/staff/events";
+const now = new Date("2027-04-01T12:00:00Z");
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let app: ReturnType<typeof createApp>;
+let organizerAuth: Record<string, string>;
+let storage: ImageStorage;
+const storedKeys: string[] = [];
+let slugCount = 0;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  const { db } = database;
+  await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
+  await seedLocalStaff(db);
+  const postgresStorage = createPostgresImageStorage(db);
+  storage = {
+    ...postgresStorage,
+    async put(file) {
+      const key = await postgresStorage.put(file);
+      storedKeys.push(key);
+      return key;
+    },
+  };
+  const organizerEvents = createOrganizerEvents(db, () => now);
+  app = createApp({
+    events: {
+      list: () => listPublicEvents(db, now),
+      get: (slug) => findPublicEvent(db, { slug }, { now }),
+    },
+    reserveBooking: createPublicBooking(db, () => now),
+    organizerEvents,
+    eventImages: createEventImages(db, storage),
+    resolveStaffActor: createStaffResolver(db),
+    localSignIn: createLocalSignIn(db),
+  });
+  const signIn = await app.request("/api/staff/dev/sign-in", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role: "organizer", transport: "bearer" }),
+  });
+  organizerAuth = { authorization: `Bearer ${(await signIn.json()).token}` };
+}, 30_000);
+
+afterAll(async () => {
+  await database?.close();
+});
+
+function fixture(name: string) {
+  return Bun.file(new URL(`../../fixtures/images/${name}`, import.meta.url)).bytes();
+}
+
+function send(method: string, path: string, body?: unknown) {
+  return app.request(path, {
+    method,
+    headers:
+      body === undefined ? organizerAuth : { ...organizerAuth, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** A new draft Event with one draft Performance. */
+async function newShow(overrides: Partial<OrganizerEventInput> = {}) {
+  const created = await send("POST", staffEvents, {
+    slug: `image-concert-${++slugCount}`,
+    title: "Vårkonsert",
+    summary: "Körmusik i vår.",
+    body: "En kväll med körmusik.",
+    priceClasses: [ordinaryPrice()],
+    currency: "SEK",
+    venue: "Concert Hall",
+    address: "Götaplatsen 8, Göteborg",
+    ...overrides,
+  });
+  expect(created.status).toBe(201);
+  const event = organizerEvent.parse(await created.json());
+  const added = await send("POST", `${staffEvents}/${event.id}/performances`, {
+    schedule: {
+      timeZone: "Europe/Stockholm",
+      startsAtLocal: "2027-04-02T19:00",
+      bookingOpensAtLocal: null,
+      bookingClosesAtLocal: null,
+    },
+    capacity: 10,
+  });
+  expect(added.status).toBe(201);
+  return { event, performance: organizerPerformance.parse(await added.json()) };
+}
+
+async function upload(
+  eventId: string,
+  name: string,
+  fields: Record<string, string> = {},
+  bytes?: Uint8Array<ArrayBuffer>,
+) {
+  const form = new FormData();
+  form.set("file", new File([bytes ?? (await fixture(name))], name));
+  for (const [field, value] of Object.entries(fields)) form.set(field, value);
+  return app.request(`${staffEvents}/${eventId}/image`, {
+    method: "PUT",
+    headers: organizerAuth,
+    body: form,
+  });
+}
+
+async function updatedEvent(response: Response) {
+  expect(response.status).toBe(200);
+  return organizerEvent.parse(await response.json());
+}
+
+async function expectError(response: Response, status: number, code: string) {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({ code });
+}
+
+test("an Organizer uploads an Event image and sees it before the Event is published", async () => {
+  const { event } = await newShow();
+  expect(event.image).toBeNull();
+
+  const withImage = await updatedEvent(
+    await upload(event.id, "photo.png", { alt: "The choir on stage", credit: "Anna Foto" }),
+  );
+  expect(withImage.image).toEqual({
+    url: expect.stringMatching(new RegExp(`^/api/staff/events/${event.id}/image/[\\w-]+$`)),
+    alt: "The choir on stage",
+    credit: "Anna Foto",
+    focalPoint: { x: 50, y: 50 },
+    width: 30,
+    height: 20,
+  });
+
+  const image = await app.request(withImage.image!.url, { headers: organizerAuth });
+  expect(image.status).toBe(200);
+  expect(image.headers.get("content-type")).toBe("image/png");
+  expect(new Uint8Array(await image.arrayBuffer())).toEqual(await fixture("photo.png"));
+
+  const preview = publicEvent.parse(
+    await (await send("GET", `${staffEvents}/${event.id}/preview`)).json(),
+  );
+  expect(preview.image).toEqual(withImage.image);
+  await expectError(await app.request(withImage.image!.url), 401, "STAFF_SESSION_REQUIRED");
+});
+
+test("guests reach the image at an immutable URL only while the Event is published", async () => {
+  const { event, performance } = await newShow();
+  const staffImage = (await updatedEvent(await upload(event.id, "photo.jpg", { alt: "Kören" })))
+    .image!;
+  const version = staffImage.url.split("/").at(-1)!;
+  const publicUrl = `/api/events/${event.slug}/image/${version}`;
+  await expectError(await app.request(publicUrl), 404, "EVENT_NOT_FOUND");
+
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+  const guestEvent = publicEvent.parse(
+    await (await app.request(`/api/events/${event.slug}`)).json(),
+  );
+  expect(guestEvent.image).toEqual({ ...staffImage, url: publicUrl });
+  const image = await app.request(publicUrl);
+  expect(image.status).toBe(200);
+  expect(image.headers.get("content-type")).toBe("image/jpeg");
+  expect(image.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  expect(new Uint8Array(await image.arrayBuffer())).toEqual(await fixture("photo.jpg"));
+  await expectError(
+    await app.request(`/api/events/${event.slug}/image/not-the-version`),
+    404,
+    "EVENT_NOT_FOUND",
+  );
+
+  expect((await send("POST", `/api/staff/performances/${performance.id}/unpublish`)).status).toBe(
+    200,
+  );
+  await expectError(await app.request(publicUrl), 404, "EVENT_NOT_FOUND");
+});
+
+test("publishing is refused while the Event image has no alt text", async () => {
+  const { event, performance } = await newShow();
+  await updatedEvent(await upload(event.id, "photo.png"));
+
+  await expectError(
+    await send("POST", `/api/staff/performances/${performance.id}/publish`),
+    409,
+    "EVENT_IMAGE_ALT_REQUIRED",
+  );
+  await expectError(
+    await send("POST", `${staffEvents}/${event.id}/publish`, { performanceIds: [performance.id] }),
+    409,
+    "EVENT_IMAGE_ALT_REQUIRED",
+  );
+
+  await updatedEvent(await send("PATCH", `${staffEvents}/${event.id}/image`, { alt: "Kören" }));
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+  await expectError(
+    await send("PATCH", `${staffEvents}/${event.id}/image`, { alt: " " }),
+    409,
+    "EVENT_IMAGE_ALT_REQUIRED",
+  );
+  await expectError(
+    await upload(event.id, "photo.png", { alt: "" }),
+    409,
+    "EVENT_IMAGE_ALT_REQUIRED",
+  );
+});
+
+test("an Organizer re-crops and re-credits the image without changing its URL", async () => {
+  const { event } = await newShow();
+  const uploaded = (await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören" })))
+    .image!;
+  const recropped = await updatedEvent(
+    await send("PATCH", `${staffEvents}/${event.id}/image`, {
+      focalPoint: { x: 20, y: 75.5 },
+      credit: "Per Foto",
+    }),
+  );
+  expect(recropped.image).toEqual({
+    ...uploaded,
+    focalPoint: { x: 20, y: 75.5 },
+    credit: "Per Foto",
+  });
+  await expectError(
+    await send("PATCH", `${staffEvents}/${event.id}/image`, { focalPoint: { x: 101, y: 0 } }),
+    400,
+    "INVALID_REQUEST",
+  );
+  const uncredited = await updatedEvent(
+    await send("PATCH", `${staffEvents}/${event.id}/image`, { credit: null }),
+  );
+  expect(uncredited.image?.credit).toBeNull();
+
+  const { event: bare } = await newShow();
+  await expectError(
+    await send("PATCH", `${staffEvents}/${bare.id}/image`, { alt: "Kören" }),
+    404,
+    "EVENT_IMAGE_NOT_FOUND",
+  );
+});
+
+test("replacing or removing the image gives it a new URL and deletes the old file", async () => {
+  const { event, performance } = await newShow();
+  const first = (
+    await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören", credit: "Anna Foto" }))
+  ).image!;
+  const firstKey = storedKeys.at(-1)!;
+  await updatedEvent(
+    await send("PATCH", `${staffEvents}/${event.id}/image`, { focalPoint: { x: 10, y: 10 } }),
+  );
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+
+  const replaced = (await updatedEvent(await upload(event.id, "photo-lossy.webp"))).image!;
+  expect(replaced.url).not.toBe(first.url);
+  expect(replaced).toMatchObject({
+    alt: "Kören",
+    credit: "Anna Foto",
+    focalPoint: { x: 50, y: 50 },
+  });
+  expect(await storage.get(firstKey)).toBeNull();
+  const firstVersion = first.url.split("/").at(-1);
+  await expectError(
+    await app.request(`/api/events/${event.slug}/image/${firstVersion}`),
+    404,
+    "EVENT_NOT_FOUND",
+  );
+  const replacedVersion = replaced.url.split("/").at(-1);
+  const served = await app.request(`/api/events/${event.slug}/image/${replacedVersion}`);
+  expect(served.headers.get("content-type")).toBe("image/webp");
+
+  const replacedKey = storedKeys.at(-1)!;
+  const removed = await updatedEvent(await send("DELETE", `${staffEvents}/${event.id}/image`));
+  expect(removed.image).toBeNull();
+  expect(await storage.get(replacedKey)).toBeNull();
+  await expectError(
+    await app.request(`/api/events/${event.slug}/image/${replacedVersion}`),
+    404,
+    "EVENT_NOT_FOUND",
+  );
+  const guestEvent = publicEvent.parse(
+    await (await app.request(`/api/events/${event.slug}`)).json(),
+  );
+  expect(guestEvent.image).toBeNull();
+});
+
+test("refuses files that are not small JPEG, PNG or WebP images and keeps no copy", async () => {
+  const { event } = await newShow();
+  const before = storedKeys.length;
+  await expectError(
+    await upload(event.id, "image.svg", {}, new TextEncoder().encode("<svg/>")),
+    400,
+    "IMAGE_UNSUPPORTED",
+  );
+  await expectError(await upload(event.id, "too-wide.jpg"), 413, "IMAGE_TOO_LARGE");
+  const oversized = new Uint8Array(1_700_000);
+  oversized.set(await fixture("photo.png"));
+  await expectError(await upload(event.id, "huge.png", {}, oversized), 413, "IMAGE_TOO_LARGE");
+  expect(storedKeys.length).toBe(before);
+
+  const unpublishedAltless = await newShow();
+  const refused = await app.request(`${staffEvents}/${unpublishedAltless.event.id}/image`, {
+    method: "PUT",
+    headers: organizerAuth,
+    body: new FormData(),
+  });
+  await expectError(refused, 400, "INVALID_REQUEST");
+});
+
+test("a failed upload leaves no stored file behind", async () => {
+  const { event, performance } = await newShow();
+  await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören" }));
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+  const keep = storedKeys.at(-1)!;
+  await expectError(
+    await upload(event.id, "photo.png", { alt: "" }),
+    409,
+    "EVENT_IMAGE_ALT_REQUIRED",
+  );
+  expect(await storage.get(storedKeys.at(-1)!)).toBeNull();
+  expect(await storage.get(keep)).not.toBeNull();
+});
+
+test("only Organizers can change or read an Event image through the staff routes", async () => {
+  const { event } = await newShow();
+  const imagePath = `${staffEvents}/${event.id}/image`;
+  for (const method of ["PUT", "PATCH", "DELETE"]) {
+    await expectError(await app.request(imagePath, { method }), 401, "STAFF_SESSION_REQUIRED");
+  }
+  await expectError(await app.request(`${imagePath}/some-version`), 401, "STAFF_SESSION_REQUIRED");
+});
