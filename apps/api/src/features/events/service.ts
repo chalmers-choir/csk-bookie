@@ -5,7 +5,7 @@ import {
   publicImageUrl,
   toEventImage,
 } from "~/features/event-images/event-image";
-import { getBookingState } from "./booking-state";
+import { bookingStateOf } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
 import { type Event, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
@@ -26,10 +26,7 @@ export function toPublicPerformance(
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
-    bookingState:
-      capacity === null
-        ? null
-        : getBookingState({ ...performance, capacity }, reservedTicketCount, now),
+    bookingState: bookingStateOf(performance, reservedTicketCount, now),
     started: performance.startsAt <= now,
   };
 }

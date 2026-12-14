@@ -35,7 +35,7 @@ beforeAll(async () => {
   await seedLocalStaff(db);
   app = createApp({
     reserveBooking: createPublicBooking(db, clock),
-    organizerEvents: createOrganizerEvents(db, clock),
+    organizerEvents: createOrganizerEvents(db, { clock }),
     eventImages: createEventImages(db, createPostgresImageStorage(db)),
     discounts: createDiscounts(db),
     websiteConcerts: (origin) => listWebsiteConcerts(db, origin),
@@ -195,6 +195,29 @@ test("the feed shows a ticketed Event with its published Performances and public
       },
     ],
   });
+});
+
+test("a Discount code's Code-only Price class never appears in the feed", async () => {
+  const event = await createEvent("vaarkonsert-2027");
+  await publish((await addPerformance(event.id, "2027-04-05T19:00")).id);
+  const discounts = `${staffEvents}/${event.id}/discounts`;
+  const codeOnly = await send("POST", `${discounts}/price-classes`, {
+    name: "Körmedlem",
+    priceMinor: 0,
+  });
+  expect(codeOnly.status).toBe(201);
+  const code = await send("POST", `${discounts}/codes`, {
+    code: "KORMEDLEM",
+    priceClassId: (await codeOnly.json()).id,
+    ticketLimit: null,
+    expiresAtLocal: null,
+    note: null,
+  });
+  expect(code.status).toBe(201);
+
+  const { concerts } = await readFeed();
+  const concert = concerts.find(({ slug }) => slug === "vaarkonsert-2027");
+  expect(concert?.prices.map(({ name }) => name)).toEqual(["Ordinarie", "Student"]);
 });
 
 test("the feed shows a Free-entry Event without prices or a booking link", async () => {

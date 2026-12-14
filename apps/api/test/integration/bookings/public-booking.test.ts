@@ -169,7 +169,7 @@ test("publishes shared Event copy and all four availability states without expos
     status: 409,
     body: { code: "BOOKING_NOT_YET_OPEN", bookingOpensAt: now.toISOString() },
   });
-  const organizer = createOrganizerEvents(secondConnection.db, () => instant);
+  const organizer = createOrganizerEvents(secondConnection.db, { clock: () => instant });
   expect(await organizer.transition(event.id, "pause")).toHaveProperty("performance");
   expect((await get(app, event.event.slug)).bookingState).toBe("closed");
   expect(await post(app, event.id)).toEqual({ status: 409, body: { code: "BOOKING_CLOSED" } });
@@ -314,7 +314,7 @@ test("replays the original receipt after price changes and close, and scopes the
   });
   const originalTickets = (await storedReservation(event.id)).storedTickets;
 
-  const organizer = createOrganizerEvents(secondConnection.db, () => instant);
+  const organizer = createOrganizerEvents(secondConnection.db, { clock: () => instant });
   expect(
     await organizer.update(event.eventId, { priceClasses: [ordinaryPrice(25000)] }),
   ).toHaveProperty("event");
@@ -395,7 +395,7 @@ test.each([
 test("an Organizer pause takes effect before a waiting Booking can reserve", async () => {
   const event = await seedEvent("pause-race");
   const app = appFor(firstConnection.db);
-  const organizer = createOrganizerEvents(secondConnection.db, () => now);
+  const organizer = createOrganizerEvents(secondConnection.db, { clock: () => now });
   const { pause, booking } = await whileHoldingEventLock(event.id, async () => {
     const pause = organizer.transition(event.id, "pause");
     await waitForEventLockRequests(1);
@@ -412,7 +412,7 @@ test("an Organizer pause takes effect before a waiting Booking can reserve", asy
 test("a waiting capacity reduction observes the Tickets from a concurrent reservation", async () => {
   const event = await seedEvent("capacity-race", { capacity: 1 });
   const app = appFor(firstConnection.db);
-  const organizer = createOrganizerEvents(secondConnection.db, () => now);
+  const organizer = createOrganizerEvents(secondConnection.db, { clock: () => now });
   const { booking, change } = await whileHoldingEventLock(event.id, async () => {
     const booking = post(app, event.id);
     await waitForEventLockRequests(1);
@@ -504,7 +504,7 @@ test("requires reservation opt-in and applies each class's door price", async ()
     status: 409,
     body: { allowReservations: false },
   });
-  const organizer = createOrganizerEvents(secondConnection.db, () => now);
+  const organizer = createOrganizerEvents(secondConnection.db, { clock: () => now });
   expect(await organizer.update(event.eventId, { allowReservations: true })).toHaveProperty(
     "event",
   );

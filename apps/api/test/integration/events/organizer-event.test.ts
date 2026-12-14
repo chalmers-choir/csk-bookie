@@ -72,7 +72,7 @@ beforeAll(async () => {
       get: (slug, origin) => findPublicEvent(db, { slug }, { origin, now }),
     },
     reserveBooking: createPublicBooking(db, () => now),
-    organizerEvents: createOrganizerEvents(db, () => now),
+    organizerEvents: createOrganizerEvents(db, { clock: () => now }),
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
   });

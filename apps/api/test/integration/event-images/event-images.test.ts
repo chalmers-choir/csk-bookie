@@ -41,7 +41,7 @@ beforeAll(async () => {
       return key;
     },
   };
-  const organizerEvents = createOrganizerEvents(db, () => now);
+  const organizerEvents = createOrganizerEvents(db, { clock: () => now });
   app = createApp({
     events: {
       list: () => listPublicEvents(db, now),

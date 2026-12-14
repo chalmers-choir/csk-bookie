@@ -41,7 +41,7 @@ const auth = {} as Record<"organizer" | "door" | "matineeDoor", Record<string, s
 function appFor(db: Database) {
   return createApp({
     reserveBooking: createPublicBooking(db, clock),
-    organizerEvents: createOrganizerEvents(db, clock),
+    organizerEvents: createOrganizerEvents(db, { clock }),
     door: { lookup: createDoorLookup(db, clock), commands: createDoorCommands(db, clock) },
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),

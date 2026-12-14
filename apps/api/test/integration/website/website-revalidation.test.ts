@@ -97,7 +97,7 @@ beforeAll(async () => {
     retryDelaysMs: [0, 0],
   });
   const onWebsiteChange = revalidation.notify;
-  const organizerEvents = createOrganizerEvents(db, () => now, { onWebsiteChange });
+  const organizerEvents = createOrganizerEvents(db, { clock: () => now, onWebsiteChange });
   app = createApp({
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents,
@@ -242,6 +242,32 @@ test("each change the website shows calls it once, after the change commits", as
     send("POST", `${staffEvents}/${event.id}/publish`, {
       performanceIds: [performance.id, second.id],
     }),
+  );
+});
+
+test("a write that changes nothing the website shows doesn't call it", async () => {
+  const { event, performance } = await newShow();
+  await expectRevalidations(1, () =>
+    send("POST", `/api/staff/performances/${performance.id}/publish`),
+  );
+  await expectRevalidations(0, () =>
+    send("POST", `/api/staff/performances/${performance.id}/publish`),
+  );
+  await expectRevalidations(0, () =>
+    send("POST", `${staffEvents}/${event.id}/publish`, { performanceIds: [performance.id] }),
+  );
+  await expectRevalidations(0, () =>
+    send("PATCH", `${staffEvents}/${event.id}`, { summary: "Körmusik i vår." }),
+  );
+  await expectRevalidations(0, () =>
+    send("PATCH", `${staffEvents}/${event.id}`, { allowReservations: true }),
+  );
+  await expectRevalidations(0, () =>
+    send("PATCH", `/api/staff/performances/${performance.id}`, { capacity: 20 }),
+  );
+  await expectRevalidations(1, uploadImage(event.id));
+  await expectRevalidations(0, () =>
+    send("PATCH", `${staffEvents}/${event.id}/image`, { alt: "Kören" }),
   );
 });
 

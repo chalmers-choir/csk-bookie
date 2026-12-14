@@ -83,7 +83,7 @@ export function createRuntime(
         })
       : undefined;
   const onWebsiteChange = revalidation?.notify;
-  const organizerEvents = createOrganizerEvents(db, undefined, { onWebsiteChange });
+  const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
   const app = createApp({
     web,

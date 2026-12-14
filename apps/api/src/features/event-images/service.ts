@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { and, eq, exists } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { isShownToGuests } from "~/features/events/service";
+import { createWebsiteChangeNotice } from "~/features/events/website-change";
 import { events, performances } from "~/features/events/tables";
-import type { EventImageRecord, FocalPoint } from "./event-image";
+import { type EventImageRecord, type FocalPoint, lacksAltText } from "./event-image";
 import { inspectImage, stripMetadata } from "./image-file";
 import type { ImageStorage, StoredImageFile } from "./storage";
 
@@ -46,8 +48,10 @@ function credited(credit: string | null | undefined) {
 export function createEventImages(
   db: Database,
   storage: ImageStorage,
-  { onWebsiteChange = () => {} }: { onWebsiteChange?: () => void } = {},
+  { onWebsiteChange }: { onWebsiteChange?: () => void } = {},
 ) {
+  const noticeWebsiteChange = createWebsiteChangeNotice(onWebsiteChange);
+
   /**
    * Writes the Event's next image inside a locked transaction. A published Event can't show an
    * image without alt text, so that change is refused, like Event copy. Once the change commits,
@@ -57,23 +61,24 @@ export function createEventImages(
     eventId: string,
     next: (current: EventImageRecord | null) => EventImageRecord | null | typeof missingImage,
   ) {
-    let shown = false;
-    const result = await db.transaction(async (tx) => {
-      const [event] = await tx
-        .select({ image: events.image, firstPublishedAt: events.firstPublishedAt })
-        .from(events)
-        .where(eq(events.id, eventId))
-        .for("update");
-      if (!event) return missingEvent;
-      const image = next(event.image);
-      if (image && "code" in image) return image;
-      if (event.firstPublishedAt && image && !image.alt.trim()) return altRequired;
-      await tx.update(events).set({ image }).where(eq(events.id, eventId));
-      shown = await isShownToGuests(tx, eventId);
-      return { ...changed, replaced: event.image?.storageKey };
-    });
-    if (shown && "changed" in result) onWebsiteChange();
-    return result;
+    return noticeWebsiteChange((websiteChanged) =>
+      db.transaction(async (tx) => {
+        const [event] = await tx
+          .select({ image: events.image, firstPublishedAt: events.firstPublishedAt })
+          .from(events)
+          .where(eq(events.id, eventId))
+          .for("update");
+        if (!event) return missingEvent;
+        const image = next(event.image);
+        if (image && "code" in image) return image;
+        if (event.firstPublishedAt && lacksAltText(image)) return altRequired;
+        await tx.update(events).set({ image }).where(eq(events.id, eventId));
+        if (!isDeepStrictEqual(image, event.image) && (await isShownToGuests(tx, eventId))) {
+          websiteChanged();
+        }
+        return { ...changed, replaced: event.image?.storageKey };
+      }),
+    );
   }
 
   async function forgetFile(key: string | undefined) {

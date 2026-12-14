@@ -7,7 +7,7 @@ import {
   organizerImagePath,
   toEventImage,
 } from "~/features/event-images/event-image";
-import { getBookingState } from "./booking-state";
+import { bookingStateOf } from "./booking-state";
 import type {
   EventConflictCode,
   OrganizerEvent,
@@ -25,6 +25,7 @@ import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { findEventPreview, isShownToGuests } from "./service";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
+import { createWebsiteChangeNotice, differsIn } from "./website-change";
 
 type Connection = Database | Transaction;
 type PerformanceRow = typeof performances.$inferSelect;
@@ -54,7 +55,6 @@ function toOrganizerPerformance(
   event: Event,
   now: Date,
 ): OrganizerPerformance {
-  const { capacity } = performance;
   return {
     id: performance.id,
     eventId: performance.eventId,
@@ -65,13 +65,10 @@ function toOrganizerPerformance(
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
     bookingClosesAt: performance.bookingClosesAt?.toISOString() ?? null,
     schedule: formatEventSchedule(performance),
-    capacity,
+    capacity: performance.capacity,
     status: performance.status,
     bookingsPaused: performance.bookingsPaused,
-    bookingState:
-      capacity === null
-        ? null
-        : getBookingState({ ...performance, capacity }, reservedTicketCount, now),
+    bookingState: bookingStateOf(performance, reservedTicketCount, now),
     started: performance.startsAt <= now,
     reservedTicketCount,
     hasBookings,
@@ -117,6 +114,14 @@ function withPaymentNote<Input extends { paymentNote?: string | null }>(input: I
 
 function hasEventLocation({ venue, address }: Pick<Event, "venue" | "address">) {
   return Boolean(venue.trim() && address.trim());
+}
+
+/** Why the Event can't have a published Performance yet, or null when it can. */
+function publishBlocker(event: Event) {
+  if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
+  if (!hasEventLocation(event)) return conflict("EVENT_LOCATION_REQUIRED");
+  if (lacksAltText(event.image)) return conflict("EVENT_IMAGE_ALT_REQUIRED");
+  return null;
 }
 
 function isSlugInUse(error: unknown) {
@@ -210,10 +215,9 @@ function decideTransition(
   now: Date,
 ) {
   switch (action) {
-    case "publish":
-      if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
-      if (!hasEventLocation(event)) return conflict("EVENT_LOCATION_REQUIRED");
-      if (lacksAltText(event.image)) return conflict("EVENT_IMAGE_ALT_REQUIRED");
+    case "publish": {
+      const blocker = publishBlocker(event);
+      if (blocker) return blocker;
       if (performance.startsAt <= now) return conflict("PERFORMANCE_ALREADY_STARTED");
       return {
         changes: {
@@ -221,6 +225,7 @@ function decideTransition(
           firstPublishedAt: performance.firstPublishedAt ?? now,
         },
       };
+    }
     case "unpublish":
       if (hasBookings) return conflict("PERFORMANCE_HAS_BOOKINGS");
       return { changes: { status: "draft" as const } };
@@ -233,7 +238,29 @@ function decideTransition(
 }
 
 /** The Performance fields the Choir website shows. */
-const websiteFields = ["status", "startsAt", "timeZone", "venue", "address"];
+const websitePerformanceFields: (keyof PerformanceRow)[] = [
+  "status",
+  "startsAt",
+  "timeZone",
+  "venue",
+  "address",
+];
+
+/** The Event fields the Choir website shows. */
+const websiteEventFields: (keyof Event)[] = [
+  "slug",
+  "title",
+  "summary",
+  "body",
+  "paymentNote",
+  "venue",
+  "address",
+  "image",
+  "subchoirs",
+  "freeEntry",
+  "currency",
+  "priceClasses",
+];
 
 /**
  * Organizer reads and writes of Events and Performances. `onWebsiteChange` runs after a write
@@ -241,9 +268,13 @@ const websiteFields = ["status", "startsAt", "timeZone", "venue", "address"];
  */
 export function createOrganizerEvents(
   db: Database,
-  clock: () => Date = () => new Date(),
-  { onWebsiteChange = () => {} }: { onWebsiteChange?: () => void } = {},
+  {
+    clock = () => new Date(),
+    onWebsiteChange,
+  }: { clock?: () => Date; onWebsiteChange?: () => void } = {},
 ) {
+  const noticeWebsiteChange = createWebsiteChangeNotice(onWebsiteChange);
+
   function readPerformances(connection: Connection, eventIds: string[]) {
     return connection
       .select(performanceColumns)
@@ -302,35 +333,38 @@ export function createOrganizerEvents(
       | typeof invalidRequest
       | { status: 409; code: PerformanceConflictCode },
   ) {
-    let websiteChanged = false;
-    const result = await db.transaction(async (tx) => {
-      const locked = await lockPerformanceWithEvent(tx, id);
-      if (!locked) return missingPerformance;
-      const now = clock();
-      const decision = decide(locked.state, locked.event, now);
-      if ("code" in decision) return decision;
-      const changes = Object.fromEntries(
-        Object.entries(decision.changes).filter(([, value]) => value !== undefined),
-      );
-      if (Object.keys(changes).length) {
-        await tx.update(performances).set(changes).where(eq(performances.id, id));
-      }
-      websiteChanged =
-        (locked.state.performance.status === "published" || changes.status === "published") &&
-        websiteFields.some((field) => field in changes);
-      if (changes.status === "published" && !locked.event.firstPublishedAt) {
-        await tx
-          .update(events)
-          .set({ firstPublishedAt: now })
-          .where(eq(events.id, locked.event.id));
-      }
-      const updated = await readPerformance(tx, id);
-      return updated
-        ? { performance: toOrganizerPerformance(updated, locked.event, now) }
-        : missingPerformance;
-    });
-    if (websiteChanged && "performance" in result) onWebsiteChange();
-    return result;
+    return noticeWebsiteChange((websiteChanged) =>
+      db.transaction(async (tx) => {
+        const locked = await lockPerformanceWithEvent(tx, id);
+        if (!locked) return missingPerformance;
+        const now = clock();
+        const decision = decide(locked.state, locked.event, now);
+        if ("code" in decision) return decision;
+        const changes = Object.fromEntries(
+          Object.entries(decision.changes).filter(([, value]) => value !== undefined),
+        );
+        if (Object.keys(changes).length) {
+          await tx.update(performances).set(changes).where(eq(performances.id, id));
+        }
+        if (changes.status === "published" && !locked.event.firstPublishedAt) {
+          await tx
+            .update(events)
+            .set({ firstPublishedAt: now })
+            .where(eq(events.id, locked.event.id));
+        }
+        const updated = await readPerformance(tx, id);
+        if (!updated) return missingPerformance;
+        const before = locked.state.performance;
+        const after = updated.performance;
+        if (
+          (before.status === "published" || after.status === "published") &&
+          differsIn(before, after, websitePerformanceFields)
+        ) {
+          websiteChanged();
+        }
+        return { performance: toOrganizerPerformance(updated, locked.event, now) };
+      }),
+    );
   }
 
   return {
@@ -385,68 +419,83 @@ export function createOrganizerEvents(
 
     async update(id: string, input: OrganizerEventPatch) {
       const patch = withPaymentNote(input);
-      let websiteChanged = false;
       try {
-        const result = await db.transaction(async (tx) => {
-          const event = await lockEvent(tx, id);
-          if (!event) return missingEvent;
-          const { freeEntry = event.freeEntry, priceClasses, currency, allowReservations } = patch;
-          const switching = freeEntry !== event.freeEntry;
-          const settings = resolveTicketSettings(
-            freeEntry,
-            { priceClasses, currency, allowReservations },
-            switching ? undefined : event,
-          );
-          if (!settings) return invalidRequest;
-          if (
-            event.firstPublishedAt &&
-            ((patch.slug !== undefined && patch.slug !== event.slug) ||
-              (!switching && settings.currency !== event.currency))
-          ) {
-            return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
-          }
-          const next = { ...event, ...patch };
-          if (event.firstPublishedAt && !hasEventCopy(next)) return conflict("EVENT_COPY_REQUIRED");
-          if (event.firstPublishedAt && !hasEventLocation(next)) {
-            return conflict("EVENT_LOCATION_REQUIRED");
-          }
-          if (switching) {
-            // Bookings lock their Performance row, so lock every Performance before counting them.
-            await tx
-              .select({ id: performances.id })
-              .from(performances)
-              .where(eq(performances.eventId, id))
-              .for("update");
-            const shows = await readPerformances(tx, [id]);
-            if (shows.some(({ hasBookings }) => hasBookings)) {
-              return conflict("EVENT_HAS_BOOKINGS");
+        return await noticeWebsiteChange((websiteChanged) =>
+          db.transaction(async (tx) => {
+            const event = await lockEvent(tx, id);
+            if (!event) return missingEvent;
+            const {
+              freeEntry = event.freeEntry,
+              priceClasses,
+              currency,
+              allowReservations,
+            } = patch;
+            const switching = freeEntry !== event.freeEntry;
+            const settings = resolveTicketSettings(
+              freeEntry,
+              { priceClasses, currency, allowReservations },
+              switching ? undefined : event,
+            );
+            if (!settings) return invalidRequest;
+            if (
+              event.firstPublishedAt &&
+              ((patch.slug !== undefined && patch.slug !== event.slug) ||
+                (!switching && settings.currency !== event.currency))
+            ) {
+              return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
             }
-            await tx
-              .update(performances)
-              .set(
-                freeEntry
-                  ? {
-                      capacity: null,
-                      bookingOpensAt: null,
-                      bookingClosesAt: null,
-                      bookingsPaused: false,
-                    }
-                  : { capacity: 0 },
-              )
-              .where(eq(performances.eventId, id));
-          }
-          const changes = Object.fromEntries(
-            Object.entries({ ...patch, ...settings, freeEntry }).filter(
-              ([, value]) => value !== undefined,
-            ),
-          );
-          await tx.update(events).set(changes).where(eq(events.id, id));
-          websiteChanged = await isShownToGuests(tx, id);
-          const updated = await readEvent(tx, id);
-          return updated ? { event: updated } : missingEvent;
-        });
-        if (websiteChanged && "event" in result) onWebsiteChange();
-        return result;
+            const next = { ...event, ...patch };
+            if (event.firstPublishedAt && !hasEventCopy(next))
+              return conflict("EVENT_COPY_REQUIRED");
+            if (event.firstPublishedAt && !hasEventLocation(next)) {
+              return conflict("EVENT_LOCATION_REQUIRED");
+            }
+            if (switching) {
+              // Bookings lock their Performance row, so lock every Performance before counting them.
+              await tx
+                .select({ id: performances.id })
+                .from(performances)
+                .where(eq(performances.eventId, id))
+                .for("update");
+              const shows = await readPerformances(tx, [id]);
+              if (shows.some(({ hasBookings }) => hasBookings)) {
+                return conflict("EVENT_HAS_BOOKINGS");
+              }
+              await tx
+                .update(performances)
+                .set(
+                  freeEntry
+                    ? {
+                        capacity: null,
+                        bookingOpensAt: null,
+                        bookingClosesAt: null,
+                        bookingsPaused: false,
+                      }
+                    : { capacity: 0 },
+                )
+                .where(eq(performances.eventId, id));
+            }
+            const changes = Object.fromEntries(
+              Object.entries({ ...patch, ...settings, freeEntry }).filter(
+                ([, value]) => value !== undefined,
+              ),
+            );
+            const [after] = await tx
+              .update(events)
+              .set(changes)
+              .where(eq(events.id, id))
+              .returning();
+            if (
+              after &&
+              differsIn(event, after, websiteEventFields) &&
+              (await isShownToGuests(tx, id))
+            ) {
+              websiteChanged();
+            }
+            const updated = await readEvent(tx, id);
+            return updated ? { event: updated } : missingEvent;
+          }),
+        );
       } catch (error) {
         if (isSlugInUse(error)) return conflict("EVENT_SLUG_IN_USE");
         throw error;
@@ -503,41 +552,41 @@ export function createOrganizerEvents(
       });
     },
 
-    async publishPerformances(eventId: string, performanceIds: string[]) {
-      const result = await db.transaction(async (tx) => {
-        const event = await lockEvent(tx, eventId);
-        if (!event) return missingEvent;
-        const ids = Array.from(new Set(performanceIds));
-        const selection = and(eq(performances.eventId, eventId), inArray(performances.id, ids));
-        const selected = await tx
-          .select({ startsAt: performances.startsAt })
-          .from(performances)
-          .where(selection)
-          .for("update");
-        if (selected.length !== ids.length) return missingPerformance;
-        if (!hasEventCopy(event)) return conflict("EVENT_COPY_REQUIRED");
-        if (!hasEventLocation(event)) return conflict("EVENT_LOCATION_REQUIRED");
-        if (lacksAltText(event.image)) return conflict("EVENT_IMAGE_ALT_REQUIRED");
-        const now = clock();
-        if (selected.some(({ startsAt }) => startsAt <= now)) {
-          return conflict("PERFORMANCE_ALREADY_STARTED");
-        }
-        await tx
-          .update(events)
-          .set({ firstPublishedAt: event.firstPublishedAt ?? now })
-          .where(eq(events.id, eventId));
-        await tx
-          .update(performances)
-          .set({
-            status: "published",
-            firstPublishedAt: sql`coalesce(${performances.firstPublishedAt}, ${now.toISOString()}::timestamptz)`,
-          })
-          .where(selection);
-        const updated = await readEvent(tx, eventId);
-        return updated ? { event: updated } : missingEvent;
-      });
-      if ("event" in result) onWebsiteChange();
-      return result;
+    publishPerformances(eventId: string, performanceIds: string[]) {
+      return noticeWebsiteChange((websiteChanged) =>
+        db.transaction(async (tx) => {
+          const event = await lockEvent(tx, eventId);
+          if (!event) return missingEvent;
+          const ids = Array.from(new Set(performanceIds));
+          const selection = and(eq(performances.eventId, eventId), inArray(performances.id, ids));
+          const selected = await tx
+            .select({ startsAt: performances.startsAt, status: performances.status })
+            .from(performances)
+            .where(selection)
+            .for("update");
+          if (selected.length !== ids.length) return missingPerformance;
+          const blocker = publishBlocker(event);
+          if (blocker) return blocker;
+          const now = clock();
+          if (selected.some(({ startsAt }) => startsAt <= now)) {
+            return conflict("PERFORMANCE_ALREADY_STARTED");
+          }
+          await tx
+            .update(events)
+            .set({ firstPublishedAt: event.firstPublishedAt ?? now })
+            .where(eq(events.id, eventId));
+          await tx
+            .update(performances)
+            .set({
+              status: "published",
+              firstPublishedAt: sql`coalesce(${performances.firstPublishedAt}, ${now.toISOString()}::timestamptz)`,
+            })
+            .where(selection);
+          if (selected.some(({ status }) => status !== "published")) websiteChanged();
+          const updated = await readEvent(tx, eventId);
+          return updated ? { event: updated } : missingEvent;
+        }),
+      );
     },
   };
 }

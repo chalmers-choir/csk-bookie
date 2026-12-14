@@ -62,7 +62,7 @@ beforeAll(async () => {
         },
       },
     }),
-    organizerEvents: createOrganizerEvents(db, clock),
+    organizerEvents: createOrganizerEvents(db, { clock }),
     discounts: createDiscounts(db),
     door: { lookup: createDoorLookup(db, clock), commands: createDoorCommands(db, clock) },
     volunteerAccess: createVolunteerAccess(db, { now: clock }),
