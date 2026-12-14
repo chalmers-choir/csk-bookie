@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { type ImageContentType, inspectImage } from "~/features/event-images/image-file";
+import {
+  type ImageContentType,
+  inspectImage,
+  stripMetadata,
+} from "~/features/event-images/image-file";
 
 function fixture(name: string) {
   return Bun.file(new URL(`../../fixtures/images/${name}`, import.meta.url)).bytes();
@@ -27,4 +31,32 @@ test("refuses an image cut off before its size", async () => {
   expect(inspectImage(png.subarray(0, 20))).toBe(null);
   const jpeg = await fixture("photo.jpg");
   expect(inspectImage(jpeg.subarray(0, 40))).toBe(null);
+});
+
+function concat(...parts: Uint8Array[]) {
+  return new Uint8Array(parts.flatMap((part) => Array.from(part)));
+}
+
+test.each<[string, string, ImageContentType]>([
+  ["photo-exif.png", "photo.png", "image/png"],
+  ["photo-exif.webp", "photo-alpha.webp", "image/webp"],
+])("strips EXIF, XMP and comments from %s and keeps the image", async (name, clean, type) => {
+  expect(stripMetadata(await fixture(name), type)).toEqual(await fixture(clean));
+});
+
+test("strips EXIF, XMP and comments from a JPEG and keeps the image", async () => {
+  const jpeg = await fixture("photo.jpg");
+  // photo.jpg is JFIF (20 bytes) then a 17-byte encoder comment, then the image.
+  const withoutComment = concat(jpeg.subarray(0, 20), jpeg.subarray(37));
+  expect(stripMetadata(await fixture("photo-exif.jpg"), "image/jpeg")).toEqual(withoutComment);
+});
+
+test("leaves an image without metadata as it is", async () => {
+  const png = await fixture("photo.png");
+  expect(stripMetadata(png, "image/png")).toEqual(png);
+});
+
+test("refuses an image whose metadata can't be walked", async () => {
+  const png = await fixture("photo-exif.png");
+  expect(stripMetadata(png.subarray(0, 60), "image/png")).toBe(null);
 });

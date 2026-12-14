@@ -4,7 +4,7 @@ import type { Database } from "~/db/client";
 import { isShownToGuests } from "~/features/events/service";
 import { events, performances } from "~/features/events/tables";
 import type { EventImageRecord, FocalPoint } from "./event-image";
-import { inspectImage } from "./image-file";
+import { inspectImage, stripMetadata } from "./image-file";
 import type { ImageStorage, StoredImageFile } from "./storage";
 
 /** The browser resizes and re-encodes before upload, so a larger file was not prepared by Bookie. */
@@ -87,7 +87,10 @@ export function createEventImages(
       if (!facts) return unsupported;
       if (facts.width > maxImageEdge || facts.height > maxImageEdge) return tooLarge;
 
-      const file: StoredImageFile = { bytes, contentType: facts.contentType };
+      const stripped = stripMetadata(bytes, facts.contentType);
+      if (!stripped) return unsupported;
+
+      const file: StoredImageFile = { bytes: stripped, contentType: facts.contentType };
       const storageKey = await storage.put(file);
       let result: Awaited<ReturnType<typeof changeImage>> | undefined;
       try {

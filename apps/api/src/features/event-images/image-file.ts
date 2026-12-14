@@ -94,3 +94,88 @@ export function inspectImage(bytes: Uint8Array): ImageFacts | null {
   if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) return inspectWebp(bytes, view);
   return null;
 }
+
+function joined(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/** APP1 holds EXIF and XMP, COM holds comments. JFIF (APP0), ICC (APP2) and Adobe (APP14) stay. */
+function isJpegMetadata(marker: number) {
+  return marker === 0xfe || (marker >= 0xe1 && marker <= 0xef && ![0xe2, 0xee].includes(marker));
+}
+
+function stripJpeg(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const kept: Uint8Array[] = [bytes.subarray(0, 2)];
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    const marker = bytes[offset + 1]!;
+    // Start of scan: the rest is entropy-coded image data.
+    if (marker === 0xda) return joined([...kept, bytes.subarray(offset)]);
+    const end = offset + 2 + view.getUint16(offset + 2);
+    if (end > bytes.length) return null;
+    if (!isJpegMetadata(marker)) kept.push(bytes.subarray(offset, end));
+    offset = end;
+  }
+  return null;
+}
+
+const pngMetadata = ["eXIf", "tEXt", "zTXt", "iTXt", "tIME"];
+
+function stripPng(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const kept: Uint8Array[] = [bytes.subarray(0, 8)];
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const end = offset + 12 + view.getUint32(offset);
+    if (end > bytes.length) return null;
+    const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+    if (!pngMetadata.includes(type)) kept.push(bytes.subarray(offset, end));
+    if (type === "IEND") return joined(kept);
+    offset = end;
+  }
+  return null;
+}
+
+const vp8xExifFlag = 0x08;
+const vp8xXmpFlag = 0x04;
+
+function stripWebp(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const kept: Uint8Array[] = [];
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const size = view.getUint32(offset + 4, true);
+    const end = offset + 8 + size + (size % 2);
+    if (end > bytes.length) return null;
+    const type = String.fromCharCode(...bytes.subarray(offset, offset + 4));
+    if (type !== "EXIF" && type !== "XMP ") kept.push(bytes.subarray(offset, end));
+    offset = end;
+  }
+  if (offset !== bytes.length) return null;
+  const out = joined([bytes.subarray(0, 12), ...kept]);
+  new DataView(out.buffer).setUint32(4, out.length - 8, true);
+  if (ascii(out, 12, "VP8X")) out[20] = out[20]! & ~(vp8xExifFlag | vp8xXmpFlag);
+  return out;
+}
+
+/**
+ * The image without EXIF, XMP or comments, which can carry where and with what a photo was
+ * taken. The pixels and colour profile are kept as they are. Null when the file's structure
+ * can't be walked. The browser already re-encodes; this covers uploads that skip it.
+ */
+export function stripMetadata(
+  bytes: Uint8Array,
+  contentType: ImageContentType,
+): Uint8Array<ArrayBuffer> | null {
+  if (contentType === "image/jpeg") return stripJpeg(bytes);
+  if (contentType === "image/png") return stripPng(bytes);
+  return stripWebp(bytes);
+}

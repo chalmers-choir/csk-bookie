@@ -162,7 +162,7 @@ test("an Organizer uploads an Event image and sees it before the Event is publis
 
 test("guests reach the image at an immutable URL only while the Event is published", async () => {
   const { event, performance } = await newShow();
-  const staffImage = (await updatedEvent(await upload(event.id, "photo.jpg", { alt: "Kören" })))
+  const staffImage = (await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören" })))
     .image!;
   const version = staffImage.url.split("/").at(-1)!;
   const publicUrl = `/api/events/${event.slug}/image/${version}`;
@@ -177,9 +177,9 @@ test("guests reach the image at an immutable URL only while the Event is publish
   expect(guestEvent.image).toEqual({ ...staffImage, url: `http://localhost${publicUrl}` });
   const image = await app.request(publicUrl);
   expect(image.status).toBe(200);
-  expect(image.headers.get("content-type")).toBe("image/jpeg");
+  expect(image.headers.get("content-type")).toBe("image/png");
   expect(image.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
-  expect(new Uint8Array(await image.arrayBuffer())).toEqual(await fixture("photo.jpg"));
+  expect(new Uint8Array(await image.arrayBuffer())).toEqual(await fixture("photo.png"));
   await expectError(
     await app.request(`/api/events/${event.slug}/image/not-the-version`),
     404,
@@ -190,6 +190,16 @@ test("guests reach the image at an immutable URL only while the Event is publish
     200,
   );
   await expectError(await app.request(publicUrl), 404, "EVENT_NOT_FOUND");
+});
+
+test("the server strips EXIF and XMP from an upload that skipped the browser", async () => {
+  const { event } = await newShow();
+  const staffImage = (await updatedEvent(await upload(event.id, "photo-exif.jpg"))).image!;
+  const served = await send("GET", staffImage.url);
+  expect(served.status).toBe(200);
+  const text = new TextDecoder("latin1").decode(await served.arrayBuffer());
+  expect(text).toContain("JFIF");
+  expect(text).not.toContain("SECRET");
 });
 
 test("publishing is refused while the Event image has no alt text", async () => {
