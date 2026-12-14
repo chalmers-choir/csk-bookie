@@ -520,7 +520,10 @@ test("a Free-entry Event publishes with its schedule and no booking path", async
   await signInAsOrganizer(page);
   await page.getByRole("link", { name: "New Event" }).click();
   await page.getByLabel("Title").fill("Open rehearsal");
-  await page.getByLabel("Description").fill("Come and listen to us rehearse.");
+  await page.getByLabel("Summary").fill("Come and listen to us rehearse.");
+  await page.getByLabel("Body").fill("We rehearse for the spring concert.");
+  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill("org-open-rehearsal");
   await page.getByRole("checkbox", { name: "Free entry" }).check();
   await expect(page.getByLabel("Online price (SEK)", { exact: true })).toHaveCount(0);
@@ -529,7 +532,6 @@ test("a Free-entry Event publishes with its schedule and no booking path", async
   await expect(page.getByRole("link", { name: "Discount codes" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Door volunteers" })).toHaveCount(0);
 
-  await page.getByLabel("Venue").fill("Chalmers Kårhus");
   await pickDate(page, "Starts", 5, 17);
   await page.getByLabel("Starts time").fill("19:00");
   await expect(page.getByLabel("Seats")).toHaveCount(0);
