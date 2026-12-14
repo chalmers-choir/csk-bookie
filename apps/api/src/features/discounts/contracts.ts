@@ -57,6 +57,7 @@ const discountPerformance = z.strictObject({
   startsAt: dateTime,
   timeZone: z.string(),
   venue: z.string(),
+  address: z.string(),
   confirmed: count,
   held: count,
   bookings: z.array(z.strictObject({ id: z.uuid(), reference: z.string(), quantity: count })),

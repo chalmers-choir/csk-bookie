@@ -39,7 +39,8 @@ function price(name: string, online: number, door: number | null = null): PriceC
 }
 
 interface DemoPerformance {
-  venue: string;
+  /** A Location that replaces the Event's. */
+  locationOverride?: { venue: string; address: string };
   startsAt: string;
   capacity: number;
   draft?: boolean;
@@ -54,6 +55,8 @@ interface DemoEvent {
   summary: string;
   body: string;
   paymentNote?: string;
+  venue: string;
+  address: string;
   priceClasses: PriceClass[];
   allowReservations: boolean;
   performances: DemoPerformance[];
@@ -81,9 +84,10 @@ const demoEvents: DemoEvent[] = [
     paymentNote: "Biljetter kan också köpas i dörren med Swish eller kontanter.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
     allowReservations: true,
+    venue: "Annedalskyrkan",
+    address: "Övre Husargatan 21, Göteborg",
     performances: [
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-18T18:00:00Z",
         capacity: 220,
         bookings: [
@@ -98,7 +102,6 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
         startsAt: "2026-12-19T14:00:00Z",
         capacity: 220,
         bookings: [
@@ -110,7 +113,7 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        venue: "Annedalskyrkan, Göteborg",
+        locationOverride: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
         startsAt: "2026-12-20T16:00:00Z",
         capacity: 220,
         draft: true,
@@ -142,6 +145,8 @@ try {
           summary: demo.summary,
           body: demo.body,
           paymentNote: demo.paymentNote ?? null,
+          venue: demo.venue,
+          address: demo.address,
           priceClasses: demo.priceClasses,
           allowReservations: demo.allowReservations,
           currency: "SEK",
@@ -156,7 +161,7 @@ try {
           .insert(performances)
           .values({
             eventId: event.id,
-            venue: show.venue,
+            ...show.locationOverride,
             startsAt: new Date(show.startsAt),
             timeZone: zone,
             capacity: show.capacity,

@@ -11,6 +11,7 @@ import {
   asBookable,
   type BookablePerformance,
   type Performance,
+  performanceLocation,
 } from "~/features/events/performance";
 import { performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
@@ -57,7 +58,7 @@ function bookingConfirmation(
       id: performance.id,
       startsAt: performance.startsAt.toISOString(),
       timeZone: performance.timeZone,
-      venue: performance.venue,
+      ...performanceLocation(performance, performance.event),
     },
   };
 }

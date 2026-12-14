@@ -33,9 +33,10 @@ const eventInput: OrganizerEventInput = {
   priceClasses: [ordinaryPrice()],
   allowReservations: true,
   currency: "SEK",
+  venue: "Concert Hall",
+  address: "Götaplatsen 8, Göteborg",
 };
 const performanceInput: PerformanceInput = {
-  venue: "Concert Hall",
   schedule: {
     timeZone: "Europe/Stockholm",
     startsAtLocal: "2027-04-02T19:00",
@@ -405,7 +406,7 @@ test("preserves the Performance, Ticket inventory and snapshotted price after a 
 
   await expectError(await action(show.id, "unpublish"), 409, "PERFORMANCE_HAS_BOOKINGS");
   for (const changes of [
-    { venue: "New venue" },
+    { locationOverride: { venue: "New venue", address: "Kungsgatan 1, Göteborg" } },
     { schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-03T19:00" } },
     { schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-02T20:00" } },
     {
@@ -602,7 +603,7 @@ test("publishes selected Performances together and shares prices while availabil
   const createSibling = async (day: number) => {
     const response = await addPerformance(event.id, {
       capacity: 10,
-      venue: "Second hall",
+      locationOverride: { venue: "Second hall", address: "Vasagatan 2, Göteborg" },
       schedule: { ...performanceInput.schedule, startsAtLocal: `2027-04-0${day}T19:00` },
     });
     expect(response.status).toBe(201);
@@ -649,6 +650,89 @@ test("publishes selected Performances together and shares prices while availabil
   await updated(await action(second.id, "unpublish"));
   expect((await app.request(path)).status).toBe(404);
   now = new Date(currentTime);
+});
+
+test("a Performance takes its Event's Location unless it overrides both venue and address", async () => {
+  const { event, performance: own } = await newShow({ slug: "located-concert" });
+  expect(own).toMatchObject({
+    locationOverride: null,
+    venue: "Concert Hall",
+    address: "Götaplatsen 8, Göteborg",
+  });
+  const elsewhere = { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" };
+  const created = await addPerformance(event.id, {
+    locationOverride: elsewhere,
+    schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-03T19:00" },
+  });
+  expect(created.status).toBe(201);
+  const away = organizerPerformance.parse(await created.json());
+  expect(away).toMatchObject({ locationOverride: elsewhere, ...elsewhere });
+
+  await updatedEvent(
+    await send("POST", `${staffEvents}/${event.id}/publish`, {
+      performanceIds: [own.id, away.id],
+    }),
+  );
+  const moved = await updatedEvent(
+    await editEvent(event.id, { venue: "Stora salen", address: "Sven Hultins gata 6, Göteborg" }),
+  );
+  expect(moved).toMatchObject({ venue: "Stora salen", address: "Sven Hultins gata 6, Göteborg" });
+  expect(moved.performances).toMatchObject([
+    { id: own.id, venue: "Stora salen", address: "Sven Hultins gata 6, Göteborg" },
+    { id: away.id, ...elsewhere },
+  ]);
+  const guestEvent = await (await app.request("/api/events/located-concert")).json();
+  expect(guestEvent.performances).toMatchObject([
+    { id: own.id, venue: "Stora salen", address: "Sven Hultins gata 6, Göteborg" },
+    { id: away.id, ...elsewhere },
+  ]);
+
+  const returned = await updated(await editPerformance(away.id, { locationOverride: null }));
+  expect(returned).toMatchObject({
+    locationOverride: null,
+    venue: "Stora salen",
+    address: "Sven Hultins gata 6, Göteborg",
+  });
+});
+
+test("publishing needs the Event's Location and an override needs both fields", async () => {
+  const { event, performance } = await newShow({
+    slug: "unplaced-concert",
+    venue: "",
+    address: "",
+  });
+  await expectError(await action(performance.id, "publish"), 409, "EVENT_LOCATION_REQUIRED");
+  await expectError(
+    await send("POST", `${staffEvents}/${event.id}/publish`, { performanceIds: [performance.id] }),
+    409,
+    "EVENT_LOCATION_REQUIRED",
+  );
+  await updatedEvent(await editEvent(event.id, { venue: "Concert Hall" }));
+  await expectError(await action(performance.id, "publish"), 409, "EVENT_LOCATION_REQUIRED");
+
+  for (const locationOverride of [
+    { venue: "Vasaaulan", address: "" },
+    { venue: " ", address: "Hörsalsvägen 1, Göteborg" },
+    { venue: "Vasaaulan" },
+  ]) {
+    await expectError(
+      await send("PATCH", `${staffPerformances}/${performance.id}`, { locationOverride }),
+      400,
+      "INVALID_REQUEST",
+    );
+    await expectError(
+      await send("POST", `${staffEvents}/${event.id}/performances`, {
+        ...performanceInput,
+        locationOverride,
+      }),
+      400,
+      "INVALID_REQUEST",
+    );
+  }
+
+  await updatedEvent(await editEvent(event.id, { address: "Götaplatsen 8, Göteborg" }));
+  await updated(await action(performance.id, "publish"));
+  await expectError(await editEvent(event.id, { venue: " " }), 409, "EVENT_LOCATION_REQUIRED");
 });
 
 test("an Organizer names any combination of performing Subchoirs, and guests see them in the website's order", async () => {

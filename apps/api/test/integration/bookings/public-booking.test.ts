@@ -58,6 +58,7 @@ async function seedEvent(slug: string, overrides: Partial<EventWithPerformanceIn
     summary: "Sånger om våren",
     body: "Kören sjunger vårsånger.",
     venue: "Concert Hall",
+    address: "Götaplatsen 8, Göteborg",
     capacity: 10,
     startsAt,
     timeZone: "Europe/Stockholm",
@@ -272,7 +273,8 @@ test("checks capacity before presenting a stale quote and requires the accepted 
       id: event.id,
       startsAt: startsAt.toISOString(),
       timeZone: event.timeZone,
-      venue: event.venue,
+      venue: "Concert Hall",
+      address: "Götaplatsen 8, Göteborg",
     },
   });
   const { storedBookings, storedTickets, storedDeliveries } = await storedReservation(event.id);

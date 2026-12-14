@@ -10,8 +10,9 @@ import type {
 import { subchoirOrder } from "~/shared/subchoirs";
 
 /**
- * What the Organizer edits for the whole Event: the copy, the link, the performing Subchoirs and
- * the ticket settings. A Free-entry Event keeps its price drafts in the form but doesn't save them.
+ * What the Organizer edits for the whole Event: the copy, the Location, the link, the performing
+ * Subchoirs and the ticket settings. A Free-entry Event keeps its price drafts in the form but
+ * doesn't save them.
  */
 export interface EventDetailsValues {
   title: string;
@@ -21,6 +22,8 @@ export interface EventDetailsValues {
   body: string;
   /** Optional. Blank means no note. */
   paymentNote: string;
+  venue: string;
+  address: string;
   slug: string;
   subchoirs: Subchoir[];
   freeEntry: boolean;
@@ -34,7 +37,10 @@ export interface EventDetailsValues {
  * means the server default applies.
  */
 export interface PerformanceValues {
+  /** Whether the Performance replaces the Event's Location with `venue` and `address`. */
+  differentLocation: boolean;
   venue: string;
+  address: string;
   timeZone: string;
   startsAt: string;
   bookingOpensAt: string;
@@ -64,6 +70,8 @@ export function newEventDetails(): EventDetailsValues {
     summary: "",
     body: "",
     paymentNote: "",
+    venue: "",
+    address: "",
     slug: "",
     subchoirs: [],
     freeEntry: false,
@@ -73,7 +81,9 @@ export function newEventDetails(): EventDetailsValues {
 }
 
 export const newPerformance: PerformanceValues = {
+  differentLocation: false,
   venue: "",
+  address: "",
   timeZone: "Europe/Stockholm",
   startsAt: "",
   bookingOpensAt: "",
@@ -137,6 +147,8 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
     summary: event.summary,
     body: event.body,
     paymentNote: event.paymentNote ?? "",
+    venue: event.venue,
+    address: event.address,
     slug: event.slug,
     subchoirs: event.subchoirs,
     freeEntry: event.freeEntry,
@@ -154,7 +166,9 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
 
 export function performanceValuesFrom(show: OrganizerPerformance): PerformanceValues {
   return {
-    venue: show.venue,
+    differentLocation: show.locationOverride !== null,
+    venue: show.locationOverride?.venue ?? "",
+    address: show.locationOverride?.address ?? "",
     timeZone: show.schedule.timeZone,
     startsAt: show.schedule.startsAtLocal,
     bookingOpensAt: show.schedule.bookingOpensAtLocal ?? "",
@@ -167,7 +181,9 @@ export function lockedPerformanceFields(show: OrganizerPerformance | null) {
   const locked = new Set<PerformanceField>();
   if (!show) return locked;
   if (show.hasBookings) {
-    for (const field of ["venue", "startsAt"] as const) locked.add(field);
+    for (const field of ["differentLocation", "venue", "address", "startsAt"] as const) {
+      locked.add(field);
+    }
   }
   if (show.status === "published" && show.started) {
     for (const field of ["capacity", "bookingOpensAt", "bookingClosesAt"] as const) {
@@ -181,6 +197,8 @@ export type DraftProblem =
   | "copyRequired"
   | "slugInvalid"
   | "venueRequired"
+  | "addressRequired"
+  | "locationRequired"
   | "dateTimeIncomplete"
   | "closesAfterStart"
   | "opensAfterClose"
@@ -194,6 +212,8 @@ export const draftProblemMessages: Record<DraftProblem, string> = {
   copyRequired: "A published Event needs a title, summary and body.",
   slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
   venueRequired: "Enter the venue.",
+  addressRequired: "Enter the street address.",
+  locationRequired: "A published Event needs a venue and an address.",
   dateTimeIncomplete: "Choose both a date and a time.",
   closesAfterStart: "Booking must close no later than the performance start.",
   opensAfterClose: "Booking must open before it closes.",
@@ -213,6 +233,8 @@ export function validateEventDetails(
   if (published && !values.title.trim()) problems.title = "copyRequired";
   if (published && !values.summary.trim()) problems.summary = "copyRequired";
   if (published && !values.body.trim()) problems.body = "copyRequired";
+  if (published && !values.venue.trim()) problems.venue = "locationRequired";
+  if (published && !values.address.trim()) problems.address = "locationRequired";
   if (!slugPattern.test(values.slug)) problems.slug = "slugInvalid";
   if (values.freeEntry) return problems;
   if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
@@ -236,7 +258,8 @@ export function validatePerformance(
   { reservedTicketCount, freeEntry }: { reservedTicketCount: number; freeEntry: boolean },
 ) {
   const problems: Partial<Record<PerformanceField, DraftProblem>> = {};
-  if (!values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.venue.trim()) problems.venue = "venueRequired";
+  if (values.differentLocation && !values.address.trim()) problems.address = "addressRequired";
 
   for (const field of ["startsAt", "bookingOpensAt", "bookingClosesAt"] as const) {
     const value = values[field];
@@ -275,6 +298,8 @@ function editableEventInput(values: EventDetailsValues, currency: string): Organ
     body: values.body.trim(),
     paymentNote: values.paymentNote.trim() || null,
     subchoirs: subchoirOrder.filter((code) => values.subchoirs.includes(code)),
+    venue: values.venue.trim(),
+    address: values.address.trim(),
     freeEntry: values.freeEntry,
   };
   if (values.freeEntry) return copy;
@@ -303,9 +328,14 @@ export function performanceInput(values: PerformanceValues, freeEntry: boolean):
     bookingOpensAtLocal: freeEntry ? null : values.bookingOpensAt || null,
     bookingClosesAtLocal: freeEntry ? null : values.bookingClosesAt || null,
   };
-  if (freeEntry) return { venue: values.venue.trim(), schedule };
+  const place = {
+    locationOverride: values.differentLocation
+      ? { venue: values.venue.trim(), address: values.address.trim() }
+      : null,
+  };
+  if (freeEntry) return { ...place, schedule };
   return {
-    venue: values.venue.trim(),
+    ...place,
     schedule,
     capacity: parseCapacity(values.capacity) ?? 0,
   };

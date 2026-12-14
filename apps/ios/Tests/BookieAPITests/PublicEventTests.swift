@@ -58,6 +58,7 @@ private struct PublicEventTransport: ClientTransport {
                     "summary": "",
                     "body": "",
                     "paymentNote": null,
+                    "subchoirs": [],
                     "freeEntry": \(freeEntry),
                     "priceClasses": \(freeEntry ? "[]" : #"[{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}]"#),
                     "allowReservations": false,
@@ -65,6 +66,7 @@ private struct PublicEventTransport: ClientTransport {
                     "performances": [{
                         "id": "22222222-2222-4222-8222-222222222222",
                         "venue": "Gothenburg",
+                        "address": "Götaplatsen 8, Göteborg",
                         "startsAt": "\(timestamp)",
                         "timeZone": "Europe/Stockholm",
                         "bookingOpensAt": null,

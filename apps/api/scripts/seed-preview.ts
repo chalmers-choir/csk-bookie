@@ -24,6 +24,7 @@ try {
       summary: "Test event for Preview sign-in.",
       body: "A test Event for Preview sign-in.",
       venue: "Test venue",
+      address: "Testgatan 1, Göteborg",
       startsAt,
       timeZone: "Europe/Stockholm",
       capacity: 10,

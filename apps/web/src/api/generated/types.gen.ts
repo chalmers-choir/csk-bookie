@@ -11,6 +11,10 @@ export type PublicEventSummary = {
      * Venue of the next Performance, or the last one when all are past
      */
     venue: string;
+    /**
+     * Address of the same Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     upcomingCount: number;
@@ -60,7 +64,14 @@ export type Subchoir = 'mk' | 'dk' | 'kk';
 
 export type PublicPerformance = {
     id: string;
+    /**
+     * The venue of the Performance's Location
+     */
     venue: string;
+    /**
+     * The street address of the Performance's Location
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -89,6 +100,7 @@ export type PublicBookingConfirmation = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
     };
 };
 
@@ -204,6 +216,8 @@ export type OrganizerEvent = {
     summary: string;
     body: string;
     paymentNote: string | null;
+    venue: string;
+    address: string;
     freeEntry: boolean;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
@@ -232,7 +246,18 @@ export type OrganizerEvent = {
 export type OrganizerPerformance = {
     id: string;
     eventId: string;
+    locationOverride: {
+        venue: string;
+        address: string;
+    } | null;
+    /**
+     * The venue of the Performance's Location, after any override
+     */
     venue: string;
+    /**
+     * The address of the Performance's Location, after any override
+     */
+    address: string;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -265,7 +290,7 @@ export type PerformanceSchedule = {
 };
 
 export type OrganizerEventConflict = {
-    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_HAS_BOOKINGS';
+    code: 'EVENT_SLUG_IN_USE' | 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'EVENT_SLUG_OR_CURRENCY_LOCKED' | 'EVENT_HAS_BOOKINGS';
 };
 
 export type OrganizerEventInput = {
@@ -283,6 +308,14 @@ export type OrganizerEventInput = {
      * How else guests can pay. An empty note is stored as null.
      */
     paymentNote?: string | null;
+    /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
     /**
      * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
      */
@@ -318,6 +351,14 @@ export type OrganizerEventPatch = {
      */
     paymentNote?: string | null;
     /**
+     * Required before a Performance is published
+     */
+    venue?: string;
+    /**
+     * Required before a Performance is published
+     */
+    address?: string;
+    /**
      * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
      */
     freeEntry?: boolean;
@@ -337,11 +378,17 @@ export type OrganizerEventPatch = {
 };
 
 export type OrganizerPerformanceConflict = {
-    code: 'EVENT_COPY_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED' | 'FREE_ENTRY_EVENT';
+    code: 'EVENT_COPY_REQUIRED' | 'EVENT_LOCATION_REQUIRED' | 'PERFORMANCE_NOT_PUBLISHED' | 'PERFORMANCE_HAS_BOOKINGS' | 'PERFORMANCE_PUBLISHED' | 'PERFORMANCE_LOCKED' | 'PERFORMANCE_ALREADY_STARTED' | 'PERFORMANCE_CAPACITY_BELOW_RESERVED' | 'FREE_ENTRY_EVENT';
 };
 
 export type PerformanceInput = {
-    venue: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule: PerformanceScheduleInput;
     /**
      * Required for a ticketed Event. Omit for a Free-entry Event.
@@ -363,7 +410,13 @@ export type PerformanceScheduleInput = {
 };
 
 export type PerformancePatch = {
-    venue?: string;
+    /**
+     * A Location that replaces the Event's. Null or absent uses the Event's.
+     */
+    locationOverride?: {
+        venue: string;
+        address: string;
+    } | null;
     schedule?: PerformanceScheduleInput;
     /**
      * Required for a ticketed Event. Omit for a Free-entry Event.
@@ -457,6 +510,7 @@ export type OrganizerDiscountCode = {
         startsAt: string;
         timeZone: string;
         venue: string;
+        address: string;
         confirmed: number;
         held: number;
         bookings: Array<{
@@ -486,6 +540,7 @@ export type DoorPerformance = {
     id: string;
     title: string;
     venue: string;
+    address: string;
     startsAt: string;
     timeZone: string;
 };

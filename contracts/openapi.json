@@ -30,6 +30,10 @@
             "type": "string",
             "description": "Venue of the next Performance, or the last one when all are past"
           },
+          "address": {
+            "type": "string",
+            "description": "Address of the same Performance's Location"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -46,6 +50,7 @@
           "slug",
           "title",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "upcomingCount"
@@ -173,7 +178,12 @@
             "format": "uuid"
           },
           "venue": {
-            "type": "string"
+            "type": "string",
+            "description": "The venue of the Performance's Location"
+          },
+          "address": {
+            "type": "string",
+            "description": "The street address of the Performance's Location"
           },
           "startsAt": {
             "type": "string",
@@ -212,6 +222,7 @@
         "required": [
           "id",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -290,13 +301,17 @@
               },
               "venue": {
                 "type": "string"
+              },
+              "address": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "startsAt",
               "timeZone",
-              "venue"
+              "venue",
+              "address"
             ],
             "additionalProperties": false
           }
@@ -708,6 +723,12 @@
             "type": "string",
             "nullable": true
           },
+          "venue": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
           "freeEntry": {
             "type": "boolean"
           },
@@ -757,6 +778,8 @@
           "summary",
           "body",
           "paymentNote",
+          "venue",
+          "address",
           "freeEntry",
           "priceClasses",
           "allowReservations",
@@ -779,8 +802,34 @@
             "type": "string",
             "format": "uuid"
           },
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false
+          },
           "venue": {
-            "type": "string"
+            "type": "string",
+            "description": "The venue of the Performance's Location, after any override"
+          },
+          "address": {
+            "type": "string",
+            "description": "The address of the Performance's Location, after any override"
           },
           "startsAt": {
             "type": "string",
@@ -848,7 +897,9 @@
         "required": [
           "id",
           "eventId",
+          "locationOverride",
           "venue",
+          "address",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -900,6 +951,7 @@
             "enum": [
               "EVENT_SLUG_IN_USE",
               "EVENT_COPY_REQUIRED",
+              "EVENT_LOCATION_REQUIRED",
               "EVENT_SLUG_OR_CURRENCY_LOCKED",
               "EVENT_HAS_BOOKINGS"
             ]
@@ -931,6 +983,14 @@
             "type": "string",
             "nullable": true,
             "description": "How else guests can pay. An empty note is stored as null."
+          },
+          "venue": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "address": {
+            "type": "string",
+            "description": "Required before a Performance is published"
           },
           "freeEntry": {
             "type": "boolean",
@@ -991,6 +1051,14 @@
             "nullable": true,
             "description": "How else guests can pay. An empty note is stored as null."
           },
+          "venue": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
+          "address": {
+            "type": "string",
+            "description": "Required before a Performance is published"
+          },
           "freeEntry": {
             "type": "boolean",
             "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
@@ -1028,6 +1096,7 @@
             "type": "string",
             "enum": [
               "EVENT_COPY_REQUIRED",
+              "EVENT_LOCATION_REQUIRED",
               "PERFORMANCE_NOT_PUBLISHED",
               "PERFORMANCE_HAS_BOOKINGS",
               "PERFORMANCE_PUBLISHED",
@@ -1045,9 +1114,27 @@
       "PerformanceInput": {
         "type": "object",
         "properties": {
-          "venue": {
-            "type": "string",
-            "minLength": 1
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false,
+            "description": "A Location that replaces the Event's. Null or absent uses the Event's."
           },
           "schedule": {
             "$ref": "#/components/schemas/PerformanceScheduleInput"
@@ -1060,7 +1147,6 @@
           }
         },
         "required": [
-          "venue",
           "schedule"
         ],
         "additionalProperties": false
@@ -1104,9 +1190,27 @@
       "PerformancePatch": {
         "type": "object",
         "properties": {
-          "venue": {
-            "type": "string",
-            "minLength": 1
+          "locationOverride": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "venue": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Vasaaulan"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "example": "Hörsalsvägen 1, Göteborg"
+              }
+            },
+            "required": [
+              "venue",
+              "address"
+            ],
+            "additionalProperties": false,
+            "description": "A Location that replaces the Event's. Null or absent uses the Event's."
           },
           "schedule": {
             "$ref": "#/components/schemas/PerformanceScheduleInput"
@@ -1441,6 +1545,9 @@
                 "venue": {
                   "type": "string"
                 },
+                "address": {
+                  "type": "string"
+                },
                 "confirmed": {
                   "type": "integer",
                   "minimum": 0
@@ -1480,6 +1587,7 @@
                 "startsAt",
                 "timeZone",
                 "venue",
+                "address",
                 "confirmed",
                 "held",
                 "bookings"
@@ -1560,6 +1668,9 @@
           "venue": {
             "type": "string"
           },
+          "address": {
+            "type": "string"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -1573,6 +1684,7 @@
           "id",
           "title",
           "venue",
+          "address",
           "startsAt",
           "timeZone"
         ],

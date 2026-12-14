@@ -53,6 +53,8 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page
     .getByLabel("Payment note")
     .fill("Biljetter kan också köpas i dörren med Swish eller kontanter.");
+  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill(slug);
   await page.getByLabel("Online price (SEK)", { exact: true }).fill("120");
   await page.getByRole("checkbox", { name: "Let guests pay at the door" }).check();
@@ -60,7 +62,7 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 
   await expect(page.getByRole("heading", { name: "Add the first performance" })).toBeVisible();
-  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await expect(page.getByRole("checkbox", { name: "Different location" })).not.toBeChecked();
   await expect(page.getByLabel("Time zone")).toHaveCount(0);
   await pickDate(page, "Starts", 5, 17);
   await page.getByLabel("Starts time").fill("19:00");
@@ -203,7 +205,7 @@ test("after the first Booking the performance is fixed, unpublish is refused and
   await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
   await expect(performances(page).first()).toContainText("2 of 5 reserved");
 
-  await expect(page.getByLabel("Venue")).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Different location" })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Starts date/ })).toBeDisabled();
   await expect(page.getByLabel("Starts time")).toBeDisabled();
   await expect(page.getByText("Fixed after the first booking.").first()).toBeVisible();
@@ -298,7 +300,7 @@ test("a Booking pause keeps the Event page public with booking closed until resu
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
 });
 
-test("a venue edit rejected by a first Booking resets the locked field", async ({
+test("a location edit rejected by a first Booking resets the locked fields", async ({
   page,
   browser,
   baseURL,
@@ -307,16 +309,20 @@ test("a venue edit rejected by a first Booking resets the locked field", async (
   await createDraft(page, { slug: "org-relocated-concert", title: "Relocated concert" });
   await publish(page);
   await edit(page);
-  await expect(page.getByLabel("Venue")).toBeEnabled();
+  const differentLocation = page.getByRole("checkbox", { name: "Different location" });
+  await expect(differentLocation).toBeEnabled();
 
   const guest = await guestPage(browser, baseURL, "org-relocated-concert");
   await book(guest, 1);
 
+  await differentLocation.check();
   await page.getByLabel("Venue").fill("Another hall");
+  await page.getByLabel("Address").fill("Annan gata 1, Göteborg");
   await page.getByRole("button", { name: "Save performance" }).click();
-  await expect(page.getByRole("alert")).toContainText("venue are fixed");
-  await expect(page.getByLabel("Venue")).toBeDisabled();
-  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
+  await expect(page.getByRole("alert")).toContainText("location are fixed");
+  await expect(differentLocation).toBeDisabled();
+  await expect(differentLocation).not.toBeChecked();
+  await expect(performances(page).first()).toContainText("Chalmers Kårhus");
   await expect(performances(page).first()).toContainText("1 of 40 reserved");
 });
 
@@ -381,9 +387,10 @@ test("publishes two Performances together and routes guests to the chosen show",
 
   await expect(page.getByRole("region", { name: "Add the first performance" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add performance" }).click();
-  await expect(page.getByLabel("Venue")).toHaveValue("Chalmers Kårhus");
   await expect(page.getByLabel("Seats")).toHaveValue("40");
+  await page.getByRole("checkbox", { name: "Different location" }).check();
   await page.getByLabel("Venue").fill("Second Hall");
+  await page.getByLabel("Address").fill("Andra gatan 2, Göteborg");
   await pickDate(page, "Starts", 5, 18);
   await page.getByLabel("Starts time").fill("19:00");
   await page

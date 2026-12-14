@@ -2,20 +2,21 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { getBookingState } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
-import type { Event } from "./performance";
+import { type Event, performanceLocation } from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
 
 export function toPublicPerformance(
   performance: typeof performances.$inferSelect,
+  event: Event,
   reservedTicketCount: number,
   now: Date,
 ): PublicPerformance {
   const { capacity } = performance;
   return {
     id: performance.id,
-    venue: performance.venue,
+    ...performanceLocation(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
@@ -45,7 +46,7 @@ export function toPublicEvent(
     currency: event.currency,
     subchoirs: orderSubchoirs(event.subchoirs),
     performances: shows.map((show) =>
-      toPublicPerformance(show.performance, show.reservedTicketCount, now),
+      toPublicPerformance(show.performance, event, show.reservedTicketCount, now),
     ),
   };
 }
@@ -59,7 +60,8 @@ export async function listPublicEvents(
     .select({
       slug: events.slug,
       title: events.title,
-      venue: performances.venue,
+      event: { venue: events.venue, address: events.address },
+      performance: { venue: performances.venue, address: performances.address },
       startsAt: performances.startsAt,
       timeZone: performances.timeZone,
     })
@@ -80,8 +82,11 @@ export async function listPublicEvents(
       if (upcoming) event.upcomingCount++;
     } else {
       listed.set(show.slug, {
-        ...show,
+        slug: show.slug,
+        title: show.title,
+        ...performanceLocation(show.performance, show.event),
         startsAt: show.startsAt.toISOString(),
+        timeZone: show.timeZone,
         upcomingCount: upcoming ? 1 : 0,
       });
     }

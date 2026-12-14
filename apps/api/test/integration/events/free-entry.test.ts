@@ -98,6 +98,8 @@ async function createEvent(slug: string, input: Partial<OrganizerEventInput> = {
     title: "Open rehearsal",
     summary: "Come and listen.",
     body: "An open rehearsal.",
+    venue: "Kårhuset",
+    address: "Chalmersplatsen 1, Göteborg",
     freeEntry: true,
     ...input,
   });
@@ -107,7 +109,6 @@ async function createEvent(slug: string, input: Partial<OrganizerEventInput> = {
 
 async function addPerformance(eventId: string, input: Record<string, unknown> = {}) {
   const response = await send("POST", `/api/staff/events/${eventId}/performances`, {
-    venue: "Kårhuset",
     schedule,
     ...input,
   });
@@ -288,13 +289,11 @@ test("a Free-entry Event takes no ticket settings", async () => {
 
   const event = await createEvent("free-settings");
   const withCapacity = await send("POST", `/api/staff/events/${event.id}/performances`, {
-    venue: "Kårhuset",
     schedule,
     capacity: 20,
   });
   expect(withCapacity.status).toBe(400);
   const withWindow = await send("POST", `/api/staff/events/${event.id}/performances`, {
-    venue: "Kårhuset",
     schedule: { ...schedule, bookingOpensAtLocal: "2027-04-01T09:00" },
   });
   expect(withWindow.status).toBe(400);

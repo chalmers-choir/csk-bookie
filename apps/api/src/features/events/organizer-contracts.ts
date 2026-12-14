@@ -4,6 +4,7 @@ import { bookingStates } from "./booking-state";
 import {
   eventNotFound,
   eventSlugPattern,
+  location,
   performanceNotFound,
   performanceParams,
   publicEvent,
@@ -52,6 +53,8 @@ const eventFields = z.strictObject({
     .nullable()
     .optional()
     .describe("How else guests can pay. An empty note is stored as null."),
+  venue: z.string().trim().optional().describe("Required before a Performance is published"),
+  address: z.string().trim().optional().describe("Required before a Performance is published"),
   freeEntry: z
     .boolean()
     .optional()
@@ -75,7 +78,10 @@ export const organizerEventPatch = eventFields.partial().openapi("OrganizerEvent
 
 export const performanceInput = z
   .strictObject({
-    venue: z.string().trim().min(1),
+    locationOverride: location
+      .nullable()
+      .optional()
+      .describe("A Location that replaces the Event's. Null or absent uses the Event's."),
     schedule: scheduleInput,
     capacity: nonnegativeInt
       .optional()
@@ -88,7 +94,9 @@ export const organizerPerformance = z
   .strictObject({
     id: z.uuid(),
     eventId: z.uuid(),
-    venue: z.string(),
+    locationOverride: location.nullable(),
+    venue: z.string().describe("The venue of the Performance's Location, after any override"),
+    address: z.string().describe("The address of the Performance's Location, after any override"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     bookingOpensAt: z.iso.datetime().nullable(),
@@ -113,6 +121,8 @@ export const organizerEvent = z
     summary: z.string(),
     body: z.string(),
     paymentNote: z.string().nullable(),
+    venue: z.string(),
+    address: z.string(),
     freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
@@ -142,6 +152,7 @@ const eventConflict = z
     code: z.enum([
       "EVENT_SLUG_IN_USE",
       "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
       "EVENT_SLUG_OR_CURRENCY_LOCKED",
       "EVENT_HAS_BOOKINGS",
     ]),
@@ -152,6 +163,7 @@ const performanceConflict = z
   .object({
     code: z.enum([
       "EVENT_COPY_REQUIRED",
+      "EVENT_LOCATION_REQUIRED",
       "PERFORMANCE_NOT_PUBLISHED",
       "PERFORMANCE_HAS_BOOKINGS",
       "PERFORMANCE_PUBLISHED",

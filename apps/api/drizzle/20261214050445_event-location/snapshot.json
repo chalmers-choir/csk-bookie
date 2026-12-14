@@ -1,0 +1,129 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1afdeda3-ef37-4774-9d66-0b0712680e3e",
+  "prevIds": ["a9878138-f20f-4a30-ac82-cdd71687ce00"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "venue"],
+      "writes": [
+        "s|col|public.events.venue",
+        "n|col|public.events.venue",
+        "e|col|public.events.venue"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "address"],
+      "writes": [
+        "s|col|public.events.address",
+        "n|col|public.events.address",
+        "e|col|public.events.address"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "performances", "address"],
+      "writes": [
+        "s|col|public.performances.address",
+        "n|col|public.performances.address",
+        "e|col|public.performances.address"
+      ],
+      "reads": ["n|tbl|public.performances", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "performances", "venue"],
+      "writes": ["s|colprop|public.performances.venue.notNull"],
+      "reads": ["n|tbl|public.performances", "n|sch|public", "n|col|public.performances.venue"],
+      "sqlHash": "c211dc14d12ff932"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "performances"],
+      "writes": [
+        "s|ck|public.performances.performances_location_override_complete",
+        "n|ck|public.performances.performances_location_override_complete",
+        "e|ck|public.performances.performances_location_override_complete",
+        "n|con|public.performances.performances_location_override_complete"
+      ],
+      "reads": [
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.performances.venue",
+        "n|col|public.performances.address"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "venue",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_location_override_complete",
+        "value": "(\"venue\" is null) = (\"address\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"performances\",\"venue\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

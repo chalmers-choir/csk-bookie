@@ -30,7 +30,10 @@ export function eventContent(event: PublicEvent) {
     <h2>Föreställningar</h2>
     <ul>
       ${event.performances.map(
-        (performance) => html`<li>${performanceTime(performance)} · ${performance.venue}</li>`,
+        (performance) =>
+          html`<li>
+            ${performanceTime(performance)} · ${performance.venue}, ${performance.address}
+          </li>`,
       )}
     </ul>
   </main>`;
@@ -50,7 +53,7 @@ export function pageMetadata(origin: string, event?: PublicEvent) {
           description: event.summary,
           url,
           startDate: performance.startsAt,
-          location: { "@type": "Place", name: performance.venue },
+          location: { "@type": "Place", name: performance.venue, address: performance.address },
           organizer: { "@type": "Organization", name: choir },
         })),
       }).replaceAll("<", "\\u003c")

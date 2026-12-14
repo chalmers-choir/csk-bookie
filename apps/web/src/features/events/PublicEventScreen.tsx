@@ -161,6 +161,7 @@ function PerformancePicker({
                   {formatEventDateTime(locale, show.startsAt, show.timeZone)}
                 </time>
                 <span className="block font-normal">{show.venue}</span>
+                <span className="block font-normal">{show.address}</span>
               </span>
               <span>
                 {show.bookingState === "not_yet_open" && show.bookingOpensAt

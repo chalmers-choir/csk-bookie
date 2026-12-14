@@ -17,9 +17,9 @@ import type { Subchoir } from "./subchoirs";
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
 /**
- * The concert guests find at one link: title, summary, body, payment note, performing Subchoirs
- * and ticket settings. A Free-entry Event has no ticket settings: no Price classes, reservations
- * or currency.
+ * The concert guests find at one link: title, summary, body, payment note, Location, performing
+ * Subchoirs and ticket settings. A Free-entry Event has no ticket settings: no Price classes,
+ * reservations or currency.
  */
 export const events = snakeCase.table(
   "events",
@@ -31,6 +31,8 @@ export const events = snakeCase.table(
     /** Plain-text paragraphs separated by blank lines. */
     body: text().notNull(),
     paymentNote: text(),
+    venue: text().notNull().default(""),
+    address: text().notNull().default(""),
     firstPublishedAt: timestamp({ withTimezone: true }),
     freeEntry: boolean().notNull().default(false),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
@@ -62,7 +64,9 @@ export const performances = snakeCase.table(
     eventId: uuid()
       .notNull()
       .references(() => events.id),
-    venue: text().notNull(),
+    /** With `address`, a Location that replaces the Event's for this Performance. */
+    venue: text(),
+    address: text(),
     startsAt: timestamp({ withTimezone: true }).notNull(),
     timeZone: text().notNull(),
     capacity: integer(),
@@ -74,6 +78,10 @@ export const performances = snakeCase.table(
   },
   (table) => [
     index("performances_event_idx").on(table.eventId),
+    check(
+      "performances_location_override_complete",
+      sql`(${table.venue} is null) = (${table.address} is null)`,
+    ),
     check("performances_capacity_nonnegative", sql`${table.capacity} >= 0`),
     check(
       "performances_publication_recorded",

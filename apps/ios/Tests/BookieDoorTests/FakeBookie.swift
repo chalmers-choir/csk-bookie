@@ -135,7 +135,7 @@ final class Keys {
 
 enum Fixture {
     static func event(_ id: String, title: String = "Winter Concert") -> String {
-        #"{"id":"\#(id)","title":"\#(title)","venue":"Concert Hall","startsAt":"2027-12-04T18:00:00Z","timeZone":"Europe/Stockholm"}"#
+        #"{"id":"\#(id)","title":"\#(title)","venue":"Concert Hall","address":"Götaplatsen 8, Göteborg","startsAt":"2027-12-04T18:00:00Z","timeZone":"Europe/Stockholm"}"#
     }
 
     static func checkIn(_ id: String = checkInId, at time: String = "2027-12-04T17:40:00Z")

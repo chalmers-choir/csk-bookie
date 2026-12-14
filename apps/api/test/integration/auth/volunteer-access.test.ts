@@ -493,7 +493,6 @@ test("assignment changes affect the signed-in volunteer and each Performance use
     .insert(performances)
     .values({
       eventId: first!.eventId,
-      venue: "Second hall",
       startsAt: new Date("2027-02-13T18:00:00Z"),
       timeZone: first!.timeZone,
       capacity: 10,

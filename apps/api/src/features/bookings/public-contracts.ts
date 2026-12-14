@@ -50,6 +50,7 @@ export const publicBookingConfirmation = z
       startsAt: z.iso.datetime(),
       timeZone: z.string(),
       venue: z.string(),
+      address: z.string(),
     }),
   })
   .openapi("PublicBookingConfirmation");

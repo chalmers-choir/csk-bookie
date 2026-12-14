@@ -8,6 +8,7 @@ export interface CheckoutDraft {
   startsAt: string;
   timeZone: string;
   venue: string;
+  address: string;
   quantities: TicketQuantities;
   discount?: AppliedDiscount;
   name: string;
@@ -27,7 +28,7 @@ export type CheckoutSession =
 const memory = new Map<string, CheckoutSession | null>();
 
 function storageKey(slug: string) {
-  return `bookie:checkout:v3:${slug}`;
+  return `bookie:checkout:v4:${slug}`;
 }
 
 export function readCheckout(slug: string): CheckoutSession | null {
