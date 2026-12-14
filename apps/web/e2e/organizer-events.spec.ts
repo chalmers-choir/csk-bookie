@@ -149,7 +149,7 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toBeVisible();
 
   await page.goto("/staff");
-  const row = page.getByRole("listitem").filter({ hasText: "/events/org-preview-concert" });
+  const row = page.getByRole("listitem").filter({ hasText: "Preview concert" });
   await expect(row).toContainText("0 of 40 reserved");
 });
 
