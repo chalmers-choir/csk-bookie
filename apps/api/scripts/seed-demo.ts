@@ -52,7 +52,9 @@ interface DemoPerformance {
 interface DemoEvent {
   slug: string;
   title: string;
-  description: string;
+  summary: string;
+  body: string;
+  paymentNote?: string;
   venue: string;
   address: string;
   priceClasses: PriceClass[];
@@ -77,8 +79,9 @@ const demoEvents: DemoEvent[] = [
   {
     slug: "varkonsert-demo",
     title: "Vårkonsert (demo)",
-    description:
-      "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
+    summary: "Chalmers Sångkör välkomnar våren med svensk körmusik och folkvisor.",
+    body: "Chalmers Sångkör välkomnar våren med svensk körmusik, folkvisor och ett par överraskningar.\n\nKonserten är cirka 90 minuter med paus.",
+    paymentNote: "Biljetter kan också köpas i dörren med Swish eller kontanter.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
     allowReservations: true,
     venue: "Annedalskyrkan",
@@ -139,7 +142,9 @@ try {
         .values({
           slug: demo.slug,
           title: demo.title,
-          description: demo.description,
+          summary: demo.summary,
+          body: demo.body,
+          paymentNote: demo.paymentNote ?? null,
           venue: demo.venue,
           address: demo.address,
           priceClasses: demo.priceClasses,

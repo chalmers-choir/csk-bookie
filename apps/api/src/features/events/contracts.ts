@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import { bookingStates } from "./booking-state";
 import { priceClass } from "./price-classes";
+import { subchoir } from "./subchoirs";
 
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const eventNotFound = z.object({ code: z.literal("EVENT_NOT_FOUND") });
@@ -46,10 +47,15 @@ export const publicEvent = z
   .strictObject({
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    summary: z.string(),
+    body: z.string().describe("Plain-text paragraphs separated by blank lines"),
+    paymentNote: z.string().nullable(),
     priceClasses: z.array(priceClass),
     allowReservations: z.boolean(),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    subchoirs: z
+      .array(subchoir)
+      .describe("Performing Subchoirs once each, in the Choir website's order"),
     mollieTestCheckout: z.boolean().optional(),
     performances: z.array(publicPerformance),
   })

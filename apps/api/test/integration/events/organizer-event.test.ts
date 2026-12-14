@@ -28,7 +28,8 @@ const currentTime = "2027-04-01T12:00:00Z";
 const eventInput: OrganizerEventInput = {
   slug: "spring-concert",
   title: "Spring concert",
-  description: "Music for spring.",
+  summary: "Music for spring.",
+  body: "Choral music for the new season.",
   priceClasses: [ordinaryPrice()],
   allowReservations: true,
   currency: "SEK",
@@ -201,8 +202,13 @@ test("only Organizers can access every Event administration operation", async ()
 });
 
 test("previews a private draft and republishes at the same link with slug and currency frozen", async () => {
-  const draft = await newEvent({ title: " ", description: "" });
-  expect(draft).toMatchObject({ publicPath: null, hasBeenPublished: false, performances: [] });
+  const draft = await newEvent({ title: " ", summary: "", body: "" });
+  expect(draft).toMatchObject({
+    publicPath: null,
+    hasBeenPublished: false,
+    paymentNote: null,
+    performances: [],
+  });
   const created = await addPerformance(draft.id);
   expect(created.status).toBe(201);
   const show = organizerPerformance.parse(await created.json());
@@ -219,7 +225,17 @@ test("previews a private draft and republishes at the same link with slug and cu
   await expectError(await action(show.id, "pause"), 409, "PERFORMANCE_NOT_PUBLISHED");
   await expectError(await action(show.id, "resume"), 409, "PERFORMANCE_NOT_PUBLISHED");
 
-  const copy = { title: "Vårkonsert", description: "Körmusik i vår." };
+  await updatedEvent(
+    await editEvent(draft.id, { title: "Vårkonsert", summary: "Körmusik i vår." }),
+  );
+  await expectError(await action(show.id, "publish"), 409, "EVENT_COPY_REQUIRED");
+
+  const copy = {
+    title: "Vårkonsert",
+    summary: "Körmusik i vår.",
+    body: "Kören sjunger vårsånger.\n\nEfteråt bjuder vi på fika.",
+    paymentNote: "Biljetter kan också köpas i dörren med Swish eller kontanter.",
+  };
   const detail = await updatedEvent(
     await editEvent(draft.id, { ...copy, slug: "varkonsert", currency: "EUR" }),
   );
@@ -261,7 +277,8 @@ test("previews a private draft and republishes at the same link with slug and cu
     performances: [{ ...previewCopy.performances[0], bookingState: "open" }],
   };
   expect(await (await app.request(`/api${publishedEvent.publicPath}`)).json()).toEqual(publicCopy);
-  await expectError(await editEvent(draft.id, { description: "" }), 409, "EVENT_COPY_REQUIRED");
+  await expectError(await editEvent(draft.id, { body: " " }), 409, "EVENT_COPY_REQUIRED");
+  await expectError(await editEvent(draft.id, { summary: "" }), 409, "EVENT_COPY_REQUIRED");
 
   const unpublished = await updated(await action(show.id, "unpublish"));
   expect(unpublished).toMatchObject({ status: "draft", hasBeenPublished: true });
@@ -406,7 +423,7 @@ test("preserves the Performance, Ticket inventory and snapshotted price after a 
   const changedEvent = await updatedEvent(
     await editEvent(event.id, {
       title: "Corrected title",
-      description: "Corrected description.",
+      summary: "Corrected summary.",
       priceClasses: [ordinaryPrice(15000)],
     }),
   );
@@ -716,4 +733,29 @@ test("publishing needs the Event's Location and an override needs both fields", 
   await updatedEvent(await editEvent(event.id, { address: "Götaplatsen 8, Göteborg" }));
   await updated(await action(performance.id, "publish"));
   await expectError(await editEvent(event.id, { venue: " " }), 409, "EVENT_LOCATION_REQUIRED");
+});
+
+test("an Organizer names any combination of performing Subchoirs, and guests see them in the website's order", async () => {
+  const none = await newEvent({ slug: "subchoir-concert" });
+  expect(none.subchoirs).toEqual([]);
+
+  const all = await updatedEvent(await editEvent(none.id, { subchoirs: ["kk", "dk", "mk", "kk"] }));
+  expect(all.subchoirs).toEqual(["mk", "dk", "kk"]);
+
+  const show = await addPerformance(none.id);
+  const { id } = organizerPerformance.parse(await show.json());
+  await updated(await action(id, "publish"));
+  const guest = await app.request("/api/events/subchoir-concert");
+  expect((await guest.json()).subchoirs).toEqual(["mk", "dk", "kk"]);
+
+  const chamber = await updatedEvent(await editEvent(none.id, { subchoirs: ["kk"] }));
+  expect(chamber.subchoirs).toEqual(["kk"]);
+  const cleared = await updatedEvent(await editEvent(none.id, { subchoirs: [] }));
+  expect(cleared.subchoirs).toEqual([]);
+
+  await expectError(
+    await editEvent(none.id, { subchoirs: ["choir" as "kk"] }),
+    400,
+    "INVALID_REQUEST",
+  );
 });

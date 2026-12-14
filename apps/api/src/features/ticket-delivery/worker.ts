@@ -67,7 +67,8 @@ export async function loadTicketDeliveryContent(
     },
     event: {
       title: event.title,
-      description: event.description,
+      summary: event.summary,
+      paymentNote: event.paymentNote,
       location: performanceLocation(performance, event),
       startsAt: performance.startsAt,
       timeZone: performance.timeZone,

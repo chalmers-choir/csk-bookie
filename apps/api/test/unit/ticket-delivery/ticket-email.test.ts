@@ -14,7 +14,8 @@ function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDelivery
     booking: { reference: "ABCDEFGH23", lines: [ordinaryLine(3)], currency: "SEK" },
     event: {
       title: "Vårkonsert",
-      description: "Sånger om våren <och> sommaren",
+      summary: "Sånger om våren <och> sommaren",
+      paymentNote: "Swisha eller betala kontant i dörren.",
       location: { venue: "Konserthuset", address: "Götaplatsen 8, Göteborg" },
       startsAt: new Date("2027-02-12T18:00:00Z"),
       timeZone: "Europe/Stockholm",
@@ -99,6 +100,7 @@ test("composes one Swedish email with a separate PDF per Ticket", async () => {
   expect(email.text).toContain("help@example.test");
   expect(email.html).toContain('<html lang="sv">');
   expect(email.html).toContain("Sånger om våren &lt;och&gt; sommaren");
+  expect(email.text).toContain("Swisha eller betala kontant i dörren.");
   expect(email.attachments.map(({ filename }) => filename)).toEqual([
     "biljett-1-av-3-ABCDEFGH23.pdf",
     "biljett-2-av-3-ABCDEFGH23.pdf",
@@ -110,6 +112,16 @@ test("composes one Swedish email with a separate PDF per Ticket", async () => {
     expect(pdf.text[0]).toBe(`Biljett ${index + 1} av 3 · Ordinary`);
     expect(pdf.qr).toEqual(expectedQr(content().tickets[index]!.scanCode));
   }
+});
+
+test("leaves out the payment note when nothing is due at the door", async () => {
+  const email = await composeTicketEmail(
+    content({ booking: { ...content().booking, paidOnline: true } }),
+    settings,
+  );
+
+  expect(email.text).not.toContain("Swisha eller betala kontant i dörren.");
+  expect(email.html).not.toContain("Swisha eller betala kontant i dörren.");
 });
 
 test("composes the English email in the saved delivery language", async () => {

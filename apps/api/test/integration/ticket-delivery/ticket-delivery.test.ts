@@ -45,7 +45,8 @@ beforeAll(async () => {
     await insertEventWithPerformance(db, {
       slug: "winter-concert",
       title: "Vinterkonsert",
-      description: "Julsånger med Chalmers Sångkör.",
+      summary: "Julsånger med Chalmers Sångkör.",
+      body: "Kören sjunger julsånger.",
       venue: "Konserthuset",
       address: "Götaplatsen 8, Göteborg",
       capacity: 200,

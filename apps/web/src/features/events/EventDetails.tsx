@@ -8,6 +8,7 @@ import {
   type GuestLocale,
 } from "~/shared/guest-locale";
 import { easeOut } from "~/shared/motion";
+import { formatSubchoirs } from "~/shared/subchoirs";
 
 /** The page-load sequence for a guest Event: programme first, then the facts, then the ticket. */
 export const programmeEntrance = {
@@ -18,6 +19,14 @@ export const programmeEntrance = {
     transition: { duration: 0.7, ease: easeOut, delay: 0.08 + step * 0.09 },
   }),
 };
+
+/** The body's paragraphs. Blank lines separate them. */
+function bodyParagraphs(body: string) {
+  return body
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
 
 /** The guest-facing Event article, shared by the public page and the Organizer preview. */
 export function EventDetails({
@@ -91,8 +100,17 @@ export function EventDetails({
           variants={programmeEntrance}
           custom={1}
         >
-          {event.description}
+          {event.summary}
         </motion.p>
+        {event.subchoirs.length > 0 && (
+          <motion.p
+            className="text-sm font-medium text-muted-foreground"
+            variants={programmeEntrance}
+            custom={1}
+          >
+            {t.performers(formatSubchoirs(event.subchoirs, locale))}
+          </motion.p>
+        )}
       </div>
       <motion.dl
         className={
@@ -113,6 +131,16 @@ export function EventDetails({
           </div>
         ))}
       </motion.dl>
+      <motion.div
+        className="grid max-w-[60ch] gap-4 leading-relaxed whitespace-pre-line"
+        variants={programmeEntrance}
+        custom={3}
+      >
+        {bodyParagraphs(event.body).map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
+        {event.paymentNote && <p className="text-muted-foreground">{event.paymentNote}</p>}
+      </motion.div>
     </article>
   );
 }

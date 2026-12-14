@@ -106,10 +106,13 @@ test("returns the Event with its published Performances in start order", async (
   expect(event).toEqual({
     slug: "published-performance",
     title: "Published performance",
-    description: "A choral performance.",
+    summary: "A choral performance.",
+    body: "An evening of choral music.",
+    paymentNote: null,
     priceClasses: [ordinaryPrice()],
     allowReservations: true,
     currency: "SEK",
+    subchoirs: [],
     performances: [
       {
         id: publishedId,

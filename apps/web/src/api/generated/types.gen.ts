@@ -23,10 +23,19 @@ export type PublicEventSummary = {
 export type PublicEvent = {
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    paymentNote: string | null;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
+    /**
+     * Performing Subchoirs once each, in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
     mollieTestCheckout?: boolean;
     performances: Array<PublicPerformance>;
 };
@@ -37,6 +46,11 @@ export type PriceClass = {
     onlinePriceMinor: number;
     doorPriceMinor: number | null;
 };
+
+/**
+ * mk is Manskören, dk Damkören and kk Kammarkören
+ */
+export type Subchoir = 'mk' | 'dk' | 'kk';
 
 export type PublicPerformance = {
     id: string;
@@ -177,12 +191,18 @@ export type OrganizerEvent = {
     id: string;
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    body: string;
+    paymentNote: string | null;
     venue: string;
     address: string;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
+    /**
+     * Performing Subchoirs in the Choir website's order
+     */
+    subchoirs: Array<Subchoir>;
     /**
      * Set when any Performance is first published. Fixes the link and currency.
      */
@@ -244,7 +264,18 @@ export type OrganizerEventConflict = {
 export type OrganizerEventInput = {
     slug: string;
     title: string;
-    description: string;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
     /**
      * Required before a Performance is published
      */
@@ -256,12 +287,27 @@ export type OrganizerEventInput = {
     priceClasses: Array<PriceClass>;
     allowReservations?: boolean;
     currency: string;
+    /**
+     * The performing Subchoirs. Defaults to none.
+     */
+    subchoirs?: Array<Subchoir>;
 };
 
 export type OrganizerEventPatch = {
     slug?: string;
     title?: string;
-    description?: string;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary?: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body?: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
     /**
      * Required before a Performance is published
      */
@@ -273,6 +319,10 @@ export type OrganizerEventPatch = {
     priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
     currency?: string;
+    /**
+     * The performing Subchoirs. Defaults to none.
+     */
+    subchoirs?: Array<Subchoir>;
 };
 
 export type OrganizerPerformanceConflict = {

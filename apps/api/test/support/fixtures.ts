@@ -18,7 +18,8 @@ export async function insertEvent(
     Partial<EventWithPerformanceInput>,
 ) {
   return insertEventWithPerformance(db, {
-    description: "A choral performance.",
+    summary: "A choral performance.",
+    body: "An evening of choral music.",
     address: "Testgatan 1, Göteborg",
     startsAt: new Date("2027-02-12T18:00:00.000Z"),
     timeZone: "Europe/Stockholm",

@@ -54,12 +54,15 @@ export async function insertEventWithPerformance(
   const {
     slug,
     title,
-    description,
-    venue,
-    address,
+    summary,
+    body,
+    paymentNote,
     priceClasses,
     allowReservations,
     currency,
+    subchoirs,
+    venue,
+    address,
     locationOverride,
     ...performance
   } = input;
@@ -69,12 +72,15 @@ export async function insertEventWithPerformance(
       .values({
         slug,
         title,
-        description,
+        summary,
+        body,
+        paymentNote,
         venue,
         address,
         priceClasses,
         allowReservations,
         currency,
+        subchoirs,
         firstPublishedAt: performance.firstPublishedAt,
       })
       .returning();

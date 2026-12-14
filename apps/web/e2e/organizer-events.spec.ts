@@ -46,7 +46,13 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page.getByRole("link", { name: "New Event" }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Description").fill("An evening of choral music.");
+  await page.getByLabel("Summary").fill("An evening of choral music.");
+  await page
+    .getByLabel("Body")
+    .fill("The choir sings songs of spring.\n\nStay for coffee in the interval.");
+  await page
+    .getByLabel("Payment note")
+    .fill("Biljetter kan också köpas i dörren med Swish eller kontanter.");
   await page.getByLabel("Venue").fill("Chalmers Kårhus");
   await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill(slug);
@@ -109,6 +115,12 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await page.getByRole("link", { name: "Preview guest page" }).click();
   await expect(page.getByText("Private preview")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Preview concert" })).toBeVisible();
+  await expect(page.getByText("An evening of choral music.")).toBeVisible();
+  await expect(page.getByText("The choir sings songs of spring.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Stay for coffee in the interval.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Biljetter kan också köpas i dörren med Swish eller kontanter."),
+  ).toBeVisible();
   await expect(page.getByText("Chalmers Kårhus")).toBeVisible();
   await expect(page.getByText(/120\s*kr/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bokningen är stängd" })).toBeVisible();
@@ -324,12 +336,12 @@ test("Organizer validates, reorders and removes price classes", async ({ page })
   await expect(saveDetails).toBeHidden();
   await editDetails.click();
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
-  await page.getByLabel("Description", { exact: true }).fill("Unsaved description");
+  await page.getByLabel("Summary", { exact: true }).fill("Unsaved summary");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(editDetails).toBeFocused();
   await expect(page.getByText("An evening of choral music.", { exact: true })).toBeVisible();
   await editDetails.click();
-  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Summary", { exact: true })).toHaveValue(
     "An evening of choral music.",
   );
   await page.getByRole("button", { name: "Add price class" }).click();

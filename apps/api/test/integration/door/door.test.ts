@@ -51,7 +51,8 @@ function appFor(db: Database) {
 async function insertEvent(values: Partial<EventWithPerformanceInput> & { slug: string }) {
   const event = await insertEventWithPerformance(database.db, {
     title: values.slug,
-    description: "A choral performance.",
+    summary: "A choral performance.",
+    body: "An evening of choral music.",
     venue: "Konserthuset",
     address: "Götaplatsen 8, Göteborg",
     capacity: 200,

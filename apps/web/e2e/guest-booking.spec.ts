@@ -2,7 +2,7 @@ import { ordinaryQuote } from "../../api/test/support/pricing-fixtures";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 const eventTitle = "Choral evening from the test database";
-const eventDescription = "A choral performance.";
+const eventSummary = "A choral performance.";
 
 function bookingRequests(page: Page) {
   const requests: Request[] = [];
@@ -74,7 +74,7 @@ test("defaults to Swedish and books a paid party with a Swedish receipt", async 
 test("switches to English on the same Event link without changing Event copy", async ({ page }) => {
   const requests = bookingRequests(page);
   await page.goto("/events/spring-concert");
-  await expect(page.getByText(eventDescription)).toBeVisible();
+  await expect(page.getByText(eventSummary)).toBeVisible();
   await page.getByLabel(sv.quantity, { exact: true }).fill("2");
 
   await page.getByRole("link", { name: "In English" }).click();
@@ -82,7 +82,7 @@ test("switches to English on the same Event link without changing Event copy", a
   await expect(page).toHaveURL(/\/events\/spring-concert\?lang=en$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
-  await expect(page.getByText(eventDescription)).toBeVisible();
+  await expect(page.getByText(eventSummary)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Book tickets" })).toBeVisible();
   await expect(page.getByLabel(en.quantity, { exact: true })).toHaveValue("2");
   await page.getByRole("button", { name: en.continue }).click();
