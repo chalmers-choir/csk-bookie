@@ -5,10 +5,27 @@ CSK Bookie handles ticket reservations and admission for Chalmers Sångkör perf
 ## Language
 
 **Event**:
-A concert with a shared title, description, public link, and ticket settings. A draft Event may have no Performances yet; guests see it once one of its Performances is published.
+A concert with a shared title, summary, body, image, Location, performing Subchoirs, public link, and ticket settings. A draft Event may have no Performances yet; guests see it once one of its Performances is published.
+_Avoid_: Concert (except on the Choir website)
+
+**Free-entry Event**:
+An Event that guests attend without a Booking. It has no Price classes, capacity or Tickets.
+_Avoid_: Free concert, non-ticketed Event
 
 **Performance**:
-A bookable showing of an Event at a specific time and venue. Each Performance has its own capacity, booking window, publication, and admission. Guests reach it through the Event link.
+A showing of an Event at a specific time and Location. A bookable Performance has its own capacity, booking window, publication, and admission. Guests reach it through the Event link.
+
+**Location**:
+The venue name and street address where a Performance takes place. An Event sets one Location, and a Performance may replace it with its own.
+_Avoid_: Venue (for the name and address together), place
+
+**Subchoir**:
+One of Chalmers Sångkör's three choirs: Kammarkören, Manskören or Damkören. An Event names the Subchoirs that perform in it.
+_Avoid_: Choir (for one of the three)
+
+**Choir website**:
+Chalmers Sångkör's public website. It shows each published Event, and Bookie is the only source of its concerts.
+_Avoid_: Main site, homepage
 
 **Booking contact**:
 The person whose name and email are associated with a booking and who receives the tickets for everyone in it.
@@ -44,7 +61,7 @@ A recorded admission for one Ticket. Staff can undo a check-in made in error.
 A temporary stop to new bookings for a published Performance. Existing bookings and tickets remain valid.
 
 **Organizer**:
-Staff member who can manage Events and run door operations across Events.
+Staff member who can manage Events, including how they appear on the Choir website, and run door operations across Events.
 
 **Door Staff**:
 Staff member who can look up Bookings, record door payments, and check in Tickets for Performances they are assigned to.
