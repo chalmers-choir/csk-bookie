@@ -40,7 +40,7 @@ const fieldForProblem: Partial<Record<SaveProblem, EventDetailsField>> = {
 };
 
 /**
- * The title, description, link and ticket prices every Performance of the Event shares. With no
+ * The title, summary, body, payment note, link and ticket prices every Performance of the Event shares. With no
  * `event` it creates a new draft Event.
  */
 export function EventDetailsForm({
@@ -141,7 +141,7 @@ export function EventDetailsForm({
   }
 
   function text(
-    name: "title" | "description" | "slug",
+    name: "title" | "summary" | "body" | "paymentNote" | "slug",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -188,7 +188,18 @@ export function EventDetailsForm({
           Concert Info
         </h2>
         {text("title", "Title", { autoComplete: "off" })}
-        {text("description", "Description", { kind: "multiline" })}
+        {text("summary", "Summary", {
+          kind: "multiline",
+          hint: "One or two sentences for event cards and the top of the guest page.",
+        })}
+        {text("body", "Body", {
+          kind: "multiline",
+          hint: "The full presentation. Leave a blank line between paragraphs.",
+        })}
+        {text("paymentNote", "Payment note", {
+          hint: "Optional. For example, how guests can pay at the door.",
+          autoComplete: "off",
+        })}
         {!published &&
           text("slug", "Link", {
             prefix: "/events/",

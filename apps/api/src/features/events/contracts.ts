@@ -36,7 +36,9 @@ export const publicEvent = z
   .strictObject({
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    summary: z.string(),
+    body: z.string().describe("Plain-text paragraphs separated by blank lines"),
+    paymentNote: z.string().nullable(),
     priceClasses: z.array(priceClass),
     allowReservations: z.boolean(),
     currency: z.string().regex(/^[A-Z]{3}$/),

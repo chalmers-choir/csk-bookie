@@ -31,7 +31,9 @@ export function toPublicEvent(
   return {
     slug: event.slug,
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,

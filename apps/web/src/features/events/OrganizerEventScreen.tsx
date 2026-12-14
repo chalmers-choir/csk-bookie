@@ -99,9 +99,21 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Description</dt>
+            <dt className="font-medium">Summary</dt>
             <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-              {event.description || "No description"}
+              {event.summary || "No summary"}
+            </dd>
+          </div>
+          <div className="grid gap-1">
+            <dt className="font-medium">Body</dt>
+            <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              {event.body || "No body"}
+            </dd>
+          </div>
+          <div className="grid gap-1">
+            <dt className="font-medium">Payment note</dt>
+            <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              {event.paymentNote || "No payment note"}
             </dd>
           </div>
         </dl>

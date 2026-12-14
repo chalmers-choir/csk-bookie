@@ -13,7 +13,8 @@ try {
   await insertEventWithPerformance(db, {
     slug: "winter-concert",
     title: "CSK Winter Concert",
-    description: "An evening of choral music with Chalmers Sångkör.",
+    summary: "An evening of choral music with Chalmers Sångkör.",
+    body: "The choir sings winter songs from Sweden and beyond.",
     venue: "Gothenburg, Sweden",
     startsAt: new Date("2027-12-04T18:00:00Z"),
     timeZone: "Europe/Stockholm",

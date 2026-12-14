@@ -44,7 +44,8 @@ async function fixture(
   const event = await insertEventWithPerformance(db, {
     slug,
     title: "Spring concert",
-    description: "Songs of spring",
+    summary: "Songs of spring",
+    body: "An evening of spring songs.",
     venue: "Concert Hall",
     startsAt: new Date(Date.now() + 60 * 60_000),
     capacity: 2,

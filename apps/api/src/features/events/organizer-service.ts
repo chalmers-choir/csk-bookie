@@ -72,7 +72,9 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     id: event.id,
     slug: event.slug,
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
     currency: event.currency,
@@ -84,8 +86,15 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
   };
 }
 
-function hasEventCopy({ title, description }: Pick<Event, "title" | "description">) {
-  return Boolean(title.trim() && description.trim());
+function hasEventCopy({ title, summary, body }: Pick<Event, "title" | "summary" | "body">) {
+  return Boolean(title.trim() && summary.trim() && body.trim());
+}
+
+/** Store an empty payment note as no note. */
+function withPaymentNote<Input extends { paymentNote?: string | null }>(input: Input): Input {
+  return input.paymentNote === undefined
+    ? input
+    : { ...input, paymentNote: input.paymentNote || null };
 }
 
 function isSlugInUse(error: unknown) {
@@ -274,7 +283,7 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
 
     async create(input: OrganizerEventInput) {
       try {
-        const [event] = await db.insert(events).values(input).returning();
+        const [event] = await db.insert(events).values(withPaymentNote(input)).returning();
         if (!event) throw new Error("Event creation did not return a row");
         return { event: toOrganizerEvent(event, [], clock()) };
       } catch (error) {
@@ -283,7 +292,8 @@ export function createOrganizerEvents(db: Database, clock: () => Date = () => ne
       }
     },
 
-    async update(id: string, patch: OrganizerEventPatch) {
+    async update(id: string, input: OrganizerEventPatch) {
+      const patch = withPaymentNote(input);
       try {
         return await db.transaction(async (tx) => {
           const event = await lockEvent(tx, id);

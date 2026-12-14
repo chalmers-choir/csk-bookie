@@ -19,6 +19,14 @@ export const programmeEntrance = {
   }),
 };
 
+/** The body's paragraphs. Blank lines separate them. */
+function bodyParagraphs(body: string) {
+  return body
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
 /** The guest-facing Event article, shared by the public page and the Organizer preview. */
 export function EventDetails({
   event,
@@ -81,7 +89,7 @@ export function EventDetails({
           variants={programmeEntrance}
           custom={1}
         >
-          {event.description}
+          {event.summary}
         </motion.p>
       </div>
       <motion.dl
@@ -103,6 +111,16 @@ export function EventDetails({
           </div>
         ))}
       </motion.dl>
+      <motion.div
+        className="grid max-w-[60ch] gap-4 leading-relaxed whitespace-pre-line"
+        variants={programmeEntrance}
+        custom={3}
+      >
+        {bodyParagraphs(event.body).map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
+        {event.paymentNote && <p className="text-muted-foreground">{event.paymentNote}</p>}
+      </motion.div>
     </article>
   );
 }

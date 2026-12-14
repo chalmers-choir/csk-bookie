@@ -61,8 +61,16 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
           },
           "priceClasses": {
             "type": "array",
@@ -90,7 +98,9 @@
         "required": [
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
           "priceClasses",
           "allowReservations",
           "currency",
@@ -640,8 +650,15 @@
           "title": {
             "type": "string"
           },
-          "description": {
+          "summary": {
             "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true
           },
           "priceClasses": {
             "type": "array",
@@ -677,7 +694,9 @@
           "id",
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
+          "paymentNote",
           "priceClasses",
           "allowReservations",
           "currency",
@@ -832,8 +851,18 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
           },
           "priceClasses": {
             "type": "array",
@@ -853,7 +882,8 @@
         "required": [
           "slug",
           "title",
-          "description",
+          "summary",
+          "body",
           "priceClasses",
           "currency"
         ],
@@ -869,8 +899,18 @@
           "title": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "summary": {
+            "type": "string",
+            "description": "One or two sentences for cards and the top of the guest page"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain-text paragraphs separated by blank lines"
+          },
+          "paymentNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "How else guests can pay. An empty note is stored as null."
           },
           "priceClasses": {
             "type": "array",

@@ -19,7 +19,12 @@ export type PublicEventSummary = {
 export type PublicEvent = {
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    paymentNote: string | null;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
@@ -165,7 +170,9 @@ export type OrganizerEvent = {
     id: string;
     slug: string;
     title: string;
-    description: string;
+    summary: string;
+    body: string;
+    paymentNote: string | null;
     priceClasses: Array<PriceClass>;
     allowReservations: boolean;
     currency: string;
@@ -219,7 +226,18 @@ export type OrganizerEventConflict = {
 export type OrganizerEventInput = {
     slug: string;
     title: string;
-    description: string;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
     priceClasses: Array<PriceClass>;
     allowReservations?: boolean;
     currency: string;
@@ -228,7 +246,18 @@ export type OrganizerEventInput = {
 export type OrganizerEventPatch = {
     slug?: string;
     title?: string;
-    description?: string;
+    /**
+     * One or two sentences for cards and the top of the guest page
+     */
+    summary?: string;
+    /**
+     * Plain-text paragraphs separated by blank lines
+     */
+    body?: string;
+    /**
+     * How else guests can pay. An empty note is stored as null.
+     */
+    paymentNote?: string | null;
     priceClasses?: Array<PriceClass>;
     allowReservations?: boolean;
     currency?: string;

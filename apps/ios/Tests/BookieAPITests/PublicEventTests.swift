@@ -39,7 +39,9 @@ private struct PublicEventTransport: ClientTransport {
                 {
                     "slug": "winter-concert",
                     "title": "Winter Concert",
-                    "description": "",
+                    "summary": "",
+                    "body": "",
+                    "paymentNote": null,
                     "priceClasses": [{"id":"11111111-1111-4111-8111-111111111111","name":"Ordinary","onlinePriceMinor":0,"doorPriceMinor":null}],
                     "allowReservations": false,
                     "currency": "SEK",

@@ -15,14 +15,17 @@ import type { PriceClass } from "./price-classes";
 
 export const performanceStatus = pgEnum("performance_status", ["draft", "published"]);
 
-/** The concert guests find at one link: title, description and ticket settings. */
+/** The concert guests find at one link: title, summary, body, payment note and ticket settings. */
 export const events = snakeCase.table(
   "events",
   {
     id: uuid().defaultRandom().primaryKey(),
     slug: text().notNull().unique("events_slug_unique"),
     title: text().notNull(),
-    description: text().notNull(),
+    summary: text().notNull(),
+    /** Plain-text paragraphs separated by blank lines. */
+    body: text().notNull(),
+    paymentNote: text(),
     firstPublishedAt: timestamp({ withTimezone: true }),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
     allowReservations: boolean().notNull().default(false),

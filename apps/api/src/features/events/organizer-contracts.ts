@@ -41,7 +41,17 @@ export const organizerEventInput = z
   .strictObject({
     slug: z.string().regex(eventSlugPattern),
     title: z.string().trim(),
-    description: z.string().trim(),
+    summary: z
+      .string()
+      .trim()
+      .describe("One or two sentences for cards and the top of the guest page"),
+    body: z.string().trim().describe("Plain-text paragraphs separated by blank lines"),
+    paymentNote: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .describe("How else guests can pay. An empty note is stored as null."),
     priceClasses,
     allowReservations: z.boolean().optional(),
     currency: z.string().regex(/^[A-Z]{3}$/),
@@ -84,7 +94,9 @@ export const organizerEvent = z
     id: z.uuid(),
     slug: z.string(),
     title: z.string(),
-    description: z.string(),
+    summary: z.string(),
+    body: z.string(),
+    paymentNote: z.string().nullable(),
     priceClasses: z.array(priceClasses.element),
     allowReservations: z.boolean(),
     currency: z.string(),

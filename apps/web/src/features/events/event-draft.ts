@@ -10,7 +10,12 @@ import type {
 /** What the Organizer edits for the whole Event: the copy, the link and the ticket settings. */
 export interface EventDetailsValues {
   title: string;
-  description: string;
+  /** One or two sentences for cards and the top of the guest page. */
+  summary: string;
+  /** Plain-text paragraphs separated by blank lines. */
+  body: string;
+  /** Optional. Blank means no note. */
+  paymentNote: string;
   slug: string;
   priceClasses: PriceClassDraft[];
   allowReservations: boolean;
@@ -45,7 +50,9 @@ export const newEventCurrency = "SEK";
 export function newEventDetails(): EventDetailsValues {
   return {
     title: "",
-    description: "",
+    summary: "",
+    body: "",
+    paymentNote: "",
     slug: "",
     priceClasses: [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }],
     allowReservations: false,
@@ -113,7 +120,9 @@ function parseCapacity(value: string) {
 export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
   return {
     title: event.title,
-    description: event.description,
+    summary: event.summary,
+    body: event.body,
+    paymentNote: event.paymentNote ?? "",
     slug: event.slug,
     priceClasses: event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
       id,
@@ -164,7 +173,7 @@ export type DraftProblem =
   | "doorPriceInvalid";
 
 export const draftProblemMessages: Record<DraftProblem, string> = {
-  copyRequired: "A published Event needs a title and description.",
+  copyRequired: "A published Event needs a title, summary and body.",
   slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
   venueRequired: "Enter the venue.",
   dateTimeIncomplete: "Choose both a date and a time.",
@@ -184,7 +193,8 @@ export function validateEventDetails(
 ) {
   const problems: Partial<Record<EventDetailsField, DraftProblem>> = {};
   if (published && !values.title.trim()) problems.title = "copyRequired";
-  if (published && !values.description.trim()) problems.description = "copyRequired";
+  if (published && !values.summary.trim()) problems.summary = "copyRequired";
+  if (published && !values.body.trim()) problems.body = "copyRequired";
   if (!slugPattern.test(values.slug)) problems.slug = "slugInvalid";
   if (!values.priceClasses.length || values.priceClasses.some(({ name }) => !name.trim())) {
     problems.priceClasses = "priceClassRequired";
@@ -236,7 +246,9 @@ function editableEventInput(values: EventDetailsValues, currency: string) {
   return {
     slug: values.slug,
     title: values.title.trim(),
-    description: values.description.trim(),
+    summary: values.summary.trim(),
+    body: values.body.trim(),
+    paymentNote: values.paymentNote.trim() || null,
     priceClasses: values.priceClasses.map(({ id, name, online, door }) => ({
       id,
       name: name.trim(),
