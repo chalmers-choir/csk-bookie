@@ -2,6 +2,10 @@
 
 The SwiftUI app targets iOS 17 and macOS 14. It links the local `BookieAPI` and `BookieDoor` Swift package libraries, which can also be built and tested independently. The app runs the staff door: CSK Hub, volunteer or seeded sign-in, Event selection, QR scanning, Find Booking, Door payment and undo.
 
+## Organizer workflows
+
+Search by title or venue, then open an Event to manage shared details, Subchoirs, Location, artwork, pricing, discounts and publication. Performance times use the selected time zone. Discount deadlines use Stockholm time. The Payments screen lists guest attempts and isolated test payments. Hosted checkout opens externally. Return to the app to refresh the status. The scanner remains available from Door.
+
 ## Run the app
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.

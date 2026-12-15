@@ -63,7 +63,7 @@ export type PublicEvent = {
      * Performing Subchoirs once each, in the Choir website's order
      */
     subchoirs: Array<Subchoir>;
-    mollieTestCheckout?: boolean;
+    mollieCheckout?: boolean;
     performances: Array<PublicPerformance>;
 };
 
@@ -281,6 +281,31 @@ export type PublicBookingInput = {
     deliveryLocale?: 'sv' | 'en';
 };
 
+export type PaymentOverview = {
+    liveEnabled: boolean;
+    demoEnabled: boolean;
+    hasMore: boolean;
+    payments: Array<{
+        id: string;
+        paymentId: string | null;
+        status: string;
+        createdAt: string;
+        title: string;
+        startsAt: string;
+        reference: string | null;
+        totalMinor: number;
+    }>;
+    demos: Array<{
+        unitMinor: number;
+        quantity: number;
+        id: string;
+        paymentId: string | null;
+        status: string;
+        createdAt: string;
+        webhookAt: string | null;
+    }>;
+};
+
 export type DoorStaffGrant = {
     id: string;
     eventId: string;
@@ -331,6 +356,7 @@ export type OrganizerEvent = {
     } | null;
     freeEntry: boolean;
     priceClasses: Array<PriceClass>;
+    allowOnline: boolean;
     allowReservations: boolean;
     /**
      * Null for a Free-entry Event
@@ -435,6 +461,7 @@ export type OrganizerEventInput = {
      * At least one unless free entry. Omit for free entry.
      */
     priceClasses?: Array<PriceClass>;
+    allowOnline?: boolean;
     allowReservations?: boolean;
     /**
      * Required unless free entry. Omit or null for free entry.
@@ -477,6 +504,7 @@ export type OrganizerEventPatch = {
      * At least one unless free entry. Omit for free entry.
      */
     priceClasses?: Array<PriceClass>;
+    allowOnline?: boolean;
     allowReservations?: boolean;
     /**
      * Required unless free entry. Omit or null for free entry.
@@ -611,7 +639,9 @@ export type DiscountCodeInput = {
     priceClassId: string;
 };
 
-export type DiscountPriceClass = DiscountPriceClassInput & {
+export type DiscountPriceClass = {
+    name: string;
+    priceMinor: number;
     id: string;
 };
 
@@ -1073,7 +1103,7 @@ export type CreatePublicBookingResponses = {
 
 export type CreatePublicBookingResponse = CreatePublicBookingResponses[keyof CreatePublicBookingResponses];
 
-export type StartTestCheckoutData = {
+export type StartCheckoutData = {
     body: PublicBookingInput;
     headers: {
         /**
@@ -1088,7 +1118,7 @@ export type StartTestCheckoutData = {
     url: '/api/performances/{performanceId}/checkout';
 };
 
-export type StartTestCheckoutErrors = {
+export type StartCheckoutErrors = {
     /**
      * Invalid request
      */
@@ -1113,9 +1143,9 @@ export type StartTestCheckoutErrors = {
     };
 };
 
-export type StartTestCheckoutError = StartTestCheckoutErrors[keyof StartTestCheckoutErrors];
+export type StartCheckoutError = StartCheckoutErrors[keyof StartCheckoutErrors];
 
-export type StartTestCheckoutResponses = {
+export type StartCheckoutResponses = {
     /**
      * Checkout attempt
      */
@@ -1125,9 +1155,9 @@ export type StartTestCheckoutResponses = {
     };
 };
 
-export type StartTestCheckoutResponse = StartTestCheckoutResponses[keyof StartTestCheckoutResponses];
+export type StartCheckoutResponse = StartCheckoutResponses[keyof StartCheckoutResponses];
 
-export type GetTestCheckoutData = {
+export type GetCheckoutData = {
     body?: never;
     path: {
         performanceId: string;
@@ -1137,7 +1167,7 @@ export type GetTestCheckoutData = {
     url: '/api/performances/{performanceId}/checkout/{id}';
 };
 
-export type GetTestCheckoutErrors = {
+export type GetCheckoutErrors = {
     /**
      * Invalid request
      */
@@ -1158,9 +1188,9 @@ export type GetTestCheckoutErrors = {
     };
 };
 
-export type GetTestCheckoutError = GetTestCheckoutErrors[keyof GetTestCheckoutErrors];
+export type GetCheckoutError = GetCheckoutErrors[keyof GetCheckoutErrors];
 
-export type GetTestCheckoutResponses = {
+export type GetCheckoutResponses = {
     /**
      * Checkout status
      */
@@ -1175,7 +1205,173 @@ export type GetTestCheckoutResponses = {
     };
 };
 
-export type GetTestCheckoutResponse = GetTestCheckoutResponses[keyof GetTestCheckoutResponses];
+export type GetCheckoutResponse = GetCheckoutResponses[keyof GetCheckoutResponses];
+
+export type ListPaymentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        offset?: number | null;
+        review?: 'yes' | 'no';
+    };
+    url: '/api/staff/payments';
+};
+
+export type ListPaymentsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unavailable
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Payment service unavailable
+     */
+    500: {
+        code: string;
+    };
+};
+
+export type ListPaymentsError = ListPaymentsErrors[keyof ListPaymentsErrors];
+
+export type ListPaymentsResponses = {
+    /**
+     * Organizer payment history
+     */
+    200: PaymentOverview;
+};
+
+export type ListPaymentsResponse = ListPaymentsResponses[keyof ListPaymentsResponses];
+
+export type StartDemoPaymentData = {
+    body: {
+        unitMinor: number;
+        quantity: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/staff/payments/demo';
+};
+
+export type StartDemoPaymentErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unavailable
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Payment service unavailable
+     */
+    500: {
+        code: string;
+    };
+};
+
+export type StartDemoPaymentError = StartDemoPaymentErrors[keyof StartDemoPaymentErrors];
+
+export type StartDemoPaymentResponses = {
+    /**
+     * Hosted simulation
+     */
+    200: {
+        checkoutUrl: string;
+    };
+};
+
+export type StartDemoPaymentResponse = StartDemoPaymentResponses[keyof StartDemoPaymentResponses];
+
+export type RefreshPaymentData = {
+    body?: never;
+    path: {
+        id: string;
+        kind: 'demo' | 'live';
+    };
+    query?: never;
+    url: '/api/staff/payments/{kind}/{id}/refresh';
+};
+
+export type RefreshPaymentErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unavailable
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Payment service unavailable
+     */
+    500: {
+        code: string;
+    };
+};
+
+export type RefreshPaymentError = RefreshPaymentErrors[keyof RefreshPaymentErrors];
+
+export type RefreshPaymentResponses = {
+    /**
+     * Checked with Mollie
+     */
+    200: {
+        checked: boolean;
+    };
+};
+
+export type RefreshPaymentResponse = RefreshPaymentResponses[keyof RefreshPaymentResponses];
 
 export type GetHubSignInAvailabilityData = {
     body?: never;
@@ -3009,11 +3205,11 @@ export type UpdateDiscountCodeErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
-     * Limit is below confirmed and held usage
+     * Limit is below confirmed and held usage or the Event is free entry
      */
     409: {
         code: 'DISCOUNT_CODE_IN_USE' | 'DISCOUNT_LIMIT_BELOW_USED';
-    };
+    } | FreeEntryEvent;
     /**
      * Request failed
      */
@@ -3073,10 +3269,10 @@ export type UpdateDiscountPriceClassErrors = {
         code: 'DISCOUNT_NOT_FOUND';
     };
     /**
-     * A code already uses this Price class
+     * A code already uses this Price class or the Event is free entry
      */
     409: {
-        code: 'DISCOUNT_PRICE_CLASS_IN_USE';
+        code: 'DISCOUNT_PRICE_CLASS_IN_USE' | 'FREE_ENTRY_EVENT';
     };
     /**
      * Request failed

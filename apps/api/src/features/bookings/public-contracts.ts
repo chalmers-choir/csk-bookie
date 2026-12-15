@@ -25,7 +25,12 @@ const quote = z.strictObject({
 
 export const publicBookingInput = z
   .strictObject({
-    name: z.string().trim().min(1),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[^\r\n]+$/),
     email,
     payment: z.enum(["online", "door"]),
     quote,

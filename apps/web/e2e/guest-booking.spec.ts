@@ -276,12 +276,12 @@ test("restores the draft after browser back and refresh", async ({ page }) => {
   expect(requests).toHaveLength(0);
 });
 
-async function enableTestCheckout(page: Page, slug: string) {
+async function enableCheckout(page: Page, slug: string) {
   await page.route(`**/api/events/${slug}`, async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), mollieTestCheckout: true },
+      json: { ...(await response.json()), mollieCheckout: true },
     });
   });
 }
@@ -290,7 +290,7 @@ for (const status of ["failed", "expired"] as const) {
   test(`recovers the draft after an online payment is ${status}`, async ({ page }) => {
     const slug = "spring-concert";
     const checkoutId = "81969a80-4119-400f-8000-be2ec29a4051";
-    await enableTestCheckout(page, slug);
+    await enableCheckout(page, slug);
     await page.route("**/api/performances/*/checkout", (route) =>
       route.fulfill({ json: { checkoutId, checkoutUrl: null } }),
     );
@@ -300,7 +300,7 @@ for (const status of ["failed", "expired"] as const) {
     await page.goto(`/events/${slug}?lang=en`);
     await fillBooking(page, en);
     await expect(page.getByRole("radio", { name: /Pay online/ })).toBeChecked();
-    await page.getByRole("button", { name: "Continue to test checkout" }).click();
+    await page.getByRole("button", { name: "Continue to checkout" }).click();
     await expect(page).toHaveURL(
       new RegExp(`/checkout/${checkoutId}\\?performance=[0-9a-f-]+&lang=en$`),
     );
@@ -311,16 +311,14 @@ for (const status of ["failed", "expired"] as const) {
     await expect(page.getByLabel(en.name)).toHaveValue("Ada Lovelace");
     await expect(page.getByLabel(en.email)).toHaveValue("ada@example.com");
     await expect(page.getByRole("radio", { name: /Pay online/ })).toBeChecked();
-    await expect(page.getByRole("status").filter({ hasText: "test checkout" })).toContainText(
-      "SEK 375",
-    );
+    await expect(page.getByRole("status").filter({ hasText: "checkout" })).toContainText("SEK 375");
   });
 }
 
-test("defaults to test checkout and reserves a mixed selection at door prices when requested", async ({
+test("defaults to checkout and reserves a mixed selection at door prices when requested", async ({
   page,
 }) => {
-  await enableTestCheckout(page, "mixed-prices");
+  await enableCheckout(page, "mixed-prices");
   await page.goto("/events/mixed-prices?lang=en");
   await page.getByLabel("Ordinary", { exact: true }).fill("2");
   await page.getByLabel("Student", { exact: true }).fill("1");
@@ -328,7 +326,7 @@ test("defaults to test checkout and reserves a mixed selection at door prices wh
   await page.getByRole("button", { name: en.continue }).click();
   await expect(page.getByRole("radio", { name: /pay online with Mollie/i })).toBeChecked();
   await expect(
-    page.getByRole("status").filter({ hasText: "SEK" }).filter({ hasText: "test checkout" }),
+    page.getByRole("status").filter({ hasText: "SEK" }).filter({ hasText: "checkout" }),
   ).toContainText("SEK 330");
   await expect(page.getByRole("status").filter({ hasText: "SEK" })).toContainText(
     "Save SEK 70 online on your selection",

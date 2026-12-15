@@ -8,6 +8,14 @@ type PerformanceTransaction = Parameters<Parameters<Database["transaction"]>[0]>
 
 /** Organizer mutations and Booking creation serialize on the same Performance row. */
 export async function lockPerformance(tx: PerformanceTransaction, id: string) {
+  // Queue behind earlier Organizer changes before reading ticket settings.
+  // All writers acquire the Event first, then its Performance.
+  const [owner] = await tx
+    .select({ eventId: performances.eventId })
+    .from(performances)
+    .where(eq(performances.id, id));
+  if (!owner) return null;
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, owner.eventId)).for("update");
   const [row] = await tx
     .select(performanceSelection)
     .from(performances)

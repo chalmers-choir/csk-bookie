@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { client } from "~/api/client";
-import { getTestCheckout } from "~/api/generated/sdk.gen";
+import { getCheckout } from "~/api/generated/sdk.gen";
 import { formatMoney, guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { Button, buttonVariants } from "~/shared/ui/button";
@@ -25,10 +25,10 @@ export function CheckoutReturnScreen({
   const performanceId =
     performance ?? (saved && "draft" in saved ? saved.draft.performanceId : undefined);
   const checkout = useQuery({
-    queryKey: ["test-checkout", performanceId, id],
+    queryKey: ["online-checkout", performanceId, id],
     queryFn: async ({ signal }) => {
       if (!performanceId) return null;
-      const result = await getTestCheckout({ client, path: { performanceId, id }, signal });
+      const result = await getCheckout({ client, path: { performanceId, id }, signal });
       if (result.response?.status === 404 || result.response?.status === 400) return null;
       if (!result.data) throw new Error("Could not load checkout");
       return result.data;

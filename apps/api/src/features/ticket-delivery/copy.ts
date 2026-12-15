@@ -13,6 +13,7 @@ export interface TicketDeliveryContent {
     currency: string;
     paidAtDoor?: boolean;
     paidOnline?: boolean;
+    testPayment?: boolean;
   };
   event: {
     title: string;
@@ -65,9 +66,8 @@ export function paymentSummary(content: TicketDeliveryContent) {
   }
   const total = formatMoney(content, totalDueMinor);
   if (content.booking.paidOnline) {
-    return content.locale === "sv"
-      ? `${total} betalt online (test)`
-      : `${total} paid online (test)`;
+    const label = content.locale === "sv" ? "betalt online" : "paid online";
+    return `${total} ${label}${content.booking.testPayment ? " (test)" : ""}`;
   }
   if (content.booking.paidAtDoor) {
     return content.locale === "sv" ? `${total} betalt i entrén` : `${total} paid at the door`;

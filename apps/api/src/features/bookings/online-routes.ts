@@ -20,7 +20,7 @@ const noStore = createMiddleware(async (c, next) => {
 const startCheckout = createRoute({
   method: "post",
   path: "/api/performances/{performanceId}/checkout",
-  operationId: "startTestCheckout",
+  operationId: "startCheckout",
   request: bookingRequest,
   responses: {
     200: bookingResponse(
@@ -40,7 +40,7 @@ const startCheckout = createRoute({
 const getCheckout = createRoute({
   method: "get",
   path: "/api/performances/{performanceId}/checkout/{id}",
-  operationId: "getTestCheckout",
+  operationId: "getCheckout",
   request: { params: performanceParams.extend({ id: checkoutId }) },
   responses: {
     200: bookingResponse(

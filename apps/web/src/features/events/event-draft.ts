@@ -28,6 +28,7 @@ export interface EventDetailsValues {
   subchoirs: Subchoir[];
   freeEntry: boolean;
   priceClasses: PriceClassDraft[];
+  allowOnline: boolean;
   allowReservations: boolean;
 }
 
@@ -76,6 +77,7 @@ export function newEventDetails(): EventDetailsValues {
     subchoirs: [],
     freeEntry: false,
     priceClasses: newPriceClasses(),
+    allowOnline: false,
     allowReservations: false,
   };
 }
@@ -160,6 +162,7 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
           online: formatPrice(onlinePriceMinor, currency),
           door: doorPriceMinor === null ? "" : formatPrice(doorPriceMinor, currency),
         })),
+    allowOnline: event.allowOnline,
     allowReservations: event.allowReservations,
   };
 }
@@ -311,6 +314,7 @@ function editableEventInput(values: EventDetailsValues, currency: string): Organ
       onlinePriceMinor: parsePrice(online, currency) ?? 0,
       doorPriceMinor: parsePrice(door, currency),
     })),
+    allowOnline: values.allowOnline,
     allowReservations: values.allowReservations,
     currency,
   };

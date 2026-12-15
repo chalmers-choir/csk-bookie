@@ -29,8 +29,10 @@ export const discountPriceClassInput = z
   })
   .openapi("DiscountPriceClassInput");
 
-const discountPriceClass = discountPriceClassInput
-  .extend({ id: z.uuid() })
+// Extending a named strict schema emits allOf with mutually exclusive
+// additionalProperties rules. A single object decodes consistently on iOS.
+const discountPriceClass = z
+  .strictObject({ ...discountPriceClassInput.shape, id: z.uuid() })
   .openapi("DiscountPriceClass");
 
 const codeSettings = z.strictObject({ note, ticketLimit, expiresAtLocal: deadline });
@@ -160,9 +162,9 @@ export const updateDiscountPriceClassRoute = createRoute({
   responses: {
     200: response("Price class updated", discountPriceClass),
     409: response(
-      "A code already uses this Price class",
+      "A code already uses this Price class or the Event is free entry",
       z.strictObject({
-        code: z.literal("DISCOUNT_PRICE_CLASS_IN_USE"),
+        code: z.enum(["DISCOUNT_PRICE_CLASS_IN_USE", "FREE_ENTRY_EVENT"]),
       }),
     ),
     ...errors,
@@ -191,7 +193,10 @@ export const updateDiscountCodeRoute = createRoute({
   request: { params: codeParams, body: body(discountCodePatch) },
   responses: {
     200: response("Discount code updated", z.strictObject({ id: z.uuid() })),
-    409: response("Limit is below confirmed and held usage", discountConflict),
+    409: response(
+      "Limit is below confirmed and held usage or the Event is free entry",
+      z.union([discountConflict, freeEntryEvent]),
+    ),
     ...errors,
   },
 });

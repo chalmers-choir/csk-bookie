@@ -94,7 +94,7 @@ export function registerEventImageRoutes(
     const { eventId, version } = c.req.valid("param");
     const file = await eventImages.readForOrganizer(eventId, version);
     if (!file) return c.json({ code: "EVENT_IMAGE_NOT_FOUND" as const }, 404);
-    return imageResponse(c, file, "private, max-age=31536000, immutable");
+    return imageResponse(c, file, "private, no-store");
   });
 
   app.openapi(getPublicEventImageRoute, async (c) => {

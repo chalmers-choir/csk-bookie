@@ -53,6 +53,7 @@ async function fixture(
     firstPublishedAt: new Date(),
     timeZone: "Europe/Stockholm",
     priceClasses,
+    allowOnline: true,
     allowReservations: true,
     currency: input.quote.currency,
   });
@@ -63,7 +64,7 @@ async function fixture(
   let lookups = 0;
   let loseCreateResponse = false;
   let confirmations = 0;
-  const apiKey = "test_bookie_fixture";
+  const apiKey = "live_bookie_fixture";
   const checkoutUrl = "https://checkout.mollie.example/test";
   const provider = createMollieProvider(
     apiKey,
@@ -94,7 +95,7 @@ async function fixture(
           expect(webhookUrl).toBe(`https://test-api.example/api/mollie/webhook/${checkoutId}`);
           payment ??= {
             id: `tr_${randomUUID().replaceAll("-", "")}`,
-            mode: "test",
+            mode: "live",
             status: "open",
             amount,
             metadata: checkoutId,
@@ -237,7 +238,7 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   expect(await checkout.status(checkoutId)).toEqual({ status: "pending", bookingReference: null });
   expect(await checkout.issued()).toEqual([]);
 
-  checkout.updatePayment({ mode: "live", status: "paid" });
+  checkout.updatePayment({ mode: "test", status: "paid" });
   expect((await checkout.callback(checkoutId)).status).toBe(200);
   expect(await checkout.issued()).toEqual([]);
 
@@ -246,7 +247,7 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
     .set({ priceClasses: [{ ...ordinary, name: "General", onlinePriceMinor: 19000 }] })
     .where(eq(events.id, checkout.parentEventId));
 
-  checkout.updatePayment({ mode: "test" });
+  checkout.updatePayment({ mode: "live" });
   const other = database.connect();
   try {
     const responses = await Promise.all([
@@ -284,7 +285,7 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
   ).toBe("paid");
   const content = await loadTicketDeliveryContent(db, booking.id);
   expect(content.tickets.map((ticket) => ticket.priceClassName)).toEqual(["Ordinary", "Student"]);
-  expect(paymentSummary(content)).toContain("paid online (test)");
+  expect(paymentSummary(content)).toContain("paid online");
 
   const sent: string[] = [];
   const worker = createTicketDeliveryWorker(db, {
@@ -322,6 +323,9 @@ test.each([
       .update(onlineCheckouts)
       .set({ expiresAt: new Date(0) })
       .where(eq(onlineCheckouts.id, checkoutId));
+    expect(
+      (await checkout.start(randomUUID(), { ...input, payment: "door" }, "bookings")).status,
+    ).toBe(201);
     expect(await checkout.status(checkoutId)).toEqual({
       status: "expired",
       bookingReference: null,
@@ -330,9 +334,51 @@ test.each([
   checkout.updatePayment(payment);
   expect((await checkout.callback(checkoutId)).status).toBe(200);
   expect(await checkout.status(checkoutId)).toEqual({ status: expected, bookingReference: null });
-  expect(await checkout.issued()).toEqual([]);
   expect(checkout.confirmations).toBe(0);
+  if (scenario === "expired") {
+    expect(await checkout.issued()).toHaveLength(1);
+    return;
+  }
+  expect(await checkout.issued()).toEqual([]);
   expect(
     (await checkout.start(randomUUID(), { ...input, payment: "door" }, "bookings")).status,
   ).toBe(201);
+});
+
+test("late paid checkout issues once if the seats are still available", async () => {
+  const show = await fixture("late-available");
+  const { checkoutId } = await (await show.start()).json();
+  await database.db
+    .update(onlineCheckouts)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(onlineCheckouts.id, checkoutId));
+  show.updatePayment({ status: "paid" });
+  await Promise.all([show.callback(checkoutId), show.callback(checkoutId)]);
+  expect(await show.issued()).toHaveLength(1);
+  expect(show.confirmations).toBe(1);
+});
+
+test("online checkout requires explicit event consent", async () => {
+  const show = await fixture("no-consent");
+  await database.db
+    .update(events)
+    .set({ allowOnline: false })
+    .where(eq(events.id, show.parentEventId));
+  expect((await show.start()).status).toBe(404);
+  expect(show.creates).toBe(0);
+});
+
+test("return checks recover a missed webhook and rate limit provider reads", async () => {
+  const show = await fixture("missed-webhook");
+  const { checkoutId } = await (await show.start()).json();
+  await Promise.all([show.status(checkoutId), show.status(checkoutId)]);
+  expect(show.lookups).toBe(1);
+  show.updatePayment({ status: "paid" });
+  await database.db
+    .update(onlineCheckouts)
+    .set({ lastCheckedAt: new Date(0) })
+    .where(eq(onlineCheckouts.id, checkoutId));
+  expect((await show.status(checkoutId)).status).toBe("confirmed");
+  await show.callback(checkoutId);
+  expect(await show.issued()).toHaveLength(1);
 });

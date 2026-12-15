@@ -1,0 +1,353 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c9da0431-8b50-43a7-b102-ac2eac349069",
+  "prevIds": ["d3be73d0-466b-4c09-a8d0-c6d5026e4b29"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "demo_payments"],
+      "writes": [
+        "s|tbl|public.demo_payments",
+        "n|tbl|public.demo_payments",
+        "e|tbl|public.demo_payments",
+        "n|rel|public.demo_payments",
+        "n|type|public.demo_payments",
+        "n|rel|public.demo_payments_pkey",
+        "n|rel|public.demo_payments_payment_id_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "allow_online"],
+      "writes": [
+        "s|col|public.events.allow_online",
+        "n|col|public.events.allow_online",
+        "e|col|public.events.allow_online"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "last_checked_at"],
+      "writes": [
+        "s|col|public.online_checkouts.last_checked_at",
+        "n|col|public.online_checkouts.last_checked_at",
+        "e|col|public.online_checkouts.last_checked_at"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "show_snapshot"],
+      "writes": [
+        "s|col|public.online_checkouts.show_snapshot",
+        "n|col|public.online_checkouts.show_snapshot",
+        "e|col|public.online_checkouts.show_snapshot"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "live"],
+      "writes": [
+        "s|col|public.online_checkouts.live",
+        "n|col|public.online_checkouts.live",
+        "e|col|public.online_checkouts.live"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "created_at"],
+      "writes": [
+        "s|col|public.online_checkouts.created_at",
+        "n|col|public.online_checkouts.created_at",
+        "e|col|public.online_checkouts.created_at"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "online_checkouts", "online_checkouts_history_idx"],
+      "writes": [
+        "s|idx|public.online_checkouts_history_idx",
+        "n|idx|public.online_checkouts_history_idx",
+        "e|idx|public.online_checkouts_history_idx",
+        "n|rel|public.online_checkouts_history_idx"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.live",
+        "n|col|public.online_checkouts.created_at",
+        "n|col|public.online_checkouts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "demo_payments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "payment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "unit_minor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "webhook_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "allow_online",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "last_checked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "show_snapshot",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "live",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_history_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "live",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "demo_payments_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "demo_payments",
+        "name": "demo_payments_payment_id_key",
+        "nameExplicit": false,
+        "columns": ["payment_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

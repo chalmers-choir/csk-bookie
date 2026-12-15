@@ -129,13 +129,18 @@ function readPerformances(db: Database, eventId: string, includeDrafts: boolean)
 export async function findPublicEvent(
   db: Database,
   { slug }: { slug: string },
-  { origin, now = new Date() }: { origin: string; now?: Date },
+  { origin, now = new Date(), live = false }: { origin: string; now?: Date; live?: boolean },
 ): Promise<PublicEvent | null> {
   const [event] = await db.select().from(events).where(eq(events.slug, slug));
   if (!event) return null;
   const shows = await readPerformances(db, event.id, false);
   if (shows.length === 0) return null;
-  return toPublicEvent(event, shows, now, (version) => publicImageUrl(origin, slug, version));
+  const result = toPublicEvent(event, shows, now, (version) =>
+    publicImageUrl(origin, slug, version),
+  );
+  return live && event.allowOnline && event.currency === "SEK"
+    ? { ...result, mollieCheckout: true }
+    : result;
 }
 
 /**

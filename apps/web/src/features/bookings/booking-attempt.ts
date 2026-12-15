@@ -1,5 +1,5 @@
 import { client } from "~/api/client";
-import { createPublicBooking, startTestCheckout } from "~/api/generated/sdk.gen";
+import { createPublicBooking, startCheckout } from "~/api/generated/sdk.gen";
 import type {
   BookingPriceChanged,
   PublicBookingConfirmation,
@@ -49,9 +49,7 @@ export async function sendBookingAttempt(attempt: BookingAttempt): Promise<Booki
     headers: { "idempotency-key": attempt.key },
     body: attempt.body,
   };
-  const result = attempt.online
-    ? await startTestCheckout(request)
-    : await createPublicBooking(request);
+  const result = attempt.online ? await startCheckout(request) : await createPublicBooking(request);
   if (result.data) {
     if ("checkoutId" in result.data) {
       const search = new URLSearchParams({ performance: attempt.performanceId });

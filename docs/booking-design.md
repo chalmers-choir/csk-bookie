@@ -13,11 +13,13 @@ CSK is the single tenant. Guests book using their name and email. Repeat perform
 
 Add integration tests for bookings racing for the last place, an idempotent retry, and two concurrent scans of the same ticket. Give competing requests independent database connections. For the cross-client rehearsal, book four tickets on the guest web, record one party payment on a physical iPhone, then admit guests individually. Also exercise lookup, payment recording, manual admission, and undo on staff web. Inject staff test identities only in test composition and keep real authorization active. Once CSK Hub is available, add a staging smoke test for real sign-in.
 
-## Mollie test checkout
+## Mollie checkout
 
-One configured published SEK Event can offer Mollie's hosted test checkout at its current door price. Door and online guests share the Event's capacity. Online checkout holds places for up to 15 minutes and snapshots the price and quantity. Door bookings confirm immediately.
+An Organizer opts each ticketed SEK Event into online payments. A live key is also required. Positive totals go to hosted checkout, zero totals confirm directly and door reservations follow a separate setting. The Organizer demo has no Performance or inventory.
 
-The Mollie webhook supplies a payment identifier. Bookie fetches that payment server-side and verifies the test mode, checkout identity, currency, amount, and paid status. The Event lock serializes confirmation with other reservations and capacity edits. The same transaction confirms the checkout, creates the Booking and Tickets, and queues the initial email. A paid callback that arrives after the hold expires goes to reconciliation.
+A Seat hold protects the selected prices and places for up to 15 minutes, ending no later than the Performance start. The webhook and the return page both verify the payment with Mollie using its ID, mode, metadata, amount and currency. The browser can trigger one provider read per checkout every 30 seconds for the first day. Concurrent confirmations create one Booking, its Tickets and one queued email in the same transaction.
+
+After expiry, the guest keeps the agreed prices if there is still room. Bookie checks capacity and the Discount code limit across confirmed Bookings and other active holds under lock. A changed time or Location, unpublished or started Performance, mismatched amount or insufficient availability sends the paid checkout to Organizer review without issuing Tickets.
 
 ## Native app
 

@@ -34,6 +34,7 @@ async function fixture(slug: string, priceMinor = 7500) {
     firstPublishedAt: new Date(),
     timeZone: "Europe/Stockholm",
     priceClasses: [ordinaryPrice()],
+    allowOnline: true,
     allowReservations: true,
     currency: "SEK",
   });
@@ -60,7 +61,7 @@ async function fixture(slug: string, priceMinor = 7500) {
     provider: {
       async create({ checkoutId, amount }) {
         const id = `tr_${checkoutId.replaceAll("-", "")}`;
-        const payment = { id, mode: "test", status: "open", amount, metadata: checkoutId };
+        const payment = { id, mode: "live", status: "open", amount, metadata: checkoutId };
         payments.set(id, payment);
         return { ...payment, checkoutUrl: "https://example.test/pay" };
       },
@@ -283,6 +284,12 @@ test("expired Seat holds release quota, and a paid hold keeps its offer after di
   expect(secondHold.status).toBe(200);
   const { checkoutId } = await secondHold.json();
   expect((await show.staff(`/codes/${id}`, "PATCH", { disabled: true })).status).toBe(200);
+  await show.pay(firstCheckout.checkoutId);
+  const [late] = await database.db
+    .select()
+    .from(onlineCheckouts)
+    .where(eq(onlineCheckouts.id, firstCheckout.checkoutId));
+  expect(late?.status).toBe("needs_review");
   await show.pay(checkoutId);
   const final = await (await show.staff("")).json();
   expect(final.codes[0]).toMatchObject({

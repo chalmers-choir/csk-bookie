@@ -174,6 +174,11 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
   });
   const [showError, setShowError] = useState(false);
   const selection = ticketSelection(event, quantities, discount);
+  const unavailable =
+    selection.valid &&
+    selection.onlineTotal > 0 &&
+    !event.mollieCheckout &&
+    !event.allowReservations;
   const savings = selection.doorTotal - selection.onlineTotal;
   const money = (amount: number) => formatMoney(locale, amount, event.currency);
 
@@ -204,7 +209,7 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
         },
         quantities: next,
         discount: offer,
-        mollieTestCheckout: Boolean(event.mollieTestCheckout),
+        mollieCheckout: Boolean(event.mollieCheckout),
         needsPriceReview: undefined,
       },
     });
@@ -242,6 +247,7 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
             submitEvent.currentTarget.querySelector("input")?.focus();
             return;
           }
+          if (unavailable) return;
           saveSelection(quantities, discount, true);
           void navigate({
             to: "/events/$slug/checkout",
@@ -263,18 +269,29 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
               <Field key={classId} className="rounded-lg border p-3">
                 <FieldLabel htmlFor={label}>{name}</FieldLabel>
                 <FieldDescription>
-                  {discounted ? t.ticketPrice : t.onlinePrice} {money(onlinePriceMinor)}
-                  {doorPriceMinor !== null && (
+                  {!event.mollieCheckout && onlinePriceMinor > 0 && event.allowReservations ? (
                     <>
-                      {" · "}
-                      {t.doorPrice} {money(doorPriceMinor)}
-                      {event.mollieTestCheckout || onlinePriceMinor === 0 ? (
-                        <span className="block text-foreground">
-                          {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
-                        </span>
-                      ) : null}
+                      {t.doorPrice} {money(doorPriceMinor ?? onlinePriceMinor)}
+                    </>
+                  ) : (
+                    <>
+                      {discounted || !event.mollieCheckout ? t.ticketPrice : t.onlinePrice}{" "}
+                      {money(onlinePriceMinor)}
                     </>
                   )}
+                  {doorPriceMinor !== null &&
+                    event.allowReservations &&
+                    (event.mollieCheckout || onlinePriceMinor === 0) && (
+                      <>
+                        {" · "}
+                        {t.doorPrice} {money(doorPriceMinor)}
+                        {event.mollieCheckout || onlinePriceMinor === 0 ? (
+                          <span className="block text-foreground">
+                            {t.savePerTicket(money(doorPriceMinor - onlinePriceMinor))}
+                          </span>
+                        ) : null}
+                      </>
+                    )}
                 </FieldDescription>
                 {discounted && discount.remaining !== null && (
                   <FieldDescription role="status">
@@ -324,9 +341,10 @@ function TicketQuantity({ event, locale, t, freshSelection }: GuestBookingProps)
           <FieldError>{t.quantityRange}</FieldError>
         )}
         {selection.valid &&
-          (event.mollieTestCheckout || selection.onlineTotal === 0) &&
+          (event.mollieCheckout || selection.onlineTotal === 0) &&
           savings > 0 && <p className="text-sm font-medium">{t.saveOnSelection(money(savings))}</p>}
-        <Button type="submit" size="lg">
+        {unavailable && <p role="status">{t.paidUnavailable}</p>}
+        <Button type="submit" size="lg" disabled={unavailable}>
           {t.continueToCheckout}
         </Button>
       </form>

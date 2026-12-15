@@ -1,4 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { registerHubRoutes } from "./auth/hub-routes";
 import type { createHubSignIn } from "./auth/hub-sign-in";
@@ -8,6 +9,7 @@ import type { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { VolunteerAccess } from "./auth/volunteer-access";
 import { registerVolunteerRoutes, type SignInLimit } from "./auth/volunteer-routes";
+import { registerPaymentAdmin, type createPaymentAdmin } from "./features/bookings/payment-admin";
 import { registerOnlineCheckoutRoutes } from "./features/bookings/online-routes";
 import type { createOnlineCheckout } from "./features/bookings/online-checkout";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
@@ -47,6 +49,7 @@ interface AppDependencies {
   events?: PublicEventReadModel;
   web?: PublicWeb;
   reserveBooking: ReturnType<typeof createPublicBooking>;
+  paymentAdmin?: ReturnType<typeof createPaymentAdmin>;
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   eventImages?: EventImages;
@@ -68,6 +71,7 @@ export function createApp({
   events = { list: async () => [], get: async () => null },
   web,
   reserveBooking,
+  paymentAdmin,
   onlineCheckout,
   organizerEvents,
   eventImages,
@@ -89,6 +93,21 @@ export function createApp({
     },
   });
 
+  app.use("*", async (c, next) => {
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("X-Frame-Options", "DENY");
+    await next();
+  });
+  const smallBody = bodyLimit({
+    maxSize: 32 * 1024,
+    onError: (c) => c.json({ code: "REQUEST_TOO_LARGE" }, 413),
+  });
+  app.use("/api/performances/*", smallBody);
+  app.use("/api/mollie/*", smallBody);
+  app.use("/api/staff/sign-in", smallBody);
+  app.use("/api/staff/payments/*", smallBody);
+
   app.onError((error, c) => {
     if (error instanceof HTTPException && error.status === 400) {
       return c.json({ code: "INVALID_REQUEST" }, 400);
@@ -102,6 +121,7 @@ export function createApp({
   registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);
+  registerPaymentAdmin(app, paymentAdmin, resolveStaffActor);
   registerHubRoutes(app, hubSignIn);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerVolunteerRoutes(app, {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { bookings, tickets } from "~/features/bookings/tables";
+import { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
 import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type { TicketDeliveryContent } from "./copy";
@@ -38,8 +38,14 @@ export async function loadTicketDeliveryContent(
   bookingId: string,
 ): Promise<TicketDeliveryContent> {
   const [row] = await db
-    .select({ booking: bookings, performance: performances, event: events })
+    .select({
+      booking: bookings,
+      performance: performances,
+      event: events,
+      live: onlineCheckouts.live,
+    })
     .from(bookings)
+    .leftJoin(onlineCheckouts, eq(onlineCheckouts.bookingId, bookings.id))
     .innerJoin(performances, eq(performances.id, bookings.performanceId))
     .innerJoin(events, performanceEventJoin)
     .where(eq(bookings.id, bookingId));
@@ -63,7 +69,7 @@ export async function loadTicketDeliveryContent(
       lines: booking.lines,
       currency: booking.currency,
       ...(booking.paidByUserId && { paidAtDoor: true }),
-      ...(booking.molliePaymentId && { paidOnline: true }),
+      ...(booking.molliePaymentId && { paidOnline: true, ...(!row.live && { testPayment: true }) }),
     },
     event: {
       title: event.title,

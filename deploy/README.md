@@ -41,6 +41,10 @@ After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEB
 2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/liamcco/csk-hub/issues/15)).
 3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and roll out Bookie. Leave it empty to turn the call off.
 
+## Enable online payments
+
+Follow the [payment rollout checklist](../docs/production-review.md). Compose forwards the optional server keys in the deployment environment and defaults both origins to the HTTPS site address. For Vercel, set the origins explicitly and scope the live key to production.
+
 ## Roll out a release
 
 Use the checkout for the Git SHA being deployed when you run the deployment script.

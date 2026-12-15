@@ -1,8 +1,13 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { lockDiscountCode } from "~/features/discounts/redemption";
-import { asBookable } from "~/features/events/performance";
-import { lockPerformance } from "~/features/events/reservations";
+import { discountCodes } from "~/features/discounts/tables";
+import { performances } from "~/features/events/tables";
+import { discountUsage, lockDiscountCode } from "~/features/discounts/redemption";
+import { asBookable, performanceLocation, type Performance } from "~/features/events/performance";
+import {
+  lockPerformance,
+  performanceCommittedAndHeldTicketCount,
+} from "~/features/events/reservations";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
 import { bookingTicketCount, bookingTotalDue } from "./price";
 import type { PublicBookingConflict, PublicBookingInput } from "./public-contracts";
@@ -33,8 +38,35 @@ type StartFailure = { status: 404 } | { status: 409; conflict: PublicBookingConf
 
 type StartResult = { status: 200; checkoutId: string; checkoutUrl: string | null } | StartFailure;
 
-export function offersTestCheckout(event: { currency: string | null }) {
-  return event.currency === "SEK";
+function showSnapshot(show: Performance) {
+  return JSON.stringify([show.startsAt, performanceLocation(show, show.event)]);
+}
+
+// The expired hold is no longer included in either count. Both rows are locked
+// before reading usage so another booking cannot claim the same last place.
+async function fitsAfterExpiry(tx: Connection, show: Performance, checkout: Checkout) {
+  if (
+    show.capacity === null ||
+    show.status !== "published" ||
+    show.event.currency !== checkout.currency ||
+    showSnapshot(show) !== checkout.showSnapshot
+  )
+    return false;
+  const [inventory] = await tx
+    .select({ used: performanceCommittedAndHeldTicketCount })
+    .from(performances)
+    .where(eq(performances.id, show.id));
+  if (!inventory || inventory.used + checkout.quantity > show.capacity) return false;
+  if (!checkout.discountCodeId) return true;
+  const [code] = await tx
+    .select()
+    .from(discountCodes)
+    .where(eq(discountCodes.id, checkout.discountCodeId));
+  if (!code || !checkout.discountedQuantity) return false;
+  const { confirmed, held } = await discountUsage(tx, code.id);
+  return (
+    code.ticketLimit === null || confirmed + held + checkout.discountedQuantity <= code.ticketLimit
+  );
 }
 
 function amountFor(checkout: Checkout) {
@@ -44,7 +76,8 @@ function amountFor(checkout: Checkout) {
 
 function matchesCheckout(payment: CheckoutPayment, checkout: Checkout) {
   return (
-    payment.mode === "test" &&
+    checkout.live &&
+    payment.mode === "live" &&
     payment.metadata === checkout.id &&
     (!checkout.molliePaymentId || payment.id === checkout.molliePaymentId)
   );
@@ -83,7 +116,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             ),
           );
         if (previous) {
-          return previous.requestFingerprint === requestFingerprint
+          return previous.live && previous.requestFingerprint === requestFingerprint
             ? { checkout: previous, eventSlug: performance.event.slug }
             : { status: 409, conflict: { code: "IDEMPOTENCY_CONFLICT" } };
         }
@@ -91,7 +124,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         if (performance.status !== "published") return { status: 404 };
         const bookable = asBookable(performance);
         if (!bookable) return { status: 409, conflict: { code: "FREE_ENTRY_EVENT" } };
-        if (!offersTestCheckout(bookable.event)) return { status: 404 };
+        if (!bookable.event.allowOnline || bookable.event.currency !== "SEK")
+          return { status: 404 };
 
         if (input.payment !== "online") {
           return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
@@ -105,6 +139,8 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
           .insert(onlineCheckouts)
           .values({
             performanceId: performance.id,
+            showSnapshot: showSnapshot(performance),
+            live: true,
             idempotencyKey,
             requestFingerprint,
             bookerName: input.name,
@@ -146,11 +182,13 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     });
     if (
       !matchesCheckout(payment, checkout) ||
+      payment.amount.value !== amountFor(checkout).value ||
+      payment.amount.currency !== checkout.currency ||
       !molliePaymentIdPattern.test(payment.id) ||
       !payment.checkoutUrl ||
       URL.parse(payment.checkoutUrl)?.protocol !== "https:"
     ) {
-      throw new Error("Mollie did not return a test checkout");
+      throw new Error("Mollie did not return a valid checkout");
     }
 
     const [saved] = await db
@@ -173,6 +211,33 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
   }
 
   async function status(performanceId: string, id: string) {
+    // A browser may arrive before the webhook. Claim one provider read per
+    // checkout per 30 seconds across all tabs and server instances.
+    const c = onlineCheckouts;
+    const [claim] = await db
+      .update(c)
+      .set({ lastCheckedAt: sql`statement_timestamp()` })
+      .where(
+        and(
+          eq(c.id, id),
+          eq(c.performanceId, performanceId),
+          eq(c.live, true),
+          eq(c.status, "pending"),
+          sql`${c.molliePaymentId} is not null and ${c.createdAt} > statement_timestamp() - interval '1 day'`,
+          or(
+            isNull(c.lastCheckedAt),
+            sql`${c.lastCheckedAt} < statement_timestamp() - interval '30 seconds'`,
+          ),
+        ),
+      )
+      .returning({ paymentId: c.molliePaymentId });
+    if (claim?.paymentId) {
+      try {
+        await receive(id, claim.paymentId);
+      } catch {
+        console.warn("Mollie return verification pending", claim.paymentId);
+      }
+    }
     const [row] = await db
       .select({
         status: onlineCheckouts.status,
@@ -183,7 +248,13 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       })
       .from(onlineCheckouts)
       .leftJoin(bookings, eq(bookings.id, onlineCheckouts.bookingId))
-      .where(and(eq(onlineCheckouts.id, id), eq(onlineCheckouts.performanceId, performanceId)));
+      .where(
+        and(
+          eq(onlineCheckouts.id, id),
+          eq(onlineCheckouts.performanceId, performanceId),
+          eq(onlineCheckouts.live, true),
+        ),
+      );
     if (!row) return null;
     const checkoutStatus: CheckoutStatus =
       row.status === "pending" && row.expired ? "expired" : row.status;
@@ -205,6 +276,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     const checkout = await find(db, id);
     if (
       !checkout ||
+      !checkout.live ||
       checkout.status === "confirmed" ||
       checkout.status === "needs_review" ||
       (checkout.molliePaymentId && checkout.molliePaymentId !== paymentId)
@@ -235,7 +307,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       const canIssue =
         paid &&
         current.status === "pending" &&
-        current.expiresAt > now &&
+        (current.expiresAt > now || (await fitsAfterExpiry(tx, performance, current))) &&
         performance.startsAt > now &&
         payment.amount.value === expected.value &&
         payment.amount.currency === expected.currency;
@@ -247,7 +319,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             status: paid ? "needs_review" : "failed",
           })
           .where(eq(onlineCheckouts.id, id));
-        if (paid) console.warn("Mollie test payment requires reconciliation", payment.id);
+        if (paid) console.warn("Mollie payment requires reconciliation", payment.id);
         return false;
       }
 

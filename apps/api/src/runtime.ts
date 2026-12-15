@@ -1,3 +1,4 @@
+import { createPaymentAdmin } from "./features/bookings/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
@@ -7,8 +8,8 @@ import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
-import { createMollieProvider, readMollieTestConfig } from "./features/bookings/mollie";
-import { createOnlineCheckout, offersTestCheckout } from "./features/bookings/online-checkout";
+import { createMollieProvider, readMollieConfig } from "./features/bookings/mollie";
+import { createOnlineCheckout } from "./features/bookings/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
 import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
@@ -53,7 +54,7 @@ export function createRuntime(
   const isPreview = env.VERCEL_ENV === "preview";
   const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
-  const mollie = readMollieTestConfig(env);
+  const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env);
   const { db, close } = connectDatabase(databaseUrl);
 
@@ -84,24 +85,27 @@ export function createRuntime(
   const onWebsiteChange = revalidation?.notify;
   const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
+  const onlineCheckout = mollie?.liveKey
+    ? createOnlineCheckout(db, {
+        ...mollie,
+        provider: createMollieProvider(mollie.liveKey),
+        onConfirmed: wakeDeliveryWorker,
+      })
+    : undefined;
   const app = createApp({
     web,
     events: {
       list: () => listPublicEvents(db),
       async get(slug, origin) {
-        const event = await findPublicEvent(db, { slug }, { origin });
-        return event && mollie && offersTestCheckout(event)
-          ? { ...event, mollieTestCheckout: true }
-          : event;
+        return findPublicEvent(db, { slug }, { origin, live: !!onlineCheckout });
       },
     },
-    onlineCheckout: mollie
-      ? createOnlineCheckout(db, {
-          ...mollie,
-          provider: createMollieProvider(mollie.apiKey),
-          onConfirmed: wakeDeliveryWorker,
-        })
-      : undefined,
+    onlineCheckout,
+    paymentAdmin: createPaymentAdmin(
+      db,
+      onlineCheckout,
+      mollie?.testKey ? { ...mollie, provider: createMollieProvider(mollie.testKey) } : undefined,
+    ),
     async reserveBooking(...request) {
       const result = await reserveBooking(...request);
       if (result.status === 201) wakeDeliveryWorker();
