@@ -63,6 +63,7 @@ const eventFields = z.strictObject({
       "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.",
     ),
   priceClasses: priceClasses.describe("At least one unless free entry. Omit for free entry."),
+  allowOnline: z.boolean().optional(),
   allowReservations: z.boolean().optional(),
   currency: currencyCode
     .nullable()
@@ -125,6 +126,7 @@ export const organizerEvent = z
     image: optionalEventImage,
     freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),
+    allowOnline: z.boolean(),
     allowReservations: z.boolean(),
     currency: z.string().nullable().describe("Null for a Free-entry Event"),
     subchoirs: z.array(subchoir).describe("Performing Subchoirs in the Choir website's order"),

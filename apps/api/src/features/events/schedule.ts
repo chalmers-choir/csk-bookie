@@ -1,25 +1,4 @@
-// Bun provides Temporal at runtime. The pinned TypeScript libs lack its declarations.
-const { Temporal } = globalThis as typeof globalThis & {
-  Temporal: {
-    PlainDateTime: {
-      from(value: string): {
-        toZonedDateTime(
-          zone: string,
-          options: { disambiguation: "reject" },
-        ): {
-          epochMilliseconds: number;
-        };
-      };
-    };
-    Instant: {
-      fromEpochMilliseconds(milliseconds: number): {
-        toZonedDateTimeISO(zone: string): {
-          toPlainDateTime(): { toString(options: { smallestUnit: "minute" }): string };
-        };
-      };
-    };
-  };
-};
+import { Temporal } from "@js-temporal/polyfill";
 
 export const eventLocalTimePattern =
   /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::[0-5]\d(?:\.\d{1,3})?)?$/;

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -91,6 +92,10 @@ export const onlineCheckouts = snakeCase.table(
       .references(() => performances.id),
     idempotencyKey: uuid().notNull(),
     requestFingerprint: text().notNull(),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    showSnapshot: text(),
+    live: boolean().notNull().default(false),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     bookerName: text().notNull(),
     bookerEmail: text().notNull(),
     quantity: integer().notNull(),
@@ -110,6 +115,7 @@ export const onlineCheckouts = snakeCase.table(
       .references(() => bookings.id),
   },
   (table) => [
+    index("online_checkouts_history_idx").on(table.live, table.createdAt, table.id),
     index("online_checkouts_discount_code_idx").on(table.discountCodeId),
     check(
       "online_checkouts_discount_pair",
@@ -132,3 +138,14 @@ export const onlineCheckouts = snakeCase.table(
     ),
   ],
 );
+
+// No link to inventory, bookings, discounts or delivery.
+export const demoPayments = snakeCase.table("demo_payments", {
+  id: uuid().defaultRandom().primaryKey(),
+  paymentId: text().unique(),
+  unitMinor: integer().notNull(),
+  quantity: integer().notNull(),
+  status: text().notNull().default("pending"),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  webhookAt: timestamp({ withTimezone: true }),
+});

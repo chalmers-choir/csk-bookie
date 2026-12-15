@@ -37,6 +37,7 @@ export const events = snakeCase.table(
     firstPublishedAt: timestamp({ withTimezone: true }),
     freeEntry: boolean().notNull().default(false),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
+    allowOnline: boolean().notNull().default(false),
     allowReservations: boolean().notNull().default(false),
     currency: text(),
     subchoirs: text().$type<Subchoir>().array().notNull().default([]),

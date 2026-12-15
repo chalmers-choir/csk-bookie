@@ -12,72 +12,79 @@ struct OrganizerHomeView: View {
     @State private var error: String?
     @State private var path: [OrganizerRoute] = []
 
+    @State private var search = ""
+    @State private var signingOut = false
+    @Environment(\.colorScheme) private var scheme
+    private var filtered: [OrganizerEvent] {
+        events.filter {
+            search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
+                || $0.venue.localizedCaseInsensitiveContains(search)
+                || $0.slug.localizedCaseInsensitiveContains(search)
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    if isLoading && events.isEmpty { ProgressView("Loading Events…") }
-                    if let error {
-                        Label(error, systemImage: "wifi.exclamationmark")
-                        Button("Try again") { Task { await load() } }
-                    }
-                } header: {
-                    Text("Your Events")
+                if let error {
+                    Label(error, systemImage: "wifi.exclamationmark")
+                    Button("Try again") { Task { await load() } }
                 }
-                ForEach(events, id: \.id) { event in
-                    Section(event.title.isEmpty ? "Untitled Event" : event.title) {
-                        ForEach(event.performances, id: \.id) { performance in
-                            NavigationLink(value: OrganizerRoute.manage(performance.id)) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(
-                                        organizerDate(
-                                            performance.startsAt, zone: performance.timeZone)
-                                    )
-                                    .font(.headline)
-                                    Text(performance.venue).font(.subheadline)
-                                    Text(reservationSummary(performance))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                            .swipeActions(edge: .trailing) {
-                                if let doorEvent = store.events.first(where: {
-                                    $0.id == performance.id
-                                }) {
-                                    Button("Door", systemImage: "qrcode.viewfinder") {
-                                        store.select(doorEvent)
-                                    }.tint(.blue)
-                                }
-                            }
-                        }
-                        NavigationLink(value: OrganizerRoute.addPerformance(event.id)) {
-                            Label("Add Performance", systemImage: "calendar.badge.plus")
-                        }
-                        NavigationLink(value: OrganizerRoute.editEvent(event.id)) {
-                            Label("Event settings", systemImage: "slider.horizontal.3")
-                        }
+                if isLoading && events.isEmpty { ProgressView("Loading events…") }
+                if !isLoading && filtered.isEmpty && error == nil {
+                    ContentUnavailableView(
+                        search.isEmpty ? "No events yet" : "No matches",
+                        systemImage: "music.note.list",
+                        description: Text(
+                            search.isEmpty
+                                ? "Tap + to plan your first concert." : "Try the title or venue."))
+                }
+                ForEach(filtered, id: \.id) { event in
+                    NavigationLink(value: OrganizerRoute.overview(event.id)) {
+                        OrganizerEventRow(event: event)
                     }
                 }
-
-                Section {
-                    Button {
-                        path.append(.new)
-                    } label: {
-                        Label("Create Event", systemImage: "plus.circle.fill")
-                    }
+            }
+            .navigationTitle("Events")
+            .searchable(text: $search, prompt: "Title or venue")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New event", systemImage: "plus") { path.append(.new) }
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Sign out", role: .destructive) { signingOut = true }
+                }
+            }
+            .confirmationDialog("End your staff session?", isPresented: $signingOut) {
+                Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack {
                     Button {
                         path.append(.doorEvents)
                     } label: {
-                        Label("Open Door Performances", systemImage: "qrcode.viewfinder")
-                    }
-                    Button("Sign out", role: .destructive) { Task { await store.signOut() } }
-                }
+                        Label("Door", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent)
+                    Button {
+                        path.append(.payments)
+                    } label: {
+                        Label("Payments", systemImage: "creditcard").frame(maxWidth: .infinity)
+                    }.buttonStyle(.bordered)
+                }.controlSize(.large).padding().background(.bar)
             }
-            .navigationTitle("Organizer")
             .navigationDestination(for: OrganizerRoute.self) { route in
                 switch route {
+                case .payments: OrganizerPayments(store: store)
+                case .overview(let id):
+                    if let event = events.first(where: { $0.id == id }) {
+                        EventOverview(
+                            store: store, event: event, onChanged: { Task { await load() } })
+                    } else {
+                        ProgressView("Loading event…")
+                    }
                 case .new:
-                    OrganizerEventForm(store: store, mode: .newEvent) { _ in
-                        path.removeLast()
+                    OrganizerEventForm(store: store, mode: .newEvent) { id in
+                        path = [.overview(id)]
                         Task { await load() }
                     }
                 case .editEvent(let id):
@@ -115,7 +122,7 @@ struct OrganizerHomeView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-        }
+        }.tint(BookiePalette(isDark: scheme == .dark).accent)
     }
 
     private func load() async {
@@ -143,11 +150,126 @@ struct OrganizerHomeView: View {
 }
 
 private enum OrganizerRoute: Hashable {
-    case new
+    case new, payments
+    case overview(String)
     case editEvent(String)
     case addPerformance(String)
     case manage(String)
     case doorEvents
+}
+
+private struct OrganizerEventRow: View {
+    let event: OrganizerEvent
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(
+                    event.publicPath == nil ? "Private" : "Published",
+                    systemImage: event.publicPath == nil ? "lock" : "globe"
+                )
+                .foregroundStyle(event.publicPath == nil ? Color.secondary : Color.green)
+                Spacer()
+                Text(
+                    event.freeEntry
+                        ? "Free entry"
+                        : (event.performances.count == 1
+                            ? "1 performance" : "\(event.performances.count) performances"))
+            }.font(.caption.weight(.medium))
+            Text(event.title.isEmpty ? "Untitled event" : event.title).font(.title3.bold())
+            if let show = event.performances.first(where: { !$0.started })
+                ?? event.performances.last
+            {
+                Text(organizerDate(show.startsAt, zone: show.timeZone)).font(
+                    .subheadline.weight(.medium))
+                Label(show.venue, systemImage: "mappin").foregroundStyle(.secondary).font(
+                    .subheadline)
+            } else {
+                Text("Add the first performance").foregroundStyle(.secondary)
+            }
+            let capacity = event.performances.reduce(0) { $0 + ($1.capacity ?? 0) }
+            let sold = event.performances.reduce(0) { $0 + $1.reservedTicketCount }
+            if capacity > 0 {
+                ProgressView(value: Double(sold), total: Double(capacity))
+                    .accessibilityLabel("Reserved")
+                Text("\(sold) of \(capacity) reserved").monospacedDigit().font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 8)
+    }
+}
+
+private struct EventOverview: View {
+    let store: DoorStore
+    let event: OrganizerEvent
+    let onChanged: () -> Void
+    var body: some View {
+        List {
+            Section {
+                StaffPassHeader(
+                    palette: BookiePalette(isDark: false),
+                    title: Text(event.title.isEmpty ? "Untitled event" : event.title),
+                    subtitle: Text(event.venue.isEmpty ? "Location pending" : event.venue)
+                )
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+            Section("Performances") {
+                ForEach(event.performances, id: \.id) { show in
+                    NavigationLink(value: OrganizerRoute.manage(show.id)) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(organizerDate(show.startsAt, zone: show.timeZone)).font(.headline)
+                            Text(show.venue).font(.subheadline)
+                            Text(reservationSummary(show)).font(.caption).foregroundStyle(
+                                .secondary)
+                        }.padding(.vertical, 4)
+                    }.swipeActions {
+                        if let door = store.events.first(where: { $0.id == show.id }) {
+                            Button("Door", systemImage: "qrcode.viewfinder") { store.select(door) }
+                                .tint(.indigo)
+                        }
+                    }
+                }
+                NavigationLink(value: OrganizerRoute.addPerformance(event.id)) {
+                    Label("Add performance", systemImage: "calendar.badge.plus")
+                }
+            }
+            Section("Event settings") {
+                NavigationLink(value: OrganizerRoute.editEvent(event.id)) {
+                    Label("Details and tickets", systemImage: "slider.horizontal.3")
+                }
+                #if os(iOS)
+                    NavigationLink {
+                        EventArtwork(store: store, event: event, onChanged: onChanged)
+                    } label: {
+                        Label("Event image", systemImage: "photo")
+                    }
+                #endif
+                if !event.freeEntry {
+                    NavigationLink {
+                        OrganizerDiscountsView(store: store, event: event)
+                    } label: {
+                        Label("Discount codes", systemImage: "tag")
+                    }
+                    NavigationLink {
+                        DoorStaffGrantsView(store: store, event: event)
+                    } label: {
+                        Label("Door staff", systemImage: "person.2")
+                    }
+                }
+            }
+            Section {
+                NavigationLink {
+                    OrganizerPreviewView(store: store, event: event, onPublished: onChanged)
+                } label: {
+                    Label("Preview and publish", systemImage: "eye")
+                }
+                if let path = event.publicPath, let url = store.publicEventURL(path: path) {
+                    ShareLink(item: url) {
+                        Label("Share event", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }.navigationTitle("Event").navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 private struct OrganizerEventManageView: View {
@@ -158,6 +280,8 @@ private struct OrganizerEventManageView: View {
     @State private var current: Performance
     @State private var message: String?
     @State private var isWorking = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var deleting = false
     @State private var confirmsPublish = false
     @State private var confirmsUnpublish = false
 
@@ -240,14 +364,20 @@ private struct OrganizerEventManageView: View {
                 NavigationLink("Edit Event settings") {
                     OrganizerEventForm(store: store, mode: .editEvent(event)) { _ in onChanged() }
                 }
-                NavigationLink("Door Staff access") {
-                    DoorStaffGrantsView(store: store, event: event)
+                if !event.freeEntry {
+                    NavigationLink("Door Staff access") {
+                        DoorStaffGrantsView(store: store, event: event)
+                    }
                 }
-                if current.status == .published {
+                if !current.hasBeenPublished {
+                    Button("Delete draft performance", role: .destructive) { deleting = true }
+                        .disabled(isWorking)
+                }
+                if current.status == .published && !event.freeEntry {
                     Button(current.bookingsPaused ? "Resume bookings" : "Pause bookings") {
                         Task { await change(current.bookingsPaused ? .resume : .pause) }
                     }.disabled(isWorking)
-                } else if !current.started {
+                } else if current.status == .draft && !current.started {
                     Button(
                         current.hasBeenPublished ? "Republish Performance" : "Publish Performance"
                     ) {
@@ -272,6 +402,9 @@ private struct OrganizerEventManageView: View {
         .navigationTitle(event.title.isEmpty ? "Performance" : event.title)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: performance) { _, updated in current = updated }
+        .confirmationDialog("Permanently delete this draft?", isPresented: $deleting) {
+            Button("Delete performance", role: .destructive) { Task { await deleteDraft() } }
+        }
         .confirmationDialog("Publish this Performance?", isPresented: $confirmsPublish) {
             Button(current.hasBeenPublished ? "Republish" : "Publish") {
                 Task { await change(.publish) }
@@ -292,6 +425,21 @@ private struct OrganizerEventManageView: View {
         }
     }
 
+    private func deleteDraft() async {
+        guard let client = store.managementClient, !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            if case .noContent = try await client.deletePerformance(
+                path: .init(performanceId: current.id))
+            {
+                dismiss()
+                onChanged()
+                return
+            }
+        } catch {}
+        message = "Couldn’t delete this draft. Refresh and try again."
+    }
     private enum Action { case publish, unpublish, pause, resume }
     private func change(_ action: Action) async {
         guard let client = store.managementClient else {
@@ -402,6 +550,9 @@ private struct OrganizerPreviewView: View {
                         Text(organizerDate(show.startsAt, zone: show.timeZone)).font(.headline)
                         Text(show.venue).font(.title3)
                     }
+                    if let show {
+                        Text(show.address).font(.subheadline).foregroundStyle(.secondary)
+                    }
                     Text(preview.summary).font(.headline)
                     Text(preview.body)
                     if let paymentNote = preview.paymentNote {
@@ -497,6 +648,7 @@ private struct DoorStaffGrantsView: View {
     @State private var editedAssignments = Set<String>()
     @State private var grants: [Components.Schemas.DoorStaffGrant] = []
     @State private var name = ""
+    @State private var changingGrant: Components.Schemas.DoorStaffGrant?
     @State private var revealedCode: String?
     @State private var message: String?
     @State private var isWorking = false
@@ -511,7 +663,9 @@ private struct DoorStaffGrantsView: View {
                 TextField("Volunteer name", text: $name).textContentType(.name)
                 assignmentToggles($assignments)
                 Button("Issue sign-in code") { Task { await issue() } }
-                    .disabled(isWorking || assignments.isEmpty)
+                    .disabled(
+                        isWorking || assignments.isEmpty
+                            || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let revealedCode {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Show this code to the volunteer. It is only displayed now.").font(
@@ -548,18 +702,29 @@ private struct DoorStaffGrantsView: View {
                                     editedAssignments = Set(grant.performanceIds)
                                     editingGrantID = grant.id
                                 }
-                                if grant.status == .active {
-                                    Button("Rotate code") { Task { await rotate(grant) } }
-                                }
-                                Button("Revoke", role: .destructive) {
-                                    Task { await revoke(grant) }
-                                }
+                                Button("Manage access…") { changingGrant = grant }
                             }
                         }
-                    }.padding(.vertical, 3)
+                    }.buttonStyle(.borderless).disabled(isWorking).padding(.vertical, 3)
                 }
             }
             if let message { Section { Text(message).foregroundStyle(.secondary) } }
+        }
+        .confirmationDialog(
+            "Change volunteer access?",
+            isPresented: Binding(
+                get: { changingGrant != nil }, set: { if !$0 { changingGrant = nil } }),
+            presenting: changingGrant
+        ) { grant in
+            if grant.status == .active {
+                Button("Rotate code") { Task { await rotate(grant) } }
+            }
+            Button("Revoke access", role: .destructive) { Task { await revoke(grant) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { grant in
+            Text(
+                "This ends \(grant.displayName)’s current session and invalidates the old sign-in code."
+            )
         }
         .navigationTitle("Door Staff access")
         .navigationBarTitleDisplayMode(.inline)
@@ -709,6 +874,13 @@ private struct OrganizerEventForm: View {
         .init(id: UUID().uuidString, name: "Ordinary", online: "0", door: "")
     ]
     @State private var allowReservations = false
+    @State private var allowOnline = false
+    @State private var freeEntry = false
+    @State private var choirs = Set<String>()
+    @State private var original: [String: Any] = [:]
+    @State private var populated = false
+    @State private var section = 0
+    @State private var customSlug = false
     @State private var isSaving = false
     @State private var message: String?
 
@@ -730,95 +902,212 @@ private struct OrganizerEventForm: View {
         return nil
     }
     private var fieldsLocked: Bool { event?.hasBeenPublished == true }
-    /// A Free-entry Event has no ticket settings, capacity or booking window to edit here.
-    private var freeEntry: Bool { event?.freeEntry == true }
     private var scheduleLocked: Bool { performance?.hasBookings == true }
     private var started: Bool { performance.map { $0.status == .published && $0.started } ?? false }
 
     var body: some View {
         Form {
             if editsEvent {
-                Section("Shared Event details") {
-                    TextField("Event link (slug)", text: $slug).textInputAutocapitalization(.never)
-                        .disabled(fieldsLocked)
-                    TextField("Title", text: $title)
-                    TextField("Summary", text: $summary, axis: .vertical).lineLimit(2...4)
-                    TextField("Body", text: $eventBody, axis: .vertical).lineLimit(3...12)
-                    TextField("Payment note (optional)", text: $paymentNote, axis: .vertical)
-                }
-                Section("Location") {
-                    TextField("Venue", text: $eventVenue)
-                    TextField("Address", text: $eventAddress)
-                }
-                if !freeEntry {
-                    Section("Shared ticket settings") {
-                        TextField("Currency", text: $currency).textInputAutocapitalization(
-                            .characters
-                        )
-                        .disabled(fieldsLocked)
-                        ForEach($priceClasses) { $price in
-                            VStack(alignment: .leading) {
-                                HStack {
-                                    TextField("Price class name", text: $price.name)
-                                    Button(role: .destructive) {
-                                        priceClasses.removeAll { $0.id == price.id }
-                                    } label: {
-                                        Image(systemName: "minus.circle")
-                                    }
-                                    .accessibilityLabel("Remove \(price.name)")
-                                }
-                                TextField("Online price", text: $price.online).keyboardType(
-                                    .decimalPad)
-                                TextField("Door price · optional", text: $price.door).keyboardType(
-                                    .decimalPad)
-                            }
-                        }
-                        Button {
-                            priceClasses.append(
-                                .init(id: UUID().uuidString, name: "", online: "", door: ""))
-                        } label: {
-                            Label("Add price class", systemImage: "plus")
-                        }
-                        Toggle("Allow reservations", isOn: $allowReservations)
-                    }
+                Picker("Settings", selection: $section) {
+                    Text("Details").tag(0)
+                    Text("Location").tag(1)
+                    Text("Tickets").tag(2)
+                }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                switch section {
+                case 0: details
+                case 1: location
+                default: tickets
                 }
             } else {
-                Section("Performance schedule") {
-                    Toggle("Different location", isOn: $differentLocation).disabled(scheduleLocked)
-                    if differentLocation {
-                        TextField("Venue", text: $venue).disabled(scheduleLocked)
-                        TextField("Address", text: $address).disabled(scheduleLocked)
-                    }
-                    if !freeEntry {
-                        TextField("Capacity", text: $capacity).keyboardType(.numberPad).disabled(
-                            started)
-                    }
-                    TextField("Time zone", text: $timeZone).disabled(scheduleLocked)
-                    TextField("Starts at · YYYY-MM-DDTHH:mm", text: $startsAt)
-                        .textInputAutocapitalization(.never).disabled(scheduleLocked)
-                    if !freeEntry {
-                        TextField("Bookings open · optional", text: $opensAt)
-                            .textInputAutocapitalization(.never).disabled(started)
-                        TextField("Bookings close · optional", text: $closesAt)
-                            .textInputAutocapitalization(.never).disabled(started)
-                    }
-                    Text(
-                        "Times use the Performance time zone. Leave booking times blank to use the defaults."
-                    ).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if let message { Section { Text(message).foregroundStyle(.red) } }
-            Section {
-                Button {
-                    Task { await save() }
-                } label: {
-                    if isSaving { ProgressView() } else { Text(saveLabel) }
-                }.disabled(isSaving)
+                schedule
             }
         }
+        .disabled(isSaving)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(formTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if isSaving {
+                    ProgressView()
+                } else {
+                    Button(event == nil ? "Create" : "Save") { Task { await save() } }.bold()
+                }
+            }
+        }
+        .alert(
+            "Check your changes",
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })
+        ) {
+            Button("OK") { message = nil }
+        } message: {
+            Text(message ?? "")
+        }
         .onAppear(perform: populate)
+    }
+
+    private var details: some View {
+        Group {
+            Section("On the choir website") {
+                TextField("Event title", text: $title, axis: .vertical).font(.title2.bold())
+                    .onChange(of: title) { _, new in
+                        if event == nil && !customSlug {
+                            let folded = new.folding(
+                                options: [.diacriticInsensitive, .caseInsensitive],
+                                locale: Locale(identifier: "en_US_POSIX")
+                            ).lowercased()
+                            slug = folded.components(
+                                separatedBy: CharacterSet(
+                                    charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789"
+                                ).inverted
+                            ).filter { !$0.isEmpty }.joined(separator: "-")
+                        }
+                    }
+                TextField("Short introduction", text: $summary, axis: .vertical).lineLimit(2...5)
+                TextField("Full description", text: $eventBody, axis: .vertical).lineLimit(5...16)
+            }
+            Section("Performing choirs") {
+                choir("Manskören", "mk")
+                choir("Damkören", "dk")
+                choir("Kammarkören", "kk")
+            }
+            Section {
+                HStack(spacing: 1) {
+                    Text("/events/").foregroundStyle(.secondary)
+                    TextField(
+                        "event-link",
+                        text: Binding(
+                            get: { slug },
+                            set: {
+                                slug = $0
+                                customSlug = true
+                            })
+                    )
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(
+                        fieldsLocked)
+                }.font(.subheadline.monospaced())
+            } header: {
+                Text("Public link")
+            } footer: {
+                Text(
+                    fieldsLocked
+                        ? "Fixed after publication." : "Use lowercase letters, numbers and hyphens."
+                )
+            }
+        }
+    }
+    private func choir(_ name: String, _ code: String) -> some View {
+        Toggle(
+            name,
+            isOn: Binding(
+                get: { choirs.contains(code) },
+                set: { if $0 { choirs.insert(code) } else { choirs.remove(code) } }))
+    }
+    private var location: some View {
+        Section {
+            TextField("Venue name", text: $eventVenue)
+            TextField("Street address and city", text: $eventAddress, axis: .vertical)
+                .textContentType(.fullStreetAddress)
+        } header: {
+            Label("Event location", systemImage: "mappin.and.ellipse")
+        } footer: {
+            Text("Used for every performance unless you choose a different location.")
+        }
+    }
+    @ViewBuilder private var tickets: some View {
+        Section {
+            Toggle("Free entry", isOn: $freeEntry).disabled(
+                event?.performances.contains(where: { $0.hasBookings }) == true)
+            if !freeEntry {
+                LabeledContent("Currency", value: currency)
+                if currency == "SEK" { Toggle("Accept Mollie payments", isOn: $allowOnline) }
+                Toggle("Allow payment at the door", isOn: $allowReservations)
+            }
+        } footer: {
+            Text(
+                freeEntry
+                    ? "Guests attend without booking. Switching clears ticket prices, capacity and booking windows."
+                    : "Online payment requires a live Mollie key. Door prices default to the online price."
+            )
+        }
+        if !freeEntry {
+            ForEach($priceClasses) { $price in
+                Section {
+                    TextField("Price class name", text: $price.name).font(.headline)
+                    LabeledContent("Online") {
+                        TextField("0", text: $price.online).keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Door") {
+                        TextField("Same", text: $price.door).keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    if priceClasses.count > 1 {
+                        Button("Remove price class", role: .destructive) {
+                            priceClasses.removeAll { $0.id == price.id }
+                        }
+                    }
+                }
+            }.onMove { priceClasses.move(fromOffsets: $0, toOffset: $1) }
+            Button {
+                priceClasses.append(.init(id: UUID().uuidString, name: "", online: "", door: ""))
+            } label: {
+                Label("Add price class", systemImage: "plus.circle")
+            }
+        }
+        Section("Guest information") {
+            TextField("Payment note (optional)", text: $paymentNote, axis: .vertical)
+        }
+    }
+    @ViewBuilder private var schedule: some View {
+        Section {
+            Picker("Time zone", selection: $timeZone) {
+                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { zone in
+                    Text(zone).tag(zone)
+                }
+            }.disabled(scheduleLocked)
+            WallTimePicker(label: "Starts", value: $startsAt, zone: timeZone).disabled(
+                scheduleLocked)
+        } header: {
+            Label("Performance", systemImage: "calendar")
+        } footer: {
+            if scheduleLocked { Text("Bookings or active holds lock the time and location.") }
+        }
+        Section {
+            Toggle("Use another location", isOn: $differentLocation).disabled(scheduleLocked)
+            if differentLocation {
+                TextField("Venue", text: $venue).disabled(scheduleLocked)
+                TextField("Address", text: $address).disabled(scheduleLocked)
+            } else {
+                Text([eventVenue, eventAddress].filter { !$0.isEmpty }.joined(separator: ", "))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if !freeEntry {
+            Section {
+                LabeledContent("Capacity") {
+                    TextField("Seats", text: $capacity).keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                }
+                if let performance {
+                    Text("\(performance.reservedTicketCount) reserved, including active holds")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }.disabled(started)
+            Section {
+                OptionalWallTime(
+                    label: "Open bookings", value: $opensAt, zone: timeZone,
+                    suggested: WallTimePicker.string(Date(), zone: timeZone))
+                OptionalWallTime(
+                    label: "Close bookings", value: $closesAt, zone: timeZone, suggested: startsAt)
+            } header: {
+                Text("Booking window")
+            } footer: {
+                Text(
+                    "By default, booking opens at publication and closes when the performance starts."
+                )
+            }.disabled(started)
+        }
     }
 
     private var formTitle: String {
@@ -830,17 +1119,14 @@ private struct OrganizerEventForm: View {
         }
     }
 
-    private var saveLabel: String {
-        switch mode {
-        case .newEvent: "Create Event"
-        case .editEvent: "Save Event settings"
-        case .addPerformance: "Add Performance"
-        case .editPerformance: "Save Performance"
-        }
-    }
-
     private func populate() {
+        guard !populated else { return }
+        populated = true
         if let event {
+            freeEntry = event.freeEntry
+            allowOnline = event.allowOnline
+            choirs = Set(event.subchoirs.map(\.rawValue))
+
             slug = event.slug
             title = event.title
             summary = event.summary
@@ -865,6 +1151,10 @@ private struct OrganizerEventForm: View {
         case .addPerformance(_, let source): show = source
         default: show = nil
         }
+        if !editsEvent && performance == nil {
+            startsAt = WallTimePicker.string(
+                Date().addingTimeInterval(86400), zone: show?.schedule.timeZone ?? timeZone)
+        }
         if let show {
             differentLocation = show.locationOverride != nil
             venue = show.locationOverride?.venue ?? ""
@@ -877,10 +1167,19 @@ private struct OrganizerEventForm: View {
                 closesAt = show.schedule.bookingClosesAtLocal ?? ""
             }
         }
+        if case .editEvent = mode { original = eventPayload() ?? [:] }
+        if case .editPerformance = mode { original = performancePayload() ?? [:] }
     }
 
     private func eventPayload() -> [String: Any]? {
+        guard slug.range(of: "^[a-z0-9]+(-[a-z0-9]+)*$", options: .regularExpression) != nil else {
+            section = 0
+            message = "Enter a public link using lowercase letters, numbers and hyphens."
+            return nil
+        }
         let copy: [String: Any] = [
+            "freeEntry": freeEntry,
+            "subchoirs": ["mk", "dk", "kk"].filter { choirs.contains($0) },
             "slug": slug,
             "title": title.trimmingCharacters(in: .whitespacesAndNewlines),
             "summary": summary.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -912,6 +1211,7 @@ private struct OrganizerEventForm: View {
                 onlinePriceMinor: online, doorPriceMinor: door)
         }
         guard prices.count == priceClasses.count else {
+            section = 2
             message =
                 "Each price class needs a name and valid prices. Door prices must be higher than online prices."
             return nil
@@ -925,6 +1225,7 @@ private struct OrganizerEventForm: View {
                     "doorPriceMinor": price.doorPriceMinor.map { $0 as Any } ?? NSNull(),
                 ] as [String: Any]
             },
+            "allowOnline": allowOnline && currency == "SEK",
             "allowReservations": allowReservations,
             "currency": currency,
         ]) { _, ticketed in ticketed }
@@ -936,11 +1237,14 @@ private struct OrganizerEventForm: View {
             !differentLocation
                 || (!venue.trimmingCharacters(in: .whitespaces).isEmpty
                     && !address.trimmingCharacters(in: .whitespaces).isEmpty),
+            closesAt.isEmpty || closesAt <= startsAt,
+            opensAt.isEmpty || opensAt < (closesAt.isEmpty ? startsAt : closesAt),
             validLocal(startsAt), opensAt.isEmpty || validLocal(opensAt),
             closesAt.isEmpty || validLocal(closesAt),
             TimeZone(identifier: timeZone) != nil
         else {
-            message = "Check the location, dates and capacity."
+            message =
+                "Check the location and capacity. Bookings must open before closing and close by the start time."
             return nil
         }
         var payload: [String: Any] = [
@@ -961,6 +1265,7 @@ private struct OrganizerEventForm: View {
     }
 
     private func save() async {
+        guard !isSaving else { return }
         let request: (payload: [String: Any], path: String, method: String)?
         switch mode {
         case .newEvent:
@@ -980,7 +1285,16 @@ private struct OrganizerEventForm: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            let data = try JSONSerialization.data(withJSONObject: request.payload)
+            // Compare JSON values including nested arrays, explicit nulls and schedules.
+            let changes = request.payload.filter { key, value in
+                guard let prior = original[key] as? NSObject else { return true }
+                return !prior.isEqual(value)
+            }
+            if request.method == "PATCH" && changes.isEmpty {
+                dismiss()
+                return
+            }
+            let data = try JSONSerialization.data(withJSONObject: changes)
             let id = try await store.sendOrganizerJSON(
                 data, path: request.path, method: request.method)
             onSaved(id)
@@ -990,6 +1304,10 @@ private struct OrganizerEventForm: View {
         } catch DoorStore.OrganizerRequestError.rejected(let code) {
             switch code {
             case "EVENT_SLUG_IN_USE": message = "Another Event already uses this link."
+            case "EVENT_HAS_BOOKINGS": message = "Entry can’t change while bookings or holds exist."
+            case "EVENT_LOCATION_REQUIRED":
+                section = 1
+                message = "Enter a venue and street address."
             case "EVENT_COPY_REQUIRED":
                 message = "A published Event needs a title, summary and body."
             case "EVENT_SLUG_OR_CURRENCY_LOCKED":
@@ -1024,22 +1342,27 @@ private func validLocal(_ value: String) -> Bool {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
     formatter.isLenient = false
     return formatter.date(from: value) != nil
 }
 
-private func minor(_ value: String, currency: String) -> Int? {
+func minor(_ value: String, currency: String) -> Int? {
     let digits = (NumberFormatter().maximumFractionDigits(for: currency) ?? 2)
     let parts = value.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
         .split(separator: ".", omittingEmptySubsequences: false)
-    guard parts.count <= 2, let whole = Int(parts[0]), whole >= 0 else { return nil }
+    guard parts.count <= 2, let first = parts.first, first.allSatisfy(\.isNumber),
+        let whole = Int(first), whole >= 0, whole <= 2_147_483_647
+    else { return nil }
     let fraction = parts.count == 2 ? String(parts[1]) : ""
     guard fraction.count <= digits, fraction.allSatisfy(\.isNumber) else { return nil }
-    return whole * Int(pow(10.0, Double(digits)))
+    let result =
+        whole * Int(pow(10.0, Double(digits)))
         + (Int(fraction.padding(toLength: digits, withPad: "0", startingAt: 0)) ?? 0)
+    return result <= 2_147_483_647 ? result : nil
 }
 
-private func major(_ amount: Int, currency: String) -> String {
+func major(_ amount: Int, currency: String) -> String {
     let digits = NumberFormatter().maximumFractionDigits(for: currency) ?? 2
     let scale = Int(pow(10.0, Double(digits)))
     return digits == 0
@@ -1091,7 +1414,7 @@ private func bookingLabel(_ state: Components.Schemas.PublicPerformance.bookingS
     }
 }
 
-private func money(_ minorUnits: Int, currency: String) -> String {
+func money(_ minorUnits: Int, currency: String) -> String {
     let formatter = NumberFormatter()
     formatter.numberStyle = .currency
     formatter.currencyCode = currency

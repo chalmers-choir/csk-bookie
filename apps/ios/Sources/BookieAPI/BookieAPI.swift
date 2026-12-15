@@ -25,6 +25,7 @@ public enum BookieAPI {
             var components = URLComponents(string: origin),
             let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
             components.host?.isEmpty == false,
+            components.user == nil, components.password == nil,
             components.query == nil, components.fragment == nil,
             ["", "/"].contains(components.path)
         else { return nil }

@@ -90,6 +90,7 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
       event.image && toEventImage(event.image, (version) => organizerImagePath(event.id, version)),
     freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
+    allowOnline: event.allowOnline,
     allowReservations: event.allowReservations,
     currency: event.currency,
     subchoirs: orderSubchoirs(event.subchoirs),
@@ -139,20 +140,30 @@ function isSlugInUse(error: unknown) {
  */
 function resolveTicketSettings(
   freeEntry: boolean,
-  requested: Pick<OrganizerEventPatch, "priceClasses" | "currency" | "allowReservations">,
-  current?: Pick<Event, "priceClasses" | "currency" | "allowReservations">,
+  requested: Pick<
+    OrganizerEventPatch,
+    "priceClasses" | "currency" | "allowReservations" | "allowOnline"
+  >,
+  current?: Pick<Event, "priceClasses" | "currency" | "allowReservations" | "allowOnline">,
 ) {
   if (freeEntry) {
-    if (requested.priceClasses?.length || requested.currency || requested.allowReservations) {
+    if (
+      requested.priceClasses?.length ||
+      requested.currency ||
+      requested.allowReservations ||
+      requested.allowOnline
+    ) {
       return null;
     }
-    return { priceClasses: [], currency: null, allowReservations: false };
+    return { priceClasses: [], currency: null, allowReservations: false, allowOnline: false };
   }
   const settings = {
     priceClasses: requested.priceClasses ?? current?.priceClasses ?? [],
     currency: requested.currency === undefined ? (current?.currency ?? null) : requested.currency,
+    allowOnline: requested.allowOnline ?? current?.allowOnline ?? false,
     allowReservations: requested.allowReservations ?? current?.allowReservations ?? false,
   };
+  if (settings.allowOnline && settings.currency !== "SEK") return null;
   return settings.priceClasses.length && settings.currency ? settings : null;
 }
 
@@ -433,7 +444,7 @@ export function createOrganizerEvents(
             const switching = freeEntry !== event.freeEntry;
             const settings = resolveTicketSettings(
               freeEntry,
-              { priceClasses, currency, allowReservations },
+              { priceClasses, currency, allowReservations, allowOnline: patch.allowOnline },
               switching ? undefined : event,
             );
             if (!settings) return invalidRequest;

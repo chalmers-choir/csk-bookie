@@ -646,26 +646,44 @@ extension DoorStore {
     public func sendOrganizerJSON(_ json: Data, path: String, method: String) async throws
         -> String
     {
-        guard let token else { throw OrganizerRequestError.sessionEnded }
-        var request = URLRequest(url: serverURL.appending(path: path))
+        let data = try await organizerData(
+            path: path, method: method, body: json, contentType: "application/json")
+        guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let id = payload["id"] as? String
+        else { throw OrganizerRequestError.invalidResponse }
+        return id
+    }
+
+    /// Explicit null fields and multipart image uploads use the same authenticated transport.
+    public func organizerData(
+        path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil
+    ) async throws -> Data {
+        guard identity?.role == .organizer, let token else {
+            throw OrganizerRequestError.sessionEnded
+        }
+        guard path.hasPrefix("api/staff/"), !path.contains("..") else {
+            throw OrganizerRequestError.invalidResponse
+        }
+        var request = URLRequest(
+            url: serverURL.appending(path: path), cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = method
+        request.httpShouldHandleCookies = false
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = json
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: request)
+        guard self.token == token else { throw OrganizerRequestError.sessionEnded }
         guard let response = response as? HTTPURLResponse else {
             throw OrganizerRequestError.invalidResponse
         }
+        if response.statusCode == 401 { throw OrganizerRequestError.sessionEnded }
         guard (200..<300).contains(response.statusCode) else {
             let code =
                 (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"]
                 as? String
             throw OrganizerRequestError.rejected(code ?? "unknown")
         }
-        guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let id = payload["id"] as? String
-        else { throw OrganizerRequestError.invalidResponse }
-        return id
+        return data
     }
 
     public enum OrganizerRequestError: Error {

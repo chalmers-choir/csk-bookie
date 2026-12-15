@@ -26,6 +26,7 @@ func acceptsOriginWithoutPath(origin: String) throws {
     "$(BOOKIE_API_ORIGIN)",
     "http:",
     "bookie-mac.local:3000",
+    "https://example.org@bookie.example",
     "ftp://bookie-mac.local",
     "http://bookie-mac.local:3000/api",
     "http://bookie-mac.local:3000?debug=1",

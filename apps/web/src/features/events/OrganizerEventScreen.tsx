@@ -175,6 +175,8 @@ function TicketSettings({ event, currency }: { event: OrganizerEvent; currency: 
         </TableBody>
       </Table>
       <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        <dt className="font-medium">Online payment requested</dt>
+        <dd>{event.allowOnline ? "Yes" : "No"}</dd>
         <dt className="font-medium">Guests can pay at the door</dt>
         <dd className="text-muted-foreground">{event.allowReservations ? "Yes" : "No"}</dd>
       </dl>

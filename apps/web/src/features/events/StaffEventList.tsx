@@ -1,3 +1,4 @@
+import { StaffPayments } from "~/features/bookings/StaffPayments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarPlusIcon, ChevronRightIcon, PlusIcon, TicketIcon } from "lucide-react";
@@ -42,6 +43,7 @@ function OrganizerEvents() {
           </Link>
         }
       />
+      <StaffPayments />
       {events.isPending && <LoadingRows label="Loading Events…" rows={3} />}
       {events.isError && <LoadProblem retry={() => void events.refetch()} />}
       {events.data?.length === 0 && (

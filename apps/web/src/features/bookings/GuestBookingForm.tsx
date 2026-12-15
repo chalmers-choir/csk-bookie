@@ -55,7 +55,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
   const [notice, setNotice] = useState<Notice | null>(null);
   const booking = useMutation({ mutationFn: sendBookingAttempt, retry: false });
   const selection = ticketSelection(draft.catalog, draft.quantities, draft.discount);
-  const canPayOnline = selection.onlineTotal === 0 || draft.mollieTestCheckout;
+  const canPayOnline = selection.onlineTotal === 0 || draft.mollieCheckout;
   const allowDoor = draft.catalog.allowReservations && selection.doorTotal > 0;
   const payment =
     allowDoor && (draft.paymentChoice === "door" || !canPayOnline) ? "door" : "online";
@@ -277,7 +277,7 @@ export function GuestBookingForm({ slug, draft, locale, t, onSave }: GuestBookin
                   checked={payment === "online"}
                   onChange={() => onSave({ draft: { ...draft, paymentChoice: "online" } })}
                 />
-                {selection.onlineTotal === 0 ? t.freeTotal : t.mollieTestOption}
+                {selection.onlineTotal === 0 ? t.freeTotal : t.mollieOption}
               </label>
               <label className="flex items-center gap-2">
                 <input

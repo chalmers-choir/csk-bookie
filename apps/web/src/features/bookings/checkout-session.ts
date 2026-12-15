@@ -14,7 +14,7 @@ export interface CheckoutDraft {
   name: string;
   email: string;
   catalog: TicketCatalog;
-  mollieTestCheckout: boolean;
+  mollieCheckout: boolean;
   paymentChoice?: PublicBookingInput["payment"];
   needsPriceReview?: boolean;
   attempt?: BookingAttempt;
@@ -28,7 +28,7 @@ export type CheckoutSession =
 const memory = new Map<string, CheckoutSession | null>();
 
 function storageKey(slug: string) {
-  return `bookie:checkout:v4:${slug}`;
+  return `bookie:checkout:v5:${slug}`;
 }
 
 export function readCheckout(slug: string): CheckoutSession | null {

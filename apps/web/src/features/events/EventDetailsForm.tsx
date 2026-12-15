@@ -399,6 +399,30 @@ export function EventDetailsForm({
                     );
                   }}
                 </form.Field>
+                {currency === "SEK" && (
+                  <form.Field name="allowOnline">
+                    {(field) => (
+                      <Field orientation="horizontal">
+                        <Checkbox
+                          id={`${id}-online`}
+                          aria-labelledby={`${id}-online-label`}
+                          checked={field.state.value}
+                          onCheckedChange={(checked) => {
+                            field.handleChange(checked);
+                            touched("allowOnline");
+                          }}
+                        />
+                        <FieldLabel
+                          id={`${id}-online-label`}
+                          htmlFor={`${id}-online`}
+                          className="cursor-pointer"
+                        >
+                          Accept online payments with Mollie (requires live setup)
+                        </FieldLabel>
+                      </Field>
+                    )}
+                  </form.Field>
+                )}
                 <form.Field name="allowReservations">
                   {(field) => (
                     <Field orientation="horizontal">

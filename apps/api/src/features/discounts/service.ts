@@ -177,18 +177,17 @@ export function createDiscounts(db: Database) {
     },
 
     async createPriceClass(eventId: string, values: z.infer<typeof discountPriceClassInput>) {
-      const [event] = await db
-        .select({ freeEntry: events.freeEntry })
-        .from(events)
-        .where(eq(events.id, eventId));
-      if (!event) return missingEvent;
-      if (event.freeEntry) return freeEntry;
-      const [price] = await db
-        .insert(discountPriceClasses)
-        .values({ eventId, ...values })
-        .returning(priceClassSelection);
-      if (!price) throw new Error("Price class creation did not return a row");
-      return { status: 201, price } as const;
+      return db.transaction(async (tx) => {
+        const event = await lockEvent(tx, eventId);
+        if (!event) return missingEvent;
+        if (event.freeEntry) return freeEntry;
+        const [price] = await tx
+          .insert(discountPriceClasses)
+          .values({ eventId, ...values })
+          .returning(priceClassSelection);
+        if (!price) throw new Error("Price class creation did not return a row");
+        return { status: 201, price } as const;
+      });
     },
 
     async updatePriceClass(
@@ -197,7 +196,9 @@ export function createDiscounts(db: Database) {
       values: z.infer<typeof discountPriceClassInput>,
     ) {
       return db.transaction(async (tx) => {
-        if (!(await lockEvent(tx, eventId))) return missingEvent;
+        const event = await lockEvent(tx, eventId);
+        if (!event) return missingEvent;
+        if (event.freeEntry) return freeEntry;
         if (
           await tx.$count(
             discountCodes,
@@ -254,6 +255,9 @@ export function createDiscounts(db: Database) {
       const expiresAt = parseDeadline(expiresAtLocal);
       if (expiresAt && "invalid" in expiresAt) return invalid;
       return db.transaction(async (tx) => {
+        const event = await lockEvent(tx, eventId);
+        if (!event) return missingEvent;
+        if (event.freeEntry) return freeEntry;
         const scope = and(eq(discountCodes.eventId, eventId), eq(discountCodes.id, id));
         const [code] = await tx.select().from(discountCodes).where(scope).for("update");
         if (!code) return missingDiscount;

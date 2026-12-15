@@ -1,0 +1,254 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { CreditCardIcon, RefreshCwIcon } from "lucide-react";
+import { client } from "~/api/client";
+import { listPayments, refreshPayment, startDemoPayment } from "~/api/generated/sdk.gen";
+import { staffDataKey } from "~/auth/staff-session";
+import { formatMoney } from "~/shared/guest-locale";
+import { Button } from "~/shared/ui/button";
+import { Input } from "~/shared/ui/input";
+import { Badge } from "~/shared/ui/badge";
+import { parsePrice } from "~/features/events/event-draft";
+
+const sek = (minor: number) => formatMoney("en", minor, "SEK");
+const date = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Stockholm",
+  });
+
+export function StaffPayments() {
+  const [open, setOpen] = useState(window.location.hash === "#payments");
+  const [review, setReview] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [price, setPrice] = useState("135");
+  const [count, setCount] = useState("2");
+  const unitMinor = parsePrice(price, "SEK") ?? 0;
+  const quantity = Number(count);
+  const valid =
+    unitMinor > 0 &&
+    unitMinor <= 1000000 &&
+    Number.isInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= 10;
+  const history = useQuery({
+    queryKey: [...staffDataKey, "payments", review, offset],
+    enabled: open,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const result = await listPayments({
+        client,
+        signal,
+        query: { offset, review: review ? "yes" : "no" },
+      });
+      if (!result.data) throw new Error("Payments unavailable");
+      return result.data;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.demos.some(
+        (d) => !d.webhookAt && Date.now() - Date.parse(d.createdAt) < 120000,
+      )
+        ? 4000
+        : false,
+  });
+  const data = history.data;
+  const demo = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      const result = await startDemoPayment({ client, body: { unitMinor, quantity } });
+      if (!result.data) throw new Error("Test unavailable");
+      window.location.assign(result.data.checkoutUrl);
+    },
+  });
+  const check = useMutation({
+    retry: false,
+    mutationFn: async (path: { kind: "demo" | "live"; id: string }) => {
+      const result = await refreshPayment({ client, path });
+      if (!result.data) throw new Error("Check failed");
+      await history.refetch();
+    },
+  });
+  function verify(kind: "demo" | "live", id: string) {
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={check.isPending}
+        onClick={() => check.mutate({ kind, id })}
+      >
+        Check Mollie
+      </Button>
+    );
+  }
+  return (
+    <section id="payments" className="mb-5 rounded-2xl border bg-card">
+      <button
+        className="flex w-full cursor-pointer items-center gap-3 p-4 text-left font-semibold"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <CreditCardIcon aria-hidden="true" className="size-5 text-primary" />
+        Online payments
+        <span className="ml-auto text-sm text-primary">
+          {open ? "Hide" : "History & test payment"}
+        </span>
+      </button>
+      {open && (
+        <div className="grid gap-5 border-t p-4 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            {data && (
+              <Badge variant="outline">
+                {data.liveEnabled ? "Live key configured" : "Live checkout off"}
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={history.isFetching}
+              onClick={() => void history.refetch()}
+            >
+              <RefreshCwIcon />
+              Refresh
+            </Button>
+          </div>
+          {history.isLoading && <p role="status">Loading payments…</p>}
+          {(history.isError || check.isError || demo.isError) && (
+            <p role="alert" className="text-destructive">
+              Couldn’t reach the payment service. Refresh and try again.
+            </p>
+          )}
+          {data && (
+            <>
+              <div>
+                <h2 className="display-title text-xl">Guest payments</h2>
+                <p className="mb-3 text-muted-foreground">
+                  Enable online payment in each Event’s settings. Times shown in Stockholm.
+                </p>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={review}
+                    onChange={(e) => {
+                      setReview(e.target.checked);
+                      setOffset(0);
+                    }}
+                  />
+                  Needs review only
+                </label>
+                {!data.payments.length && (
+                  <p className="mt-3 text-muted-foreground">
+                    {review ? "No payments need review." : "No guest payments yet."}
+                  </p>
+                )}
+                <ul className="divide-y">
+                  {data.payments.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+                      <div className="min-w-0 flex-1 basis-48">
+                        <strong>{p.title}</strong> · {date(p.startsAt)}
+                        <p className="break-all text-xs text-muted-foreground">
+                          {date(p.createdAt)} · {p.paymentId ?? "Awaiting payment ID"}{" "}
+                          {p.reference && "· " + p.reference}
+                        </p>
+                      </div>
+                      <strong className="tabular-nums">{sek(p.totalMinor)}</strong>
+                      <Badge variant="outline">{p.status.replace("_", " ")}</Badge>
+                      {p.paymentId &&
+                        ["pending", "expired"].includes(p.status) &&
+                        verify("live", p.id)}
+                      {p.status === "needs_review" && (
+                        <p className="w-full text-destructive">
+                          Paid without tickets. Check the actual amount and resolve in Mollie before
+                          issuing any refund.
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {(offset > 0 || data.hasMore) && (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={!offset}
+                      onClick={() => setOffset(offset - 25)}
+                    >
+                      Newer
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={!data.hasMore}
+                      onClick={() => setOffset(offset + 25)}
+                    >
+                      Older
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="grid gap-3 rounded-xl bg-muted/60 p-4">
+                <h2 className="display-title text-xl">Test payment · Spring concert</h2>
+                <p>This private demo never charges money, holds seats or sends tickets.</p>
+                {data.demoEnabled ? (
+                  <form
+                    className="flex flex-wrap items-end gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (valid && !demo.isPending) demo.mutate();
+                    }}
+                  >
+                    <label className="grid gap-1">
+                      Price per ticket (SEK)
+                      <Input
+                        required
+                        inputMode="decimal"
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                      />
+                    </label>
+                    <label className="grid gap-1">
+                      Tickets
+                      <Input
+                        required
+                        className="w-24"
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={count}
+                        onChange={(e) => setCount(e.target.value)}
+                      />
+                    </label>
+                    <Button type="submit" disabled={!valid || demo.isPending}>
+                      {demo.isPending
+                        ? "Opening Mollie…"
+                        : valid
+                          ? "Test payment · " + sek(unitMinor * quantity)
+                          : "Enter a valid price"}
+                    </Button>
+                  </form>
+                ) : (
+                  <p>Set the Mollie test key and both callback origins to run a demo.</p>
+                )}
+                <ul className="divide-y" aria-live="polite">
+                  {data.demos.map((d) => (
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
+                      <div className="flex-1 basis-48">
+                        <strong>
+                          {d.quantity} × {sek(d.unitMinor)} · {d.status.replace("_", " ")}
+                        </strong>
+                        <p className="text-xs">
+                          {date(d.createdAt)} ·{" "}
+                          {d.webhookAt ? "Webhook received" : "No webhook yet"}
+                        </p>
+                        <p className="break-all text-xs text-muted-foreground">{d.paymentId}</p>
+                      </div>
+                      {data.demoEnabled && d.paymentId && verify("demo", d.id)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

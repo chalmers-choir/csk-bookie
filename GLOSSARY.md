@@ -43,7 +43,7 @@ A Price class with a single ticket price that a guest can select after applying 
 A shareable code that unlocks one Code-only Price class for an Event. It can expire or be disabled. Each code can have its own ticket limit shared across the Event’s Performances. Confirmed Bookings and active Seat holds count toward that limit.
 
 **Seat hold**:
-A temporary reservation of places for a guest during online checkout. A confirmed payment converts the hold to a Booking while the hold is active.
+A temporary reservation of places for a guest during online checkout. After expiry, a late payment can still confirm a Booking if the Performance and any Discount code have enough places left.
 
 **Ticket**:
 One reserved place under a Booking. Each Ticket can be admitted independently.

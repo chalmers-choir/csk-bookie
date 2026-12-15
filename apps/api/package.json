@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "1.6.3",
+    "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.22",
     "@vercel/functions": "3.11.3",
     "drizzle-orm": "1.0.0-rc.6",

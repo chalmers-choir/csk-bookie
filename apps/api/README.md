@@ -46,11 +46,16 @@ The same opt-in enables named Door Staff grants for volunteers without a Hub acc
 - **Rotate and revoke** `POST /api/staff/door-staff-grants/{grantId}/rotate` replaces the code and ends the session. The grant, cutoff and Staff Actor stay the same. Rotation is rejected for revoked or expired grants. `.../revoke` ends the session and rejects the next request. Payments and check-ins keep their Staff Actor. `GET /api/staff/door-staff-grants?eventId=` lists an Event's grants without codes.
 - **Limits** Sign-in, rotation and revocation lock the grant row, so concurrent requests leave at most one session. `hono-rate-limiter` allows 10 failed sign-ins per client address in 10 minutes and then returns 429 with `Retry-After`. Its counters live in memory, so they reset on restart and assume one API process. Requests through the Vite proxy share the proxy's address.
 
-## Mollie test checkout
+## Mollie checkout
 
-Apply the database migrations and set the three Mollie values shown in [.env.example](../../.env.example). Get the test key from Mollie's **Developers → API keys** dashboard. All published SEK Events offer online test checkout for positive totals at their configured online prices. Set `MOLLIE_RETURN_ORIGIN` to the guest web origin and `MOLLIE_WEBHOOK_ORIGIN` to a public HTTPS origin that forwards `POST /api/mollie/webhook/*` to the API.
+Apply the database migration. Both payment modes are optional. Set these variables on the server only.
 
-On the Event page, select the Mollie test option and choose a payment outcome in Mollie's hosted checkout. The return page waits for the callback. A verified paid payment during the seat hold queues one initial Ticket delivery. With the local Mailpit configuration, the resulting email and PDFs appear in Mailpit. Configure SMTP to run the mail worker locally or on Vercel. Late or mismatched paid callbacks are recorded as `needs_review` in `online_checkouts` with the Mollie payment ID.
+- `MOLLIE_TEST_API_KEY` enables the Organizer-only Spring concert simulation under **Staff → Online payments**. Test outcomes use separate records and never issue Tickets.
+- `MOLLIE_LIVE_API_KEY` enables real checkout for published ticketed SEK Events whose Organizer has selected **Accept online payments with Mollie**. Existing and new Events default to off. Door reservations are independent.
+- `MOLLIE_RETURN_ORIGIN` is the guest web origin. Use HTTPS for live checkout.
+- `MOLLIE_WEBHOOK_ORIGIN` is the public HTTPS API origin. Forward POST requests under both `/api/mollie/webhook/` and `/api/mollie/demo/`. Use origins without paths, credentials or query strings.
+
+Read [Mollie's payment flow](https://docs.mollie.com/docs/accepting-payments) and the [rollout checklist](../../docs/production-review.md). Organizers can refresh pending or expired attempts. The amount shown is the expected order total. For a paid exception, verify the actual amount and payment ID in Mollie before deciding on a refund. Bookie does not initiate refunds.
 
 ## Ticket delivery
 

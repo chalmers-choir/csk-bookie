@@ -57,6 +57,7 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill(slug);
   await page.getByLabel("Online price (SEK)", { exact: true }).fill("120");
+  await expect(page.getByRole("checkbox", { name: /Accept online payments/ })).not.toBeChecked();
   await page.getByRole("checkbox", { name: "Let guests pay at the door" }).check();
   await page.getByRole("button", { name: "Create Event" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
@@ -548,4 +549,26 @@ test("a Free-entry Event publishes with its schedule and no booking path", async
   await expect(guest.getByText("Chalmers Kårhus")).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Fri entré" })).toBeVisible();
   await expect(guest.getByRole("button", { name: "Fortsätt till kassan" })).toHaveCount(0);
+});
+
+test("Organizer can run a priced simulation from Payments without publishing an Event", async ({
+  page,
+}) => {
+  await signInAsOrganizer(page);
+  await page.route("**/api/staff/payments?*", (route) =>
+    route.fulfill({
+      json: { liveEnabled: false, demoEnabled: true, hasMore: false, payments: [], demos: [] },
+    }),
+  );
+  await page.route("**/api/staff/payments/demo", (route) =>
+    route.fulfill({ json: { checkoutUrl: "https://checkout.example/demo" } }),
+  );
+  await page.route("https://checkout.example/demo", (route) => route.fulfill({ body: "Demo" }));
+  await page.getByRole("button", { name: /Online payments/ }).click();
+  await page.getByLabel("Price per ticket (SEK)").fill("95,50");
+  await page.getByLabel("Tickets", { exact: true }).fill("3");
+  const sent = page.waitForRequest("**/api/staff/payments/demo");
+  await page.getByRole("button", { name: /Test payment.*286/ }).click();
+  expect((await sent).postDataJSON()).toEqual({ unitMinor: 9550, quantity: 3 });
+  await expect(page).toHaveURL("https://checkout.example/demo");
 });

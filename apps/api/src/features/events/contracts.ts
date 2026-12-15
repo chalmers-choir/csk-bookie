@@ -63,7 +63,7 @@ export const publicEvent = z
     subchoirs: z
       .array(subchoir)
       .describe("Performing Subchoirs once each, in the Choir website's order"),
-    mollieTestCheckout: z.boolean().optional(),
+    mollieCheckout: z.boolean().optional(),
     performances: z.array(publicPerformance),
   })
   .openapi("PublicEvent");

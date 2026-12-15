@@ -7,6 +7,7 @@ import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
+import { createPaymentAdmin } from "~/features/bookings/payment-admin";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createDoorCommands } from "~/features/door/commands";
@@ -68,6 +69,7 @@ async function runBrowserTests(template: string) {
         if (result.status === 201) deliveryWorker.wake();
         return result;
       },
+      paymentAdmin: createPaymentAdmin(database.db),
       discounts: createDiscounts(database.db),
       organizerEvents: createOrganizerEvents(database.db),
       eventImages: createEventImages(database.db, createPostgresImageStorage(database.db)),
