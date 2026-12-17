@@ -1,0 +1,30 @@
+# CSK Bookie changelog
+
+## Unreleased
+
+## v0.0.1 — 2026-12-18
+
+This first beta covers the full trip from publishing an Event to admitting each Ticket at the door. An Organizer can run several Performances from one public link while keeping capacity, bookings and admission separate.
+
+### Guests and ticket delivery
+
+- Open a published Event, compare times and locations and select a Performance. Free-entry Events need no Booking.
+- Combine Price classes in one Booking, apply eligible Discount codes and see the amount due. A single Booking contact receives the group’s QR Ticket PDFs by email.
+- Reserve for door payment where offered, or use online checkout for eligible Events. Temporary Seat holds protect capacity and code limits during checkout. Resending a delivery keeps the same Tickets.
+
+### Organizers
+
+- Prepare and preview Events, add images, descriptions, Locations and performing Subchoirs, and publish one or more Performances. The choir website reads published concerts from Bookie.
+- Configure capacity, booking windows, online and door prices, code-only classes and code expiry or limits. Pause new bookings while keeping existing Tickets valid.
+- Grant named volunteers access to selected Performances with sign-in codes. Door Staff access ends six hours after each assigned start time.
+- Review online payment attempts and refresh their status. The Organizer test flow uses separate records and issues no real Tickets.
+
+### At the door
+
+- Find a Booking by reference or contact name, check the balance and record one door payment for the Booking.
+- Admit Tickets individually as guests arrive, see existing check-ins and undo mistakes. Retried check-in commands preserve the recorded outcome.
+- Staff home now includes a dismissible release history. Door Staff see admission guidance and Organizers also see management changes. Guest booking pages stay focused on tickets.
+
+### Beta setup and limits
+
+Live Mollie checkout is opt-in for configured SEK Events. Confirm paid exceptions with Mollie. Bookie does not initiate refunds or reverse door payments. Verify mail delivery, Hub access, payment callbacks and the website integration before live use. See the [operations guide](https://github.com/liamcco/csk-bookie/blob/v0.0.1/apps/api/README.md) and [production checklist](https://github.com/liamcco/csk-bookie/blob/v0.0.1/docs/production-review.md).
