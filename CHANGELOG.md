@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.0.4 — 2026-12-19
+
+The API starts without its optional integrations. Nothing changes for staff or organizers.
+
 ### Configuration
 
 - **Missing optional settings no longer stop the API.** Hub sign-in, website revalidation and
