@@ -8,13 +8,9 @@ import { eventContent, eventPath, homeDescription, pageMetadata, renderDocument 
 export interface PublicWeb {
   template: string;
   origin: string;
-  noindex?: boolean;
 }
 
-export function publicPages(
-  events: PublicEventReadModel,
-  { template, origin, noindex }: PublicWeb,
-) {
+export function publicPages(events: PublicEventReadModel, { template, origin }: PublicWeb) {
   const pages = new Hono();
 
   function document(
@@ -33,7 +29,7 @@ export function publicPages(
     } = {},
   ) {
     c.header("Cache-Control", "no-store");
-    if (noindex || privatePage || status === 404) c.header("X-Robots-Tag", "noindex");
+    if (privatePage || status === 404) c.header("X-Robots-Tag", "noindex");
     return c.html(renderDocument(template, language, head, content), status);
   }
 

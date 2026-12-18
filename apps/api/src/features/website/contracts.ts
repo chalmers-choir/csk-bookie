@@ -40,7 +40,8 @@ export const websiteConcert = z
           .url()
           .describe("Absolute, versioned URL on Bookie. A new image gets a new URL.")
           .openapi({
-            example: "https://csk-bookie.vercel.app/api/events/julkonsert-2026/image/Xq3v9sKd2mPa",
+            example:
+              "https://bookie.chalmerssangkor.se/api/events/julkonsert-2026/image/Xq3v9sKd2mPa",
           }),
         alt: z.string(),
         credit: z.string().nullable(),
@@ -59,7 +60,7 @@ export const websiteConcert = z
       .url()
       .nullable()
       .describe("The Event's page on Bookie. Null for a Free-entry Event.")
-      .openapi({ example: "https://csk-bookie.vercel.app/events/julkonsert-2026" }),
+      .openapi({ example: "https://bookie.chalmerssangkor.se/events/julkonsert-2026" }),
     performances: z
       .array(websitePerformance)
       .describe("Published Performances in start order, past ones included"),

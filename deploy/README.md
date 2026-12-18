@@ -35,7 +35,7 @@ The Bookie Organizer session lasts four hours. Hub checks current eligibility ag
 
 ## Connect the Choir website
 
-The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `BOOKIE_ORIGIN`, or the Vercel hostname when that is unset.
+The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `BOOKIE_ORIGIN`.
 
 After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
 
@@ -45,7 +45,7 @@ After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEB
 
 ## Enable online payments
 
-Follow the [payment rollout checklist](../docs/production-review.md). Compose forwards the optional server keys in the deployment environment and defaults both origins to the HTTPS site address. For Vercel, set the origins explicitly and scope the live key to production.
+Follow the [payment rollout checklist](../docs/production-review.md). Compose forwards the optional server keys in the deployment environment and defaults both origins to the HTTPS site address.
 
 ## Release images
 
@@ -69,24 +69,6 @@ bash deploy/deploy.sh /path/to/csk-bookie-production.env "$RELEASE_SHA"
 The entry point locks deployments, pulls the release images, waits for PostgreSQL, and runs `docker compose run --rm -T migrate`. A failed migration stops the rollout. On success it runs `docker compose up -d --wait api web` and smoke-tests the HTTPS health endpoint and the web root. The development seed belongs on the local development database.
 
 Keep migrations compatible with the outgoing API while it still serves requests. Schedule incompatible changes outside booking and admission hours with a verified database recovery path. Test future data migrations against representative existing rows.
-
-## Temporary Vercel deployment
-
-Use the repository root and the Vite framework preset. [The root Vercel config](../vercel.json) builds the web app, embeds its HTML template in the Hono function, and routes document and same-origin API requests to that function. Vercel serves the built assets directly. Connect a dedicated PostgreSQL database to the deployment environment as `DATABASE_URL`. Apply the committed migrations against that database with `bun run --cwd apps/api db:migrate` using its direct connection URL as `DATABASE_URL`.
-
-Set `BOOKIE_ORIGIN` to the public origin if the deployment uses a custom canonical domain. Vercel otherwise supplies the hostname through its system environment variables. Preview deployments send `X-Robots-Tag: noindex` on pages. Set the four `BOOKIE_*` sign-in variables from [the environment template](../.env.example) and register the Vercel origin's `/api/staff/hub/callback` URL in CSK Hub to enable Hub sign-in. Vercel Preview can also use seeded Organizer codes without Hub settings. Ticket deliveries are queued on Vercel. Sending them requires the long-running API worker described in [the API guide](../apps/api/README.md#ticket-delivery).
-
-To create a test Event and both sign-in codes, run the following from the repository root after migrating the Preview database. Paste the direct connection URL for the `csk-bookie-preview` Neon resource at the hidden prompt.
-
-```zsh
-(
-  read -rs 'preview_db_url?Preview database URL: ' || exit
-  printf '\n'
-  BOOKIE_PREVIEW_DATABASE_URL="$preview_db_url" bun run db:seed:preview
-)
-```
-
-Each run creates a new published test Event with bookings paused and a start time seven days away. At `/staff` in Preview, use the Volunteer code for Door Staff access to that Event until its printed expiry. Use the `ORG-` code to start a four-hour Organizer session. The Organizer code expires after 15 minutes and can be redeemed once.
 
 ## Verify public pages after a rollout
 

@@ -1,0 +1,43 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fe26a8b9-b3b6-479e-ad21-8fd9d70353ce",
+  "prevIds": ["c9da0431-8b50-43a7-b102-ac2eac349069"],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "preview_organizer_codes"],
+      "writes": [
+        "s|tbl|public.preview_organizer_codes",
+        "n|tbl|public.preview_organizer_codes",
+        "e|tbl|public.preview_organizer_codes",
+        "n|rel|public.preview_organizer_codes",
+        "n|type|public.preview_organizer_codes"
+      ],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"preview_organizer_codes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"preview_organizer_codes\",\"digest\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"preview_organizer_codes\",\"expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"preview_organizer_codes_expires_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"preview_organizer_codes\",\"preview_organizer_codes_pkey\"]"
+    }
+  ]
+}

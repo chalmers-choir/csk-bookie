@@ -1481,7 +1481,7 @@ export type GetStaffSessionResponse = GetStaffSessionResponses[keyof GetStaffSes
 export type SignInVolunteerData = {
     body: {
         /**
-         * Volunteer sign-in code or one-time Preview Organizer code
+         * Volunteer sign-in code
          */
         code: string;
         transport: 'cookie' | 'bearer';

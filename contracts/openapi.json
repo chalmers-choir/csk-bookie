@@ -84,7 +84,7 @@
               "url": {
                 "type": "string",
                 "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
-                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
+                "example": "https://bookie.chalmerssangkor.se/api/events/winter-concert/image/Xq3v9sKd2mPa"
               },
               "alt": {
                 "type": "string",
@@ -325,7 +325,7 @@
                 "type": "string",
                 "format": "uri",
                 "description": "Absolute, versioned URL on Bookie. A new image gets a new URL.",
-                "example": "https://csk-bookie.vercel.app/api/events/julkonsert-2026/image/Xq3v9sKd2mPa"
+                "example": "https://bookie.chalmerssangkor.se/api/events/julkonsert-2026/image/Xq3v9sKd2mPa"
               },
               "alt": {
                 "type": "string"
@@ -387,7 +387,7 @@
             "nullable": true,
             "format": "uri",
             "description": "The Event's page on Bookie. Null for a Free-entry Event.",
-            "example": "https://csk-bookie.vercel.app/events/julkonsert-2026"
+            "example": "https://bookie.chalmerssangkor.se/events/julkonsert-2026"
           },
           "performances": {
             "type": "array",
@@ -1103,7 +1103,7 @@
               "url": {
                 "type": "string",
                 "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new image gets a new URL.",
-                "example": "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa"
+                "example": "https://bookie.chalmerssangkor.se/api/events/winter-concert/image/Xq3v9sKd2mPa"
               },
               "alt": {
                 "type": "string",
@@ -4505,7 +4505,7 @@
     "/api/staff/sign-in": {
       "post": {
         "operationId": "signInVolunteer",
-        "description": "Start a session for a Door Staff grant or redeem a one-time Organizer code in Vercel Preview. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
+        "description": "Start a session for a Door Staff grant. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4516,7 +4516,7 @@
                   "code": {
                     "type": "string",
                     "maxLength": 64,
-                    "description": "Volunteer sign-in code or one-time Preview Organizer code",
+                    "description": "Volunteer sign-in code",
                     "example": "K7QM-2XRP-9DTW-HC4N"
                   },
                   "transport": {

@@ -68,8 +68,6 @@ A Booking commits with a queued initial delivery. After the commit, a worker in 
 
 The worker starts when `SMTP_SERVER` and `SMTP_PORT` are set, and also requires `TICKET_MAIL_FROM` and `TICKET_SUPPORT_EMAIL`. Set `SMTP_USERNAME` and `SMTP_PASSWORD` together for authenticated SMTP. Gmail uses `smtp.gmail.com`, port `587`, the full account email, and a Google app password; port `465` uses implicit TLS. The support address is the Reply-To and appears in the email and on every Ticket. Without SMTP configured, deliveries stay queued and are sent once mail is configured. Locally, [.env.example](../../.env.example) points SMTP at the Mailpit service in [compose.dev.yaml](../../deploy/compose.dev.yaml), which accepts unauthenticated SMTP on port `1025`. Open [the Mailpit inbox](http://127.0.0.1:8025) to view each message and its PDFs. Production SMTP through CSK-managed Gmail is part of the [live rollout](https://github.com/chalmers-choir/csk-bookie/issues/16).
 
-On Vercel, the API schedules a delivery pass with `waitUntil()` after a Booking or resend is queued. Vercel runs that task within the function's remaining execution time; this gives the immediate send a chance to finish without delaying the API response. Since Vercel does not keep the worker process alive between requests, a transiently failed delivery's delayed retry waits for another request to trigger a pass. Use a scheduled worker or long-running API deployment if retries must run without further traffic.
-
 Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text. Characters it cannot encode, such as emoji, print as `?`.
 
 ## Door operations

@@ -40,14 +40,14 @@ export const volunteerSignInRoute = createRoute({
   path: "/api/staff/sign-in",
   operationId: "signInVolunteer",
   description:
-    "Start a session for a Door Staff grant or redeem a one-time Organizer code in Vercel Preview. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
+    "Start a session for a Door Staff grant. A new Volunteer sign-in ends the grant's previous session. Failed attempts are rate limited per client.",
   request: {
     body: {
       required: true,
       content: {
         "application/json": {
           schema: z.strictObject({
-            code: signInCode.describe("Volunteer sign-in code or one-time Preview Organizer code"),
+            code: signInCode.describe("Volunteer sign-in code"),
             transport: z.enum(["cookie", "bearer"]),
           }),
         },

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, ne, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
@@ -7,7 +7,6 @@ import type { Database, Transaction } from "~/db/client";
 import { performances } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
 import {
-  previewOrganizerIssuer,
   staffActors,
   staffEventGrants,
   staffPerformanceAssignments,
@@ -75,10 +74,7 @@ export function clearStaffSessionCookie(c: Context) {
 
 export function createStaffResolver(
   db: Database,
-  {
-    now: clock = () => new Date(),
-    allowPreviewOrganizer = false,
-  }: { now?: () => Date; allowPreviewOrganizer?: boolean } = {},
+  { now: clock = () => new Date() }: { now?: () => Date } = {},
 ): ResolveStaffActor {
   return async (headers) => {
     const token = presentedToken(headers);
@@ -114,9 +110,6 @@ export function createStaffResolver(
         and(
           eq(staffSessions.tokenDigest, credentialDigest(token)),
           gt(staffSessions.expiresAt, now),
-          allowPreviewOrganizer
-            ? undefined
-            : ne(staffActors.providerIssuer, previewOrganizerIssuer),
         ),
       );
 

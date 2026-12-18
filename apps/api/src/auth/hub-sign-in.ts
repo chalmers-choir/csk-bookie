@@ -21,9 +21,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     const missing = Object.entries({ ...settings, BOOKIE_ORIGIN })
       .filter(([, value]) => !value)
       .map(([name]) => name);
-    if (env.VERCEL_ENV !== "preview") {
-      console.warn(`Hub sign-in is off: ${missing.join(", ")} not set.`);
-    }
+    console.warn(`Hub sign-in is off: ${missing.join(", ")} not set.`);
     return undefined;
   }
 

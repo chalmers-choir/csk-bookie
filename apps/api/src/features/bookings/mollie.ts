@@ -31,11 +31,8 @@ export function readMollieConfig(env: NodeJS.ProcessEnv) {
   const liveKey = env.MOLLIE_LIVE_API_KEY?.trim();
   const testKey = env.MOLLIE_TEST_API_KEY?.trim();
   if (!liveKey && !testKey) return;
-  if (
-    liveKey &&
-    (!liveKey.startsWith("live_") || env.VERCEL_ENV === "preview" || env.NODE_ENV === "development")
-  )
-    throw new Error("Live checkout requires a live key outside development and preview");
+  if (liveKey && (!liveKey.startsWith("live_") || env.NODE_ENV === "development"))
+    throw new Error("Live checkout requires a live key outside development");
   if (testKey && !testKey.startsWith("test_"))
     throw new Error("MOLLIE_TEST_API_KEY must be a Mollie test key");
 

@@ -16,7 +16,7 @@ export const eventImage = z
           "A new image gets a new URL.",
       )
       .openapi({
-        example: "https://csk-bookie.vercel.app/api/events/winter-concert/image/Xq3v9sKd2mPa",
+        example: "https://bookie.chalmerssangkor.se/api/events/winter-concert/image/Xq3v9sKd2mPa",
       }),
     alt: z.string().describe("Empty until the Organizer writes it. Required to publish."),
     credit: z.string().nullable(),

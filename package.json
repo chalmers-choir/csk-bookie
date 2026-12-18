@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "bun --env-file=.env run --parallel --workspaces dev",
     "build": "bun run --workspaces build",
-    "vercel-build": "bun run --cwd apps/web build && mkdir -p apps/api/dist && mv apps/web/dist/index.html apps/api/dist/web-index.txt && bun build apps/api/src/vercel.ts --target=node --outfile=apps/api/dist/vercel.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",
@@ -18,7 +17,6 @@
     "db:check": "bun run --cwd apps/api db:check",
     "db:migrate": "bun --env-file=../../.env run --cwd apps/api db:migrate",
     "db:seed": "bun --env-file=../../.env run --cwd apps/api db:seed",
-    "db:seed:preview": "bun --env-file=../../.env run --cwd apps/api db:seed:preview",
     "test:unit": "bun run --cwd apps/api test:unit",
     "test:integration": "bun --env-file=../../.env run --cwd apps/api test:integration",
     "test:e2e": "bun --env-file=../../.env run --cwd apps/web test:e2e"
