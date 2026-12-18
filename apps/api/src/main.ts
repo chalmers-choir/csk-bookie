@@ -14,11 +14,8 @@ const server = Bun.serve({
 });
 
 console.log(`API listening on ${server.url}`);
-if (deliveryWorker) {
-  deliveryWorker.start();
-} else {
-  console.warn("SMTP_SERVER is not set. Ticket deliveries stay queued until mail is configured.");
-}
+// Without mail settings readTicketMailConfig has already said what is missing.
+deliveryWorker?.start();
 
 async function shutdown() {
   await server.stop();

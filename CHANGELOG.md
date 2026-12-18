@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v0.0.4 — 2026-12-19
+
+The API starts without its optional integrations. Nothing changes for staff or organizers.
+
+### Configuration
+
+- **Missing optional settings no longer stop the API.** Hub sign-in, website revalidation and
+  ticket mail now stay off, with a warning in the log that names the missing settings, until all
+  of their settings are present. For example, `CHOIR_WEBSITE_URL` without the `BOOKIE_HUB_*`
+  settings now only turns revalidation off. A setting that is present but invalid still stops the
+  API. Nothing changes for staff or organizers.
+
 ## v0.0.3 — 2026-12-19
 
 The first release from the `chalmers-choir` organization. Nothing changes for staff or organizers.

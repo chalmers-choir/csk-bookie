@@ -55,7 +55,7 @@ export function createRuntime(
   const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
-  const website = readWebsiteConfig(env);
+  const website = readWebsiteConfig(env, hubConfig);
   const { db, close } = connectDatabase(databaseUrl);
 
   const deliveryWorker = mailConfig

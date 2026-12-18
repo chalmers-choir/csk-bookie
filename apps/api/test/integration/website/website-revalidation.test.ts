@@ -40,6 +40,10 @@ const hubAnswers: Array<() => Response> = [];
 const websiteAnswers: Array<() => Response> = [];
 const scheduled: Promise<unknown>[] = [];
 
+function readWebsite(env: NodeJS.ProcessEnv) {
+  return readWebsiteConfig(env, readHubConfig(env));
+}
+
 async function stubFetch(
   href: string,
   options: { method?: string; headers?: HeadersInit; body?: unknown },
@@ -85,7 +89,7 @@ beforeAll(async () => {
     CHOIR_WEBSITE_URL: websiteUrl,
   };
   const hub = readHubConfig(env)!;
-  const website = readWebsiteConfig(env)!;
+  const website = readWebsiteConfig(env, hub)!;
   const revalidation = createWebsiteRevalidation(website, {
     token: createHubMachineToken(
       hub,
@@ -352,11 +356,12 @@ test("a failing website or CSK Hub never fails the Organizer's write", async () 
   }
 });
 
-test("without CHOIR_WEBSITE_URL the website call is turned off", () => {
-  expect(readWebsiteConfig({})).toBeUndefined();
-  expect(() => readWebsiteConfig({ CHOIR_WEBSITE_URL: websiteUrl })).toThrow();
+test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", () => {
+  expect(readWebsite({})).toBeUndefined();
+  // Without Bookie's Hub client there is no token to call with, so the call is off.
+  expect(readWebsite({ CHOIR_WEBSITE_URL: websiteUrl })).toBeUndefined();
   expect(
-    readWebsiteConfig({
+    readWebsite({
       CHOIR_WEBSITE_URL: "https://website.example/",
       BOOKIE_HUB_ISSUER: issuer,
       BOOKIE_HUB_CLIENT_ID: clientId,

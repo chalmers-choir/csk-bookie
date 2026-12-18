@@ -9,9 +9,10 @@ const requestTimeoutMs = 10 * 1000;
 
 /**
  * Where to tell the Choir website that its concerts changed. Undefined without
- * `CHOIR_WEBSITE_URL`, which turns the call off. The call needs Bookie's CSK Hub client.
+ * `CHOIR_WEBSITE_URL`, which turns the call off. The call needs Bookie's CSK Hub client, and is
+ * off with a warning without one.
  */
-export function readWebsiteConfig(env: NodeJS.ProcessEnv) {
+export function readWebsiteConfig(env: NodeJS.ProcessEnv, hub: ReturnType<typeof readHubConfig>) {
   const { CHOIR_WEBSITE_URL } = env;
   if (!CHOIR_WEBSITE_URL) return undefined;
   const url = new URL(CHOIR_WEBSITE_URL);
@@ -22,8 +23,12 @@ export function readWebsiteConfig(env: NodeJS.ProcessEnv) {
   if ((url.protocol !== "https:" && !localWebsite) || url.href !== `${url.origin}/`) {
     throw new Error("CHOIR_WEBSITE_URL must be an HTTPS origin without a path");
   }
-  const hub = readHubConfig(env);
-  if (!hub) throw new Error("CHOIR_WEBSITE_URL needs the BOOKIE_HUB_* sign-in settings");
+  if (!hub) {
+    console.warn(
+      "Website revalidation is off: CHOIR_WEBSITE_URL needs Hub sign-in (BOOKIE_HUB_*).",
+    );
+    return undefined;
+  }
   return { receiver: new URL(receiverPath, url).href, resource: url.origin, hub };
 }
 

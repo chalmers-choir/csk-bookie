@@ -9,16 +9,22 @@ import { hubSignInCodes, staffActors } from "./tables";
 
 const handoffMs = 90 * 1000;
 
+/**
+ * Hub sign-in for staff. Off, with a warning, while any setting is missing, so a stack can start
+ * before Bookie has a Hub client. A setting that is present but invalid stops the API.
+ */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
   const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
-  if (![BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET].some(Boolean)) {
-    return undefined;
-  }
+  const settings = { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET };
+  if (!Object.values(settings).some(Boolean)) return undefined;
   if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
-    if (env.VERCEL_ENV === "preview") return undefined;
-    throw new Error(
-      "Set BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET and BOOKIE_ORIGIN together",
-    );
+    const missing = Object.entries({ ...settings, BOOKIE_ORIGIN })
+      .filter(([, value]) => !value)
+      .map(([name]) => name);
+    if (env.VERCEL_ENV !== "preview") {
+      console.warn(`Hub sign-in is off: ${missing.join(", ")} not set.`);
+    }
+    return undefined;
   }
 
   const issuer = new URL(BOOKIE_HUB_ISSUER);
