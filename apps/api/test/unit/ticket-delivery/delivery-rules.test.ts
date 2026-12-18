@@ -62,17 +62,32 @@ test("reads mail settings only when SMTP is configured", () => {
     from: "Bookie <bookie@example.com>",
     supportEmail: "help@example.com",
   });
-  expect(() => readTicketMailConfig({ SMTP_SERVER: "127.0.0.1", SMTP_PORT: "abc" })).toThrow(
-    "SMTP_PORT must be an integer",
-  );
   expect(() =>
     readTicketMailConfig({
-      SMTP_SERVER: "smtp.gmail.com",
-      SMTP_USERNAME: "bookie@example.com",
-      SMTP_PORT: "587",
+      SMTP_SERVER: "127.0.0.1",
+      SMTP_PORT: "abc",
+      TICKET_MAIL_FROM: "Bookie <bookie@example.test>",
+      TICKET_SUPPORT_EMAIL: "help@example.test",
     }),
-  ).toThrow("SMTP_USERNAME and SMTP_PASSWORD must be provided together");
-  expect(() => readTicketMailConfig({ SMTP_SERVER: "127.0.0.1", SMTP_PORT: "1025" })).toThrow(
-    "TICKET_MAIL_FROM and TICKET_SUPPORT_EMAIL are required",
-  );
+  ).toThrow("SMTP_PORT must be an integer");
+});
+
+test("missing mail settings turn ticket mail off instead of stopping the API", () => {
+  const sender = {
+    TICKET_MAIL_FROM: "Bookie <bookie@example.com>",
+    TICKET_SUPPORT_EMAIL: "help@example.com",
+  };
+  for (const env of [
+    { SMTP_PORT: "587", ...sender },
+    { SMTP_SERVER: "smtp.gmail.com", ...sender },
+    {
+      SMTP_SERVER: "smtp.gmail.com",
+      SMTP_PORT: "587",
+      SMTP_USERNAME: "bookie@example.com",
+      ...sender,
+    },
+    { SMTP_SERVER: "127.0.0.1", SMTP_PORT: "1025" },
+  ]) {
+    expect(readTicketMailConfig(env)).toBeNull();
+  }
 });
