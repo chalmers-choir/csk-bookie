@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.0.5 — 2026-12-19
+
 ### Configuration
 
 - **Vercel is no longer supported.** The Vercel config, function entry and `vercel-build` script
