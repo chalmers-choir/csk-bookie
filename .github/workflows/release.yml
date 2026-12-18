@@ -1,0 +1,136 @@
+# Publishes the release images when a version tag is pushed, then drafts the GitHub Release.
+#
+#   git tag -a v0.1.0 -m "CSK Bookie v0.1.0" && git push origin v0.1.0
+#
+# Builds deploy/api.Dockerfile and deploy/web.Dockerfile once, pushes them to GHCR as
+# ghcr.io/<owner>/csk-bookie-{api,web} tagged 0.1.0, sha-<commit> and the bare commit SHA (which
+# deploy/deploy.sh expects), and drafts a pre-release (0.x or -rc) with the CHANGELOG section and
+# the image digests. A maintainer reviews and publishes the draft. Publishing deploys nothing.
+# See "Release images" in deploy/README.md.
+
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/csk-bookie
+    outputs:
+      api: ${{ steps.api.outputs.digest }}
+      web: ${{ steps.web.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: api-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}-api
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-,format=long
+            type=sha,prefix=,format=long
+
+      - id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/api.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.api-meta.outputs.tags }}
+          labels: ${{ steps.api-meta.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - id: web-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}-web
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-,format=long
+            type=sha,prefix=,format=long
+
+      - id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/web.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.web-meta.outputs.tags }}
+          labels: ${{ steps.web-meta.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Record the digests
+        run: |
+          {
+            echo "### Images for ${GITHUB_REF_NAME} ($GITHUB_SHA)"
+            echo
+            echo "- \`${IMAGE}-api:${GITHUB_REF_NAME#v}@${{ steps.api.outputs.digest }}\`"
+            echo "- \`${IMAGE}-web:${GITHUB_REF_NAME#v}@${{ steps.web.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Only this job may write releases, and only after every image is published.
+  draft-release:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Draft the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/csk-bookie
+          API_DIGEST: ${{ needs.images.outputs.api }}
+          WEB_DIGEST: ${{ needs.images.outputs.web }}
+        run: |
+          version="${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A release for $TAG already exists; leaving it as it is. The digests are in the images job summary."
+            exit 0
+          fi
+          {
+            # The CHANGELOG section headed "## vX.Y.Z — date", up to the next version.
+            awk -v tag="$TAG" '
+              $0 ~ "^## " { if (found) exit; if ($2 == tag) { found = 1; next } }
+              found { print }
+            ' CHANGELOG.md
+            echo
+            echo "## Images"
+            echo
+            echo "| Image | Reference |"
+            echo "| --- | --- |"
+            echo "| API | \`${IMAGE}-api:${version}@${API_DIGEST}\` |"
+            echo "| Web | \`${IMAGE}-web:${version}@${WEB_DIGEST}\` |"
+          } > notes.md
+          flags=(--draft --verify-tag --generate-notes --title "CSK Bookie ${TAG}" --notes-file notes.md)
+          # Beta (0.x) and release candidates are pre-releases.
+          if [[ "$version" == 0.* || "$version" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}"

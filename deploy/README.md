@@ -6,7 +6,7 @@ Caddy serves Vite assets over HTTPS and forwards document routes, `/robots.txt`,
 
 - Provision an x86-64 Linux Docker host with Docker Compose v2, Bash, `flock`, `curl` and `jq`. Configure DNS for the ticket host and allow inbound TCP 80 and 443 for Caddy.
 - Copy [the production environment template](.env.example) to a protected directory outside the checkout. Set `SITE_ADDRESS` to the public hostname. Bookie uses its HTTPS origin for canonical URLs and the sitemap unless you set `BOOKIE_ORIGIN` explicitly. Set unique passwords for Postgres, the migrator and the API. Use random hexadecimal passwords so they also work in the database URLs. Keep the file path stable for the deployment lock and restrict file access to the deployment account.
-- Authenticate the deployment account to GHCR with pull access to both private release images. Set `IMAGE_PREFIX` to match the publishing repository. The manual Deploy workflow publishes API and web images tagged with the selected Git SHA. To use its rollout job, register a dedicated runner with the `csk-bookie-production` label, configure the `production` GitHub environment and restrict it to trusted branches, and set its `CSK_BOOKIE_DEPLOY_ENV_FILE` variable to that absolute file path.
+- Authenticate the deployment account to GHCR with pull access to both private release images. Set `IMAGE_PREFIX` to match the publishing repository. The [release workflow](#release-images) publishes the API and web images.
 
 Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `csk_migrator` role with schema creation rights and the `csk_api` role with data access in the app schema. Manage credential rotation explicitly on existing installations. Keep the database and Caddy named volumes on the host across releases.
 
@@ -44,6 +44,17 @@ After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEB
 ## Enable online payments
 
 Follow the [payment rollout checklist](../docs/production-review.md). Compose forwards the optional server keys in the deployment environment and defaults both origins to the HTTPS site address. For Vercel, set the origins explicitly and scope the live key to production.
+
+## Release images
+
+Move the Unreleased entries in [CHANGELOG.md](../CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD`, merge, then tag that commit and push the tag:
+
+```sh
+git tag -a v0.1.0 -m "CSK Bookie v0.1.0" origin/main
+git push origin v0.1.0
+```
+
+The [release workflow](../.github/workflows/release.yml) builds both Dockerfiles once for `linux/amd64` and pushes `ghcr.io/<owner>/csk-bookie-api` and `-web`, each tagged with the version, `sha-<commit>` and the bare commit SHA. It then drafts a GitHub Release from the changelog section, the image digests and generated PR notes, marked as a pre-release for `0.x` and `-rc` versions. Review the draft, title it `CSK Bookie vX.Y.Z — Short description`, and publish it. The workflow runs no tests, so tag a commit whose checks passed locally. A tag or a published release changes nothing in production by itself.
 
 ## Roll out a release
 
