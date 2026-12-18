@@ -1,9 +1,8 @@
 # When a GitHub Release is published, asks csk-infra to open a deployment PR that pins this
 # release's images in the production stack. Publishing still deploys nothing: merging that PR does.
 #
-# Needs the secret CSK_INFRA_TOKEN: a fine-grained token with "Actions: Read and write" on
-# csk-infra only, which lets it start csk-infra's "Propose deployment" workflow and nothing else.
-# Without it this workflow skips. Set the variable CSK_INFRA_REPO if csk-infra has moved.
+# Uses chalmers-choir/.github's shared workflow and the secret CSK_INFRA_TOKEN: a fine-grained
+# token with "Actions: Read and write" on csk-infra only (csk-infra's docs/credentials.md).
 
 name: Propose deployment
 
@@ -16,43 +15,9 @@ permissions:
 
 jobs:
   propose:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Ask csk-infra for a deployment PR
-        env:
-          GH_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
-          INFRA_REPO: ${{ vars.CSK_INFRA_REPO || 'liamcco/csk-infra' }}
-          APP: csk-bookie
-          MIGRATIONS_DIR: apps/api/drizzle
-          TAG: ${{ github.event.release.tag_name }}
-          NOTES: ${{ github.event.release.body }}
-          RELEASE_URL: ${{ github.event.release.html_url }}
-        run: |
-          set -euo pipefail
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::CSK_INFRA_TOKEN is not set; open the deployment PR in csk-infra by hand."
-            exit 0
-          fi
-          # The release workflow lists each image as ghcr.io/<owner>/<image>:<version>@sha256:<digest>.
-          images="$(grep -oE 'ghcr\.io/[a-z0-9-]+/[a-z0-9-]+:[^@` ]+@sha256:[0-9a-f]{64}' <<<"$NOTES" | sort -u | tr '\n' ' ' || true)"
-          if [ -z "$images" ]; then
-            echo "::error::The release notes list no pinned images; was the release drafted by the Release workflow?"
-            exit 1
-          fi
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${TAG}^" 2>/dev/null || true)"
-          if [ -z "$previous" ]; then
-            migrations=unknown
-          elif git diff --quiet "$previous" "$TAG" -- "$MIGRATIONS_DIR"; then
-            migrations=no
-          else
-            migrations=yes
-          fi
-          gh workflow run propose-deployment.yml --repo "$INFRA_REPO" \
-            -f app="$APP" -f version="${TAG#v}" -f images="$images" \
-            -f release_url="$RELEASE_URL" -f migrations="$migrations"
-          echo "Asked $INFRA_REPO to propose $APP ${TAG#v} (migrations: $migrations)."
+    uses: chalmers-choir/.github/.github/workflows/propose-deployment.yml@v1
+    with:
+      app: csk-bookie
+      migrations: apps/api/drizzle
+    secrets:
+      CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
