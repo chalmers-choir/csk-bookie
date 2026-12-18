@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Configuration
+
+- **Vercel is no longer supported.** The Vercel config, function entry and `vercel-build` script
+  are gone, and so are the Vercel-only workarounds: the `waitUntil` delivery and revalidation
+  scheduling, the `VERCEL_URL` origin fallback (set `BOOKIE_ORIGIN`), the Preview `noindex`
+  header, and the Preview exceptions for Hub settings and Mollie live keys.
+- **Breaking: Preview Organizer codes are removed.** The one-time `ORG-` codes, `db:seed:preview`
+  and the `preview_organizer_codes` table (dropped by a migration) are gone. `/api/staff/sign-in`
+  accepts Volunteer codes only. Organizers sign in through Hub, or locally in development.
+
 ## v0.0.4 — 2026-12-19
 
 The API starts without its optional integrations. Nothing changes for staff or organizers.

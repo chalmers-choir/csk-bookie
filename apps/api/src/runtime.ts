@@ -4,7 +4,6 @@ import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
-import { createPreviewOrganizerSignIn } from "./auth/preview-organizer";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
@@ -35,15 +34,10 @@ export function createRuntime(
   env: NodeJS.ProcessEnv,
   {
     enableTicketDelivery = false,
-    scheduleTicketDelivery,
-    scheduleBackgroundTask,
     web,
   }: {
     enableTicketDelivery?: boolean;
     web?: PublicWeb;
-    scheduleTicketDelivery?: (task: Promise<unknown>) => void;
-    /** Keeps work after a response alive, such as Vercel's `waitUntil`. */
-    scheduleBackgroundTask?: (task: Promise<unknown>) => void;
   } = {},
 ) {
   const databaseUrl = env.DATABASE_URL;
@@ -51,8 +45,7 @@ export function createRuntime(
 
   const enableLocalStaff = localStaffEnabled(env, databaseUrl);
   const hubConfig = readHubConfig(env);
-  const isPreview = env.VERCEL_ENV === "preview";
-  const enableStaff = enableLocalStaff || Boolean(hubConfig) || isPreview;
+  const enableStaff = enableLocalStaff || Boolean(hubConfig);
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env, hubConfig);
@@ -64,14 +57,7 @@ export function createRuntime(
         mail: mailConfig,
       })
     : null;
-  const wakeDeliveryWorker = () => {
-    if (!deliveryWorker) return;
-    if (scheduleTicketDelivery) {
-      scheduleTicketDelivery(deliveryWorker.runDue());
-    } else {
-      deliveryWorker.wake();
-    }
-  };
+  const wakeDeliveryWorker = () => deliveryWorker?.wake();
   const reserveBooking = createPublicBooking(db);
   const revalidation = website
     ? createWebsiteRevalidation(website, {
@@ -79,7 +65,6 @@ export function createRuntime(
           scope: websiteRevalidateScope,
           resource: website.resource,
         }),
-        schedule: scheduleBackgroundTask,
       })
     : undefined;
   const onWebsiteChange = revalidation?.notify;
@@ -119,12 +104,9 @@ export function createRuntime(
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
-    resolveStaffActor: enableStaff
-      ? createStaffResolver(db, { allowPreviewOrganizer: isPreview })
-      : undefined,
+    resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
     volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
-    previewOrganizerSignIn: isPreview ? createPreviewOrganizerSignIn(db) : undefined,
   });
 
   if (env.NODE_ENV !== "production") {

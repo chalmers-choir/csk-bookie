@@ -35,7 +35,7 @@ This review covers the tracked API, web, iOS, database, dependency and deploymen
 ### Before a busy public sale
 
 - **Refunds, cancellations and disputes.** Bookie currently confirms payment and queues exceptions. A refund in Mollie does not invalidate issued Tickets. Define full and partial cancellation, seat release, code quota restoration, chargeback handling, staff attribution and notifications together. Until then, reconcile manually and check affected admissions with the door lead.
-- **Payment and delivery monitoring.** Alert an Organizer when a paid checkout needs review or mail needs attention. Record who resolved each case and why. Add scheduled reconciliation for abandoned redirects and missed webhooks. On Vercel, delayed SMTP retries depend on later traffic. The long-running API already polls for mail.
+- **Payment and delivery monitoring.** Alert an Organizer when a paid checkout needs review or mail needs attention. Record who resolved each case and why. Add scheduled reconciliation for abandoned redirects and missed webhooks. The long-running API already polls for mail.
 - **Abuse controls.** Limit repeated Seat holds, public reservations and Discount code guesses at the trusted edge. The volunteer limiter is per process and proxies may share a bucket. Check the policy with several volunteers signing in on the same venue Wi-Fi.
 - **Guest data and recovery.** Decide how long to retain failed checkout contacts, delivery records and scan history. Automate expiry and document how to correct a mistyped email with identity checks and an audit trail.
 

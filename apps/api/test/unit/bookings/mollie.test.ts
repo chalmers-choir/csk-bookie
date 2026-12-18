@@ -13,7 +13,6 @@ test("live checkout is separate from demos and requires secure origins", () => {
     { MOLLIE_RETURN_ORIGIN: "http://staff.example" },
     { MOLLIE_TEST_API_KEY: "live_bad" },
     { MOLLIE_LIVE_API_KEY: "test_bad" },
-    { VERCEL_ENV: "preview" },
     { MOLLIE_WEBHOOK_ORIGIN: "http://a.example" },
   ])
     expect(() => readMollieConfig({ ...live, ...patch })).toThrow();

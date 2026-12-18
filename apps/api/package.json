@@ -12,7 +12,6 @@
     "db:check": "drizzle-kit check",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "bun scripts/seed-dev.ts",
-    "db:seed:preview": "bun scripts/seed-preview.ts",
     "db:seed:demo": "bun scripts/seed-demo.ts",
     "test:unit": "bun test ./test/unit/",
     "test:integration": "bun test ./test/integration/"
@@ -21,7 +20,6 @@
     "@hono/zod-openapi": "1.6.3",
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.22",
-    "@vercel/functions": "3.11.3",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "4.13.19",
     "hono-rate-limiter": "0.5.4",

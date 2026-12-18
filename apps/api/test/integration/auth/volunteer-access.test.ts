@@ -11,7 +11,6 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { ticketCheckIns } from "~/features/door/tables";
 import { performances } from "~/features/events/tables";
-import { createRuntime } from "~/runtime";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -143,50 +142,6 @@ async function cookie(code: string) {
 async function sessionStatus(headers: Record<string, string>) {
   return (await app.request("/api/staff/session", { headers })).status;
 }
-
-test("Vercel Preview accepts a Volunteer sign-in code without Hub configuration", async () => {
-  const show = await insertEvent(database.db, {
-    slug: "preview-concert",
-    title: "Preview Concert",
-    venue: "Hall",
-    status: "published",
-    startsAt: new Date(Date.now() + 60 * 60 * 1000),
-  });
-  const grant = await createVolunteerAccess(database.db).issue(show.eventId, "Preview Volunteer", [
-    show.id,
-  ]);
-  if (grant.status !== 201) throw new Error("Could not issue a Preview Volunteer sign-in code");
-  const preview = createRuntime({
-    DATABASE_URL: database.url,
-    NODE_ENV: "production",
-    VERCEL_ENV: "preview",
-    BOOKIE_HUB_CLIENT_ID: "inherited-client-id",
-    BOOKIE_HUB_CLIENT_SECRET: "inherited-client-secret",
-  });
-
-  try {
-    const hub = await preview.app.request("/api/staff/hub");
-    expect(hub.status).toBe(200);
-    expect(await hub.json()).toEqual({ enabled: false });
-    expect((await preview.app.request("/api/staff/hub/sign-in")).status).toBe(404);
-    const response = await preview.app.request("https://preview.bookie.example/api/staff/sign-in", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: grant.code, transport: "cookie" }),
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ role: "door" });
-
-    const setCookie = response.headers.get("set-cookie") ?? "";
-    expect(setCookie).toContain("Secure");
-    const cookie = setCookie.split(";")[0]!;
-    const session = await preview.app.request("/api/staff/session", { headers: { cookie } });
-    expect(session.status).toBe(200);
-    expect(await session.json()).toMatchObject({ role: "door" });
-  } finally {
-    await preview.close();
-  }
-});
 
 test("an Organizer issues a named grant whose code is shown once and stored only as a digest", async () => {
   const { grant, code } = await issueGrant("Sam Volunteer");
