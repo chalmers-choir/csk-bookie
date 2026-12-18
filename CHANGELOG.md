@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.0.3 — 2026-12-19
+
+The first release from the `chalmers-choir` organization. Nothing changes for staff or organizers.
+
+### Before upgrading
+
+- **The images move.** The repository now lives in the `chalmers-choir` organization, so releases
+  publish `ghcr.io/chalmers-choir/csk-bookie-api` and `csk-bookie-web`. Earlier versions stay under
+  `ghcr.io/liamcco`.
+
 ## v0.0.2 — 2026-12-18
 
 The first release published as container images, for running on CSK's own server. Nothing

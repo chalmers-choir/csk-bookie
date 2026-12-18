@@ -1,6 +1,6 @@
 # Issue tracker
 
-Use `gh` to work with GitHub Issues in `liamcco/csk-bookie`. Run commands from the repo root so `gh` picks up the Git remote.
+Use `gh` to work with GitHub Issues in `chalmers-choir/csk-bookie`. Run commands from the repo root so `gh` picks up the Git remote.
 
 - Publish a ticket or spec with `gh issue create --title "..." --body-file <path>`.
 - Fetch a ticket with `gh issue view <number> --json number,title,body,labels,comments`.
@@ -19,6 +19,6 @@ If enabled, use `gh pr view` and `gh pr diff` to inspect PRs, and `gh pr comment
 
 - Use one issue labelled `wayfinder:map` for notes, decisions, and open questions.
 - Link tickets as GitHub sub-issues and label each `wayfinder:<type>` (`research`, `prototype`, `grilling`, or `task`). If sub-issues are unavailable, list the tickets in the map body and add `Part of #<map>` to each ticket.
-- Use native issue dependencies for blockers. The GitHub API takes the blocker's numeric database ID, available from `gh api repos/liamcco/csk-bookie/issues/<number> --jq .id`. If native dependencies are unavailable, use a `Blocked by: #<number>` line in the ticket body.
+- Use native issue dependencies for blockers. The GitHub API takes the blocker's numeric database ID, available from `gh api repos/chalmers-choir/csk-bookie/issues/<number> --jq .id`. If native dependencies are unavailable, use a `Blocked by: #<number>` line in the ticket body.
 - Pick the first open, unassigned ticket in map order whose blockers are all closed. Claim it with `gh issue edit <number> --add-assignee @me`.
 - Resolve the ticket by commenting with the result, closing it, and adding a short decision and ticket link to the map.

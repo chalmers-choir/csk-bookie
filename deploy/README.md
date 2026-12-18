@@ -94,4 +94,4 @@ Each run creates a new published test Event with bookings paused and a start tim
 
 Bookie emits a Schema.org MusicEvent for each published Performance using its recorded time and venue name. Google’s Event rich results require a detailed venue address and a page focused on a single occurrence. Bookie currently stores venue names and can group multiple Performances on one Event URL. [Google Event structured data requirements](https://developers.google.com/search/docs/appearance/structured-data/event)
 
-The Swedish Event URL is canonical. [Issue #35](https://github.com/liamcco/csk-bookie/issues/35) tracks translation of Organizer-supplied Event content.
+The Swedish Event URL is canonical. [Issue #35](https://github.com/chalmers-choir/csk-bookie/issues/35) tracks translation of Organizer-supplied Event content.
