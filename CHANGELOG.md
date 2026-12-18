@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v0.0.2 — 2026-12-18
+
+The first release published as container images, for running on CSK's own server. Nothing
+changes for members or administrators.
+
+### Before upgrading
+
+- **New images.** Each release is published as `ghcr.io/<owner>/csk-bookie-api` and `csk-bookie-web`, tagged with its version.
+
 ## v0.0.1 — 2026-12-18
 
 This first beta covers the full trip from publishing an Event to admitting each Ticket at the door. An Organizer can run several Performances from one public link while keeping capacity, bookings and admission separate.
