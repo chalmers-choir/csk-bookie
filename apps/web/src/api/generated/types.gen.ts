@@ -942,12 +942,25 @@ export type GetHealthData = {
     url: '/api/health';
 };
 
+export type GetHealthErrors = {
+    /**
+     * The database does not answer
+     */
+    503: {
+        status: 'ok' | 'unavailable';
+        version: string;
+    };
+};
+
+export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
+
 export type GetHealthResponses = {
     /**
-     * HTTP server is running
+     * The API and its database answer
      */
     200: {
-        status: 'ok';
+        status: 'ok' | 'unavailable';
+        version: string;
     };
 };
 

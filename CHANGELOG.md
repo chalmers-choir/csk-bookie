@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Deployment
+
+- **`/api/health` checks the database and reports the version.** It answers 200 with
+  `{"status":"ok","version":…}` once the database answers, and 503 with `"status":"unavailable"`
+  before, the same shape as every CSK app. Nothing to change in the stack.
+
 ## v0.0.5 — 2026-12-19
 
 ### Configuration

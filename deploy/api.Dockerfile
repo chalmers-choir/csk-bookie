@@ -17,7 +17,10 @@ RUN bun run --cwd apps/api build
 
 FROM oven/bun:1.4.3
 WORKDIR /app
+# The release's version (the shared release workflow passes it), reported on /api/health.
+ARG APP_VERSION=dev
 ENV NODE_ENV=production
+ENV APP_VERSION=${APP_VERSION}
 ENV WEB_HTML_FILE=/app/web-index.html
 COPY --from=web /app/apps/web/dist/index.html /app/web-index.html
 COPY --from=build /app/node_modules ./node_modules
