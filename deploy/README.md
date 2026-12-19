@@ -1,28 +1,34 @@
 # Deploy CSK Bookie
 
-Caddy serves Vite assets over HTTPS and forwards document routes, `/robots.txt`, `/sitemap.xml`, and `/api` requests to Hono. The API image includes the built Vite HTML template and Caddy persists TLS state. PostgreSQL and Hono have no published ports. The one-off migrator uses the same release image as the API with separate credentials.
+Caddy, in the web image, serves Vite assets and forwards document routes, `/robots.txt`, `/sitemap.xml`, and `/api` requests to Hono. The API image includes the built Vite HTML template. The one-off migrator uses the same release image as the API with separate credentials.
 
-## Host setup
+## Where it runs
 
-- Provision an x86-64 Linux Docker host with Docker Compose v2, Bash, `flock`, `curl` and `jq`. Configure DNS for the ticket host and allow inbound TCP 80 and 443 for Caddy.
-- Copy [the production environment template](.env.example) to a protected directory outside the checkout. Set `SITE_ADDRESS` to the public hostname. Bookie uses its HTTPS origin for canonical URLs and the sitemap unless you set `BOOKIE_ORIGIN` explicitly. Set unique passwords for Postgres, the migrator and the API. Use random hexadecimal passwords so they also work in the database URLs. Keep the file path stable for the deployment lock and restrict file access to the deployment account.
-- Authenticate the deployment account to GHCR with pull access to both private release images. Set `IMAGE_PREFIX` to match the publishing repository. The [release workflow](#release-images) publishes the API and web images.
+Production and staging run the release images from
+[chalmers-choir/csk-infra](https://github.com/chalmers-choir/csk-infra): its
+`base/csk-bookie/compose.yml` defines the stack and a pins file per environment selects the images
+by digest. The database is `csk_bookie` on the shared PostgreSQL, whose provision job creates the
+roles: `csk_bookie` owns the schema and `migrate` applies migrations with it; the API connects as
+`csk_bookie_app`, with data access only. Traefik terminates TLS and routes the public host to `web`,
+which serves plain HTTP on port 80 (`SITE_ADDRESS=":80"`).
 
-Postgres runs [init-db.sh](init-db.sh) on an empty volume. It provisions the `csk_migrator` role with schema creation rights and the `csk_api` role with data access in the app schema. Manage credential rotation explicitly on existing installations. Keep the database and Caddy named volumes on the host across releases.
+The stack's settings are Portainer environment variables, listed in csk-infra's
+`base/csk-bookie/stack.env.example`. Only the database settings are required. Hub sign-in, website revalidation, ticket mail and Mollie stay off until all of their settings are present: the API starts without them and logs each feature that is off and which settings it is missing. A setting that is present but invalid, such as an `http://` Hub issuer or a non-numeric `SMTP_PORT`, still stops the API.
 
-Only the database settings are required. Hub sign-in, website revalidation, ticket mail and Mollie stay off until all of their settings are present: the API starts without them and logs each feature that is off and which settings it is missing. A setting that is present but invalid, such as an `http://` Hub issuer or a non-numeric `SMTP_PORT`, still stops the API.
+This directory holds the image builds (`api.Dockerfile`, `web.Dockerfile`), the `Caddyfile` the web
+image serves, and `compose.dev.yaml` for local development.
 
 ## Enable CSK Hub sign-in
 
 Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/herr-ek/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
 
 1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${BOOKIE_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
-2. Set the four values below in Bookie's protected deployment environment file, then roll out Bookie so its API loads the settings.
+2. Set the values below in the Bookie stack's environment variables, then redeploy the stack so its API loads them.
 3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event. Once staging passes, repeat the configuration and rollout for production.
 
 Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo when the claim group is enabled and the signed-in user qualifies. Bookie grants Organizer access when the array of role strings contains `"organizer"`.
 
-Hub sign-in needs these values in Bookie’s protected deployment environment file.
+Hub sign-in needs these values. In csk-infra's stack, `BOOKIE_ORIGIN` comes from `PUBLIC_HOST`.
 
 | Variable                   | Value                                                                                                          |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -41,11 +47,11 @@ After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEB
 
 1. Set up Hub sign-in as above. The call uses the same Hub client.
 2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/liamcco/csk-hub/issues/15)).
-3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and roll out Bookie. Leave it empty to turn the call off.
+3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and redeploy the stack. Leave it empty to turn the call off.
 
 ## Enable online payments
 
-Follow the [payment rollout checklist](../docs/production-review.md). Compose forwards the optional server keys in the deployment environment and defaults both origins to the HTTPS site address.
+Follow the [payment rollout checklist](../docs/production-review.md). csk-infra's stack passes the optional Mollie keys through and sets both Mollie origins to `https://${PUBLIC_HOST}`.
 
 ## Release images
 
@@ -56,17 +62,11 @@ git tag -a v0.1.0 -m "CSK Bookie v0.1.0" origin/main
 git push origin v0.1.0
 ```
 
-The [release workflow](../.github/workflows/release.yml) builds both Dockerfiles once for `linux/amd64` and pushes `ghcr.io/<owner>/csk-bookie-api` and `-web`, each tagged with the version, `sha-<commit>` and the bare commit SHA. It then drafts a GitHub Release from the changelog section, the image digests and generated PR notes, marked as a pre-release for `0.x` and `-rc` versions. Review the draft, title it `CSK Bookie vX.Y.Z — Short description`, and publish it. The workflow runs no tests, so tag a commit whose checks passed locally. A tag or a published release changes nothing in production by itself.
+The [release workflow](../.github/workflows/release.yml) builds both Dockerfiles once for `linux/amd64` and pushes `ghcr.io/<owner>/csk-bookie-api` and `-web`, each tagged with the version and `sha-<commit>`. It then drafts a GitHub Release from the changelog section, the image digests and generated PR notes, marked as a pre-release for `0.x` and `-rc` versions. Review the draft, title it `CSK Bookie vX.Y.Z — Short description`, and publish it. The workflow runs no tests, so tag a commit whose checks passed locally. A tag or a published release changes nothing in production by itself; see [Roll out a release](#roll-out-a-release).
 
 ## Roll out a release
 
-Use the checkout for the Git SHA being deployed when you run the deployment script.
-
-```sh
-bash deploy/deploy.sh /path/to/csk-bookie-production.env "$RELEASE_SHA"
-```
-
-The entry point locks deployments, pulls the release images, waits for PostgreSQL, and runs `docker compose run --rm -T migrate`. A failed migration stops the rollout. On success it runs `docker compose up -d --wait api web` and smoke-tests the HTTPS health endpoint and the web root. The development seed belongs on the local development database.
+Publishing a release runs [propose-deployment.yml](../.github/workflows/propose-deployment.yml), which asks csk-infra to open a deployment PR that pins the release's images by digest. Merging that PR deploys production: Portainer redeploys the stack, `migrate` applies pending migrations with the new API image and exits, and `api` starts only if it succeeded. See csk-infra's `docs/releases.md` and, when GitHub Actions is down, `docs/emergency.md`.
 
 Keep migrations compatible with the outgoing API while it still serves requests. Schedule incompatible changes outside booking and admission hours with a verified database recovery path. Test future data migrations against representative existing rows.
 

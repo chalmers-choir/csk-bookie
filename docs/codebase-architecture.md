@@ -23,7 +23,7 @@ flowchart LR
 | [apps/web](../apps/web/README.md)                   | Vite app, code-based routing, feature screens, browser data fetching and shared UI primitives |
 | [apps/ios](../apps/ios/README.md)                   | SwiftUI app for iOS and macOS and the generated Swift API client                              |
 | [contracts/openapi.json](../contracts/openapi.json) | Committed HTTP contract and input to browser and native client generation                     |
-| [deploy](../deploy/README.md)                       | Local database services, production images, Caddy routing and migration-first rollout         |
+| [deploy](../deploy/README.md)                       | Local database services, production images, Caddy routing and the csk-infra rollout           |
 | [.github/workflows](../.github/workflows/)          | CI checks and the manual deployment workflow                                                  |
 
 ## Boundaries and dependencies
@@ -41,7 +41,7 @@ flowchart LR
 3. Vite proxies `/api/` requests in development. In production, Caddy routes API and document requests to Hono and serve Vite assets directly. Hono renders the home and Event HTML from the published Event read model before React loads.
 4. The [event route](../apps/api/src/features/events/routes.ts) reads the validated slug. The [service](../apps/api/src/features/events/service.ts) fetches only published events and projects the fields declared in the public response. Draft and missing events return the same typed 404.
 
-PostgreSQL has its own internal network in production. Releases apply migrations using a schema-capable role before updating the API and web services. The running API uses a separate role with application data access. See the [deployment guide](../deploy/README.md) for the commands.
+PostgreSQL has its own internal network in production. Releases apply migrations using a schema-capable role before updating the API and web services. The running API uses a separate role with application data access. See the [deployment guide](../deploy/README.md); the production stack lives in [csk-infra](https://github.com/chalmers-choir/csk-infra).
 
 ## Current product scope
 
