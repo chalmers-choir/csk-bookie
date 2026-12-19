@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Deployment
+
+- **The self-hosted deployment files are gone.** `deploy/compose.yaml`, `deploy/deploy.sh`,
+  `deploy/init-db.sh` and `deploy/.env.example` served a stand-alone host. Bookie deploys through
+  csk-infra, whose `base/csk-bookie` stack, shared PostgreSQL roles and Portainer variables replace
+  them. Release images are no longer tagged with the bare commit SHA, which only `deploy.sh` used;
+  they keep the version and `sha-<commit>` tags.
+
 ## v0.0.6 — 2026-12-19
 
 The health check now checks the database and reports the version, like every CSK app.

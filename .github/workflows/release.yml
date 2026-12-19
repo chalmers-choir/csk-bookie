@@ -4,9 +4,9 @@
 #
 # Runs chalmers-choir/.github's shared release workflow: it builds deploy/api.Dockerfile and
 # deploy/web.Dockerfile, pushes ghcr.io/<owner>/csk-bookie-{api,web} tagged with the version,
-# sha-<commit> and the bare commit SHA (which deploy/deploy.sh expects), and drafts a pre-release
-# (0.x or -rc) with the CHANGELOG section and the image digests. A maintainer reviews and publishes
-# the draft. Publishing deploys nothing. See "Release images" in deploy/README.md.
+# and sha-<commit>, and drafts a pre-release (0.x or -rc) with the CHANGELOG section and the image
+# digests. A maintainer reviews and publishes the draft. Publishing deploys nothing by itself. See
+# "Release images" in deploy/README.md.
 
 name: Release
 
@@ -29,7 +29,6 @@ jobs:
       packages: write
     with:
       title: CSK Bookie
-      bare-sha-tag: true
       images: |
         [
           { "name": "csk-bookie-api", "label": "API", "file": "deploy/api.Dockerfile" },
