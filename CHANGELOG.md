@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.0.6 — 2026-12-19
+
+The health check now checks the database and reports the version, like every CSK app.
+
 ### Deployment
 
 - **`/api/health` checks the database and reports the version.** It answers 200 with
