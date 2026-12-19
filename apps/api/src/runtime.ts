@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/bookings/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
@@ -78,6 +79,7 @@ export function createRuntime(
       })
     : undefined;
   const app = createApp({
+    checkDatabase: () => db.execute(sql`select 1`),
     web,
     events: {
       list: () => listPublicEvents(db),

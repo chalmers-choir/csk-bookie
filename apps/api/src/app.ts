@@ -32,19 +32,31 @@ export const openApiConfig = {
   info: { title: "CSK Booking API", version: "0.1.0" },
 };
 
+// The health check every CSK app serves. version is the release the image was built from, so
+// csk-infra's post-deploy check can wait for a new one.
+const healthSchema = z.object({
+  status: z.enum(["ok", "unavailable"]),
+  version: z.string(),
+});
 const healthRoute = createRoute({
   method: "get",
   path: "/api/health",
   operationId: "getHealth",
   responses: {
     200: {
-      description: "HTTP server is running",
-      content: { "application/json": { schema: z.object({ status: z.literal("ok") }) } },
+      description: "The API and its database answer",
+      content: { "application/json": { schema: healthSchema } },
+    },
+    503: {
+      description: "The database does not answer",
+      content: { "application/json": { schema: healthSchema } },
     },
   },
 });
 
 interface AppDependencies {
+  /** Rejects when the database doesn't answer. */
+  checkDatabase?: () => Promise<unknown>;
   events?: PublicEventReadModel;
   web?: PublicWeb;
   reserveBooking: ReturnType<typeof createPublicBooking>;
@@ -66,6 +78,7 @@ interface AppDependencies {
 }
 
 export function createApp({
+  checkDatabase = async () => {},
   events = { list: async () => [], get: async () => null },
   web,
   reserveBooking,
@@ -113,7 +126,16 @@ export function createApp({
     return c.json({ code: "INTERNAL_ERROR" }, 500);
   });
 
-  app.openapi(healthRoute, (c) => c.json({ status: "ok" }, 200));
+  app.openapi(healthRoute, async (c) => {
+    const version = process.env.APP_VERSION ?? "dev";
+    c.header("Cache-Control", "no-store");
+    try {
+      await checkDatabase();
+    } catch {
+      return c.json({ status: "unavailable" as const, version }, 503);
+    }
+    return c.json({ status: "ok" as const, version }, 200);
+  });
   registerEventRoutes(app, events, publicOrigin);
   registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
