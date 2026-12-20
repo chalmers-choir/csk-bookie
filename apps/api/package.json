@@ -17,7 +17,7 @@
     "test:integration": "bun test ./test/integration/"
   },
   "dependencies": {
-    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#265e4b1473e954abe72df221d66e420f3a15a021",
+    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#08d6d8c72c710c3b7939f9e574e53b76ed4b54c6",
     "@hono/zod-openapi": "1.6.3",
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.22",

@@ -14,7 +14,7 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#265e4b1473e954abe72df221d66e420f3a15a021",
+        "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#08d6d8c72c710c3b7939f9e574e53b76ed4b54c6",
         "@hono/zod-openapi": "1.6.3",
         "@js-temporal/polyfill": "^0.5.1",
         "@scalar/hono-api-reference": "0.12.22",
@@ -120,7 +120,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@github:chalmers-choir/csk-infra#265e4b1", { "dependencies": { "@clack/prompts": "1.9.0" } }, "chalmers-choir-csk-infra-265e4b1", "sha512-U3JWZ9ZMUUpv1rOqo5QG5o7AY4CxY8J4npbzLkSJIfN/b/OHwA01EXNBdgvIpM65tIveO77Vcf4UPVgPWMOtmQ=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@github:chalmers-choir/csk-infra#08d6d8c", { "dependencies": { "@clack/prompts": "1.9.0" } }, "chalmers-choir-csk-infra-08d6d8c", "sha512-Fh7BG/dlWYJqrS1qwQxKJNMKh3Fh62MP1BUHx0h0dg3+rhubfqhBjt25Lc0I7OY4fs8uqhl5/uyYQs0P7pxsTQ=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
