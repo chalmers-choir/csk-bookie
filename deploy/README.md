@@ -13,7 +13,13 @@ roles: `csk_bookie` owns the schema and `migrate` applies migrations with it; th
 which serves plain HTTP on port 80 (`SITE_ADDRESS=":80"`).
 
 The stack's settings are Portainer environment variables, listed in csk-infra's
-`base/csk-bookie/stack.env.example`. Only the database settings are required. Hub sign-in, website revalidation, ticket mail and Mollie stay off until all of their settings are present: the API starts without them and logs each feature that is off and which settings it is missing. A setting that is present but invalid, such as an `http://` Hub issuer or a non-numeric `SMTP_PORT`, still stops the API.
+`base/csk-bookie/stack.env.example`. Set `TRUSTED_PROXIES` on web to Traefik’s address or subnet in both environments.
+Caddy reads the forwarded chain from right to left and sends one client IP to the API.
+Compose sets `BOOKIE_WEB_PROXY=bookie-web-proxy` on the API, matching web’s private network
+alias. Only requests from that peer use the forwarded address for Volunteer sign-in limits.
+Without this setting or if resolution fails, the API limits by the connection address.
+
+Hub sign-in, website revalidation, ticket mail and Mollie stay off until all of their settings are present: the API starts without them and logs each feature that is off and which settings it is missing. A setting that is present but invalid, such as an `http://` Hub issuer or a non-numeric `SMTP_PORT`, still stops the API.
 
 This directory holds the image builds (`api.Dockerfile`, `web.Dockerfile`), the `Caddyfile` the web
 image serves, and `compose.dev.yaml` for local development.
