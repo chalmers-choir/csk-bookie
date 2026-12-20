@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operators can run `bun cli.ts` in the application container for read-only health and database checks.
+
 ### Deployment
 
 - **The self-hosted deployment files are gone.** `deploy/compose.yaml`, `deploy/deploy.sh`,

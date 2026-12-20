@@ -62,3 +62,9 @@ The harness reads `TEST_DATABASE_URL` and requires a loopback server with the de
 | [Native guide](apps/ios/README.md)                     | SwiftUI on iOS and macOS, plus the generated Swift client       |
 | [Booking design](docs/booking-design.md)               | Planned booking, payments, check-in and native app              |
 | [Deployment](deploy/README.md)                         | Production topology, release preparation and migration          |
+
+## Portainer maintenance
+
+Open a console in `api` in its default working directory. Run `bun cli.ts` or `bun cli.ts --simple` for the same numbered, read-only menu. Press Enter or 0 to exit. Verify the target against the stack, since the banner uses `BOOKIE_ORIGIN`.
+
+Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.
