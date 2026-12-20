@@ -20,24 +20,27 @@ export function readTicketMailConfig(env: Record<string, string | undefined>):
   const from = env.TICKET_MAIL_FROM?.trim();
   const supportEmail = env.TICKET_SUPPORT_EMAIL?.trim();
 
-  const missing = [
-    !smtpHost && "SMTP_SERVER",
-    !smtpPortValue && "SMTP_PORT",
-    smtpPassword && !smtpUser && "SMTP_USERNAME",
-    smtpUser && !smtpPassword && "SMTP_PASSWORD",
-    !from && "TICKET_MAIL_FROM",
-    !supportEmail && "TICKET_SUPPORT_EMAIL",
-  ].filter(Boolean);
-  if (!smtpHost || !smtpPortValue || !from || !supportEmail || missing.length) {
-    console.warn(
-      `Ticket mail is off: ${missing.join(", ")} not set. Deliveries stay queued until mail is configured.`,
-    );
-    return null;
-  }
-
   const smtpPort = Number(smtpPortValue);
-  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+  if (smtpPortValue && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
     throw new Error("SMTP_PORT must be an integer from 1 to 65535");
   }
+  if (
+    !smtpHost ||
+    !smtpPortValue ||
+    !from ||
+    !supportEmail ||
+    Boolean(smtpUser) !== Boolean(smtpPassword)
+  )
+    return null;
   return { smtpHost, smtpPort, smtpUser, smtpPassword, from, supportEmail };
+}
+
+export function ticketMailStatus(env: NodeJS.ProcessEnv) {
+  const keys = ["SMTP_SERVER", "SMTP_PORT", "TICKET_MAIL_FROM", "TICKET_SUPPORT_EMAIL"];
+  if (env.SMTP_USERNAME?.trim() || env.SMTP_PASSWORD?.trim())
+    keys.push("SMTP_USERNAME", "SMTP_PASSWORD");
+  const missing = keys.filter((name) => !env[name]?.trim());
+  return missing.length
+    ? "✗ Ticket mail missing " + missing.join(", ") + " (deliveries queue)"
+    : "✓ Ticket mail";
 }

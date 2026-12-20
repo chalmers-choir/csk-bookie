@@ -1,0 +1,19 @@
+import { expect, test } from "bun:test";
+import { featureReport } from "~/features-report";
+import { readTicketMailConfig } from "~/features/ticket-delivery/config";
+import { readMollieConfig } from "~/features/bookings/mollie";
+
+test("disabled integrations explain dependencies without printing settings", () => {
+  const env = {
+    CHOIR_WEBSITE_URL: "https://site.example",
+    SMTP_PASSWORD: "private",
+    MOLLIE_TEST_API_KEY: "test_private",
+  };
+  const report = featureReport(env, true);
+  expect(report).toContain("needs Hub sign-in");
+  expect(report).toContain("SMTP_USERNAME");
+  expect(report).toContain("MOLLIE_RETURN_ORIGIN");
+  expect(report).not.toContain("private");
+  expect(readMollieConfig(env)).toBeUndefined();
+  expect(() => readTicketMailConfig({ SMTP_PORT: "abc" })).toThrow("SMTP_PORT");
+});

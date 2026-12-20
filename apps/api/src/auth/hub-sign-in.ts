@@ -10,38 +10,42 @@ import { hubSignInCodes, staffActors } from "./tables";
 const handoffMs = 90 * 1000;
 
 /**
- * Hub sign-in for staff. Off, with a warning, while any setting is missing, so a stack can start
+ * Hub sign-in for staff. Off while any setting is missing, so a stack can start
  * before Bookie has a Hub client. A setting that is present but invalid stops the API.
  */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
   const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
-  const settings = { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET };
-  if (!Object.values(settings).some(Boolean)) return undefined;
-  if (!BOOKIE_HUB_ISSUER || !BOOKIE_HUB_CLIENT_ID || !BOOKIE_HUB_CLIENT_SECRET || !BOOKIE_ORIGIN) {
-    const missing = Object.entries({ ...settings, BOOKIE_ORIGIN })
-      .filter(([, value]) => !value)
-      .map(([name]) => name);
-    console.warn(`Hub sign-in is off: ${missing.join(", ")} not set.`);
-    return undefined;
-  }
-
-  const issuer = new URL(BOOKIE_HUB_ISSUER);
-  const origin = new URL(BOOKIE_ORIGIN);
+  const issuer = BOOKIE_HUB_ISSUER ? URL.parse(BOOKIE_HUB_ISSUER) : null;
+  const origin = BOOKIE_ORIGIN ? URL.parse(BOOKIE_ORIGIN) : null;
   const localOrigin =
     env.NODE_ENV === "development" &&
-    origin.protocol === "http:" &&
+    origin?.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    issuer.protocol !== "https:" ||
-    issuer.username ||
-    issuer.password ||
-    issuer.search ||
-    issuer.hash ||
-    (origin.protocol !== "https:" && !localOrigin) ||
-    origin.href !== `${origin.origin}/`
-  ) {
-    throw new Error("Use an HTTPS Hub issuer and an HTTPS Bookie origin without a path");
-  }
+    BOOKIE_HUB_ISSUER &&
+    (!issuer ||
+      issuer.protocol !== "https:" ||
+      issuer.username ||
+      issuer.password ||
+      issuer.search ||
+      issuer.hash)
+  )
+    throw new Error("Invalid BOOKIE_HUB_ISSUER");
+  if (
+    BOOKIE_ORIGIN &&
+    (!origin ||
+      (origin.protocol !== "https:" && !localOrigin) ||
+      origin.href !== origin.origin + "/")
+  )
+    throw new Error("Invalid BOOKIE_ORIGIN");
+  if (
+    !issuer ||
+    !origin ||
+    !BOOKIE_HUB_ISSUER ||
+    !BOOKIE_HUB_CLIENT_ID ||
+    !BOOKIE_HUB_CLIENT_SECRET
+  )
+    return undefined;
   return {
     issuer,
     expectedIssuer: BOOKIE_HUB_ISSUER,
@@ -194,4 +198,14 @@ export function createHubSignIn(
     secure: settings.origin.protocol === "https:",
     cookieSecret: settings.clientSecret,
   };
+}
+
+export function hubStatus(env: NodeJS.ProcessEnv) {
+  const missing = [
+    "BOOKIE_HUB_ISSUER",
+    "BOOKIE_HUB_CLIENT_ID",
+    "BOOKIE_HUB_CLIENT_SECRET",
+    "BOOKIE_ORIGIN",
+  ].filter((name) => !env[name]);
+  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }
