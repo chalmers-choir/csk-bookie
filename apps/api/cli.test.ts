@@ -23,9 +23,9 @@ test("non-interactive help lists commands and warns about production", () => {
 });
 
 test("simple input retries invalid choices and stops on cancellation or EOF", () => {
-  const { output, code } = run(["--simple"], "bad\r\n3\r\n0\r\n1\r\n");
+  const { output, code } = run(["--simple"], "bad\r\n2\r\n2\r\n3\r\n1\r\n");
   expect(code).toBe(0);
-  expect(output).toContain("Choose a listed number");
+  expect(output).toContain("Enter a number");
   expect(output).toContain("migrate service");
   expect(output).not.toContain("failed");
   expect(output).not.toContain("\x1b");
