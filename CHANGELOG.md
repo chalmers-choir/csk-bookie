@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operators can run `bun cli.ts` in the application container for read-only health and database checks.
+
 ### Deployment
 
 - **Configuration:** Volunteer sign-in limits now apply per visitor IP behind Traefik.
