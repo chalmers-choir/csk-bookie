@@ -1,4 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import type { Context } from "hono";
 import { rateLimiter } from "hono-rate-limiter";
 import { authorizeStaff, type ResolveStaffActor } from "./staff";
@@ -22,10 +24,23 @@ export interface SignInLimit {
 
 const defaultSignInLimit: SignInLimit = { limit: 10, windowMs: 10 * 60 * 1000 };
 
-/** Bun passes its server as the Hono env; requests without one share a bucket. */
-function clientAddress(c: Context) {
+/** Caddy replaces X-Forwarded-For with one address. The API also shares a
+ * database network, so only accept that header from the configured web peer.
+ * Resolve on sign-in because Docker can replace web without restarting api. */
+async function clientAddress(c: Context, webProxy?: string) {
   const server = c.env as { requestIP?: (request: Request) => { address: string } | null };
-  return server?.requestIP?.(c.req.raw)?.address ?? "unknown";
+  const peer = server?.requestIP?.(c.req.raw)?.address?.replace(/^::ffff:/i, "");
+  if (!peer) return "unknown";
+  const forwarded = c.req.header("x-forwarded-for");
+  if (!webProxy || !forwarded || !isIP(forwarded)) return peer;
+
+  try {
+    const addresses = await lookup(webProxy, { all: true });
+    if (addresses.some(({ address }) => address === peer)) return forwarded;
+  } catch {
+    // Keep limiting by socket address while service discovery is unavailable.
+  }
+  return peer;
 }
 
 function isJsonRequest(c: Context) {
@@ -37,6 +52,7 @@ interface VolunteerDependencies {
   volunteerAccess?: VolunteerAccess;
   resolveStaffActor?: ResolveStaffActor;
   signInLimit?: SignInLimit;
+  webProxy?: string;
   secureCookie?: boolean;
 }
 
@@ -46,6 +62,7 @@ export function registerVolunteerRoutes(
     volunteerAccess,
     resolveStaffActor,
     signInLimit = defaultSignInLimit,
+    webProxy,
     secureCookie,
   }: VolunteerDependencies,
 ) {
@@ -73,7 +90,7 @@ export function registerVolunteerRoutes(
     },
     rateLimiter({
       ...signInLimit,
-      keyGenerator: clientAddress,
+      keyGenerator: (c) => clientAddress(c, webProxy),
       skipSuccessfulRequests: true,
       standardHeaders: "draft-7",
       message: { code: "SIGN_IN_RATE_LIMITED" },

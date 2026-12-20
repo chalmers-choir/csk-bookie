@@ -71,6 +71,7 @@ interface AppDependencies {
   localSignIn?: ReturnType<typeof createLocalSignIn>;
   volunteerAccess?: VolunteerAccess;
   signInLimit?: SignInLimit;
+  webProxy?: string;
   hubSignIn?: ReturnType<typeof createHubSignIn>;
   websiteConcerts?: WebsiteConcerts;
   /** Bookie's public origin, for absolute links in responses read by other apps. */
@@ -93,6 +94,7 @@ export function createApp({
   localSignIn,
   volunteerAccess,
   signInLimit,
+  webProxy,
   hubSignIn,
   websiteConcerts,
   publicOrigin,
@@ -147,6 +149,7 @@ export function createApp({
     volunteerAccess,
     resolveStaffActor,
     signInLimit,
+    webProxy,
     secureCookie: hubSignIn?.secure,
   });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);

@@ -4,6 +4,9 @@
 
 ### Deployment
 
+- **Configuration:** Volunteer sign-in limits now apply per visitor IP behind Traefik.
+  Set `TRUSTED_PROXIES` on web and `BOOKIE_WEB_PROXY` on the API as described in the deployment guide.
+
 - **The self-hosted deployment files are gone.** `deploy/compose.yaml`, `deploy/deploy.sh`,
   `deploy/init-db.sh` and `deploy/.env.example` served a stand-alone host. Bookie deploys through
   csk-infra, whose `base/csk-bookie` stack, shared PostgreSQL roles and Portainer variables replace

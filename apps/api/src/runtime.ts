@@ -108,6 +108,7 @@ export function createRuntime(
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
     resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
+    webProxy: env.BOOKIE_WEB_PROXY,
     volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
   });
 
