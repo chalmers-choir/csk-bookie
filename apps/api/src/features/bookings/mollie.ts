@@ -30,19 +30,22 @@ function readOrigin(value: string | undefined, name: string) {
 export function readMollieConfig(env: NodeJS.ProcessEnv) {
   const liveKey = env.MOLLIE_LIVE_API_KEY?.trim();
   const testKey = env.MOLLIE_TEST_API_KEY?.trim();
-  if (!liveKey && !testKey) return;
+
   if (liveKey && (!liveKey.startsWith("live_") || env.NODE_ENV === "development"))
     throw new Error("Live checkout requires a live key outside development");
   if (testKey && !testKey.startsWith("test_"))
     throw new Error("MOLLIE_TEST_API_KEY must be a Mollie test key");
 
-  const returnOrigin = readOrigin(env.MOLLIE_RETURN_ORIGIN, "MOLLIE_RETURN_ORIGIN");
-  const webhookOrigin = readOrigin(env.MOLLIE_WEBHOOK_ORIGIN, "MOLLIE_WEBHOOK_ORIGIN");
-  if (!webhookOrigin.startsWith("https://"))
+  const returnOrigin =
+    env.MOLLIE_RETURN_ORIGIN && readOrigin(env.MOLLIE_RETURN_ORIGIN, "MOLLIE_RETURN_ORIGIN");
+  const webhookOrigin =
+    env.MOLLIE_WEBHOOK_ORIGIN && readOrigin(env.MOLLIE_WEBHOOK_ORIGIN, "MOLLIE_WEBHOOK_ORIGIN");
+  if (webhookOrigin && !webhookOrigin.startsWith("https://"))
     throw new Error("MOLLIE_WEBHOOK_ORIGIN must use HTTPS");
 
-  if (liveKey && !returnOrigin.startsWith("https://"))
+  if (liveKey && returnOrigin && !returnOrigin.startsWith("https://"))
     throw new Error("Live checkout requires HTTPS");
+  if ((!liveKey && !testKey) || !returnOrigin || !webhookOrigin) return;
   return { liveKey, testKey, returnOrigin, webhookOrigin };
 }
 

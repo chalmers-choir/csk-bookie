@@ -1,3 +1,4 @@
+import { featureReport } from "./features-report";
 import { readFileSync } from "node:fs";
 import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
@@ -7,6 +8,7 @@ const { app, close, deliveryWorker } = createRuntime(process.env, {
   enableTicketDelivery: true,
   web: templatePath ? publicWebConfig(process.env, readFileSync(templatePath, "utf8")) : undefined,
 });
+console.log(featureReport(process.env, Boolean(templatePath)));
 const server = Bun.serve({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 3000),
@@ -14,7 +16,6 @@ const server = Bun.serve({
 });
 
 console.log(`API listening on ${server.url}`);
-// Without mail settings readTicketMailConfig has already said what is missing.
 deliveryWorker?.start();
 
 async function shutdown() {
