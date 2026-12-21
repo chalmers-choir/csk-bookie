@@ -70,7 +70,7 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
   }
 
   function privatePage(c: Context) {
-    const language = c.req.path.startsWith("/staff") ? "en" : "sv";
+    const language = c.req.path.startsWith("/staff") || c.req.path === "/changelog" ? "en" : "sv";
     return document(c, html`<title>CSK Tickets</title>`, { privatePage: true, language });
   }
 
@@ -78,6 +78,7 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
   pages.get("/events/:slug/", eventPage);
   pages.get("/events/:slug/checkout/*", privatePage);
   pages.get("/events/*", unavailableEvent);
+  pages.get("/changelog", privatePage);
   pages.get("/staff/*", privatePage);
   pages.get("/index.html", (c) => c.redirect("/", 301));
 

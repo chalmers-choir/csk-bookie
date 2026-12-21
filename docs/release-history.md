@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Signed-in staff can open English and Swedish release notes from staff home or at `/changelog`. The browser remembers which release they opened or dismissed.
+
 - After [shared dev setup](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md),
   maintainers with write access can deploy a trusted PR from this repository by posting
   a new `/deploy` comment or running **Deploy PR to shared dev** on main.

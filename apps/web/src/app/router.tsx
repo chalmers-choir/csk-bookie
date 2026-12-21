@@ -8,6 +8,7 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
+import { Changelog } from "~/features/changelog/WhatsNew";
 import { StaffHomeScreen } from "~/auth/StaffHomeScreen";
 import { recheckStaffSession, StaffAccessDenied } from "~/auth/staff-session";
 import { CheckoutReturnScreen } from "~/features/bookings/CheckoutReturnScreen";
@@ -143,9 +144,9 @@ function StaffAccessError({ error }: ErrorComponentProps) {
   );
 }
 
-const staffRoute = createRoute({
+const staffLayout = createRoute({
   getParentRoute: () => rootRoute,
-  path: "staff",
+  id: "staffLayout",
   component: StaffLayout,
   // Every staff navigation rechecks the session, so an expired, revoked or replaced
   // session drops its staff data and returns to sign-in with a recovery prompt.
@@ -157,6 +158,23 @@ const staffRoute = createRoute({
     return { staffSession };
   },
   errorComponent: StaffAccessError,
+});
+
+const staffRoute = createRoute({
+  getParentRoute: () => staffLayout,
+  path: "staff",
+});
+
+const changelog = createRoute({
+  getParentRoute: () => staffLayout,
+  path: "changelog",
+  beforeLoad: ({ context }) => {
+    if (!context.staffSession) throw redirect({ to: "/staff", search: {} });
+  },
+  component: function ChangelogPage() {
+    const { staffSession } = changelog.useRouteContext();
+    return <Changelog organizer={staffSession?.role === "organizer"} />;
+  },
 });
 
 const staffHome = createRoute({
@@ -300,17 +318,20 @@ const staffBooking = createRoute({
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([homeRoute, eventRoute, checkoutRoute, checkoutReturnRoute]),
-  staffRoute.addChildren([
-    staffHome,
-    staffNewEvent,
-    staffEventPreview,
-    staffEvent.addChildren([
-      staffEventPerformances,
-      staffEventDetails,
-      staffDiscounts,
-      staffVolunteers,
+  staffLayout.addChildren([
+    changelog,
+    staffRoute.addChildren([
+      staffHome,
+      staffNewEvent,
+      staffEventPreview,
+      staffEvent.addChildren([
+        staffEventPerformances,
+        staffEventDetails,
+        staffDiscounts,
+        staffVolunteers,
+      ]),
+      staffPerformance.addChildren([staffBookings, staffBooking]),
     ]),
-    staffPerformance.addChildren([staffBookings, staffBooking]),
   ]),
 ]);
 

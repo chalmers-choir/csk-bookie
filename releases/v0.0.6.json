@@ -1,0 +1,24 @@
+{
+  "version": "0.0.6",
+  "date": "2026-12-19",
+  "locales": {
+    "en": {
+      "summary": "Bookie now checks its database connection when reporting service status.",
+      "changes": [
+        {
+          "title": "Service status",
+          "description": "The health check reports the running version and marks Bookie as unavailable if the database does not respond."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Bookie kontrollerar nu databasanslutningen när tjänstens status rapporteras.",
+      "changes": [
+        {
+          "title": "Driftstatus",
+          "description": "Hälsokontrollen visar vilken version som körs och markerar Bookie som otillgängligt om databasen inte svarar."
+        }
+      ]
+    }
+  }
+}
