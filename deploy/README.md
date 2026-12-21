@@ -61,18 +61,9 @@ Follow the [payment rollout checklist](../docs/production-review.md). csk-infra'
 
 ## Release images
 
-Move the Unreleased entries in [CHANGELOG.md](../CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD`, merge, then tag that commit and push the tag:
-
-```sh
-git tag -a v0.1.0 -m "CSK Bookie v0.1.0" origin/main
-git push origin v0.1.0
-```
-
-The [release workflow](../.github/workflows/release.yml) builds both Dockerfiles once for `linux/amd64` and pushes `ghcr.io/<owner>/csk-bookie-api` and `-web`, each tagged with the version and `sha-<commit>`. It then drafts a GitHub Release from the changelog section, the image digests and generated PR notes, marked as a pre-release for `0.x` and `-rc` versions. Review the draft, title it `CSK Bookie vX.Y.Z — Short description`, and publish it. The workflow runs no tests, so tag a commit whose checks passed locally. A tag or a published release changes nothing in production by itself; see [Roll out a release](#roll-out-a-release).
-
-## Roll out a release
-
-Publishing a release runs [propose-deployment.yml](../.github/workflows/propose-deployment.yml), which asks csk-infra to open a deployment PR that pins the release's images by digest. Merging that PR deploys production: Portainer redeploys the stack, `migrate` applies pending migrations with the new API image and exits, and `api` starts only if it succeeded. See csk-infra's `docs/releases.md` and, when GitHub Actions is down, `docs/emergency.md`.
+Change only `VERSION` to declare a release. Review the PR preview before merging.
+Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
+and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
 
 Keep migrations compatible with the outgoing API while it still serves requests. Schedule incompatible changes outside booking and admission hours with a verified database recovery path. Test future data migrations against representative existing rows.
 

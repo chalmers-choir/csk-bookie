@@ -1,34 +1,24 @@
-# Publishes the release images when a version tag is pushed, then drafts the GitHub Release.
-#
-#   git tag -a v0.1.0 -m "CSK Bookie v0.1.0" && git push origin v0.1.0
-#
-# Runs chalmers-choir/.github's shared release workflow: it builds deploy/api.Dockerfile and
-# deploy/web.Dockerfile, pushes ghcr.io/<owner>/csk-bookie-{api,web} tagged with the version,
-# and sha-<commit>, and drafts a pre-release (0.x or -rc) with the CHANGELOG section and the image
-# digests. A maintainer reviews and publishes the draft. Publishing deploys nothing by itself. See
-# "Release images" in deploy/README.md.
-
 name: Release
-
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
+    branches: [main]
 permissions:
   contents: read
-
 jobs:
   release:
-    uses: chalmers-choir/.github/.github/workflows/release.yml@v1
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@e407473da74f1c47ee856001fa83034b7bdb0aa5
     permissions:
       contents: write
+      pull-requests: write
       packages: write
+    secrets:
+      CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
-      title: CSK Bookie
+      shared-ref: e407473da74f1c47ee856001fa83034b7bdb0aa5
+      migrations: apps/api/drizzle
       images: |
         [
           { "name": "csk-bookie-api", "label": "API", "file": "deploy/api.Dockerfile" },
