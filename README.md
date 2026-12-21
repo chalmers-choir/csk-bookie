@@ -68,3 +68,11 @@ The harness reads `TEST_DATABASE_URL` and requires a loopback server with the de
 Open a console in `api` in its default working directory. Run `bun cli.ts` for the interactive menu or `bun cli.ts --simple` for numbered choices. Choose Back or Exit to leave. Verify the target against the stack, since the banner uses `BOOKIE_ORIGIN`.
 
 Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.
+
+## Releases
+
+Change only `VERSION` to declare a release. Review the PR preview before merging.
+Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
+and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
+
+[Archived technical history](docs/release-history.md)
