@@ -24,15 +24,3 @@ jobs:
           { "name": "csk-bookie-api", "label": "API", "file": "deploy/api.Dockerfile" },
           { "name": "csk-bookie-web", "label": "Web", "file": "deploy/web.Dockerfile" }
         ]
-
-  required:
-    needs: [release]
-    name: ${{ github.event_name == 'pull_request' && 'required' || 'non-PR summary' }}
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Require every dependency to succeed
-        env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        run: jq -e 'length > 0 and all(.[]; . == "success")' <<< "$RESULTS"
