@@ -1,0 +1,30 @@
+name: Deploy PR to shared dev
+run-name: "Deploy PR #${{ github.event.issue.number || inputs.pr }} to dev"
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Open PR number to deploy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+  packages: write
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.issue.pull_request && github.event.comment.body == '/deploy'))
+    uses: chalmers-choir/.github/.github/workflows/deploy-dev.yml@v1
+    secrets:
+      CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
+    with:
+      app: ${{ github.event.repository.name }}
+      pr: ${{ format('{0}', github.event.issue.number || inputs.pr) }}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- After [shared dev setup](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md),
+  maintainers with write access can deploy a trusted PR from this repository by posting
+  a new `/deploy` comment or running **Deploy PR to shared dev** on main.
+
 - Operators can run `bun cli.ts` in the application container for read-only health and database checks.
 
 ### Deployment

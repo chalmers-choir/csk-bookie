@@ -14,3 +14,5 @@ RUN npm run build --workspace @csk-bookie/web
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/web/dist /srv
+ARG APP_VERSION=dev
+RUN printf '%s\n' "$APP_VERSION" > /srv/build-version.txt
