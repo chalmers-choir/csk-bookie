@@ -208,7 +208,12 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
 test("staff can read release notes once and revisit the history", async ({ page }) => {
   await page.goto("/changelog");
   await expect(page).toHaveURL(/\/staff$/);
-  await signInAsFixture(page, "Door Staff");
+  const signIn = await page.request.post("/api/staff/dev/sign-in", {
+    data: { role: "door", transport: "cookie" },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(signIn.ok()).toBe(true);
+  await page.reload();
   const dismiss = page.getByRole("button", { name: "Dismiss release summary" });
   await expect(dismiss).toBeVisible();
   await page.getByRole("button", { name: /What’s new in Bookie/ }).click();
