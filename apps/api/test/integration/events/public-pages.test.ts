@@ -110,6 +110,7 @@ test.each(["draft-concert", "absent-concert", "BAD_slug", "%E0%A4%A", "bad.slug"
 );
 
 test.each([
+  "/changelog",
   "/staff",
   "/staff/events/event-id/preview",
   "/events/winter-concert/checkout",

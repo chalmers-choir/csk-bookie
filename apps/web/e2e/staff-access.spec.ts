@@ -204,3 +204,28 @@ test("revoking a grant ends the volunteer's open session and rejects the code", 
   await signInWithCode(volunteer, code);
   await expect(volunteer.getByRole("alert")).toContainText(codeRejected);
 });
+
+test("staff can read release notes once and revisit the history", async ({ page }) => {
+  await page.goto("/changelog");
+  await expect(page).toHaveURL(/\/staff$/);
+  const signIn = await page.request.post("/api/staff/dev/sign-in", {
+    data: { role: "door", transport: "cookie" },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(signIn.ok()).toBe(true);
+  await page.reload();
+  const dismiss = page.getByRole("button", { name: "Dismiss release summary" });
+  await expect(dismiss).toBeVisible();
+  await page.getByRole("button", { name: /What’s new in Bookie/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Svenska").click();
+  await expect(dialog.getByText("Nytt i Bookie")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByRole("link", { name: "Changelog" }).waitFor();
+  await expect(dismiss).toHaveCount(0);
+  await page.getByRole("link", { name: "Changelog" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /v0\.0\.6/ })).toBeVisible();
+  await expect(page.getByText("Organizers only")).toHaveCount(0);
+});

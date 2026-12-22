@@ -1,0 +1,62 @@
+{
+  "version": "0.0.1",
+  "date": "2026-12-18",
+  "locales": {
+    "en": {
+      "summary": "Find bookings, record payments and check in individual tickets for your assigned performances.",
+      "changes": [
+        {
+          "title": "At the door",
+          "description": "Choose a performance and find the booking. Check what is due before recording a door payment for the whole booking."
+        },
+        {
+          "title": "When guests arrive separately",
+          "description": "Check in each ticket as its holder arrives. Undo a check-in if you admit the wrong ticket."
+        },
+        {
+          "title": "For organizers",
+          "description": "Publish an event with several performances or free entry. Set booking windows, capacity, locations and prices. Pause bookings without cancelling issued tickets.",
+          "organizer": true
+        },
+        {
+          "title": "Prices and payments",
+          "description": "Use discount codes to unlock special prices. Enable Mollie per eligible event when configured and review payment attempts under Online payments.",
+          "organizer": true
+        },
+        {
+          "title": "Staff and listings",
+          "description": "Assign volunteers to selected performances. Update descriptions, images and performing choirs in Bookie for the choir website.",
+          "organizer": true
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Hitta bokningar, registrera betalningar och checka in biljetter till dina föreställningar.",
+      "changes": [
+        {
+          "title": "I entrén",
+          "description": "Välj föreställning och sök upp bokningen. Kontrollera beloppet innan du registrerar betalningen för hela bokningen."
+        },
+        {
+          "title": "När gästerna kommer var för sig",
+          "description": "Checka in varje biljett när gästen kommer. Du kan ångra en felaktig incheckning."
+        },
+        {
+          "title": "För arrangörer",
+          "description": "Publicera evenemang med flera föreställningar eller fri entré. Ange bokningstider, antal platser, lokaler och priser. Pausa bokningen utan att ogiltigförklara biljetter.",
+          "organizer": true
+        },
+        {
+          "title": "Priser och betalningar",
+          "description": "Använd rabattkoder för specialpriser. Aktivera Mollie där det är tillgängligt och granska betalningsförsök under Online payments.",
+          "organizer": true
+        },
+        {
+          "title": "Personal och program",
+          "description": "Tilldela volontärer föreställningar. Uppdatera beskrivningar, bilder och medverkande körer på körens webbplats via Bookie.",
+          "organizer": true
+        }
+      ]
+    }
+  }
+}

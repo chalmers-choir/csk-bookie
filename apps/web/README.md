@@ -43,3 +43,12 @@ Use the [root setup](../../README.md#run-locally) to launch the web app and API 
 From the root, use `bun run --cwd apps/web build` to build static assets into `apps/web/dist`. The production host sends HTML and API requests to Hono and serves the bundled assets directly. See the [deployment guide](../../deploy/README.md) for Caddy configuration. Use `bun run test:e2e` with the [test database and Chromium setup](../../README.md#development-checks) to test the full browser path.
 
 [Vite](https://vite.dev/guide/) · [TanStack Router](https://tanstack.com/router/latest/docs/framework/react/routing/code-based-routing) · [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) · [shadcn/ui with Vite](https://ui.shadcn.com/docs/installation/vite) · [Hey API](https://heyapi.dev/)
+
+### Staff release notes
+
+Add a file like [v0.0.6.json](../../releases/v0.0.6.json) in the root
+`releases/` directory with English (`en`) and Swedish (`sv`) notes.
+The web build includes every matching `v*.json` file. The newest date wins,
+with version numbers breaking ties. Only add notes ready to publish.
+Set `"organizer": true` on a change in both translations to hide it from
+door staff. All notes ship in the browser bundle, so keep them non-sensitive.
