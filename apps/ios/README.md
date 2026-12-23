@@ -8,7 +8,7 @@ Search by title or venue, then open an Event to manage shared details, Subchoirs
 
 ## Run the app
 
-Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator. The Mac build does not compile at the moment ([#146](https://github.com/chalmers-choir/csk-bookie/issues/146)), so CI builds only for iOS. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
+Use Xcode 27.2. Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator. The Mac build does not compile at the moment ([#146](https://github.com/chalmers-choir/csk-bookie/issues/146)). Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
 Start the local API using the [repo setup](../../README.md#run-it-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Set `BOOKIE_API_ORIGIN` explicitly for Release builds.
 
@@ -89,13 +89,13 @@ When an API route changes, run `bun run generate:api` from the repo root to upda
 
 ## Test and format
 
-Run the package tests from the repo root. The tests exercise the generated client and the `DoorStore` workflow using test transports and need no running API.
+CI does not build or test the native app, so run these checks and an iPhone Simulator build locally before merging a change to `apps/ios` or the contract. Run the package tests from the repo root. The tests exercise the generated client and the `DoorStore` workflow using test transports and need no running API.
 
 ```sh
 swift test --package-path apps/ios --only-use-versions-from-resolved-file
 ```
 
-Run the same Swift formatting check as CI from the native workspace.
+Check Swift formatting from the native workspace.
 
 ```sh
 cd apps/ios

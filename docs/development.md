@@ -15,7 +15,7 @@ The staff sign-in page then shows **Sign in as Organizer** and **Sign in as Door
 
 ## Checks
 
-CI runs these on every pull request ([ci.yml](../.github/workflows/ci.yml)), and [native.yml](../.github/workflows/native.yml) checks the Swift app when it or the contract changes.
+CI runs these on every pull request ([ci.yml](../.github/workflows/ci.yml)). CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
 
 ```sh
 bun run format:check
