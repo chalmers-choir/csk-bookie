@@ -1,0 +1,32 @@
+{
+  "version": "0.0.7",
+  "date": "2026-12-23",
+  "locales": {
+    "en": {
+      "summary": "Read what’s new in Bookie in English or Swedish, and look back at earlier updates.",
+      "changes": [
+        {
+          "title": "What’s new",
+          "description": "Open What’s new in Bookie on the staff start page to read about the latest version. Earlier updates are under Changelog."
+        },
+        {
+          "title": "Signing in with a code",
+          "description": "Failed attempts are now counted separately for each internet connection. Wrong codes entered elsewhere no longer stop you from signing in."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Läs om nyheterna i Bookie på svenska eller engelska och gå tillbaka till tidigare uppdateringar.",
+      "changes": [
+        {
+          "title": "Nytt i Bookie",
+          "description": "Öppna Nytt i Bookie på personalens startsida för att läsa om den senaste versionen. Tidigare uppdateringar finns under Versionshistorik."
+        },
+        {
+          "title": "Logga in med kod",
+          "description": "Misslyckade försök räknas nu separat för varje internetanslutning. Felaktiga koder som anges någon annanstans hindrar dig inte längre från att logga in."
+        }
+      ]
+    }
+  }
+}
