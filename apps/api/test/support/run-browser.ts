@@ -1,5 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { serveStatic } from "hono/bun";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,12 @@ import { createTestDatabase } from "./test-db";
 const webDirectory = fileURLToPath(new URL("../../../web/", import.meta.url));
 const webBuild = await mkdtemp(join(tmpdir(), "bookie-browser-"));
 
+/**
+ * How many tests run at once. Every Playwright worker gets a database and a server of its own, so
+ * tests never see each other's Events and Bookings.
+ */
+const workers = Math.min(4, availableParallelism());
+
 try {
   const build = Bun.spawn(["bun", "run", "build", "--outDir", webBuild], {
     cwd: webDirectory,
@@ -33,14 +39,24 @@ try {
     stderr: "inherit",
   });
   if ((await build.exited) !== 0) throw new Error("Vite build failed");
-  await runBrowserTests(await Bun.file(join(webBuild, "index.html")).text());
+  const template = await Bun.file(join(webBuild, "index.html")).text();
+
+  const sites: Site[] = [];
+  try {
+    for (let index = 0; index < workers; index++) sites.push(await startSite(template));
+    process.exitCode = await runPlaywright(sites.map((site) => site.origin));
+  } finally {
+    await Promise.all(sites.map((site) => site.stop()));
+  }
 } finally {
   await rm(webBuild, { recursive: true, force: true });
 }
 
-async function runBrowserTests(template: string) {
-  const database = await createTestDatabase();
+type Site = { origin: string; stop(): Promise<void> };
 
+/** Bookie on a database of its own with the browser fixtures. */
+async function startSite(template: string): Promise<Site> {
+  const database = await createTestDatabase();
   try {
     await insertEvent(database.db, { ...browserEvent, status: "published" });
     await insertEvent(database.db, {
@@ -85,29 +101,39 @@ async function runBrowserTests(template: string) {
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
     deliveryWorker.start();
 
-    try {
-      const runner = Bun.spawn(["bun", "run", "playwright", "test", ...process.argv.slice(2)], {
-        cwd: webDirectory,
-        env: { ...process.env, BOOKIE_E2E_ORIGIN: server.url.origin },
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      });
-      const interrupt = () => runner.kill("SIGINT");
-      const terminate = () => runner.kill("SIGTERM");
-      process.once("SIGINT", interrupt);
-      process.once("SIGTERM", terminate);
-      try {
-        process.exitCode = await runner.exited;
-      } finally {
-        process.off("SIGINT", interrupt);
-        process.off("SIGTERM", terminate);
-      }
-    } finally {
-      await server.stop(true);
-      await deliveryWorker.stop();
-    }
-  } finally {
+    return {
+      origin: server.url.origin,
+      async stop() {
+        try {
+          await server.stop(true);
+          await deliveryWorker.stop();
+        } finally {
+          await database.close();
+        }
+      },
+    };
+  } catch (error) {
     await database.close();
+    throw error;
+  }
+}
+
+async function runPlaywright(origins: string[]) {
+  const runner = Bun.spawn(["bun", "run", "playwright", "test", ...process.argv.slice(2)], {
+    cwd: webDirectory,
+    env: { ...process.env, BOOKIE_E2E_ORIGINS: JSON.stringify(origins) },
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  const interrupt = () => runner.kill("SIGINT");
+  const terminate = () => runner.kill("SIGTERM");
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", terminate);
+  try {
+    return await runner.exited;
+  } finally {
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", terminate);
   }
 }
