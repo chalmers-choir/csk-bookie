@@ -48,7 +48,7 @@ A Booking commits with a queued delivery. A worker in the API process claims it 
 
 ## Admission
 
-Door routes check the Staff Actor and the Event on every request: Organizers reach every published Event, Door Staff only the Event of their grant. Responses never include the Booking contact's email or a scan code.
+Door routes check the Staff Actor and the Performance on every request: Organizers reach every published Performance, Door Staff only the Performances of their grant. Responses never include the Booking contact's email or a scan code.
 
 - **Lookup** by exact reference or part of the contact name, 50 per page.
 - **Check-in** admits one Ticket of a free or paid Booking. A repeat scan reports the existing check-in. Staff can undo a check-in once. A partial unique index allows one active check-in per Ticket.
@@ -57,7 +57,7 @@ Door routes check the Staff Actor and the Event on every request: Organizers rea
 
 ## Staff access
 
-An Organizer signs in with CSK Hub when Hub releases the `organizer` Bookie role, and the session lasts four hours. Door Staff sign in with a Volunteer sign-in code an Organizer issued for one Event. The code is shown once and stored as a digest. One session per grant: a new sign-in ends the previous one. Rotating replaces the code and ends the session, revoking ends both, and both stop working six hours after the Event starts. Ten failed sign-ins per client address in ten minutes return 429. Calls between CSK apps use Hub client credentials ([ADR 0002](adr/0002-service-calls-use-hub-client-credentials.md)).
+An Organizer signs in with CSK Hub when Hub releases the `organizer` Bookie role, and the session lasts four hours. Door Staff sign in with a Volunteer sign-in code an Organizer issued for selected Performances of one Event. The code is shown once and stored as a digest. One session per grant: a new sign-in ends the previous one. Rotating replaces the code and ends the session, and revoking ends both. Access to each Performance stops six hours after it starts, and the code and session stop working after the last one. Ten failed sign-ins per client address in ten minutes return 429. Calls between CSK apps use Hub client credentials ([ADR 0002](adr/0002-service-calls-use-hub-client-credentials.md)).
 
 ## Abuse limits
 

@@ -19,18 +19,18 @@ Compose sets `BOOKIE_WEB_PROXY=bookie-web-proxy` on the API, matching web’s pr
 alias. Only requests from that peer use the forwarded address for Volunteer sign-in limits.
 Without this setting or if resolution fails, the API limits by the connection address.
 
-Hub sign-in, website revalidation, ticket mail and Mollie stay off until all of their settings are present: the API starts without them and logs each feature that is off and which settings it is missing. A setting that is present but invalid, such as an `http://` Hub issuer or a non-numeric `SMTP_PORT`, still stops the API.
+Hub sign-in, website revalidation, ticket mail and Mollie stay off until [all of their settings are present](../apps/api/README.md#configuration).
 
 This directory holds the image builds (`api.Dockerfile`, `web.Dockerfile`), the `Caddyfile` the web
 image serves, and `compose.dev.yaml` for local development.
 
 ## Enable CSK Hub sign-in
 
-Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/chalmers-choir/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
+Set it up and verify it in staging first.
 
 1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${APP_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
 2. Set the values below in the Bookie stack's environment variables, then redeploy the stack so its API loads them.
-3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event. Once staging passes, repeat the configuration and rollout for production.
+3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Performances. Once staging passes, repeat the configuration and rollout for production.
 
 Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo when the claim group is enabled and the signed-in user qualifies. Bookie grants Organizer access when the array of role strings contains `"organizer"`.
 
@@ -52,8 +52,8 @@ The Choir website reads its concerts from the public feed at `/api/website/conce
 After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
 
 1. Set up Hub sign-in as above. The call uses the same Hub client.
-2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/chalmers-choir/csk-hub/issues/15)).
-3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and redeploy the stack. Leave it empty to turn the call off.
+2. Check that Hub's own `CHOIR_WEBSITE_URL` is the website's origin. Then, in Hub under **Admin → OIDC clients**, give Bookie's client the API scope that refreshes the website, `api:website.revalidate`.
+3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, exactly as in Hub, and redeploy the stack. Leave it empty to turn the call off.
 
 ## Enable online payments
 
@@ -61,7 +61,7 @@ Set the variables in the [API configuration](../apps/api/README.md#configuration
 
 ## Release images
 
-Releases follow the [organization's release process](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md); [Releases](../docs/development.md#releases) has Bookie's part. Images are `ghcr.io/chalmers-choir/csk-bookie-api` and `csk-bookie-web`, tagged with the version and `sha-<commit>`; v0.0.2 and earlier are under `ghcr.io/liamcco`.
+Releases follow the [organization's release process](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md); [Releases](../docs/development.md#releases) has Bookie's part. Images are `ghcr.io/chalmers-choir/csk-bookie-api` and `csk-bookie-web`, tagged with the version and `sha-<commit>`.
 
 Bookie's requirements on a rollout:
 
