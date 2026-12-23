@@ -22,7 +22,7 @@ bun run db:seed
 bun run dev
 ```
 
-Open [the example Event](http://127.0.0.1:5173/events/winter-concert). Ticket emails land in [Mailpit](http://127.0.0.1:8025) and the contract is browsable in [Scalar](http://127.0.0.1:5173/api/docs). [Development](docs/development.md) covers staff sign-in, the checks and the tests.
+Open [the example Event](http://127.0.0.1:5173/events/winter-concert). Ticket emails land in [Mailpit](http://127.0.0.1:8025) and the contract is browsable in [Scalar](http://127.0.0.1:5173/api/docs). On the [staff page](http://127.0.0.1:5173/staff), sign in as Organizer, Door Staff or an ordinary member with one click. [Development](docs/development.md) covers the checks and the tests.
 
 ## Find your way
 

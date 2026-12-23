@@ -39,7 +39,7 @@ Point the app’s `BOOKIE_API_ORIGIN` build setting at the same HTTPS Bookie ori
 
 ### Try the door flow
 
-With `BOOKIE_LOCAL_STAFF_SIGN_IN=true` on the API, use **Developer tools** in the Debug app to sign in as seeded Door Staff or Organizer. To try volunteer sign-in, issue a Volunteer sign-in code from staff web. The app stores the session in the device’s Keychain.
+With [local sign-in](../../docs/development.md#sign-in-as-staff-locally) on, use **Developer tools** in the Debug app to sign in as seeded Door Staff or Organizer. To try volunteer sign-in, issue a Volunteer sign-in code from staff web. The app stores the session in the device’s Keychain.
 
 On an iPhone with an A12 chip or newer, try scanning a Ticket, scanning it again, and recording Door payment for an unpaid Booking before checking in a Ticket. Use Find Booking for manual Check-in and undo. Find Booking is also available in the simulator, on Mac, and when camera access is off.
 

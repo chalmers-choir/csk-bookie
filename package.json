@@ -5,7 +5,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "bun --env-file=.env run --parallel --workspaces dev",
+    "dev": "NODE_ENV=development bun --env-file=.env run --parallel --workspaces dev",
     "build": "bun run --workspaces build",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -16,7 +16,7 @@
     "db:generate": "bun run --cwd apps/api db:generate",
     "db:check": "bun run --cwd apps/api db:check",
     "db:migrate": "bun --env-file=../../.env run --cwd apps/api db:migrate",
-    "db:seed": "bun --env-file=../../.env run --cwd apps/api db:seed",
+    "db:seed": "NODE_ENV=development bun --env-file=../../.env run --cwd apps/api db:seed",
     "test:unit": "bun run --cwd apps/api test:unit && bun run --cwd apps/web test:unit",
     "test:integration": "bun --env-file=../../.env run --cwd apps/api test:integration",
     "test:e2e": "bun --env-file=../../.env run --cwd apps/web test:e2e"

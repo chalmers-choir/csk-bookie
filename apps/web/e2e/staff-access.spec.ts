@@ -58,6 +58,13 @@ async function newPage(browser: Browser, baseURL: string | undefined) {
 const sessionEnded = "Your staff session has ended";
 const codeRejected = "That code isn’t valid";
 
+test("an ordinary member is told that Bookie needs Organizer access", async ({ page }) => {
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Sign in as ordinary member" }).click();
+  await expect(page.getByText("Organizer access required")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+});
+
 test("Organizer issues a named code and the volunteer signs in to that Event only", async ({
   page,
 }) => {
