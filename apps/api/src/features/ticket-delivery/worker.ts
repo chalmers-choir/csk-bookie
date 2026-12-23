@@ -1,4 +1,4 @@
-import { describeError, log } from "~/log";
+import { log } from "~/log";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
@@ -237,7 +237,7 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       } while (rerun && !stopped);
     })()
       .catch((error: unknown) => {
-        log.error("ticket_delivery_pass_failed", describeError(error));
+        log.error("ticket_delivery_pass_failed", { err: error });
       })
       .finally(() => {
         running = null;

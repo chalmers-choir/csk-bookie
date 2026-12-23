@@ -2,7 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { bookings } from "~/features/bookings/tables";
 import { performances } from "~/features/events/tables";
-import { describeError, log } from "~/log";
+import { log } from "~/log";
 import type { BookingFinance } from "./booking-finance";
 import type { createOnlineCheckout } from "./online-checkout";
 import { onlineCheckouts } from "./tables";
@@ -26,7 +26,7 @@ export function createPaymentReconciliation(
       await run();
       return true;
     } catch (error) {
-      log.error(event, { ...ids, ...describeError(error) });
+      log.error(event, { ...ids, err: error });
       return false;
     }
   }

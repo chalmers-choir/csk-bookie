@@ -10,7 +10,7 @@ Runbooks for the people running a sale or a concert night. The [domain guide](do
 
 ## Alerts
 
-The API writes one JSON object per line. Route these events to an Organizer; they all mean a person has to act:
+The API writes one JSON object per line, with the event in `msg`. Route these events to an Organizer; they all mean a person has to act:
 
 | Event                               | Meaning                                                    | Runbook                                                 |
 | ----------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
@@ -23,7 +23,9 @@ The API writes one JSON object per line. Route these events to an Organizer; the
 | `website_revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
 | `request_failed`                    | An unexpected 500                                          | Read the error in the log line                          |
 
-Every audited action is also logged as `audit` with its kind.
+Every audited action is also logged as `audit` with its kind and `"audit": true`.
+
+Each request is logged as `request.completed`. Its `requestId` is on every line logged while handling it and in the response's `X-Request-ID`. `LOG_LEVEL` sets how much is logged; see the [logging package](https://github.com/chalmers-choir/csk-shared/tree/main/packages/logging#configuration).
 
 ## Before taking payments
 

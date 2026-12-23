@@ -13,7 +13,7 @@ export interface AuditEntry {
 /** Write an audit event in the caller's transaction and mirror it to the log. */
 export async function recordAudit(db: Database | Transaction, entry: AuditEntry) {
   await db.insert(auditEvents).values({ ...entry, details: entry.details ?? {} });
-  log.info("audit", {
+  log.audit("audit", {
     kind: entry.kind,
     actor: entry.actorId ? "staff" : "bookie",
     bookingId: entry.bookingId ?? undefined,
