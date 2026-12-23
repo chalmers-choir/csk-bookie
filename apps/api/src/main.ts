@@ -1,12 +1,11 @@
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
-import { readEnv } from "./env";
 import { log } from "./log";
 import { featureReport } from "./features-report";
 import { readFileSync } from "node:fs";
 import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
 
-const env = readEnv(process.env);
+const { env } = process;
 const templatePath = env.WEB_HTML_FILE;
 const { app, close, deliveryWorker, maintenance, featureChecks } = createRuntime(env, {
   enableTicketDelivery: true,
