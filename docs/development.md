@@ -13,6 +13,10 @@ NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run dev
 
 The staff sign-in page then shows **Sign in as Organizer** and **Sign in as Door Staff**. The Door Staff grant is for `winter-concert`. Keep this mode on loopback or a trusted rehearsal network. Volunteer sign-in codes work in the same mode; CSK Hub sign-in needs the settings in the [deploy guide](../deploy/README.md#enable-csk-hub-sign-in).
 
+## Demo data
+
+`bun run --cwd apps/api db:seed:demo` adds an event three weeks ahead with performances and bookings to the database in `DATABASE_URL`. An event that already exists is left alone. Shared dev runs the same command in the API image after a [reset](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md).
+
 ## Checks
 
 The [shared CI](https://github.com/chalmers-choir/.github/blob/main/docs/continuous-integration.md) runs these and the [database tests](#database-tests) on every pull request, and again on `main` before a release is published. CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
