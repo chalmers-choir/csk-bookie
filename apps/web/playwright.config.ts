@@ -12,7 +12,8 @@ export default defineConfig({
   use: {
     // Playwright loads this file again in every worker, and numbers the running ones from 0.
     baseURL: origins[Number(process.env.TEST_PARALLEL_INDEX ?? 0)],
-    trace: "retain-on-failure",
+    // Filming every test for the film strip takes a third of the time. Snapshots show the page too.
+    trace: { mode: "retain-on-failure", screenshots: false },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
