@@ -14,7 +14,7 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/maintenance": "0.1.0",
+        "@chalmers-choir/maintenance": "0.2.0",
         "@hono/zod-openapi": "1.6.3",
         "@js-temporal/polyfill": "^0.5.1",
         "@scalar/hono-api-reference": "0.12.22",
@@ -120,7 +120,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.1.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-Ja6h3TNVTmhjZAZBf4UKRu408cNookRasyfY4dsSGaD2hTlS8QEs6kg8PI2jo4pasbDZxCgYRGCFZrbqK29cwQ=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.2.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-jad5hchlOwaSirKNWFy7NnfzAppPBnxGeGMqQ0kM2JxtvSJlG2cgvYUFxR5cChUQ9PatOc8vGuum4HG18ekLOw=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 

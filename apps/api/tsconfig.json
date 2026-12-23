@@ -7,5 +7,5 @@
       "~/*": ["./src/*"]
     }
   },
-  "include": ["src", "scripts", "test", "drizzle.config.ts"]
+  "include": ["cli.ts", "src", "scripts", "test", "drizzle.config.ts"]
 }
