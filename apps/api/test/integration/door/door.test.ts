@@ -5,7 +5,7 @@ import {
 import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver, issueStaffSession } from "~/auth/sessions";
@@ -18,6 +18,8 @@ import { createDoorLookup } from "~/features/door/lookup";
 import { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { events, performances } from "~/features/events/tables";
+import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
+import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { createTestDatabase } from "../../support/test-db";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -740,6 +742,55 @@ describe("Undo", () => {
       body: { code: "CHECK_IN_NOT_FOUND", replayed: false },
     });
     expect(await activeCheckIns(issued[0]!.id)).toHaveLength(1);
+  });
+});
+
+describe("Scan codes after an address correction", () => {
+  test("refuses the replaced code and admits the new one", async () => {
+    const { booking, tickets: issued } = await book(ids.concert, 1);
+    await pay(ids.concert, booking.id);
+    await database.db.insert(ticketDeliveries).values({ bookingId: booking.id });
+
+    await createTicketDeliveries(database.db).correctRecipient(
+      booking.id,
+      ids.organizer,
+      "right@example.com",
+    );
+
+    expect(await checkIn(ids.concert, { scanCode: issued[0]!.scanCode })).toMatchObject({
+      status: 404,
+      body: { code: "TICKET_NOT_FOUND" },
+    });
+    const [current] = await database.db.select().from(tickets).where(eq(tickets.id, issued[0]!.id));
+    expect(await checkIn(ids.concert, { scanCode: current!.scanCode })).toMatchObject({
+      status: 200,
+      body: { result: "CHECKED_IN" },
+    });
+  });
+
+  test("refuses the old code when the correction commits during the scan", async () => {
+    const { booking, tickets: issued } = await book(ids.concert, 1);
+    await pay(ids.concert, booking.id);
+
+    const scan = await otherConnection.db.transaction(async (tx) => {
+      await tx.select().from(bookings).where(eq(bookings.id, booking.id)).for("update");
+      const pending = checkIn(ids.concert, { scanCode: issued[0]!.scanCode });
+      const deadline = performance.now() + 5_000;
+      for (;;) {
+        const waiting = await tx.execute(
+          sql`select 1 from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        if (waiting.length > 0) break;
+        if (performance.now() > deadline) throw new Error("The scan did not wait for the Booking");
+        await Bun.sleep(10);
+      }
+      await tx.update(tickets).set({ scanCode: randomUUID() }).where(eq(tickets.id, issued[0]!.id));
+      return { pending };
+    });
+
+    expect(await scan.pending).toMatchObject({ status: 404, body: { code: "TICKET_NOT_FOUND" } });
+    expect(await activeCheckIns(issued[0]!.id)).toHaveLength(0);
   });
 });
 
