@@ -53,8 +53,8 @@ export function registerTicketDeliveryRoutes(
     if (c.req.header("Sec-Fetch-Site") === "cross-site")
       return c.json({ code: "STAFF_ACCESS_DENIED" as const }, 403);
     const { bookingId } = c.req.valid("param");
-    const { email } = c.req.valid("json");
-    const result = await deliveries.correctRecipient(bookingId, c.get("organizer").id, email);
+    const correction = c.req.valid("json");
+    const result = await deliveries.correctRecipient(bookingId, c.get("organizer").id, correction);
     if (!result) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
     if (result.status === 409) return c.json({ code: "BOOKING_CANCELLED" as const }, 409);
     return c.json(result.summary, 202);

@@ -708,6 +708,10 @@ export type BookingNotFound = {
 
 export type TicketRecipientInput = {
     email: string;
+    /**
+     * Why the address changes, kept in the audit trail. `mistyped`: the guest entered it wrong. `not_receiving`: the guest cannot get email there. `new_recipient`: someone else should get the Tickets.
+     */
+    reason: 'mistyped' | 'not_receiving' | 'new_recipient';
 };
 
 export type DiscountCodeInput = {
@@ -1493,6 +1497,72 @@ export type RefreshPaymentResponses = {
 };
 
 export type RefreshPaymentResponse = RefreshPaymentResponses[keyof RefreshPaymentResponses];
+
+export type ResolveCheckoutReviewData = {
+    body: {
+        /**
+         * What was done, without guest details
+         */
+        note: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/staff/payments/live/{id}/resolve';
+};
+
+export type ResolveCheckoutReviewErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unavailable
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Nothing to resolve
+     */
+    409: {
+        code: string;
+    };
+    /**
+     * Payment service unavailable
+     */
+    500: {
+        code: string;
+    };
+};
+
+export type ResolveCheckoutReviewError = ResolveCheckoutReviewErrors[keyof ResolveCheckoutReviewErrors];
+
+export type ResolveCheckoutReviewResponses = {
+    /**
+     * Resolved
+     */
+    200: {
+        resolved: boolean;
+    };
+};
+
+export type ResolveCheckoutReviewResponse = ResolveCheckoutReviewResponses[keyof ResolveCheckoutReviewResponses];
 
 export type GetBookingFinanceData = {
     body?: never;

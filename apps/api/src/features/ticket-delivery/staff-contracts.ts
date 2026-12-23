@@ -1,6 +1,7 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
 import {
+  recipientCorrectionReasons,
   ticketDeliveryErrorCategories,
   ticketDeliveryKinds,
   ticketDeliveryStatuses,
@@ -115,7 +116,16 @@ export const correctRecipientRoute = createRoute({
       required: true,
       content: {
         "application/json": {
-          schema: z.strictObject({ email: z.email().max(254) }).openapi("TicketRecipientInput"),
+          schema: z
+            .strictObject({
+              email: z.email().max(254),
+              reason: z
+                .enum(recipientCorrectionReasons)
+                .describe(
+                  "Why the address changes, kept in the audit trail. `mistyped`: the guest entered it wrong. `not_receiving`: the guest cannot get email there. `new_recipient`: someone else should get the Tickets.",
+                ),
+            })
+            .openapi("TicketRecipientInput"),
         },
       },
     },

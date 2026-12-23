@@ -102,7 +102,8 @@ export function createPaymentReconciliation(
     const [open] = await db.execute<{ reviews: number; checkouts: number }>(sql`select
       (select count(*)::int from ${bookings} where ${bookings.reviewReason} is not null) as reviews,
       (select count(*)::int from ${onlineCheckouts}
-        where ${onlineCheckouts.status} = 'needs_review' and ${onlineCheckouts.live}) as checkouts`);
+        where ${onlineCheckouts.status} = 'needs_review' and ${onlineCheckouts.live}
+          and ${onlineCheckouts.reviewResolvedAt} is null) as checkouts`);
     // An alert while money waits for an Organizer. Logged every pass until resolved.
     if (open && (open.reviews > 0 || open.checkouts > 0))
       log.warn("payment_exceptions_open", { bookings: open.reviews, checkouts: open.checkouts });

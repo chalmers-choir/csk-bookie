@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import type { TicketDelivery } from "~/api/generated/types.gen";
+import type { TicketDelivery, TicketRecipientInput } from "~/api/generated/types.gen";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -8,8 +8,9 @@ import { Badge } from "~/shared/ui/badge";
 import { SectionHeading } from "~/shared/page";
 import { Skeleton } from "~/shared/ui/skeleton";
 import { MailIcon, SendIcon } from "lucide-react";
-import { correctRecipient } from "~/features/bookings/booking-finance";
+import { bookingFinanceQuery, correctRecipient } from "~/features/bookings/booking-finance";
 import { Input } from "~/shared/ui/input";
+import { NativeSelect } from "~/shared/ui/native-select";
 import { resendOriginalTickets, ticketDeliveryQuery } from "./ticket-delivery";
 
 const statusLabels: Record<TicketDelivery["status"], string> = {
@@ -21,6 +22,12 @@ const statusLabels: Record<TicketDelivery["status"], string> = {
 const kindLabels: Record<TicketDelivery["kind"], string> = {
   initial: "First delivery",
   resend: "Resend",
+};
+
+const correctionReasons: Record<TicketRecipientInput["reason"], string> = {
+  mistyped: "The guest mistyped it",
+  not_receiving: "The guest can’t get email there",
+  new_recipient: "Someone else should get the Tickets",
 };
 
 const localeLabels = { sv: "Swedish", en: "English" } as const;
@@ -40,14 +47,20 @@ export function TicketDeliveryPanel({
   const [notice, setNotice] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
+  const [reason, setReason] = useState<TicketRecipientInput["reason"] | "">("");
   const [correcting, setCorrecting] = useState(false);
   const correct = useMutation({
-    mutationFn: () => correctRecipient(bookingId, email),
+    mutationFn: async () => {
+      if (!reason) throw new Error("Choose a reason");
+      return correctRecipient(bookingId, { email, reason });
+    },
     retry: false,
     onMutate: () => setNotice(null),
     onSuccess: (summary) => {
       queryClient.setQueryData(query.queryKey, summary);
       setEmail("");
+      setReason("");
+      void queryClient.invalidateQueries({ queryKey: bookingFinanceQuery(bookingId).queryKey });
       setCorrecting(false);
       setNotice(
         "Address saved. New Tickets are on their way to it, and the earlier QR codes no longer work.",
@@ -182,6 +195,21 @@ export function TicketDeliveryPanel({
                   onChange={(event) => setEmail(event.target.value)}
                 />
               </label>
+              <label className="grid gap-1 text-sm">
+                Reason
+                <NativeSelect
+                  required
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value as typeof reason)}
+                >
+                  <option value="">Choose a reason</option>
+                  {Object.entries(correctionReasons).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
               <Button size="sm" variant="outline" type="submit" disabled={correct.isPending}>
                 Save and send
               </Button>
@@ -197,7 +225,7 @@ export function TicketDeliveryPanel({
               className="justify-self-start"
               onClick={() => setCorrecting(true)}
             >
-              Correct a mistyped address
+              Correct the address
             </Button>
           )}
           <p className="text-xs text-muted-foreground">

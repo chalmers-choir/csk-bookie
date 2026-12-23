@@ -50,7 +50,7 @@ Clear **Accept online payments with Mollie** on the Event. Keep the key and the 
 
 **Staff → Online payments** lists everything that needs an Organizer: checkouts in review, deliveries needing attention and Bookings under review. Open each from there.
 
-- **Checkout in review** (paid, no Tickets). Check the payment ID and amount in Mollie. Either refund it in Mollie, which Bookie records on the next sync, or contact the guest and book them manually.
+- **Checkout in review** (paid, no Tickets). Check the payment ID and amount in Mollie. Either refund it in Mollie, or contact the guest and book them manually. Then **Mark as resolved** with a note, without guest details. Until then the alert repeats and the guest's contact details are kept.
 - **Outside refund or chargeback.** Bookie already voided unused Tickets on a full refund or chargeback. Decide what happens to any Tickets left, cancel them from the Booking page if needed, then **Mark as resolved** with a note saying what you did.
 - **Failed refund.** Read the reason in Mollie (often an insufficient balance). Retry by cancelling again with the same choice, or refund manually and record it as manual.
 - **Amount mismatch.** Compare Mollie with the Booking and decide on a refund. Resolve with a note.
@@ -64,7 +64,7 @@ Open the Booking from Find Booking as an Organizer. Under **Payment and cancella
 
 On the Booking page under **Ticket delivery**:
 
-- **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct a mistyped address**. Bookie sends the Tickets to it with new QR codes, so the ones already sent stop working, and audits the change.
+- **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct the address** and choose the reason. Bookie sends the Tickets to it with new QR codes, so the ones already sent stop working, and audits the change.
 - **Needs attention** with a server category: check the SMTP settings and the Gmail app password, then **Resend**.
 - **Accepted but the guest has nothing:** ask them to check spam, then resend. Accepted only means the mail server took it.
 - **Backlog alert:** SMTP is down or not configured, or `EMAIL_MODE` is not `smtp`. Deliveries stay queued and go out once it works again; nothing is lost.

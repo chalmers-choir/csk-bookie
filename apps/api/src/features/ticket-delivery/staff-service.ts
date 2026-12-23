@@ -3,7 +3,12 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { bookings, tickets } from "~/features/bookings/tables";
 import type { TicketDeliverySummary } from "./staff-contracts";
-import { ticketDeliveries } from "./tables";
+import { type RecipientCorrectionReason, ticketDeliveries } from "./tables";
+
+interface RecipientCorrection {
+  email: string;
+  reason: RecipientCorrectionReason;
+}
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -55,10 +60,10 @@ export function createTicketDeliveries(
 
   /**
    * Queue the original Tickets again unless a delivery for the Booking is still queued. With
-   * `email`, first replace the recipient address and the codes of the valid Tickets, so the
-   * Tickets sent to the earlier address stop working, and record who did it.
+   * a `correction`, first replace the recipient address and the codes of the valid Tickets, so the
+   * Tickets sent to the earlier address stop working, and record who did it and why.
    */
-  async function resend(bookingId: string, organizerId: string, email?: string) {
+  async function resend(bookingId: string, organizerId: string, correction?: RecipientCorrection) {
     const result = await db.transaction(async (tx) => {
       let [booking] = await tx
         .select()
@@ -67,11 +72,11 @@ export function createTicketDeliveries(
         .for("update");
       if (!booking) return null;
       if (booking.cancelledAt) return { status: 409 as const };
-      const corrected = email !== undefined && email !== booking.bookerEmail;
+      const corrected = correction !== undefined && correction.email !== booking.bookerEmail;
       if (corrected) {
         [booking] = await tx
           .update(bookings)
-          .set({ bookerEmail: email })
+          .set({ bookerEmail: correction.email })
           .where(eq(bookings.id, bookingId))
           .returning();
         if (!booking) throw new Error("Booking changed under its lock");
@@ -98,6 +103,7 @@ export function createTicketDeliveries(
           actorId: organizerId,
           bookingId,
           performanceId: booking.performanceId,
+          details: { reason: correction.reason },
         });
       }
 
@@ -122,8 +128,11 @@ export function createTicketDeliveries(
     return result;
   }
 
-  const correctRecipient = (bookingId: string, organizerId: string, email: string) =>
-    resend(bookingId, organizerId, email);
+  const correctRecipient = (
+    bookingId: string,
+    organizerId: string,
+    correction: RecipientCorrection,
+  ) => resend(bookingId, organizerId, correction);
 
   return { get, resend, correctRecipient };
 }

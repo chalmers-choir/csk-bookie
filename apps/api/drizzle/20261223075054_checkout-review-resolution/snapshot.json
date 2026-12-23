@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d096b495-f52b-4979-b99a-2bfb1d43c599",
+  "prevIds": ["0eee71cc-4e76-4dc9-b5ca-d843d9650232"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "online_checkouts", "review_resolved_at"],
+      "writes": [
+        "s|col|public.online_checkouts.review_resolved_at",
+        "n|col|public.online_checkouts.review_resolved_at",
+        "e|col|public.online_checkouts.review_resolved_at"
+      ],
+      "reads": ["n|tbl|public.online_checkouts", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "online_checkouts"],
+      "writes": [
+        "s|ck|public.online_checkouts.online_checkouts_review_resolved",
+        "n|ck|public.online_checkouts.online_checkouts_review_resolved",
+        "e|ck|public.online_checkouts.online_checkouts_review_resolved",
+        "n|con|public.online_checkouts.online_checkouts_review_resolved"
+      ],
+      "reads": [
+        "n|tbl|public.online_checkouts",
+        "n|sch|public",
+        "n|col|public.online_checkouts.review_resolved_at",
+        "n|col|public.online_checkouts.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "review_resolved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "online_checkouts",
+        "name": "online_checkouts_review_resolved",
+        "value": "\"review_resolved_at\" is null or \"status\" = 'needs_review'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

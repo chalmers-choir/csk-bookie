@@ -47,6 +47,8 @@ export const onlineCheckouts = snakeCase.table(
     bookingId: uuid()
       .unique("online_checkouts_bookingId_unique")
       .references(() => bookings.id),
+    /** When an Organizer settled a paid checkout that got no Booking. Its status stays. */
+    reviewResolvedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     index("online_checkouts_history_idx").on(table.live, table.createdAt, table.id),
@@ -69,6 +71,10 @@ export const onlineCheckouts = snakeCase.table(
     check(
       "online_checkouts_confirmation",
       sql`(${table.bookingId} is not null) = (${table.status} = 'confirmed')`,
+    ),
+    check(
+      "online_checkouts_review_resolved",
+      sql`${table.reviewResolvedAt} is null or ${table.status} = 'needs_review'`,
     ),
   ],
 );
