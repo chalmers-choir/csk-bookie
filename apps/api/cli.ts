@@ -1,8 +1,7 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { readEnv } from "./src/env";
 
-const env = readEnv(process.env);
+const { env } = process;
 
 async function health() {
   const port = Number(env.PORT || 3000);
