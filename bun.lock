@@ -14,7 +14,7 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/logging": "0.2.0",
+        "@chalmers-choir/logging": "0.3.0",
         "@chalmers-choir/maintenance": "0.3.0",
         "@hono/zod-openapi": "1.6.3",
         "@js-temporal/polyfill": "^0.5.1",
@@ -123,7 +123,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
-    "@chalmers-choir/logging": ["@chalmers-choir/logging@0.2.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-HNFJmQZ2CHEy8NSlcOC0GWz+YW/7SFr3tz5prAiUiw5yg5eM2pFxNd24KodCQpU9QdJuzVOdaFwlT7sV2FRHHw=="],
+    "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-ZbkYzdwHoIZeLsy6TM/as+oqtnHL6CALit45y0deushtsMGf6YEqR4iMLp3gsZPCPuXEskZqqS8safWXEdaH0Q=="],
 
     "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.3.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-+YLmJVvOQ0DXda75WDoMeWF6y5cAKYFlgi9DoimLAzRXnp7LvZg/5satNK/rPbT8DpCSgY51qbHDK6+WMLiz9A=="],
 
