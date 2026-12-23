@@ -301,6 +301,13 @@ export type PaymentOverview = {
         startsAt: string;
         reference: string | null;
         totalMinor: number;
+        /**
+         * Who paid, only while a paid checkout without a Booking needs review
+         */
+        contact?: {
+            name: string;
+            email: string;
+        };
     }>;
     exceptions: {
         checkoutsNeedingReview: number;

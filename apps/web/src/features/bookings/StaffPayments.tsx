@@ -220,6 +220,17 @@ export function StaffPayments() {
                             Paid without Tickets. Check the amount in Mollie, then refund it there
                             or book the guest by hand before you resolve this.
                           </p>
+                          {p.contact && (
+                            <p className="[overflow-wrap:anywhere]">
+                              Paid by {p.contact.name} ·{" "}
+                              <a
+                                className="text-primary underline"
+                                href={`mailto:${encodeURIComponent(p.contact.email)}`}
+                              >
+                                {p.contact.email}
+                              </a>
+                            </p>
+                          )}
                           <Textarea
                             name="note"
                             required

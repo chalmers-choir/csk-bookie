@@ -138,6 +138,8 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
         reference: bookings.reference,
         paymentId: c.molliePaymentId,
         lines: c.lines,
+        bookerName: c.bookerName,
+        bookerEmail: c.bookerEmail,
         status: sql<string>`case when ${c.status} = 'pending' and ${c.expiresAt} <= statement_timestamp() then 'expired'
           when ${c.reviewResolvedAt} is not null then 'resolved' else ${c.status} end`,
       })
@@ -188,12 +190,18 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
       liveEnabled: !!live,
       demoEnabled: !!demo,
       hasMore: rows.length > 25,
-      payments: rows.slice(0, 25).map(({ createdAt, startsAt, lines, ...row }) => ({
-        ...row,
-        createdAt: createdAt.toISOString(),
-        startsAt: startsAt.toISOString(),
-        totalMinor: bookingTotalDue(lines),
-      })),
+      payments: rows
+        .slice(0, 25)
+        .map(({ createdAt, startsAt, lines, bookerName, bookerEmail, ...row }) => ({
+          ...row,
+          // Elsewhere the Booking shows its contact, so the payment list stays free of guest details.
+          ...(row.status === "needs_review" && {
+            contact: { name: bookerName, email: bookerEmail },
+          }),
+          createdAt: createdAt.toISOString(),
+          startsAt: startsAt.toISOString(),
+          totalMinor: bookingTotalDue(lines),
+        })),
       exceptions: {
         checkoutsNeedingReview: counts?.checkoutsNeedingReview ?? 0,
         deliveriesNeedingAttention: counts?.deliveriesNeedingAttention ?? 0,
@@ -232,6 +240,10 @@ const overview = z
         startsAt: z.iso.datetime(),
         reference: z.string().nullable(),
         totalMinor: z.number().int(),
+        contact: z
+          .object({ name: z.string(), email: z.string() })
+          .optional()
+          .describe("Who paid, only while a paid checkout without a Booking needs review"),
       }),
     ),
     exceptions: z.object({
