@@ -705,7 +705,12 @@ test("a paid checkout without a Booking keeps its contact until an Organizer res
   const retention = createRetention(db, readRetentionPolicy({}));
   await retention.run();
   expect(await read()).toMatchObject({ status: "needs_review", bookerEmail: "cy@example.com" });
-  expect((await admin.list(0, true)).payments.map(({ id }) => id)).toContain(checkoutId);
+  expect((await admin.list(0, true)).payments).toContainEqual(
+    expect.objectContaining({
+      id: checkoutId,
+      contact: { name: "Cy Dahl", email: "cy@example.com" },
+    }),
+  );
 
   expect((await resolve("door")).status).toBe(403);
   expect((await resolve()).status).toBe(200);
@@ -714,7 +719,9 @@ test("a paid checkout without a Booking keeps its contact until an Organizer res
   expect(review.payments.map(({ id }) => id)).not.toContain(checkoutId);
   expect(review.exceptions.checkoutsNeedingReview).toBe(0);
   const all = await admin.list(0, false);
-  expect(all.payments.find(({ id }) => id === checkoutId)?.status).toBe("resolved");
+  const resolved = all.payments.find(({ id }) => id === checkoutId);
+  expect(resolved?.status).toBe("resolved");
+  expect(resolved).not.toHaveProperty("contact");
 
   await retention.run();
   expect(await read()).toMatchObject({
