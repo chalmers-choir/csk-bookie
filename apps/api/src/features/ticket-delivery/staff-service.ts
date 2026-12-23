@@ -1,7 +1,7 @@
 import { recordAudit } from "~/features/audit/record";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { bookings } from "~/features/bookings/tables";
+import { bookings, tickets } from "~/features/bookings/tables";
 import type { TicketDeliverySummary } from "./staff-contracts";
 import { ticketDeliveries } from "./tables";
 
@@ -55,7 +55,8 @@ export function createTicketDeliveries(
 
   /**
    * Queue the original Tickets again unless a delivery for the Booking is still queued. With
-   * `email`, first replace the recipient address and record who did it.
+   * `email`, first replace the recipient address and the codes of the valid Tickets, so the
+   * Tickets sent to the earlier address stop working, and record who did it.
    */
   async function resend(bookingId: string, organizerId: string, email?: string) {
     const result = await db.transaction(async (tx) => {
@@ -66,13 +67,32 @@ export function createTicketDeliveries(
         .for("update");
       if (!booking) return null;
       if (booking.cancelledAt) return { status: 409 as const };
-      if (email !== undefined && email !== booking.bookerEmail) {
+      const corrected = email !== undefined && email !== booking.bookerEmail;
+      if (corrected) {
         [booking] = await tx
           .update(bookings)
           .set({ bookerEmail: email })
           .where(eq(bookings.id, bookingId))
           .returning();
         if (!booking) throw new Error("Booking changed under its lock");
+        await tx
+          .update(tickets)
+          .set({ scanCode: sql`gen_random_uuid()::text` })
+          .where(and(eq(tickets.bookingId, bookingId), isNull(tickets.voidedAt)));
+        // Take a queued delivery back from a worker that may be sending it to the earlier address,
+        // so its outcome is ignored and the delivery is sent again to the new one.
+        await tx
+          .update(ticketDeliveries)
+          .set({
+            claimToken: null,
+            claimedUntil: null,
+            attempts: 0,
+            nextAttemptAt: sql`now()`,
+            errorCategory: null,
+          })
+          .where(
+            and(eq(ticketDeliveries.bookingId, bookingId), eq(ticketDeliveries.status, "queued")),
+          );
         await recordAudit(tx, {
           kind: "booking_email_corrected",
           actorId: organizerId,
@@ -94,7 +114,7 @@ export function createTicketDeliveries(
           .values({ bookingId: booking.id, kind: "resend", requestedByUserId: organizerId });
       }
       return {
-        status: queued ? (200 as const) : (202 as const),
+        status: queued && !corrected ? (200 as const) : (202 as const),
         summary: await summarize(tx, booking),
       };
     });

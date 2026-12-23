@@ -62,7 +62,7 @@ Open the Booking from Find Booking as an Organizer. Under **Payment and cancella
 
 On the Booking page under **Ticket delivery**:
 
-- **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct a mistyped address**. Bookie resends to it and audits the change.
+- **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct a mistyped address**. Bookie sends the Tickets to it with new QR codes, so the ones already sent stop working, and audits the change.
 - **Needs attention** with a server category: check the SMTP settings and the Gmail app password, then **Resend**.
 - **Accepted but the guest has nothing:** ask them to check spam, then resend. Accepted only means the mail server took it.
 - **Backlog alert:** SMTP is down or not configured. Deliveries stay queued and go out once it works again; nothing is lost.
