@@ -8,7 +8,9 @@ RUN bun install --frozen-lockfile --filter @csk-bookie/web
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY --from=dependencies /app ./
+COPY VERSION ./
 COPY releases releases
+COPY releases-organizers releases-organizers
 COPY apps/web apps/web
 RUN npm run build --workspace @csk-bookie/web
 

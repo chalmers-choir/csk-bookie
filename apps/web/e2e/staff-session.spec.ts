@@ -8,7 +8,7 @@ test("an Organizer signs in through the same-origin API and can sign out without
 }) => {
   const client = createClient({
     baseUrl: baseURL,
-    fetch: async (input, init) => {
+    fetch: (async (input, init) => {
       const request = new Request(input, init);
       const response = await page.request.fetch(request.url, {
         method: request.method,
@@ -19,7 +19,7 @@ test("an Organizer signs in through the same-origin API and can sign out without
         status: response.status(),
         headers: response.headers(),
       });
-    },
+    }) as typeof fetch,
   });
   const result = await signInLocalStaff({
     client,

@@ -66,7 +66,7 @@ Releases follow the [organization's release process](https://github.com/chalmers
 Bookie's requirements on a rollout:
 
 - Run the migrator before the new API starts. Keep each migration compatible with the API version still serving, and schedule incompatible ones outside booking and admission hours with a verified recovery path.
-- `GET /api/health` is the readiness check: 200 with the image's `version` when the API reaches the database, 503 when it does not.
+- `GET /api/health` is the readiness check: 200 with the image's `version` and the deployment's `environment` when the API reaches the database, 503 when it does not.
 - Run one API process. The rate limits count in memory and assume it.
 
 ## Verify public pages after a rollout

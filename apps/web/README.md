@@ -44,11 +44,11 @@ From the root, use `bun run --cwd apps/web build` to build static assets into `a
 
 [Vite](https://vite.dev/guide/) · [TanStack Router](https://tanstack.com/router/latest/docs/framework/react/routing/code-based-routing) · [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) · [shadcn/ui with Vite](https://ui.shadcn.com/docs/installation/vite) · [Hey API](https://heyapi.dev/)
 
-### Staff release notes
+## Staff release notes
 
-Add a file like [v0.0.6.json](../../releases/v0.0.6.json) in the root
-`releases/` directory with English (`en`) and Swedish (`sv`) notes.
-The web build includes every matching `v*.json` file. The newest date wins,
-with version numbers breaking ties. Only add notes ready to publish.
-Set `"organizer": true` on a change in both translations to hide it from
-door staff. All notes ship in the browser bundle, so keep them non-sensitive.
+The staff home page announces the running version, and `/changelog` keeps the history. Both need a staff session; the public booking pages never show them. `@chalmers-choir/release-notes` validates and selects the notes. Prereleases show outside production only, where the API's `ENVIRONMENT` says so.
+
+- `releases/v<version>.json` holds the announcement for all staff, in English and Swedish ([format](https://github.com/chalmers-choir/csk-shared/tree/main/packages/release-notes)). Add it in the PR that changes `VERSION`; see [releases](../../docs/development.md#releases).
+- `releases-organizers/v<version>.json` holds changes that only Organizers see, in the same format. It is optional and needs an announcement for the same version. Its summary isn't shown. It has its own directory because the format has no audience; `bun run test:unit` checks it instead of the Release check.
+
+Every note ships in the public browser bundle, whoever sees it, so keep them non-sensitive. Restart Vite after changing them.

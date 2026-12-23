@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "date": "2026-12-18",
+  "locales": {
+    "en": {
+      "summary": "Publish events, set prices and assign volunteers.",
+      "changes": [
+        {
+          "title": "For organizers",
+          "description": "Publish an event with several performances or free entry. Set booking windows, capacity, locations and prices. Pause bookings without cancelling issued tickets."
+        },
+        {
+          "title": "Prices and payments",
+          "description": "Use discount codes to unlock special prices. Enable Mollie per eligible event when configured and review payment attempts under Online payments."
+        },
+        {
+          "title": "Staff and listings",
+          "description": "Assign volunteers to selected performances. Update descriptions, images and performing choirs in Bookie for the choir website."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Publicera evenemang, sätt priser och tilldela volontärer.",
+      "changes": [
+        {
+          "title": "För arrangörer",
+          "description": "Publicera evenemang med flera föreställningar eller fri entré. Ange bokningstider, antal platser, lokaler och priser. Pausa bokningen utan att ogiltigförklara biljetter."
+        },
+        {
+          "title": "Priser och betalningar",
+          "description": "Använd rabattkoder för specialpriser. Aktivera Mollie där det är tillgängligt och granska betalningsförsök under Online payments."
+        },
+        {
+          "title": "Personal och program",
+          "description": "Tilldela volontärer föreställningar. Uppdatera beskrivningar, bilder och medverkande körer på körens webbplats via Bookie."
+        }
+      ]
+    }
+  }
+}

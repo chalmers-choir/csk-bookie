@@ -37,10 +37,13 @@ export const openApiConfig = {
 };
 
 // The health check every CSK app serves. version is the release the image was built from, so
-// csk-infra's post-deploy check can wait for a new one.
+// csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
+// whether to announce prereleases.
+const environments = ["development", "test", "preview", "staging", "production"] as const;
 const healthSchema = z.object({
   status: z.enum(["ok", "unavailable"]),
   version: z.string(),
+  environment: z.enum(environments).optional(),
 });
 const healthRoute = createRoute({
   method: "get",
@@ -141,13 +144,14 @@ export function createApp({
 
   app.openapi(healthRoute, async (c) => {
     const version = process.env.APP_VERSION ?? "dev";
+    const environment = environments.find((name) => name === process.env.ENVIRONMENT);
     c.header("Cache-Control", "no-store");
     try {
       await checkDatabase();
     } catch {
-      return c.json({ status: "unavailable" as const, version }, 503);
+      return c.json({ status: "unavailable" as const, version, environment }, 503);
     }
-    return c.json({ status: "ok" as const, version }, 200);
+    return c.json({ status: "ok" as const, version, environment }, 200);
   });
   registerEventRoutes(app, events, publicOrigin);
   registerWebsiteRoutes(app, websiteConcerts, publicOrigin);

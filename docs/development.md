@@ -15,7 +15,7 @@ The staff sign-in page then shows **Sign in as Organizer** and **Sign in as Door
 
 ## Checks
 
-CI runs these on every pull request ([ci.yml](../.github/workflows/ci.yml)). CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
+CI runs these and the [database tests](#database-tests) on every pull request, and again on `main` before a release is published ([ci.yml](../.github/workflows/ci.yml)). CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
 
 ```sh
 bun run format:check
@@ -77,6 +77,8 @@ Oxfmt formats and Oxlint lints, with React rules for the web app, on the root Ty
 
 ## Releases
 
-Ordinary PRs need no release edits. To release, change only `VERSION` and review the PR preview before merging; the shared workflow builds the images and creates the GitHub Release. Staff-facing notes go in [`releases/`](../releases/) as described in the [web guide](../apps/web/README.md#staff-release-notes). See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md) and the [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
+Ordinary PRs need no release edits. To release, follow [CSK's release guide](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md): change `VERSION`, and add the announcement for staff in the same PR as described in the [web guide](../apps/web/README.md#staff-release-notes). If staff won't notice the release, a reviewer can exempt it with the label `skip-whats-new`. The Release check validates both and previews them.
+
+After the merge, the shared workflow publishes the images and the GitHub Release once the checks pass, and csk-infra deploys them ([deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md)).
 
 Maintainers with write access can deploy a trusted PR to the [shared dev environment](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md) with a `/deploy` comment.

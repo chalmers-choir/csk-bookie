@@ -21,14 +21,14 @@ flowchart LR
 
 ## Repository map
 
-| Path                                                | Responsibility                                                                     |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [apps/api](../apps/api/README.md)                   | Hono app, feature services, staff identity, Drizzle tables and migrations          |
-| [apps/web](../apps/web/README.md)                   | Vite app, routing, feature screens, browser data fetching and shared UI primitives |
-| [apps/ios](../apps/ios/README.md)                   | SwiftUI app and the generated Swift API client                                     |
-| [contracts/openapi.json](../contracts/openapi.json) | The committed HTTP contract, input to both client generators                       |
-| [deploy](../deploy/README.md)                       | Local services, production images and Caddy routing                                |
-| [releases](../releases/)                            | Staff-facing release notes shown in the web app                                    |
+| Path                                                                     | Responsibility                                                                          |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [apps/api](../apps/api/README.md)                                        | Hono app, feature services, staff identity, Drizzle tables and migrations               |
+| [apps/web](../apps/web/README.md)                                        | Vite app, routing, feature screens, browser data fetching and shared UI primitives      |
+| [apps/ios](../apps/ios/README.md)                                        | SwiftUI app and the generated Swift API client                                          |
+| [contracts/openapi.json](../contracts/openapi.json)                      | The committed HTTP contract, input to both client generators                            |
+| [deploy](../deploy/README.md)                                            | Local services, production images and Caddy routing                                     |
+| [releases](../releases/), [releases-organizers](../releases-organizers/) | [Release notes](../apps/web/README.md#staff-release-notes) for staff and for Organizers |
 
 ## API features
 

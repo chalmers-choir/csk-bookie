@@ -17,7 +17,7 @@
     "db:check": "bun run --cwd apps/api db:check",
     "db:migrate": "bun --env-file=../../.env run --cwd apps/api db:migrate",
     "db:seed": "bun --env-file=../../.env run --cwd apps/api db:seed",
-    "test:unit": "bun run --cwd apps/api test:unit",
+    "test:unit": "bun run --cwd apps/api test:unit && bun run --cwd apps/web test:unit",
     "test:integration": "bun --env-file=../../.env run --cwd apps/api test:integration",
     "test:e2e": "bun --env-file=../../.env run --cwd apps/web test:e2e"
   },
