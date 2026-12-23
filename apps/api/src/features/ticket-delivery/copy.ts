@@ -28,12 +28,17 @@ export interface TicketDeliveryContent {
 
 const intlLocale = { sv: "sv-SE", en: "en-GB" } as const;
 
+// Date and time are formatted apart and joined here, because how ICU joins dateStyle and
+// timeStyle changes between CLDR releases and would make the Ticket text depend on the runtime.
+const timeJoiner = { sv: " kl. ", en: " at " } as const;
+
 export function formatEventStart(content: TicketDeliveryContent) {
-  return new Intl.DateTimeFormat(intlLocale[content.locale], {
-    dateStyle: "full",
-    timeStyle: "short",
-    timeZone: content.event.timeZone,
-  }).format(content.event.startsAt);
+  const options = { timeZone: content.event.timeZone } as const;
+  const locale = intlLocale[content.locale];
+  const date = new Intl.DateTimeFormat(locale, { ...options, dateStyle: "full" });
+  const time = new Intl.DateTimeFormat(locale, { ...options, timeStyle: "short" });
+  const startsAt = content.event.startsAt;
+  return `${date.format(startsAt)}${timeJoiner[content.locale]}${time.format(startsAt)}`;
 }
 
 export function formatLocation({ event: { location } }: TicketDeliveryContent) {

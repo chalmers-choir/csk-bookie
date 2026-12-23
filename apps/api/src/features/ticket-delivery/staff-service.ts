@@ -1,3 +1,4 @@
+import { recordAudit } from "~/features/audit/record";
 import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { bookings } from "~/features/bookings/tables";
@@ -52,15 +53,33 @@ export function createTicketDeliveries(
     return booking ? summarize(db, booking) : null;
   }
 
-  /** Queue the original Tickets again unless a delivery for the Booking is still queued. */
-  async function resend(bookingId: string, organizerId: string) {
+  /**
+   * Queue the original Tickets again unless a delivery for the Booking is still queued. With
+   * `email`, first replace the recipient address and record who did it.
+   */
+  async function resend(bookingId: string, organizerId: string, email?: string) {
     const result = await db.transaction(async (tx) => {
-      const [booking] = await tx
+      let [booking] = await tx
         .select()
         .from(bookings)
         .where(eq(bookings.id, bookingId))
         .for("update");
       if (!booking) return null;
+      if (booking.cancelledAt) return { status: 409 as const };
+      if (email !== undefined && email !== booking.bookerEmail) {
+        [booking] = await tx
+          .update(bookings)
+          .set({ bookerEmail: email })
+          .where(eq(bookings.id, bookingId))
+          .returning();
+        if (!booking) throw new Error("Booking changed under its lock");
+        await recordAudit(tx, {
+          kind: "booking_email_corrected",
+          actorId: organizerId,
+          bookingId,
+          performanceId: booking.performanceId,
+        });
+      }
 
       const [queued] = await tx
         .select({ id: ticketDeliveries.id })
@@ -83,7 +102,10 @@ export function createTicketDeliveries(
     return result;
   }
 
-  return { get, resend };
+  const correctRecipient = (bookingId: string, organizerId: string, email: string) =>
+    resend(bookingId, organizerId, email);
+
+  return { get, resend, correctRecipient };
 }
 
 export type TicketDeliveries = ReturnType<typeof createTicketDeliveries>;

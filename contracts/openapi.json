@@ -813,6 +813,21 @@
         "additionalProperties": false,
         "description": "Guests attend a Free-entry Event without a Booking, so it has no ticket features"
       },
+      "TooManyAttempts": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TOO_MANY_ATTEMPTS"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "description": "Wait a few minutes before trying again"
+      },
       "PublicBookingInput": {
         "type": "object",
         "properties": {
@@ -935,6 +950,72 @@
               ]
             }
           },
+          "exceptions": {
+            "type": "object",
+            "properties": {
+              "checkoutsNeedingReview": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deliveriesNeedingAttention": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bookings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bookingId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "performanceId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "external_refund",
+                        "chargeback",
+                        "refund_failed",
+                        "amount_mismatch"
+                      ]
+                    },
+                    "openedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "bookingId",
+                    "performanceId",
+                    "reference",
+                    "reason",
+                    "openedAt",
+                    "title",
+                    "startsAt"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "checkoutsNeedingReview",
+              "deliveriesNeedingAttention",
+              "bookings"
+            ]
+          },
           "demos": {
             "type": "array",
             "items": {
@@ -989,8 +1070,274 @@
           "demoEnabled",
           "hasMore",
           "payments",
+          "exceptions",
           "demos"
         ]
+      },
+      "BookingFinance": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "online",
+              "door",
+              null
+            ]
+          },
+          "paymentState": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "due",
+              "paid",
+              "partially_refunded",
+              "refunded",
+              "charged_back"
+            ]
+          },
+          "refundableMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "chargedBackMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "review": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "external_refund",
+                  "chargeback",
+                  "refund_failed",
+                  "amount_mismatch"
+                ]
+              },
+              "openedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "reason",
+              "openedAt"
+            ]
+          },
+          "onlineRefunds": {
+            "type": "boolean",
+            "description": "Whether Bookie can refund this payment through Mollie"
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "priceClassName": {
+                  "type": "string"
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "admitted": {
+                  "type": "boolean"
+                },
+                "voidedAt": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "date-time"
+                },
+                "voidReason": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "cancelled",
+                    "refunded",
+                    "charged_back",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "number",
+                "priceClassName",
+                "priceMinor",
+                "admitted",
+                "voidedAt",
+                "voidReason"
+              ]
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "mollie",
+                    "manual"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "requested",
+                    "queued",
+                    "pending",
+                    "processing",
+                    "refunded",
+                    "failed",
+                    "canceled"
+                  ]
+                },
+                "requestedByStaffId": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "uuid"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "method",
+                "amountMinor",
+                "status",
+                "requestedByStaffId",
+                "createdAt"
+              ]
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "booking_cancelled",
+                    "refund_requested",
+                    "refund_updated",
+                    "refund_detected",
+                    "chargeback_detected",
+                    "review_opened",
+                    "review_resolved",
+                    "checkout_needs_review",
+                    "booking_email_corrected",
+                    "admission_list_exported",
+                    "guest_data_removed"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              },
+              "required": [
+                "kind",
+                "occurredAt",
+                "actor",
+                "details"
+              ]
+            }
+          }
+        },
+        "required": [
+          "bookingId",
+          "reference",
+          "currency",
+          "totalMinor",
+          "paymentMethod",
+          "paymentState",
+          "refundableMinor",
+          "chargedBackMinor",
+          "cancelledAt",
+          "review",
+          "onlineRefunds",
+          "tickets",
+          "refunds",
+          "history"
+        ]
+      },
+      "CancellationInput": {
+        "type": "object",
+        "properties": {
+          "ticketNumbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The Tickets to cancel. Leave out to cancel every valid Ticket."
+          },
+          "refund": {
+            "type": "string",
+            "enum": [
+              "mollie",
+              "manual",
+              "none"
+            ],
+            "description": "`mollie` refunds the cancelled Tickets' price online. `manual` records money returned outside Bookie. `none` refunds nothing."
+          }
+        },
+        "required": [
+          "refund"
+        ],
+        "additionalProperties": false
       },
       "DoorStaffGrant": {
         "type": "object",
@@ -1830,6 +2177,20 @@
           "code"
         ]
       },
+      "TicketRecipientInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
       "DiscountCodeInput": {
         "type": "object",
         "properties": {
@@ -2398,6 +2759,11 @@
             ],
             "additionalProperties": false,
             "description": "The active check-in"
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Present when the Ticket was cancelled or refunded and no longer admits anyone"
           }
         },
         "required": [
@@ -2594,6 +2960,9 @@
             "$ref": "#/components/schemas/CheckInPaymentRequired"
           },
           {
+            "$ref": "#/components/schemas/CheckInTicketVoided"
+          },
+          {
             "$ref": "#/components/schemas/CheckInWrongPerformance"
           },
           {
@@ -2604,6 +2973,7 @@
           "propertyName": "code",
           "mapping": {
             "PAYMENT_REQUIRED": "#/components/schemas/CheckInPaymentRequired",
+            "TICKET_VOIDED": "#/components/schemas/CheckInTicketVoided",
             "WRONG_PERFORMANCE": "#/components/schemas/CheckInWrongPerformance",
             "IDEMPOTENCY_CONFLICT": "#/components/schemas/DoorIdempotencyConflict"
           }
@@ -2641,6 +3011,36 @@
           "ticket"
         ],
         "additionalProperties": false
+      },
+      "CheckInTicketVoided": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TICKET_VOIDED"
+            ]
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when this repeats the stored outcome of an earlier request with the same key"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DoorTicket"
+          }
+        },
+        "required": [
+          "code",
+          "replayed",
+          "bookingId",
+          "ticket"
+        ],
+        "additionalProperties": false,
+        "description": "The Ticket was cancelled, refunded or charged back. Do not admit the guest."
       },
       "CheckInWrongPerformance": {
         "type": "object",
@@ -3259,6 +3659,27 @@
               }
             }
           },
+          "429": {
+            "description": "Too many attempts from this client",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyAttempts"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The request failed. Retry the identical request with the original key.",
             "headers": {
@@ -3447,6 +3868,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicBookingConflict"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts or unpaid holds from this client or email address",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyAttempts"
                 }
               }
             }
@@ -4278,6 +4720,796 @@
           },
           "500": {
             "description": "Payment service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/bookings/{bookingId}": {
+      "get": {
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "getBookingFinance",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment, refunds and history",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingFinance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown Booking",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/bookings/{bookingId}/cancellations": {
+      "post": {
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "cancelBookingTickets",
+        "description": "Void Tickets that nobody has used, return their seats and discounted places, and optionally refund their price. Admitted Tickets cannot be cancelled.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancellationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingFinance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown Booking",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not cancelled",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "IDEMPOTENCY_CONFLICT",
+                        "TICKET_ALREADY_VOID",
+                        "TICKET_ADMITTED",
+                        "NOTHING_TO_REFUND",
+                        "REFUND_UNAVAILABLE",
+                        "REFUND_EXCEEDS_PAYMENT"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/bookings/{bookingId}/payment-check": {
+      "post": {
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "checkBookingPayment",
+        "description": "Read the payment from Mollie now and apply refunds and chargebacks made there.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checked",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingFinance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown Booking",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Mollie did not answer",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/bookings/{bookingId}/review/resolve": {
+      "post": {
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "resolveBookingReview",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "What was done, without guest details"
+                  }
+                },
+                "required": [
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resolved",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingFinance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer required",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown Booking",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to resolve",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -8586,6 +9818,192 @@
               }
             }
           },
+          "409": {
+            "description": "Every Ticket is void",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BOOKING_CANCELLED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/bookings/{bookingId}/ticket-delivery/recipient": {
+      "post": {
+        "tags": [
+          "Ticket delivery"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "correctTicketRecipient",
+        "description": "Correct a mistyped email address and send the Tickets to it. Check the guest's identity first, for example by the Booking reference and the name on it. The QR codes stay the same, so anyone who received the earlier email can still use them; cancel and rebook if that matters.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bookingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRecipientInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Address saved and Tickets queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDeliverySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Booking not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingNotFound"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Every Ticket is void",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BOOKING_CANCELLED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "The request failed",
             "content": {
@@ -9252,6 +10670,16 @@
                       "$ref": "#/components/schemas/FreeEntryEvent"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed codes from this client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyAttempts"
                 }
               }
             }
@@ -10426,7 +11854,7 @@
           }
         ],
         "operationId": "checkInTicket",
-        "description": "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.",
+        "description": "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid and the Ticket not void.",
         "parameters": [
           {
             "schema": {
@@ -10737,6 +12165,52 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/staff/performances/{performanceId}/admission-list": {
+      "get": {
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "exportAdmissionList",
+        "description": "Organizer-only CSV of valid Tickets for admitting guests while Bookie is unreachable. Each export is audited.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "performanceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Organizer required"
+          },
+          "404": {
+            "description": "Unknown Performance"
           }
         }
       }

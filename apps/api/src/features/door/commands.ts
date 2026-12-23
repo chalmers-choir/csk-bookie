@@ -48,6 +48,7 @@ type CheckInOutcome =
     >
   | StoredOutcome<404, { code: "TICKET_NOT_FOUND" }, null>
   | StoredOutcome<409, { code: "WRONG_PERFORMANCE" }, null>
+  | StoredOutcome<409, { code: "TICKET_VOIDED"; bookingId: string }, string>
   | StoredOutcome<
       409,
       { code: "PAYMENT_REQUIRED"; bookingId: string; payment: DoorPayment },
@@ -233,6 +234,7 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
             id: tickets.id,
             bookingId: tickets.bookingId,
             performanceId: bookings.performanceId,
+            voidedAt: tickets.voidedAt,
           })
           .from(tickets)
           .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
@@ -251,6 +253,18 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
 
         const booking = await lockBooking(tx, found.bookingId);
         await lockTicket(tx, found.id);
+        // Cancellations lock the Booking too, so this read is current.
+        const [{ voidedAt } = found] = await tx
+          .select({ voidedAt: tickets.voidedAt })
+          .from(tickets)
+          .where(eq(tickets.id, found.id));
+        if (voidedAt) {
+          return {
+            status: 409,
+            body: { code: "TICKET_VOIDED", bookingId: booking.id },
+            ticketId: found.id,
+          };
+        }
         const payment = toDoorPayment(booking);
         if (payment.state === "due") {
           return {

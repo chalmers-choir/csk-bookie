@@ -101,27 +101,82 @@
 		BC0000000000000000000007 /* Bookie */ = {
 			isa = PBXGroup;
 			children = (
-				BC0000000000000000000003 /* BookieApp.swift */,
+				BC00000000000000000000A0 /* App */,
+				BC00000000000000000000A1 /* Features */,
 				BC0000000000000000000070 /* Assets.xcassets */,
-				BC0000000000000000000021 /* SignInView.swift */,
-				BC0000000000000000000031 /* StaffPassSignIn.swift */,
-				BC0000000000000000000033 /* BookieStyle.swift */,
-				BC0000000000000000000023 /* EventPickerView.swift */,
-				BC0000000000000000000077 /* OrganizerViews.swift */,
-				BC000000000000000000009B /* OrganizerTools.swift */,
-				BC0000000000000000000025 /* DoorView.swift */,
-				BC0000000000000000000027 /* ResultCard.swift */,
-				BC0000000000000000000029 /* ScannerPane.swift */,
-				BC0000000000000000000051 /* DoorActivityController.swift */,
 				BC000000000000000000006B /* Bookie-Info.plist */,
-				BC0000000000000000000035 /* ScanHaptics.swift */,
-				BC000000000000000000002B /* BookingViews.swift */,
 				BC0000000000000000000016 /* Debug-Info.plist */,
 				BC0000000000000000000017 /* Bookie.xcconfig */,
 				BC0000000000000000000018 /* Debug.xcconfig */,
-
 			);
 			path = Bookie;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A0 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000003 /* BookieApp.swift */,
+				BC0000000000000000000033 /* BookieStyle.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A1 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				BC00000000000000000000A2 /* Auth */,
+				BC00000000000000000000A3 /* Bookings */,
+				BC00000000000000000000A4 /* Door */,
+				BC00000000000000000000A5 /* Events */,
+				BC00000000000000000000A6 /* Organizer */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A2 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000021 /* SignInView.swift */,
+				BC0000000000000000000031 /* StaffPassSignIn.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A3 /* Bookings */ = {
+			isa = PBXGroup;
+			children = (
+				BC000000000000000000002B /* BookingViews.swift */,
+			);
+			path = Bookings;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A4 /* Door */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000025 /* DoorView.swift */,
+				BC0000000000000000000027 /* ResultCard.swift */,
+				BC0000000000000000000029 /* ScannerPane.swift */,
+				BC0000000000000000000035 /* ScanHaptics.swift */,
+				BC0000000000000000000051 /* DoorActivityController.swift */,
+			);
+			path = Door;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A5 /* Events */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000023 /* EventPickerView.swift */,
+			);
+			path = Events;
+			sourceTree = "<group>";
+		};
+		BC00000000000000000000A6 /* Organizer */ = {
+			isa = PBXGroup;
+			children = (
+				BC0000000000000000000077 /* OrganizerViews.swift */,
+				BC000000000000000000009B /* OrganizerTools.swift */,
+			);
+			path = Organizer;
 			sourceTree = "<group>";
 		};
 		BC0000000000000000000008 /* Products */ = {

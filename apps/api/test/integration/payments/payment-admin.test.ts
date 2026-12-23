@@ -1,10 +1,11 @@
 import { test, expect } from "bun:test";
 import { createTestDatabase } from "../../support/test-db";
-import { createPaymentAdmin } from "~/features/bookings/payment-admin";
+import { createPaymentAdmin } from "~/features/payments/payment-admin";
 import { createApp } from "~/app";
 import { createPublicBooking } from "~/features/bookings/public-service";
-import { bookings, tickets, onlineCheckouts } from "~/features/bookings/tables";
-import type { CheckoutPayment } from "~/features/bookings/mollie";
+import { bookings, tickets } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
+import type { CheckoutPayment } from "~/features/payments/mollie";
 
 test("only Organizers can simulate checkout, and a verified test webhook has no inventory effects", async () => {
   const { db, close } = await createTestDatabase();
@@ -32,6 +33,10 @@ test("only Organizers can simulate checkout, and a verified test webhook has no 
           if (!payment) throw Error();
           return payment;
         },
+        refund: async () => {
+          throw new Error("Refunds are not used here");
+        },
+        listRefunds: async () => [],
       },
     });
     const app = createApp({

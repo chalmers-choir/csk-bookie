@@ -1,7 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { z } from "@hono/zod-openapi";
 import type { Database, Transaction } from "~/db/client";
-import { bookings, onlineCheckouts } from "~/features/bookings/tables";
+import { bookings } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 import { getBookingWindow } from "~/features/events/booking-state";
 import {
   eventLocationColumns,
@@ -113,10 +114,11 @@ export function createDiscounts(db: Database) {
           reference: string | null;
         }>(sql`
           select ${bookings.discountCodeId} as "codeId", ${bookings.performanceId} as "performanceId",
-            ${bookings.discountedQuantity} as quantity, ${bookings.id} as "bookingId", ${bookings.reference} as reference
+            ${bookings.discountedQuantity} - ${bookings.releasedDiscountQuantity} as quantity, ${bookings.id} as "bookingId", ${bookings.reference} as reference
           from ${bookings}
           join ${discountCodes} on ${discountCodes.id} = ${bookings.discountCodeId}
           where ${discountCodes.eventId} = ${eventId}
+            and ${bookings.discountedQuantity} > ${bookings.releasedDiscountQuantity}
           union all
           select ${onlineCheckouts.discountCodeId}, ${onlineCheckouts.performanceId},
             sum(${onlineCheckouts.discountedQuantity})::int, null, null

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { internalError, invalidRequest } from "~/errors";
+import { internalError, invalidRequest, tooManyAttempts } from "~/errors";
 import {
   eventNotFound,
   freeEntryEvent,
@@ -214,6 +214,7 @@ export const lookUpDiscountRoute = createRoute({
       "Code unavailable for this Performance, or the Event is free entry",
       z.union([discountUnavailable, freeEntryEvent]),
     ),
+    429: response("Too many failed codes from this client", tooManyAttempts),
     500: response("Request failed", internalError),
   },
 });

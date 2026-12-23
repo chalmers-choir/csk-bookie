@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { internalError, invalidRequest } from "~/errors";
+import { internalError, invalidRequest, tooManyAttempts } from "~/errors";
 import { discountCodeText, discountUnavailable } from "~/features/discounts/contracts";
 import {
   freeEntryEvent,
@@ -119,6 +119,7 @@ export const createPublicBookingRoute = createRoute({
     400: bookingResponse("Invalid request", invalidRequest),
     404: bookingResponse("Performance unavailable", performanceNotFound),
     409: bookingResponse("Booking rejected", publicBookingConflict),
+    429: bookingResponse("Too many attempts from this client", tooManyAttempts),
     500: bookingResponse(
       "The request failed. Retry the identical request with the original key.",
       internalError,

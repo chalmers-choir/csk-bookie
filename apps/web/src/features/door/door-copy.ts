@@ -64,6 +64,8 @@ export function outcomeMessage(
       return `Check-in for Ticket ${number} was already undone.`;
     case "stale_check_in":
       return `Ticket ${number} has a newer check-in, so nothing was undone.`;
+    case "ticket_voided":
+      return `Ticket ${number} was cancelled or refunded. Don’t admit it.`;
     case "not_found":
       return "That Booking, Ticket or check-in is no longer available. The Booking has been refreshed.";
     case "rejected":

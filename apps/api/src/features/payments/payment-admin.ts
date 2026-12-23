@@ -1,14 +1,16 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { authorizeStaff, type ResolveStaffActor } from "~/auth/staff";
 import type { Database } from "~/db/client";
 import { events, performances } from "~/features/events/tables";
 import type { CheckoutProvider } from "./mollie";
 import { molliePaymentIdPattern, type createOnlineCheckout } from "./online-checkout";
-import { bookingTotalDue } from "./price";
-import { bookingResponse } from "./public-contracts";
-import { bookings, demoPayments, onlineCheckouts } from "./tables";
+import { bookingTotalDue } from "~/features/bookings/price";
+import { bookingResponse } from "~/features/bookings/public-contracts";
+import { bookingReviewReasons, bookings } from "~/features/bookings/tables";
+import { ticketDeliveries } from "~/features/ticket-delivery/tables";
+import { demoPayments, onlineCheckouts } from "~/features/payments/tables";
 
 const demoInput = z.strictObject({
   unitMinor: z.number().int().min(1).max(1000000),
@@ -118,6 +120,30 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
       .orderBy(desc(c.createdAt), desc(c.id))
       .limit(26)
       .offset(offset);
+    const reviews = await db
+      .select({
+        bookingId: bookings.id,
+        performanceId: bookings.performanceId,
+        reference: bookings.reference,
+        reason: bookings.reviewReason,
+        openedAt: bookings.reviewOpenedAt,
+        title: events.title,
+        startsAt: performances.startsAt,
+      })
+      .from(bookings)
+      .innerJoin(performances, eq(performances.id, bookings.performanceId))
+      .innerJoin(events, eq(events.id, performances.eventId))
+      .where(isNotNull(bookings.reviewReason))
+      .orderBy(bookings.reviewOpenedAt)
+      .limit(100);
+    const [counts] = await db.execute<{
+      checkoutsNeedingReview: number;
+      deliveriesNeedingAttention: number;
+    }>(sql`select
+      (select count(*)::int from ${onlineCheckouts}
+        where ${onlineCheckouts.status} = 'needs_review' and ${onlineCheckouts.live}) as "checkoutsNeedingReview",
+      (select count(*)::int from ${ticketDeliveries}
+        where ${ticketDeliveries.status} = 'needs_attention') as "deliveriesNeedingAttention"`);
     const tests = await db
       .select()
       .from(demoPayments)
@@ -133,6 +159,16 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
         startsAt: startsAt.toISOString(),
         totalMinor: bookingTotalDue(lines),
       })),
+      exceptions: {
+        checkoutsNeedingReview: counts?.checkoutsNeedingReview ?? 0,
+        deliveriesNeedingAttention: counts?.deliveriesNeedingAttention ?? 0,
+        bookings: reviews.map(({ openedAt, startsAt, reason, ...row }) => ({
+          ...row,
+          reason: reason!,
+          openedAt: openedAt!.toISOString(),
+          startsAt: startsAt.toISOString(),
+        })),
+      },
       demos: tests.map(({ createdAt, webhookAt, ...row }) => ({
         ...row,
         createdAt: createdAt.toISOString(),
@@ -163,6 +199,21 @@ const overview = z
         totalMinor: z.number().int(),
       }),
     ),
+    exceptions: z.object({
+      checkoutsNeedingReview: z.number().int().nonnegative(),
+      deliveriesNeedingAttention: z.number().int().nonnegative(),
+      bookings: z.array(
+        z.object({
+          bookingId: z.uuid(),
+          performanceId: z.uuid(),
+          reference: z.string(),
+          reason: z.enum(bookingReviewReasons),
+          openedAt: z.iso.datetime(),
+          title: z.string(),
+          startsAt: z.iso.datetime(),
+        }),
+      ),
+    }),
     demos: z.array(demoInput.extend({ ...base, webhookAt: z.iso.datetime().nullable() })),
   })
   .openapi("PaymentOverview");

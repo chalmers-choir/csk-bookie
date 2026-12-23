@@ -1,3 +1,5 @@
+import { recordAudit } from "~/features/audit/record";
+import { log } from "~/log";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { discountCodes } from "~/features/discounts/tables";
@@ -9,10 +11,18 @@ import {
   performanceCommittedAndHeldTicketCount,
 } from "~/features/events/reservations";
 import type { CheckoutPayment, CheckoutProvider } from "./mollie";
-import { bookingTicketCount, bookingTotalDue } from "./price";
-import type { PublicBookingConflict, PublicBookingInput } from "./public-contracts";
-import { bookingFingerprint, issueBooking, prepareBooking } from "./public-service";
-import { bookings, onlineCheckouts } from "./tables";
+import { bookingTicketCount, bookingTotalDue } from "~/features/bookings/price";
+import type {
+  PublicBookingConflict,
+  PublicBookingInput,
+} from "~/features/bookings/public-contracts";
+import {
+  bookingFingerprint,
+  issueBooking,
+  prepareBooking,
+} from "~/features/bookings/public-service";
+import { bookings } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 
 const holdDurationMs = 15 * 60_000;
 export const molliePaymentIdPattern = /^tr_[A-Za-z0-9]{1,100}$/;
@@ -24,6 +34,8 @@ interface CheckoutOptions {
   webhookOrigin: string;
   provider: CheckoutProvider;
   onConfirmed?: () => void;
+  /** Mollie calls the same webhook when a confirmed payment is refunded or charged back. */
+  onPaymentChanged?: (bookingId: string) => Promise<unknown>;
 }
 
 export const checkoutStatuses = [
@@ -34,7 +46,12 @@ export const checkoutStatuses = [
   "needs_review",
 ] as const;
 type CheckoutStatus = (typeof checkoutStatuses)[number];
-type StartFailure = { status: 404 } | { status: 409; conflict: PublicBookingConflict };
+type StartFailure =
+  | { status: 404 }
+  | { status: 409; conflict: PublicBookingConflict }
+  | { status: 429 };
+/** Unpaid seat holds one email address may keep on a Performance at once. */
+const holdsPerEmail = 3;
 
 type StartResult = { status: 200; checkoutId: string; checkoutUrl: string | null } | StartFailure;
 
@@ -130,6 +147,18 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
         if (input.payment !== "online") {
           return { status: 409, conflict: { code: "PAYMENT_UNAVAILABLE" } };
         }
+        const [{ holds } = { holds: 0 }] = await tx
+          .select({ holds: sql<number>`count(*)`.mapWith(Number) })
+          .from(onlineCheckouts)
+          .where(
+            and(
+              eq(onlineCheckouts.performanceId, performance.id),
+              eq(onlineCheckouts.status, "pending"),
+              sql`${onlineCheckouts.expiresAt} > statement_timestamp()`,
+              sql`lower(${onlineCheckouts.bookerEmail}) = lower(${input.email})`,
+            ),
+          );
+        if (holds >= holdsPerEmail) return { status: 429 };
         const quote = await prepareBooking(tx, bookable, input, () => databaseTime(tx));
         if ("code" in quote) return { status: 409, conflict: quote };
         if (bookingTotalDue(quote.lines) === 0) {
@@ -235,7 +264,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
       try {
         await receive(id, claim.paymentId);
       } catch {
-        console.warn("Mollie return verification pending", claim.paymentId);
+        log.warn("mollie_return_check_pending", { checkoutId: id, paymentId: claim.paymentId });
       }
     }
     const [row] = await db
@@ -274,6 +303,15 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
 
   async function receive(id: string, paymentId: string) {
     const checkout = await find(db, id);
+    if (
+      checkout?.live &&
+      checkout.status === "confirmed" &&
+      checkout.bookingId &&
+      checkout.molliePaymentId === paymentId
+    ) {
+      await options.onPaymentChanged?.(checkout.bookingId);
+      return;
+    }
     if (
       !checkout ||
       !checkout.live ||
@@ -319,7 +357,15 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             status: paid ? "needs_review" : "failed",
           })
           .where(eq(onlineCheckouts.id, id));
-        if (paid) console.warn("Mollie payment requires reconciliation", payment.id);
+        if (paid) {
+          await recordAudit(tx, {
+            kind: "checkout_needs_review",
+            performanceId: current.performanceId,
+            details: { checkoutId: id, paymentId: payment.id },
+          });
+          // An alert: money arrived but no Booking was issued.
+          log.error("checkout_needs_review", { checkoutId: id, paymentId: payment.id });
+        }
         return false;
       }
 

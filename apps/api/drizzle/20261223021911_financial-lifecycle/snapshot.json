@@ -1,0 +1,1474 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0eee71cc-4e76-4dc9-b5ca-d843d9650232",
+  "prevIds": ["fe26a8b9-b3b6-479e-ad21-8fd9d70353ce"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "audit_events"],
+      "writes": [
+        "s|tbl|public.audit_events",
+        "n|tbl|public.audit_events",
+        "e|tbl|public.audit_events",
+        "n|rel|public.audit_events",
+        "n|type|public.audit_events",
+        "n|rel|public.audit_events_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "cancellations"],
+      "writes": [
+        "s|tbl|public.cancellations",
+        "n|tbl|public.cancellations",
+        "e|tbl|public.cancellations",
+        "n|rel|public.cancellations",
+        "n|type|public.cancellations",
+        "n|rel|public.cancellations_pkey",
+        "n|rel|public.cancellations_booking_key_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "refunds"],
+      "writes": [
+        "s|tbl|public.refunds",
+        "n|tbl|public.refunds",
+        "e|tbl|public.refunds",
+        "n|rel|public.refunds",
+        "n|type|public.refunds",
+        "n|rel|public.refunds_pkey",
+        "n|rel|public.refunds_mollie_refund_id_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "cancelled_at"],
+      "writes": [
+        "s|col|public.bookings.cancelled_at",
+        "n|col|public.bookings.cancelled_at",
+        "e|col|public.bookings.cancelled_at"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "voided_minor"],
+      "writes": [
+        "s|col|public.bookings.voided_minor",
+        "n|col|public.bookings.voided_minor",
+        "e|col|public.bookings.voided_minor"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "released_discount_quantity"],
+      "writes": [
+        "s|col|public.bookings.released_discount_quantity",
+        "n|col|public.bookings.released_discount_quantity",
+        "e|col|public.bookings.released_discount_quantity"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "charged_back_minor"],
+      "writes": [
+        "s|col|public.bookings.charged_back_minor",
+        "n|col|public.bookings.charged_back_minor",
+        "e|col|public.bookings.charged_back_minor"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "payment_checked_at"],
+      "writes": [
+        "s|col|public.bookings.payment_checked_at",
+        "n|col|public.bookings.payment_checked_at",
+        "e|col|public.bookings.payment_checked_at"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "review_reason"],
+      "writes": [
+        "s|col|public.bookings.review_reason",
+        "n|col|public.bookings.review_reason",
+        "e|col|public.bookings.review_reason"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "bookings", "review_opened_at"],
+      "writes": [
+        "s|col|public.bookings.review_opened_at",
+        "n|col|public.bookings.review_opened_at",
+        "e|col|public.bookings.review_opened_at"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "tickets", "voided_at"],
+      "writes": [
+        "s|col|public.tickets.voided_at",
+        "n|col|public.tickets.voided_at",
+        "e|col|public.tickets.voided_at"
+      ],
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "tickets", "void_reason"],
+      "writes": [
+        "s|col|public.tickets.void_reason",
+        "n|col|public.tickets.void_reason",
+        "e|col|public.tickets.void_reason"
+      ],
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "tickets", "voided_by_user_id"],
+      "writes": [
+        "s|col|public.tickets.voided_by_user_id",
+        "n|col|public.tickets.voided_by_user_id",
+        "e|col|public.tickets.voided_by_user_id"
+      ],
+      "reads": ["n|tbl|public.tickets", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "audit_events", "audit_events_booking_idx"],
+      "writes": [
+        "s|idx|public.audit_events_booking_idx",
+        "n|idx|public.audit_events_booking_idx",
+        "e|idx|public.audit_events_booking_idx",
+        "n|rel|public.audit_events_booking_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_events",
+        "n|sch|public",
+        "n|col|public.audit_events.booking_id",
+        "n|col|public.audit_events.occurred_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "audit_events", "audit_events_occurred_idx"],
+      "writes": [
+        "s|idx|public.audit_events_occurred_idx",
+        "n|idx|public.audit_events_occurred_idx",
+        "e|idx|public.audit_events_occurred_idx",
+        "n|rel|public.audit_events_occurred_idx"
+      ],
+      "reads": [
+        "n|tbl|public.audit_events",
+        "n|sch|public",
+        "n|col|public.audit_events.occurred_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "audit_events", "audit_events_kind_idx"],
+      "writes": [
+        "s|idx|public.audit_events_kind_idx",
+        "n|idx|public.audit_events_kind_idx",
+        "e|idx|public.audit_events_kind_idx",
+        "n|rel|public.audit_events_kind_idx"
+      ],
+      "reads": ["n|tbl|public.audit_events", "n|sch|public", "n|col|public.audit_events.kind"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "bookings", "bookings_review_idx"],
+      "writes": [
+        "s|idx|public.bookings_review_idx",
+        "n|idx|public.bookings_review_idx",
+        "e|idx|public.bookings_review_idx",
+        "n|rel|public.bookings_review_idx"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.review_opened_at"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "refunds", "refunds_booking_idx"],
+      "writes": [
+        "s|idx|public.refunds_booking_idx",
+        "n|idx|public.refunds_booking_idx",
+        "e|idx|public.refunds_booking_idx",
+        "n|rel|public.refunds_booking_idx"
+      ],
+      "reads": ["n|tbl|public.refunds", "n|sch|public", "n|col|public.refunds.booking_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "refunds", "refunds_open_idx"],
+      "writes": [
+        "s|idx|public.refunds_open_idx",
+        "n|idx|public.refunds_open_idx",
+        "e|idx|public.refunds_open_idx",
+        "n|rel|public.refunds_open_idx"
+      ],
+      "reads": ["n|tbl|public.refunds", "n|sch|public", "n|col|public.refunds.updated_at"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "audit_events"],
+      "writes": [
+        "s|fk|public.audit_events.audit_events_actor_id_staff_actors_id_fkey",
+        "n|fk|public.audit_events.audit_events_actor_id_staff_actors_id_fkey",
+        "e|fk|public.audit_events.audit_events_actor_id_staff_actors_id_fkey",
+        "n|con|public.audit_events.audit_events_actor_id_staff_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.audit_events",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.audit_events.actor_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "audit_events"],
+      "writes": [
+        "s|fk|public.audit_events.audit_events_booking_id_bookings_id_fkey",
+        "n|fk|public.audit_events.audit_events_booking_id_bookings_id_fkey",
+        "e|fk|public.audit_events.audit_events_booking_id_bookings_id_fkey",
+        "n|con|public.audit_events.audit_events_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.audit_events",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.audit_events.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "audit_events"],
+      "writes": [
+        "s|fk|public.audit_events.audit_events_performance_id_performances_id_fkey",
+        "n|fk|public.audit_events.audit_events_performance_id_performances_id_fkey",
+        "e|fk|public.audit_events.audit_events_performance_id_performances_id_fkey",
+        "n|con|public.audit_events.audit_events_performance_id_performances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.audit_events",
+        "n|sch|public",
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.audit_events.performance_id",
+        "n|col|public.performances.id",
+        "e|uniqueness|public.performances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cancellations"],
+      "writes": [
+        "s|fk|public.cancellations.cancellations_booking_id_bookings_id_fkey",
+        "n|fk|public.cancellations.cancellations_booking_id_bookings_id_fkey",
+        "e|fk|public.cancellations.cancellations_booking_id_bookings_id_fkey",
+        "n|con|public.cancellations.cancellations_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cancellations",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.cancellations.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cancellations"],
+      "writes": [
+        "s|fk|public.cancellations.cancellations_refund_id_refunds_id_fkey",
+        "n|fk|public.cancellations.cancellations_refund_id_refunds_id_fkey",
+        "e|fk|public.cancellations.cancellations_refund_id_refunds_id_fkey",
+        "n|con|public.cancellations.cancellations_refund_id_refunds_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cancellations",
+        "n|sch|public",
+        "n|tbl|public.refunds",
+        "n|sch|public",
+        "n|col|public.cancellations.refund_id",
+        "n|col|public.refunds.id",
+        "e|uniqueness|public.refunds.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cancellations"],
+      "writes": [
+        "s|fk|public.cancellations.cancellations_created_by_user_id_staff_actors_id_fkey",
+        "n|fk|public.cancellations.cancellations_created_by_user_id_staff_actors_id_fkey",
+        "e|fk|public.cancellations.cancellations_created_by_user_id_staff_actors_id_fkey",
+        "n|con|public.cancellations.cancellations_created_by_user_id_staff_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cancellations",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.cancellations.created_by_user_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "refunds"],
+      "writes": [
+        "s|fk|public.refunds.refunds_booking_id_bookings_id_fkey",
+        "n|fk|public.refunds.refunds_booking_id_bookings_id_fkey",
+        "e|fk|public.refunds.refunds_booking_id_bookings_id_fkey",
+        "n|con|public.refunds.refunds_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.refunds",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.refunds.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "refunds"],
+      "writes": [
+        "s|fk|public.refunds.refunds_requested_by_user_id_staff_actors_id_fkey",
+        "n|fk|public.refunds.refunds_requested_by_user_id_staff_actors_id_fkey",
+        "e|fk|public.refunds.refunds_requested_by_user_id_staff_actors_id_fkey",
+        "n|con|public.refunds.refunds_requested_by_user_id_staff_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.refunds",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.refunds.requested_by_user_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "tickets"],
+      "writes": [
+        "s|fk|public.tickets.tickets_voided_by_user_id_staff_actors_id_fkey",
+        "n|fk|public.tickets.tickets_voided_by_user_id_staff_actors_id_fkey",
+        "e|fk|public.tickets.tickets_voided_by_user_id_staff_actors_id_fkey",
+        "n|con|public.tickets.tickets_voided_by_user_id_staff_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|tbl|public.staff_actors",
+        "n|sch|public",
+        "n|col|public.tickets.voided_by_user_id",
+        "n|col|public.staff_actors.id",
+        "e|uniqueness|public.staff_actors.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|ck|public.bookings.bookings_voided_minor",
+        "n|ck|public.bookings.bookings_voided_minor",
+        "e|ck|public.bookings.bookings_voided_minor",
+        "n|con|public.bookings.bookings_voided_minor"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.voided_minor"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|ck|public.bookings.bookings_released_discount",
+        "n|ck|public.bookings.bookings_released_discount",
+        "e|ck|public.bookings.bookings_released_discount",
+        "n|con|public.bookings.bookings_released_discount"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.released_discount_quantity"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|ck|public.bookings.bookings_charged_back",
+        "n|ck|public.bookings.bookings_charged_back",
+        "e|ck|public.bookings.bookings_charged_back",
+        "n|con|public.bookings.bookings_charged_back"
+      ],
+      "reads": ["n|tbl|public.bookings", "n|sch|public", "n|col|public.bookings.charged_back_minor"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "bookings"],
+      "writes": [
+        "s|ck|public.bookings.bookings_review_pair",
+        "n|ck|public.bookings.bookings_review_pair",
+        "e|ck|public.bookings.bookings_review_pair",
+        "n|con|public.bookings.bookings_review_pair"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.bookings.review_reason",
+        "n|col|public.bookings.review_opened_at"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "tickets"],
+      "writes": [
+        "s|ck|public.tickets.tickets_void_pair",
+        "n|ck|public.tickets.tickets_void_pair",
+        "e|ck|public.tickets.tickets_void_pair",
+        "n|con|public.tickets.tickets_void_pair"
+      ],
+      "reads": [
+        "n|tbl|public.tickets",
+        "n|sch|public",
+        "n|col|public.tickets.voided_at",
+        "n|col|public.tickets.void_reason"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "audit_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cancellations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "refunds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "occurred_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "actor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "performance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "details",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "cancelled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "voided_minor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "released_discount_quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "charged_back_minor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "payment_checked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "review_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "review_opened_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "idempotency_key",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "request_fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "ticket_numbers",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "refund_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "created_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "method",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "amount_minor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "mollie_refund_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "requested_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "voided_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "void_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "voided_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_booking_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "occurred_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_occurred_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "occurred_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_kind_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"booking_id\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_review_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "review_opened_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"review_reason\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_booking_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_open_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "updated_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" in ('requested', 'queued', 'pending', 'processing')",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_actor_id_staff_actors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["actor_id"],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": ["booking_id"],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_performance_id_performances_id_fkey",
+        "nameExplicit": false,
+        "columns": ["performance_id"],
+        "schemaTo": "public",
+        "tableTo": "performances",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "cancellations_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": ["booking_id"],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "cancellations_refund_id_refunds_id_fkey",
+        "nameExplicit": false,
+        "columns": ["refund_id"],
+        "schemaTo": "public",
+        "tableTo": "refunds",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "cancellations_created_by_user_id_staff_actors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": ["booking_id"],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_requested_by_user_id_staff_actors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["requested_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "tickets_voided_by_user_id_staff_actors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["voided_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "staff_actors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_events",
+        "name": "audit_events_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "cancellations_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellations",
+        "name": "cancellations_booking_key_unique",
+        "nameExplicit": true,
+        "columns": ["booking_id", "idempotency_key"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_mollie_refund_id_unique",
+        "nameExplicit": true,
+        "columns": ["mollie_refund_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_voided_minor",
+        "value": "\"voided_minor\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_released_discount",
+        "value": "\"released_discount_quantity\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_charged_back",
+        "value": "\"charged_back_minor\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_review_pair",
+        "value": "(\"review_reason\" is null) = (\"review_opened_at\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_amount_positive",
+        "value": "\"amount_minor\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_method",
+        "value": "\"method\" in ('mollie', 'manual')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_status",
+        "value": "\"status\" in ('requested', 'queued', 'pending', 'processing', 'refunded', 'failed', 'canceled')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "refunds",
+        "name": "refunds_manual_by_staff",
+        "value": "\"method\" = 'mollie' or (\"requested_by_user_id\" is not null and \"mollie_refund_id\" is null and \"status\" = 'refunded')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tickets",
+        "name": "tickets_void_pair",
+        "value": "(\"voided_at\" is null) = (\"void_reason\" is null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

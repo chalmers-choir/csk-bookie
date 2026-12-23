@@ -4,7 +4,7 @@ import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import type { StaffRole } from "~/auth/staff";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
-import { createOnlineCheckout } from "~/features/bookings/online-checkout";
+import { createOnlineCheckout } from "~/features/payments/online-checkout";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createDoorCommands } from "~/features/door/commands";
@@ -60,6 +60,10 @@ beforeAll(async () => {
         async get() {
           throw new Error("A Free-entry Event never reaches the payment provider");
         },
+        refund: async () => {
+          throw new Error("Refunds are not used here");
+        },
+        listRefunds: async () => [],
       },
     }),
     organizerEvents: createOrganizerEvents(db, { clock }),

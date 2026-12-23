@@ -26,7 +26,7 @@ image serves, and `compose.dev.yaml` for local development.
 
 ## Enable CSK Hub sign-in
 
-Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/herr-ek/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
+Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/chalmers-choir/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
 
 1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${BOOKIE_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
 2. Set the values below in the Bookie stack's environment variables, then redeploy the stack so its API loads them.
@@ -52,20 +52,22 @@ The Choir website reads its concerts from the public feed at `/api/website/conce
 After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
 
 1. Set up Hub sign-in as above. The call uses the same Hub client.
-2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/liamcco/csk-hub/issues/15)).
+2. In Hub, register the website as a resource and grant `api:website.revalidate` to Bookie's client under **Client credentials** ([csk-hub#15](https://github.com/chalmers-choir/csk-hub/issues/15)).
 3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, and redeploy the stack. Leave it empty to turn the call off.
 
 ## Enable online payments
 
-Follow the [payment rollout checklist](../docs/production-review.md). csk-infra's stack passes the optional Mollie keys through and sets both Mollie origins to `https://${PUBLIC_HOST}`.
+Set the variables in the [API configuration](../apps/api/README.md#configuration) and follow [Before taking payments](../docs/operations.md#before-taking-payments). csk-infra's stack passes the optional Mollie keys through and sets both Mollie origins to `https://${PUBLIC_HOST}`.
 
 ## Release images
 
-Change only `VERSION` to declare a release. Review the PR preview before merging.
-Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
-and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
+Releases follow the [organization's release process](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md); [Releases](../docs/development.md#releases) has Bookie's part. Images are `ghcr.io/chalmers-choir/csk-bookie-api` and `csk-bookie-web`, tagged with the version and `sha-<commit>`; v0.0.2 and earlier are under `ghcr.io/liamcco`.
 
-Keep migrations compatible with the outgoing API while it still serves requests. Schedule incompatible changes outside booking and admission hours with a verified database recovery path. Test future data migrations against representative existing rows.
+Bookie's requirements on a rollout:
+
+- Run the migrator before the new API starts. Keep each migration compatible with the API version still serving, and schedule incompatible ones outside booking and admission hours with a verified recovery path.
+- `GET /api/health` is the readiness check: 200 with the image's `version` when the API reaches the database, 503 when it does not.
+- Run one API process. The rate limits count in memory and assume it.
 
 ## Verify public pages after a rollout
 

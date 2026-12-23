@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "~/app";
-import type { CheckoutPayment } from "~/features/bookings/mollie";
-import { createOnlineCheckout } from "~/features/bookings/online-checkout";
+import type { CheckoutPayment } from "~/features/payments/mollie";
+import { createOnlineCheckout } from "~/features/payments/online-checkout";
 import { createPublicBooking } from "~/features/bookings/public-service";
-import { onlineCheckouts } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 import { createDiscounts } from "~/features/discounts/service";
 import { insertEventWithPerformance } from "~/features/events/performance";
 import { findPublicEvent } from "~/features/events/service";
@@ -70,6 +70,10 @@ async function fixture(slug: string, priceMinor = 7500) {
         if (!payment) throw new Error("Could not find payment fixture");
         return payment;
       },
+      refund: async () => {
+        throw new Error("Refunds are not used here");
+      },
+      listRefunds: async () => [],
     },
   });
   const app = createApp({

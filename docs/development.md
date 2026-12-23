@@ -1,0 +1,82 @@
+# Development
+
+Start with [Run it locally](../README.md#run-it-locally). This guide covers what comes next. The [API](../apps/api/README.md), [web](../apps/web/README.md) and [native](../apps/ios/README.md) guides cover each app's internals.
+
+## Sign in as staff locally
+
+The seed creates an Organizer and a Door Staff identity. Turn on the development sign-in, which the server leaves out by default, and run both commands from the repo root:
+
+```sh
+NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run db:seed
+NODE_ENV=development BOOKIE_LOCAL_STAFF_SIGN_IN=true bun run dev
+```
+
+The staff sign-in page then shows **Sign in as Organizer** and **Sign in as Door Staff**. The Door Staff grant is for `winter-concert`. Keep this mode on loopback or a trusted rehearsal network. Volunteer sign-in codes work in the same mode; CSK Hub sign-in needs the settings in the [deploy guide](../deploy/README.md#enable-csk-hub-sign-in).
+
+## Checks
+
+CI runs these on every pull request ([ci.yml](../.github/workflows/ci.yml)). CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
+
+```sh
+bun run format:check
+bun run lint
+bun run typecheck
+bun run test:unit
+bun run db:check
+bun run check:generated
+bun run build
+```
+
+`bun run format` fixes formatting. `check:generated` regenerates the contract and the browser SDK and fails if they differ from what is committed.
+
+## Database tests
+
+Integration and browser tests need the separate test PostgreSQL server:
+
+```sh
+docker compose -f deploy/compose.dev.yaml up -d --wait postgres-test
+bun run --cwd apps/web playwright install chromium
+bun run test:integration
+NODE_ENV=development bun run test:e2e
+```
+
+The harness reads `TEST_DATABASE_URL` and refuses anything but a loopback server with the dedicated control database and role from `.env.example`. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP; they sign in with the development fixtures, so they need a development build. CI uses PostgreSQL 17, like production.
+
+## Change the HTTP contract
+
+The API's route definitions are the single source of the contract. After changing one:
+
+1. Run `bun run generate:api`. It exports [contracts/openapi.json](../contracts/openapi.json) (OpenAPI 3.0.3) from the assembled app, without listening or connecting to PostgreSQL, and regenerates the [browser SDK](../apps/web/src/api/generated/).
+2. Run `bun run typecheck`. The web check covers the SDK and its callers.
+3. Build the native app or run its package tests. The Swift package reads the same contract through a symlink and regenerates its client at build time.
+4. Commit the contract and the SDK with the change. Keep `operationId`s stable, because they name the SDK functions.
+
+[Add or change an endpoint](../apps/api/README.md#add-or-change-an-endpoint) has the route-level steps.
+
+## Change the database
+
+Define tables in the owning feature and re-export them from [src/db/schema.ts](../apps/api/src/db/schema.ts). Then:
+
+```sh
+bun run db:generate --name=describe-the-change
+bun run db:migrate
+```
+
+Review the SQL and commit it with its snapshot. Never edit a migration that has reached a shared environment; append a new one. Keep migrations compatible with the API version that is still serving while they run.
+
+## Code style
+
+Oxfmt formats and Oxlint lints, with React rules for the web app, on the root TypeScript baseline.
+
+- **Imports.** Use `~/` across features or layers in one app and relative imports for siblings. Use `import type` for type-only imports.
+- **Names.** Kebab-case for TypeScript files and directories, PascalCase for components and their files. Keep tool-defined names (entry points, configs, shadcn primitives, generated files). Name functions by behaviour and data, such as `findPublishedEvent`, and document invariants a signature cannot show.
+- **Placement.** Keep code with the feature that owns the behaviour. Move it to shared code only for an established common purpose. Wire dependencies in the composition layer (`createApp`, `runtime.ts`).
+- **API boundary.** Derive request and response types from the route schema, select public fields explicitly, return the declared status with a stable error code, and use the [terms in the glossary](../GLOSSARY.md).
+- **Web.** Call the API through the generated SDK. Keep query keys and result handling near the screen and render loading, unavailable and failure states. Use the shadcn primitives, semantic HTML, accessible names and visible focus.
+- **Tests.** Bun unit tests for pure rules; real PostgreSQL and `app.request()` for database and HTTP behaviour, under `apps/api/test/unit` and `apps/api/test/integration`. Playwright in `apps/web/e2e` for browser journeys, with role and name locators. Give races independent connections. Name tests by the observable outcome.
+
+## Releases
+
+Ordinary PRs need no release edits. To release, change only `VERSION` and review the PR preview before merging; the shared workflow builds the images and creates the GitHub Release. Staff-facing notes go in [`releases/`](../releases/) as described in the [web guide](../apps/web/README.md#staff-release-notes). See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md) and the [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
+
+Maintainers with write access can deploy a trusted PR to the [shared dev environment](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md) with a `/deploy` comment.

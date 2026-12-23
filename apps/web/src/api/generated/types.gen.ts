@@ -269,6 +269,13 @@ export type FreeEntryEvent = {
     code: 'FREE_ENTRY_EVENT';
 };
 
+/**
+ * Wait a few minutes before trying again
+ */
+export type TooManyAttempts = {
+    code: 'TOO_MANY_ATTEMPTS';
+};
+
 export type PublicBookingInput = {
     name: string;
     email: string;
@@ -295,6 +302,19 @@ export type PaymentOverview = {
         reference: string | null;
         totalMinor: number;
     }>;
+    exceptions: {
+        checkoutsNeedingReview: number;
+        deliveriesNeedingAttention: number;
+        bookings: Array<{
+            bookingId: string;
+            performanceId: string;
+            reference: string;
+            reason: 'external_refund' | 'chargeback' | 'refund_failed' | 'amount_mismatch';
+            openedAt: string;
+            title: string;
+            startsAt: string;
+        }>;
+    };
     demos: Array<{
         unitMinor: number;
         quantity: number;
@@ -304,6 +324,61 @@ export type PaymentOverview = {
         createdAt: string;
         webhookAt: string | null;
     }>;
+};
+
+export type BookingFinance = {
+    bookingId: string;
+    reference: string;
+    currency: string;
+    totalMinor: number;
+    paymentMethod: 'online' | 'door' | null;
+    paymentState: 'not_required' | 'due' | 'paid' | 'partially_refunded' | 'refunded' | 'charged_back';
+    refundableMinor: number;
+    chargedBackMinor: number;
+    cancelledAt: string | null;
+    review: {
+        reason: 'external_refund' | 'chargeback' | 'refund_failed' | 'amount_mismatch';
+        openedAt: string;
+    } | null;
+    /**
+     * Whether Bookie can refund this payment through Mollie
+     */
+    onlineRefunds: boolean;
+    tickets: Array<{
+        number: number;
+        priceClassName: string;
+        priceMinor: number;
+        admitted: boolean;
+        voidedAt: string | null;
+        voidReason: 'cancelled' | 'refunded' | 'charged_back' | null;
+    }>;
+    refunds: Array<{
+        id: string;
+        method: 'mollie' | 'manual';
+        amountMinor: number;
+        status: 'requested' | 'queued' | 'pending' | 'processing' | 'refunded' | 'failed' | 'canceled';
+        requestedByStaffId: string | null;
+        createdAt: string;
+    }>;
+    history: Array<{
+        kind: 'booking_cancelled' | 'refund_requested' | 'refund_updated' | 'refund_detected' | 'chargeback_detected' | 'review_opened' | 'review_resolved' | 'checkout_needs_review' | 'booking_email_corrected' | 'admission_list_exported' | 'guest_data_removed';
+        occurredAt: string;
+        actor: string;
+        details: {
+            [key: string]: unknown;
+        };
+    }>;
+};
+
+export type CancellationInput = {
+    /**
+     * The Tickets to cancel. Leave out to cancel every valid Ticket.
+     */
+    ticketNumbers?: Array<number>;
+    /**
+     * `mollie` refunds the cancelled Tickets' price online. `manual` records money returned outside Bookie. `none` refunds nothing.
+     */
+    refund: 'mollie' | 'manual' | 'none';
 };
 
 export type DoorStaffGrant = {
@@ -631,6 +706,10 @@ export type BookingNotFound = {
     code: 'BOOKING_NOT_FOUND';
 };
 
+export type TicketRecipientInput = {
+    email: string;
+};
+
 export type DiscountCodeInput = {
     note: string | null;
     ticketLimit: number | null;
@@ -776,6 +855,10 @@ export type DoorTicket = {
         checkedInByStaffId: string;
         checkedInByStaffName?: string;
     } | null;
+    /**
+     * Present when the Ticket was cancelled or refunded and no longer admits anyone
+     */
+    voidedAt?: string;
 };
 
 export type DoorBookingUnavailable = ({
@@ -838,6 +921,8 @@ export type CheckInTicketNotFound = {
 export type CheckInConflict = ({
     code: 'PAYMENT_REQUIRED';
 } & CheckInPaymentRequired) | ({
+    code: 'TICKET_VOIDED';
+} & CheckInTicketVoided) | ({
     code: 'WRONG_PERFORMANCE';
 } & CheckInWrongPerformance) | ({
     code: 'IDEMPOTENCY_CONFLICT';
@@ -851,6 +936,19 @@ export type CheckInPaymentRequired = {
     replayed: boolean;
     bookingId: string;
     payment: DoorPayment;
+    ticket: DoorTicket;
+};
+
+/**
+ * The Ticket was cancelled, refunded or charged back. Do not admit the guest.
+ */
+export type CheckInTicketVoided = {
+    code: 'TICKET_VOIDED';
+    /**
+     * True when this repeats the stored outcome of an earlier request with the same key
+     */
+    replayed: boolean;
+    bookingId: string;
     ticket: DoorTicket;
 };
 
@@ -1094,6 +1192,10 @@ export type CreatePublicBookingErrors = {
      */
     409: PublicBookingConflict;
     /**
+     * Too many attempts from this client
+     */
+    429: TooManyAttempts;
+    /**
      * The request failed. Retry the identical request with the original key.
      */
     500: {
@@ -1148,6 +1250,10 @@ export type StartCheckoutErrors = {
      * Checkout rejected
      */
     409: PublicBookingConflict;
+    /**
+     * Too many attempts or unpaid holds from this client or email address
+     */
+    429: TooManyAttempts;
     /**
      * Retry with the original attempt key
      */
@@ -1385,6 +1491,220 @@ export type RefreshPaymentResponses = {
 };
 
 export type RefreshPaymentResponse = RefreshPaymentResponses[keyof RefreshPaymentResponses];
+
+export type GetBookingFinanceData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}';
+};
+
+export type GetBookingFinanceErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unknown Booking
+     */
+    404: {
+        code: string;
+    };
+};
+
+export type GetBookingFinanceError = GetBookingFinanceErrors[keyof GetBookingFinanceErrors];
+
+export type GetBookingFinanceResponses = {
+    /**
+     * Payment, refunds and history
+     */
+    200: BookingFinance;
+};
+
+export type GetBookingFinanceResponse = GetBookingFinanceResponses[keyof GetBookingFinanceResponses];
+
+export type CancelBookingTicketsData = {
+    body: CancellationInput;
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/cancellations';
+};
+
+export type CancelBookingTicketsErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unknown Booking
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Not cancelled
+     */
+    409: {
+        code: 'IDEMPOTENCY_CONFLICT' | 'TICKET_ALREADY_VOID' | 'TICKET_ADMITTED' | 'NOTHING_TO_REFUND' | 'REFUND_UNAVAILABLE' | 'REFUND_EXCEEDS_PAYMENT';
+    };
+};
+
+export type CancelBookingTicketsError = CancelBookingTicketsErrors[keyof CancelBookingTicketsErrors];
+
+export type CancelBookingTicketsResponses = {
+    /**
+     * Cancelled
+     */
+    200: BookingFinance;
+};
+
+export type CancelBookingTicketsResponse = CancelBookingTicketsResponses[keyof CancelBookingTicketsResponses];
+
+export type CheckBookingPaymentData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/payment-check';
+};
+
+export type CheckBookingPaymentErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unknown Booking
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Mollie did not answer
+     */
+    500: {
+        code: string;
+    };
+};
+
+export type CheckBookingPaymentError = CheckBookingPaymentErrors[keyof CheckBookingPaymentErrors];
+
+export type CheckBookingPaymentResponses = {
+    /**
+     * Checked
+     */
+    200: BookingFinance;
+};
+
+export type CheckBookingPaymentResponse = CheckBookingPaymentResponses[keyof CheckBookingPaymentResponses];
+
+export type ResolveBookingReviewData = {
+    body: {
+        /**
+         * What was done, without guest details
+         */
+        note: string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/review/resolve';
+};
+
+export type ResolveBookingReviewErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: string;
+    };
+    /**
+     * Sign in required
+     */
+    401: {
+        code: string;
+    };
+    /**
+     * Organizer required
+     */
+    403: {
+        code: string;
+    };
+    /**
+     * Unknown Booking
+     */
+    404: {
+        code: string;
+    };
+    /**
+     * Nothing to resolve
+     */
+    409: {
+        code: string;
+    };
+};
+
+export type ResolveBookingReviewError = ResolveBookingReviewErrors[keyof ResolveBookingReviewErrors];
+
+export type ResolveBookingReviewResponses = {
+    /**
+     * Resolved
+     */
+    200: BookingFinance;
+};
+
+export type ResolveBookingReviewResponse = ResolveBookingReviewResponses[keyof ResolveBookingReviewResponses];
 
 export type GetHubSignInAvailabilityData = {
     body?: never;
@@ -2930,6 +3250,12 @@ export type ResendTicketsErrors = {
      */
     404: BookingNotFound;
     /**
+     * Every Ticket is void
+     */
+    409: {
+        code: 'BOOKING_CANCELLED';
+    };
+    /**
      * The request failed
      */
     500: {
@@ -2951,6 +3277,63 @@ export type ResendTicketsResponses = {
 };
 
 export type ResendTicketsResponse = ResendTicketsResponses[keyof ResendTicketsResponses];
+
+export type CorrectTicketRecipientData = {
+    body: TicketRecipientInput;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery/recipient';
+};
+
+export type CorrectTicketRecipientErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Booking not found
+     */
+    404: BookingNotFound;
+    /**
+     * Every Ticket is void
+     */
+    409: {
+        code: 'BOOKING_CANCELLED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CorrectTicketRecipientError = CorrectTicketRecipientErrors[keyof CorrectTicketRecipientErrors];
+
+export type CorrectTicketRecipientResponses = {
+    /**
+     * Address saved and Tickets queued
+     */
+    202: TicketDeliverySummary;
+};
+
+export type CorrectTicketRecipientResponse = CorrectTicketRecipientResponses[keyof CorrectTicketRecipientResponses];
 
 export type CreateDiscountCodeData = {
     body: DiscountCodeInput;
@@ -3161,6 +3544,10 @@ export type LookUpDiscountErrors = {
      * Code unavailable for this Performance, or the Event is free entry
      */
     409: DiscountUnavailable | FreeEntryEvent;
+    /**
+     * Too many failed codes from this client
+     */
+    429: TooManyAttempts;
     /**
      * Request failed
      */
@@ -3691,6 +4078,39 @@ export type UndoCheckInResponses = {
 };
 
 export type UndoCheckInResponse = UndoCheckInResponses[keyof UndoCheckInResponses];
+
+export type ExportAdmissionListData = {
+    body?: never;
+    path: {
+        performanceId: string;
+    };
+    query?: never;
+    url: '/api/staff/performances/{performanceId}/admission-list';
+};
+
+export type ExportAdmissionListErrors = {
+    /**
+     * Sign in required
+     */
+    401: unknown;
+    /**
+     * Organizer required
+     */
+    403: unknown;
+    /**
+     * Unknown Performance
+     */
+    404: unknown;
+};
+
+export type ExportAdmissionListResponses = {
+    /**
+     * CSV file
+     */
+    200: string;
+};
+
+export type ExportAdmissionListResponse = ExportAdmissionListResponses[keyof ExportAdmissionListResponses];
 
 export type SignInLocalStaffData = {
     body: {

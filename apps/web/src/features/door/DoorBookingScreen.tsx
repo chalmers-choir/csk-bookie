@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { DoorBooking, DoorTicket } from "~/api/generated/types.gen";
 import { recheckStaffSession, staffSessionQuery } from "~/auth/staff-session";
+import { BookingFinancePanel } from "~/features/bookings/BookingFinancePanel";
 import { TicketDeliveryPanel } from "~/features/ticket-delivery/TicketDeliveryPanel";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
@@ -362,7 +363,9 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                   <span className="text-xs text-muted-foreground">
                     {ticket.checkIn
                       ? `Checked in ${at(ticket.checkIn.checkedInAt)}`
-                      : "Not checked in"}
+                      : ticket.voidedAt
+                        ? `Cancelled ${at(ticket.voidedAt)}. Don’t admit.`
+                        : "Not checked in"}
                   </span>
                 </div>
                 {ticket.checkIn ? (
@@ -376,7 +379,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                     <Undo2Icon aria-hidden="true" />
                     Undo check-in
                   </Button>
-                ) : (
+                ) : ticket.voidedAt ? null : (
                   <Button
                     className="h-10 px-4"
                     disabled={busy || paymentDue}
@@ -392,7 +395,10 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
       </section>
 
       {session.data?.role === "organizer" && (
-        <TicketDeliveryPanel bookingId={bookingId} timeZone={timeZone} />
+        <>
+          <BookingFinancePanel bookingId={bookingId} timeZone={timeZone} />
+          <TicketDeliveryPanel bookingId={bookingId} timeZone={timeZone} />
+        </>
       )}
 
       <AlertDialog

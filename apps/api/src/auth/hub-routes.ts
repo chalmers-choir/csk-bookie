@@ -1,3 +1,4 @@
+import { log } from "~/log";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
@@ -76,7 +77,7 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
       );
       return c.redirect(authorization.href, 303);
     } catch {
-      console.error("Could not start CSK Hub sign-in");
+      log.error("hub_sign_in_start_failed");
       return failure(c, native);
     }
   });
@@ -110,7 +111,7 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
       setStaffSessionCookie(c, session.token, session.expiresAt, hub.secure);
       return c.redirect("/staff", 303);
     } catch {
-      console.error("Could not complete CSK Hub sign-in");
+      log.error("hub_sign_in_complete_failed");
       return failure(c, native);
     }
   });

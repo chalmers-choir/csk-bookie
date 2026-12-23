@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { CreditCardIcon, RefreshCwIcon } from "lucide-react";
@@ -118,6 +119,42 @@ export function StaffPayments() {
               Couldn’t reach the payment service. Refresh and try again.
             </p>
           )}
+          {data &&
+            (data.exceptions.bookings.length > 0 ||
+              data.exceptions.checkoutsNeedingReview > 0 ||
+              data.exceptions.deliveriesNeedingAttention > 0) && (
+              <div role="alert" className="grid gap-2 rounded-xl border border-destructive/40 p-3">
+                <h2 className="font-semibold">Needs an Organizer</h2>
+                {data.exceptions.checkoutsNeedingReview > 0 && (
+                  <p>
+                    {data.exceptions.checkoutsNeedingReview} paid checkout(s) issued no Booking.
+                    Tick “Needs review only” below.
+                  </p>
+                )}
+                {data.exceptions.deliveriesNeedingAttention > 0 && (
+                  <p>
+                    {data.exceptions.deliveriesNeedingAttention} Ticket email(s) failed. Open the
+                    Booking and resend or correct the address.
+                  </p>
+                )}
+                {data.exceptions.bookings.length > 0 && (
+                  <ul className="grid gap-1">
+                    {data.exceptions.bookings.map((row) => (
+                      <li key={row.bookingId}>
+                        <Link
+                          className="font-medium text-primary underline"
+                          to="/staff/performances/$performanceId/bookings/$bookingId"
+                          params={{ performanceId: row.performanceId, bookingId: row.bookingId }}
+                        >
+                          {row.reference}
+                        </Link>{" "}
+                        · {row.title} · {row.reason.replaceAll("_", " ")}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           {data && (
             <>
               <div>

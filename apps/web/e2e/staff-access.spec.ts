@@ -219,7 +219,7 @@ test("staff can read release notes once and revisit the history", async ({ page 
   await page.getByRole("button", { name: /What’s new in Bookie/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Svenska").click();
-  await expect(dialog.getByText("Nytt i Bookie")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Nytt i Bookie" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
   await page.getByRole("link", { name: "Changelog" }).waitFor();

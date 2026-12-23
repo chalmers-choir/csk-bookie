@@ -96,7 +96,33 @@ export const resendTicketsRoute = createRoute({
   request,
   responses: {
     ...errors,
+    409: jsonResponse("Every Ticket is void", z.object({ code: z.literal("BOOKING_CANCELLED") })),
     202: jsonResponse("Resend queued", ticketDeliverySummary),
     200: jsonResponse("A delivery is already queued", ticketDeliverySummary),
+  },
+});
+
+export const correctRecipientRoute = createRoute({
+  ...staffRoute,
+  method: "post",
+  path: `${path}/recipient`,
+  operationId: "correctTicketRecipient",
+  description:
+    "Correct a mistyped email address and send the Tickets to it. Check the guest's identity first, for example by the Booking reference and the name on it. The QR codes stay the same, so anyone who received the earlier email can still use them; cancel and rebook if that matters.",
+  request: {
+    ...request,
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: z.strictObject({ email: z.email().max(254) }).openapi("TicketRecipientInput"),
+        },
+      },
+    },
+  },
+  responses: {
+    ...errors,
+    409: jsonResponse("Every Ticket is void", z.object({ code: z.literal("BOOKING_CANCELLED") })),
+    202: jsonResponse("Address saved and Tickets queued", ticketDeliverySummary),
   },
 });

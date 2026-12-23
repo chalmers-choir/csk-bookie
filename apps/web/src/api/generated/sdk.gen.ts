@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePerformanceData, CreatePerformanceErrors, CreatePerformanceResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, DeletePerformanceData, DeletePerformanceErrors, DeletePerformanceResponses, DescribeEventImageData, DescribeEventImageErrors, DescribeEventImageResponses, GetCheckoutData, GetCheckoutErrors, GetCheckoutResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorPerformanceStatusData, GetDoorPerformanceStatusErrors, GetDoorPerformanceStatusResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventImageData, GetOrganizerEventImageErrors, GetOrganizerEventImageResponses, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventImageData, GetPublicEventImageErrors, GetPublicEventImageResponses, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorPerformancesData, ListDoorPerformancesErrors, ListDoorPerformancesResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, ListWebsiteConcertsData, ListWebsiteConcertsErrors, ListWebsiteConcertsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PausePerformanceBookingsData, PausePerformanceBookingsErrors, PausePerformanceBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishPerformanceData, PublishPerformanceErrors, PublishPerformanceResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, RefreshPaymentData, RefreshPaymentErrors, RefreshPaymentResponses, RemoveEventImageData, RemoveEventImageErrors, RemoveEventImageResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResumePerformanceBookingsData, ResumePerformanceBookingsErrors, ResumePerformanceBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartDemoPaymentData, StartDemoPaymentErrors, StartDemoPaymentResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishPerformanceData, UnpublishPerformanceErrors, UnpublishPerformanceResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses, UpdatePerformanceData, UpdatePerformanceErrors, UpdatePerformanceResponses, UploadEventImageData, UploadEventImageErrors, UploadEventImageResponses } from './types.gen';
+import type { CancelBookingTicketsData, CancelBookingTicketsErrors, CancelBookingTicketsResponses, CheckBookingPaymentData, CheckBookingPaymentErrors, CheckBookingPaymentResponses, CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CorrectTicketRecipientData, CorrectTicketRecipientErrors, CorrectTicketRecipientResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePerformanceData, CreatePerformanceErrors, CreatePerformanceResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, DeletePerformanceData, DeletePerformanceErrors, DeletePerformanceResponses, DescribeEventImageData, DescribeEventImageErrors, DescribeEventImageResponses, ExportAdmissionListData, ExportAdmissionListErrors, ExportAdmissionListResponses, GetBookingFinanceData, GetBookingFinanceErrors, GetBookingFinanceResponses, GetCheckoutData, GetCheckoutErrors, GetCheckoutResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorPerformanceStatusData, GetDoorPerformanceStatusErrors, GetDoorPerformanceStatusResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventImageData, GetOrganizerEventImageErrors, GetOrganizerEventImageResponses, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventImageData, GetPublicEventImageErrors, GetPublicEventImageResponses, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorPerformancesData, ListDoorPerformancesErrors, ListDoorPerformancesResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, ListWebsiteConcertsData, ListWebsiteConcertsErrors, ListWebsiteConcertsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PausePerformanceBookingsData, PausePerformanceBookingsErrors, PausePerformanceBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishPerformanceData, PublishPerformanceErrors, PublishPerformanceResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, RefreshPaymentData, RefreshPaymentErrors, RefreshPaymentResponses, RemoveEventImageData, RemoveEventImageErrors, RemoveEventImageResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResolveBookingReviewData, ResolveBookingReviewErrors, ResolveBookingReviewResponses, ResumePerformanceBookingsData, ResumePerformanceBookingsErrors, ResumePerformanceBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartDemoPaymentData, StartDemoPaymentErrors, StartDemoPaymentResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishPerformanceData, UnpublishPerformanceErrors, UnpublishPerformanceResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses, UpdatePerformanceData, UpdatePerformanceErrors, UpdatePerformanceResponses, UploadEventImageData, UploadEventImageErrors, UploadEventImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -81,6 +81,60 @@ export const refreshPayment = <ThrowOnError extends boolean = false>(options: Op
         }],
     url: '/api/staff/payments/{kind}/{id}/refresh',
     ...options
+});
+
+export const getBookingFinance = <ThrowOnError extends boolean = false>(options: Options<GetBookingFinanceData, ThrowOnError>): RequestResult<GetBookingFinanceResponses, GetBookingFinanceErrors, ThrowOnError> => (options.client ?? client).get<GetBookingFinanceResponses, GetBookingFinanceErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}',
+    ...options
+});
+
+/**
+ * Void Tickets that nobody has used, return their seats and discounted places, and optionally refund their price. Admitted Tickets cannot be cancelled.
+ */
+export const cancelBookingTickets = <ThrowOnError extends boolean = false>(options: Options<CancelBookingTicketsData, ThrowOnError>): RequestResult<CancelBookingTicketsResponses, CancelBookingTicketsErrors, ThrowOnError> => (options.client ?? client).post<CancelBookingTicketsResponses, CancelBookingTicketsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/cancellations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read the payment from Mollie now and apply refunds and chargebacks made there.
+ */
+export const checkBookingPayment = <ThrowOnError extends boolean = false>(options: Options<CheckBookingPaymentData, ThrowOnError>): RequestResult<CheckBookingPaymentResponses, CheckBookingPaymentErrors, ThrowOnError> => (options.client ?? client).post<CheckBookingPaymentResponses, CheckBookingPaymentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/payment-check',
+    ...options
+});
+
+export const resolveBookingReview = <ThrowOnError extends boolean = false>(options: Options<ResolveBookingReviewData, ThrowOnError>): RequestResult<ResolveBookingReviewResponses, ResolveBookingReviewErrors, ThrowOnError> => (options.client ?? client).post<ResolveBookingReviewResponses, ResolveBookingReviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/review/resolve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 export const getHubSignInAvailability = <ThrowOnError extends boolean = false>(options?: Options<GetHubSignInAvailabilityData, ThrowOnError>): RequestResult<GetHubSignInAvailabilityResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHubSignInAvailabilityResponses, unknown, ThrowOnError>({ url: '/api/staff/hub', ...options });
@@ -438,6 +492,23 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
     ...options
 });
 
+/**
+ * Correct a mistyped email address and send the Tickets to it. Check the guest's identity first, for example by the Booking reference and the name on it. The QR codes stay the same, so anyone who received the earlier email can still use them; cancel and rebook if that matters.
+ */
+export const correctTicketRecipient = <ThrowOnError extends boolean = false>(options: Options<CorrectTicketRecipientData, ThrowOnError>): RequestResult<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError> => (options.client ?? client).post<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/bookings/{bookingId}/ticket-delivery/recipient',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const createDiscountCode = <ThrowOnError extends boolean = false>(options: Options<CreateDiscountCodeData, ThrowOnError>): RequestResult<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError> => (options.client ?? client).post<CreateDiscountCodeResponses, CreateDiscountCodeErrors, ThrowOnError>({
     url: '/api/staff/events/{eventId}/discounts/codes',
     ...options,
@@ -548,7 +619,7 @@ export const recordDoorPayment = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.
+ * Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid and the Ticket not void.
  */
 export const checkInTicket = <ThrowOnError extends boolean = false>(options: Options<CheckInTicketData, ThrowOnError>): RequestResult<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError> => (options.client ?? client).post<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -574,6 +645,19 @@ export const undoCheckIn = <ThrowOnError extends boolean = false>(options: Optio
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/check-ins/{checkInId}/undo',
+    ...options
+});
+
+/**
+ * Organizer-only CSV of valid Tickets for admitting guests while Bookie is unreachable. Each export is audited.
+ */
+export const exportAdmissionList = <ThrowOnError extends boolean = false>(options: Options<ExportAdmissionListData, ThrowOnError>): RequestResult<ExportAdmissionListResponses, ExportAdmissionListErrors, ThrowOnError> => (options.client ?? client).get<ExportAdmissionListResponses, ExportAdmissionListErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/performances/{performanceId}/admission-list',
     ...options
 });
 

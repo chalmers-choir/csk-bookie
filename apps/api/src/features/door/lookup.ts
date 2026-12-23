@@ -26,9 +26,10 @@ type BookingRow = typeof bookings.$inferSelect;
 type CheckInRow = typeof ticketCheckIns.$inferSelect;
 
 export function toDoorPayment(
-  booking: Pick<BookingRow, "lines" | "currency" | "paidAt" | "paidByUserId">,
+  booking: Pick<BookingRow, "lines" | "currency" | "paidAt" | "paidByUserId" | "voidedMinor">,
 ): DoorPayment {
-  const totalDueMinor = bookingTotalDue(booking.lines);
+  // Void Tickets are not collected at the door.
+  const totalDueMinor = bookingTotalDue(booking.lines) - booking.voidedMinor;
   const state = totalDueMinor === 0 ? "not_required" : booking.paidAt ? "paid" : "due";
   return {
     state,
@@ -50,7 +51,8 @@ export function toDoorCheckIn(row: CheckInRow, displayName?: string | null): Doo
 }
 
 const ticketCount = sql<number>`(
-  select count(*) from ${tickets} where tickets.booking_id = bookings.id
+  select count(*) from ${tickets}
+  where tickets.booking_id = bookings.id and tickets.voided_at is null
 )`.mapWith(Number);
 
 const checkedInCount = sql<number>`(
@@ -82,6 +84,7 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
       id: tickets.id,
       number: tickets.number,
       priceClassName: tickets.priceClassName,
+      voidedAt: tickets.voidedAt,
       checkIn: ticketCheckIns,
       staffName: staffActors.displayName,
     })
@@ -98,6 +101,7 @@ export async function readDoorTicket(db: Connection, ticketId: string): Promise<
     number: row.number,
     priceClassName: row.priceClassName,
     checkIn: row.checkIn && toDoorCheckIn(row.checkIn, row.staffName),
+    ...(row.voidedAt && { voidedAt: row.voidedAt.toISOString() }),
   };
 }
 
@@ -216,7 +220,12 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
       if (!row) return null;
 
       const ticketRows = await db
-        .select({ id: tickets.id, number: tickets.number, priceClassName: tickets.priceClassName })
+        .select({
+          id: tickets.id,
+          number: tickets.number,
+          priceClassName: tickets.priceClassName,
+          voidedAt: tickets.voidedAt,
+        })
         .from(tickets)
         .where(eq(tickets.bookingId, bookingId))
         .orderBy(asc(tickets.number));
@@ -230,11 +239,12 @@ export function createDoorLookup(db: Database, clock: () => Date = () => new Dat
         ...toSummary(row),
         lines: row.booking.lines,
         tickets: ticketRows.map((ticket) => {
-          const { id } = ticket;
-          const active = activeByTicket.get(id);
+          const { voidedAt, ...rest } = ticket;
+          const active = activeByTicket.get(ticket.id);
           return {
-            ...ticket,
+            ...rest,
             checkIn: active ? toDoorCheckIn(active.checkIn, active.staffName) : null,
+            ...(voidedAt && { voidedAt: voidedAt.toISOString() }),
           };
         }),
       };
