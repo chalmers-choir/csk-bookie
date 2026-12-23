@@ -67,20 +67,20 @@ Each client address may make 30 booking or checkout requests and 20 failed Disco
 
 A daily job removes guest data Bookie no longer needs, and running it again changes nothing. A Booking counts from its own Performance, not the Event's last one. The periods are `GUEST_DATA_RETENTION_DAYS` and `CHECKOUT_CONTACT_RETENTION_DAYS`, both 30 days by default.
 
-| Data                                                                | Removed                                                     |
-| ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Booking contact, and the copy on the checkout that paid for it      | 30 days after the Performance starts                        |
-| Request fingerprints, which are derived from the contact            | With the contact                                            |
-| Ticket scan codes                                                   | With the contact                                            |
-| Check-in times and undone check-ins                                 | With the contact; that a Ticket was used stays              |
-| Stored door command outcomes                                        | 30 days after the Performance starts                        |
-| Contact on a failed or expired checkout                             | 30 days after it expired                                    |
-| Contact on a paid checkout that got no Booking                      | 30 days after it expired, once an Organizer has resolved it |
-| Demo payments                                                       | After 90 days                                               |
-| References, amounts, payment and refund IDs and dates, Void Tickets | Kept for the accounts and for late refunds and chargebacks  |
-| Email delivery times and error categories, audit trail              | Kept; they hold no contact details                          |
+| Data                                                                | Removed                                                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Booking contact, and the copy on the checkout that paid for it      | 30 days after the Performance starts                         |
+| Request fingerprints, which are derived from the contact            | With the contact                                             |
+| Ticket scan codes                                                   | With the contact                                             |
+| Check-in times and undone check-ins                                 | With the contact; that a Ticket was used stays               |
+| Stored door command outcomes                                        | 30 days after the Performance starts                         |
+| Contact on a failed or expired checkout                             | 30 days after it expired                                     |
+| Contact on a paid checkout that got no Booking                      | 30 days after it expired, once an Organizer has resolved it  |
+| Demo payments                                                       | After 90 days                                                |
+| References, amounts, payment and refund IDs and dates, Void Tickets | Seven years after the accounting year, as accounting records |
+| Email delivery times and error categories, audit trail              | Kept; they hold no contact details                           |
 
-A Booking under review keeps its data until the review is resolved. Each run that removes something is audited with counts only. Logs and exported admission lists live outside Bookie and are not covered.
+A Booking under review keeps its data until the review is resolved. Each run that removes something is audited with counts only. Logs and exported admission lists live outside Bookie and are not covered. No job removes the accounting records yet, because none is old enough before 2034.
 
 ## Audit trail
 
