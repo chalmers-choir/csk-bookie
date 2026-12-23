@@ -1,125 +1,14 @@
-name: Check Bookie
-
-# Pull requests run once each. Release calls this workflow for main pushes, so a version is published
-# only from a commit that passed.
+name: CI
 on:
   pull_request:
+  # Release calls this workflow for main pushes, so a version is published only from a commit that passed.
   workflow_call:
-
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
-
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.3
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - run: bun run format:check
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run test:unit
-      - run: bun run db:check
-      - run: bun run check:generated
-      - run: bun run build
-
-  # Disposable databases on a dedicated server, as locally.
-  integration:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: csk_bookie_test_admin
-          POSTGRES_PASSWORD: test-only
-          POSTGRES_DB: csk_bookie_test_control
-        ports: ["5546:5432"]
-        options: >-
-          --health-cmd "pg_isready -U csk_bookie_test_admin -d csk_bookie_test_control"
-          --health-interval 2s --health-timeout 2s --health-retries 15
-    env:
-      TEST_DATABASE_URL: postgres://csk_bookie_test_admin:test-only@127.0.0.1:5546/csk_bookie_test_control
-    steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.3
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - run: cp .env.example .env
-      - run: bun run test:integration
-
-  # Runs beside integration, so CI takes as long as the slower of the two.
-  e2e:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: csk_bookie_test_admin
-          POSTGRES_PASSWORD: test-only
-          POSTGRES_DB: csk_bookie_test_control
-        ports: ["5546:5432"]
-        options: >-
-          --health-cmd "pg_isready -U csk_bookie_test_admin -d csk_bookie_test_control"
-          --health-interval 2s --health-timeout 2s --health-retries 15
-    env:
-      TEST_DATABASE_URL: postgres://csk_bookie_test_admin:test-only@127.0.0.1:5546/csk_bookie_test_control
-    steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.3
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - run: cp .env.example .env
-      # The browser matches the Playwright version the web app pins, so its version is the cache key.
-      - id: playwright
-        run: echo "version=$(bun run --cwd apps/web playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - id: browser-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: bun run --cwd apps/web playwright install --with-deps chromium
-      - if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: bun run --cwd apps/web playwright install-deps chromium
-      # The browser harness signs in with the development fixtures, which only a development build shows.
-      - run: bun run test:e2e
-        env:
-          NODE_ENV: development
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: browser-failure-traces
-          path: apps/web/test-results/
+  ci:
+    uses: chalmers-choir/.github/.github/workflows/app-ci.yml@ab88390db9f311d2fb6a69efaa187700b36602ea # v2.0.0
+    with:
+      integration: true
+      e2e: true
+      playwright-directory: apps/web

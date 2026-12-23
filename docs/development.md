@@ -15,7 +15,7 @@ The staff sign-in page then shows **Sign in as Organizer** and **Sign in as Door
 
 ## Checks
 
-CI runs these and the [database tests](#database-tests) on every pull request, and again on `main` before a release is published ([ci.yml](../.github/workflows/ci.yml)). CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
+The [shared CI](https://github.com/chalmers-choir/.github/blob/main/docs/continuous-integration.md) runs these and the [database tests](#database-tests) on every pull request, and again on `main` before a release is published. CI does not check the native app: after changing `apps/ios` or the contract, run the [native checks](../apps/ios/README.md#test-and-format) locally.
 
 ```sh
 bun run format:check
@@ -37,10 +37,10 @@ Integration and browser tests need the separate test PostgreSQL server:
 docker compose -f deploy/compose.dev.yaml up -d --wait postgres-test
 bun run --cwd apps/web playwright install chromium
 bun run test:integration
-NODE_ENV=development bun run test:e2e
+bun run test:e2e
 ```
 
-The harness reads `TEST_DATABASE_URL` and refuses anything but a loopback server with the dedicated control database and role from `.env.example`. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP; they sign in with the development fixtures, so they need a development build. CI uses PostgreSQL 17, like production.
+The harness reads `TEST_DATABASE_URL` and refuses anything but a server on this machine. `.env.example` names the one that Compose starts. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP; they sign in with the development fixtures, so `test:e2e` makes a development build. CI uses PostgreSQL 17, like production.
 
 ## Change the HTTP contract
 
