@@ -8,6 +8,7 @@ import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
+import { createFeatureChecks } from "./feature-checks";
 import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
 import { createOnlineCheckout } from "./features/payments/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
@@ -102,8 +103,9 @@ export function createRuntime(
         { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
       ])
     : null;
+  const checkDatabase = () => db.execute(sql`select 1`);
   const app = createApp({
-    checkDatabase: () => db.execute(sql`select 1`),
+    checkDatabase,
     web,
     events: {
       list: () => listPublicEvents(db),
@@ -151,5 +153,13 @@ export function createRuntime(
       }),
     );
   }
-  return { app, close, deliveryWorker, maintenance };
+  const featureChecks = createFeatureChecks({
+    database: checkDatabase,
+    origin: env.APP_ORIGIN,
+    hub: hubConfig,
+    mail: mailConfig,
+    mollie,
+    website,
+  });
+  return { app, close, deliveryWorker, maintenance, featureChecks };
 }

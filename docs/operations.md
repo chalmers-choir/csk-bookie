@@ -5,6 +5,7 @@ Runbooks for the people running a sale or a concert night. The [domain guide](do
 ## Check the system
 
 - `GET /api/health` returns 200 `{"status":"ok","version":…,"environment":…}` when the API and its database answer, and 503 `unavailable` when the database does not. It is the readiness check csk-infra uses after a deploy.
+- Every 5 minutes, a deployed Bookie also checks its public address, Hub sign-in, the mail server, Mollie and the website and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
 - In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `APP_ORIGIN`; check that it is the stack you mean.
 - The API logs each feature that is off and which settings it is missing at start-up.
 
