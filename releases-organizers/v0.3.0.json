@@ -1,0 +1,32 @@
+{
+  "version": "0.3.0",
+  "date": "2026-12-23",
+  "locales": {
+    "en": {
+      "summary": "Give a reason when you correct an email address, and close payments that got no tickets.",
+      "changes": [
+        {
+          "title": "Correct an email address",
+          "description": "Choose a reason when you correct the address under Ticket delivery. Bookie sends new tickets there, and the ones sent earlier stop working. The reason is saved in the booking’s history."
+        },
+        {
+          "title": "Payments without tickets",
+          "description": "If a guest has paid but got no tickets, you now see their name and email under Online payments. Refund them in Mollie or book them by hand, then write what you did and choose Mark as resolved."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Ange en orsak när du rättar en e-postadress, och avsluta betalningar som inte gav några biljetter.",
+      "changes": [
+        {
+          "title": "Rätta en e-postadress",
+          "description": "Välj en orsak när du rättar adressen under Ticket delivery. Bookie skickar nya biljetter dit, och de som skickades tidigare slutar fungera. Orsaken sparas i bokningens historik."
+        },
+        {
+          "title": "Betalningar utan biljetter",
+          "description": "Om en gäst har betalat men inte fått några biljetter ser du nu gästens namn och e-postadress under Online payments. Återbetala i Mollie eller boka gästen för hand. Skriv sedan vad du gjorde och välj Mark as resolved."
+        }
+      ]
+    }
+  }
+}
