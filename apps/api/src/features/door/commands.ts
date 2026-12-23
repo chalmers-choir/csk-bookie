@@ -253,11 +253,17 @@ export function createDoorCommands(db: Database, clock: () => Date = () => new D
 
         const booking = await lockBooking(tx, found.bookingId);
         await lockTicket(tx, found.id);
-        // Cancellations lock the Booking too, so this read is current.
-        const [{ voidedAt } = found] = await tx
-          .select({ voidedAt: tickets.voidedAt })
+        // Cancellations and address corrections lock the Booking too, so this read is current.
+        const [current] = await tx
+          .select({ voidedAt: tickets.voidedAt, scanCode: tickets.scanCode })
           .from(tickets)
           .where(eq(tickets.id, found.id));
+        if (!current) throw new Error("Missing Ticket");
+        // A correction can replace the scanned code while this check-in waits for the lock.
+        if ("scanCode" in target && current.scanCode !== target.scanCode) {
+          return { status: 404, body: { code: "TICKET_NOT_FOUND" }, ticketId: null };
+        }
+        const { voidedAt } = current;
         if (voidedAt) {
           return {
             status: 409,

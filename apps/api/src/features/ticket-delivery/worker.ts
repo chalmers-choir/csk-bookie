@@ -1,7 +1,7 @@
 import { describeError, log } from "~/log";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import type { Database } from "~/db/client";
+import type { Database, Transaction } from "~/db/client";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { onlineCheckouts } from "~/features/payments/tables";
 import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
@@ -35,8 +35,22 @@ export function retryDelayMs(attempt: number) {
   return Math.min(30_000 * 2 ** (attempt - 1), 15 * 60_000);
 }
 
-export async function loadTicketDeliveryContent(
+/**
+ * Read everything the email needs from one snapshot. An address correction replaces the Ticket codes
+ * in the same transaction, so the new codes can never be paired with the earlier address.
+ */
+export function loadTicketDeliveryContent(
   db: Database,
+  bookingId: string,
+): Promise<TicketDeliveryContent> {
+  return db.transaction((tx) => readTicketDeliveryContent(tx, bookingId), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readTicketDeliveryContent(
+  db: Transaction,
   bookingId: string,
 ): Promise<TicketDeliveryContent> {
   const [row] = await db

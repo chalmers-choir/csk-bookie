@@ -493,7 +493,7 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Correct a mistyped email address and send the Tickets to it. Check the guest's identity first, for example by the Booking reference and the name on it. The QR codes stay the same, so anyone who received the earlier email can still use them; cancel and rebook if that matters.
+ * Correct a mistyped email address and send the Tickets to it. Check the guest's identity first, for example by the Booking reference and the name on it. A changed address gives every valid Ticket a new QR code, so the Tickets in earlier emails stop working. Sending the saved address again keeps the codes.
  */
 export const correctTicketRecipient = <ThrowOnError extends boolean = false>(options: Options<CorrectTicketRecipientData, ThrowOnError>): RequestResult<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError> => (options.client ?? client).post<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

@@ -44,7 +44,7 @@ A Booking commits with a queued delivery. A worker in the API process claims it 
 
 - **Retries.** Network faults, timeouts and SMTP 4xx replies are retried after 30 seconds, 1, 2, 4 and 8 minutes. Authentication failures, SMTP 5xx and rendering failures are final. A final failure, or a sixth failed attempt, marks the delivery **needs attention**. Only a sanitized error category is stored.
 - **Accepted** means the mail server took the message, not that it reached the inbox. A worker that dies mid-send lets the lease expire, so a guest may get the same Tickets twice.
-- **Resend and correction.** An Organizer can resend the original Tickets, or correct a mistyped address and resend to it. A correction is audited without storing either address in the audit trail. A cancelled Booking cannot be resent. A failed delivery never changes the Booking.
+- **Resend and correction.** An Organizer can resend the original Tickets, or correct a mistyped address and send the Tickets to it. A correction gives every valid Ticket a new scan code, so a code from an earlier email is refused at the door as unknown. An email already being sent to the earlier address carries only the old codes, and the Tickets are still sent to the new one. A correction is audited without storing either address in the audit trail. A cancelled Booking cannot be resent. A failed delivery never changes the Booking.
 
 ## Admission
 
