@@ -40,7 +40,7 @@ bun run test:integration
 bun run test:e2e
 ```
 
-The harness reads `TEST_DATABASE_URL` and refuses anything but a server on this machine. `.env.example` names the one that Compose starts. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP. Up to four run at once, each Playwright worker with a server and database of its own, so a test can't rely on data from another test; they sign in with the development fixtures, so `test:e2e` makes a development build. CI uses PostgreSQL 17, like production.
+The harness reads `TEST_DATABASE_URL` and refuses anything but a server on this machine. `.env.example` names the one that Compose starts. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP. Up to four run at once, each Playwright worker with a server and database of its own, so a test can't rely on data from another test. They sign in with the development fixtures, so `test:e2e` makes a development build. CI uses PostgreSQL 17, like production.
 
 ## Change the HTTP contract
 
