@@ -39,7 +39,7 @@ test("renders a Swedish Ticket whose QR holds only the scan code", async () => {
   expect(pdf.text).toEqual([
     "Biljett 2 av 3 · Ordinary",
     "Vårkonsert",
-    "Tid: fredag 12 februari 2027 19:00",
+    "Tid: fredag 12 februari 2027 kl. 19:00",
     "Plats: Konserthuset, Götaplatsen 8, Göteborg",
     "Bokningsreferens: ABCDEFGH23",
     "Betalning: 375,00 kr betalas i entrén, en gång för hela sällskapet",
