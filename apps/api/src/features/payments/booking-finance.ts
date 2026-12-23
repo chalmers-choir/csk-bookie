@@ -131,7 +131,7 @@ async function openReview(tx: Transaction, booking: Booking, reason: Booking["re
     details: { reason },
   });
   // An alert: an Organizer must decide what happens to this Booking's money.
-  log.error("payment_review_opened", { bookingId: booking.id, reason });
+  log.error("payment.review_opened", { bookingId: booking.id, reason });
 }
 
 function fingerprint(value: unknown) {
@@ -247,9 +247,10 @@ export function createBookingFinance(
         }));
     } catch (error) {
       if (!isProviderRejection(error)) {
-        log.warn("refund_submit_retry", { refundId, err: error });
+        log.warn("refund.retried", { refundId, err: error });
         return;
       }
+      log.error("refund.refused", { refundId, bookingId: refund.bookingId, err: error });
       await db.transaction(async (tx) => {
         const booking = await lockBooking(tx, refund.bookingId);
         if (!booking) return;

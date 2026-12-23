@@ -154,7 +154,7 @@ export function createApp({
     if (error instanceof HTTPException && error.status === 400) {
       return c.json({ code: "INVALID_REQUEST" }, 400);
     }
-    log.error("request_failed", { err: error });
+    log.error("request.failed", { err: error });
     return c.json({ code: "INTERNAL_ERROR" }, 500);
   });
 
@@ -165,7 +165,7 @@ export function createApp({
     try {
       await withTimeout(checkDatabase(), healthTimeoutMs);
     } catch (error) {
-      log.error("health_check_failed", { err: error });
+      log.error("health.failed", { err: error });
       return c.json({ status: "unavailable" as const, version, environment }, 503);
     }
     return c.json({ status: "ok" as const, version, environment }, 200);

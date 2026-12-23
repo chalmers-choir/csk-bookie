@@ -20,6 +20,7 @@ test.each([
     transient,
   });
   expect(failure.message).not.toContain("ada@example.com");
+  expect(JSON.stringify(failure.details)).not.toContain("ada@example.com");
 });
 
 test("backs off exponentially and caps the wait", () => {

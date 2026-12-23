@@ -263,8 +263,12 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     if (claim?.paymentId) {
       try {
         await receive(id, claim.paymentId);
-      } catch {
-        log.warn("mollie_return_check_pending", { checkoutId: id, paymentId: claim.paymentId });
+      } catch (error) {
+        log.warn("checkout.return_check_failed", {
+          checkoutId: id,
+          paymentId: claim.paymentId,
+          err: error,
+        });
       }
     }
     const [row] = await db
@@ -315,15 +319,25 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
     if (
       !checkout ||
       !checkout.live ||
-      checkout.status === "confirmed" ||
-      checkout.status === "needs_review" ||
       (checkout.molliePaymentId && checkout.molliePaymentId !== paymentId)
-    )
+    ) {
+      // Anyone can call the webhook, so this alone doesn't mean that money is missing.
+      log.warn("payment.unmatched", { checkoutId: id, paymentId, knownCheckout: !!checkout });
       return;
+    }
+    if (checkout.status === "confirmed" || checkout.status === "needs_review") return;
 
     // The callback supplies only an identifier. Read the payment from Mollie before changing state.
     const payment = await options.provider.get(paymentId);
-    if (payment.id !== paymentId || !matchesCheckout(payment, checkout)) return;
+    if (payment.id !== paymentId || !matchesCheckout(payment, checkout)) {
+      log.error("payment.mismatched", {
+        checkoutId: id,
+        paymentId,
+        status: payment.status,
+        mode: payment.mode,
+      });
+      return;
+    }
     const paid = payment.status === "paid";
     if (!paid && !["canceled", "expired", "failed"].includes(payment.status)) return;
 
@@ -364,7 +378,7 @@ export function createOnlineCheckout(db: Database, options: CheckoutOptions) {
             details: { checkoutId: id, paymentId: payment.id },
           });
           // An alert: money arrived but no Booking was issued.
-          log.error("checkout_needs_review", { checkoutId: id, paymentId: payment.id });
+          log.error("checkout.needs_review", { checkoutId: id, paymentId: payment.id });
         }
         return false;
       }

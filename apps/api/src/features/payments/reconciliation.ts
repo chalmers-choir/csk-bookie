@@ -53,7 +53,7 @@ export function createPaymentReconciliation(
       for (const row of stale) {
         outcome.checkouts++;
         count(
-          await attempt("reconcile_checkout_failed", { checkoutId: row.id }, () =>
+          await attempt("payment_reconciliation.checkout_failed", { checkoutId: row.id }, () =>
             checkout.receive(row.id, row.paymentId!),
           ),
         );
@@ -64,7 +64,7 @@ export function createPaymentReconciliation(
     for (const refund of await finance.openRefunds(batch)) {
       outcome.refunds++;
       count(
-        await attempt("reconcile_refund_failed", { refundId: refund.id }, () =>
+        await attempt("payment_reconciliation.refund_failed", { refundId: refund.id }, () =>
           refund.status === "requested"
             ? finance.submitRefund(refund.id)
             : finance.syncPayment(refund.bookingId),
@@ -93,7 +93,7 @@ export function createPaymentReconciliation(
     for (const booking of due) {
       outcome.payments++;
       count(
-        await attempt("reconcile_payment_failed", { bookingId: booking.id }, () =>
+        await attempt("payment_reconciliation.payment_failed", { bookingId: booking.id }, () =>
           finance.syncPayment(booking.id),
         ),
       );
@@ -106,9 +106,8 @@ export function createPaymentReconciliation(
           and ${onlineCheckouts.reviewResolvedAt} is null) as checkouts`);
     // An alert while money waits for an Organizer. Logged every pass until resolved.
     if (open && (open.reviews > 0 || open.checkouts > 0))
-      log.warn("payment_exceptions_open", { bookings: open.reviews, checkouts: open.checkouts });
-    if (outcome.failures > 0) log.error("payment_reconciliation_incomplete", outcome);
-    else log.info("payment_reconciliation_done", outcome);
+      log.warn("payment.exceptions_open", { bookings: open.reviews, checkouts: open.checkouts });
+    if (outcome.failures > 0) log.error("payment_reconciliation.incomplete", outcome);
     return outcome;
   }
 

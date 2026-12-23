@@ -19,7 +19,7 @@ const server = Bun.serve({
   fetch: app.fetch,
 });
 
-log.info("api_listening", { url: server.url.href, features });
+log.info("app.started", { url: server.url.href, features });
 deliveryWorker?.start();
 maintenance?.start();
 // Deployed stacks only: the health page in Grafana reads these.
@@ -28,7 +28,8 @@ const stopChecks =
     ? reportChecks(featureChecks, (result) => log.info("feature.checked", result))
     : undefined;
 
-async function shutdown() {
+async function shutdown(signal: string) {
+  log.info("app.stopping", { signal });
   stopChecks?.();
   await server.stop();
   await deliveryWorker?.stop();
@@ -36,5 +37,5 @@ async function shutdown() {
   await close();
 }
 
-process.once("SIGTERM", shutdown);
-process.once("SIGINT", shutdown);
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));

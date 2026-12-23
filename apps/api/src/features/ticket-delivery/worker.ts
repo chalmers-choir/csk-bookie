@@ -161,13 +161,13 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       )
       .returning({ id: ticketDeliveries.id });
     if (settled.length === 0) {
-      log.warn("ticket_delivery_claim_lost", { deliveryId: claim.id });
+      log.warn("ticket_delivery.claim_lost", { deliveryId: claim.id });
     }
   }
 
   async function deliver(claim: Claim) {
     if (claim.attempts > maxAttempts) {
-      log.error("ticket_delivery_needs_attention", {
+      log.error("ticket_delivery.needs_attention", {
         deliveryId: claim.id,
         bookingId: claim.bookingId,
         category: "interrupted",
@@ -177,8 +177,8 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
     }
     try {
       const content = await loadTicketDeliveryContent(db, claim.bookingId);
-      const email = await composeTicketEmail(content, mail).catch(() => {
-        throw new TicketDeliveryError("rendering", false);
+      const email = await composeTicketEmail(content, mail).catch((error: unknown) => {
+        throw new TicketDeliveryError("rendering", false, { err: error });
       });
       await send(email);
     } catch (error) {
@@ -186,12 +186,14 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       const retry = failure.transient && claim.attempts < maxAttempts;
       // needs_attention is an alert: an Organizer must resend or correct the address.
       log[retry ? "warn" : "error"](
-        retry ? "ticket_delivery_failed" : "ticket_delivery_needs_attention",
+        retry ? "ticket_delivery.retried" : "ticket_delivery.needs_attention",
         {
           deliveryId: claim.id,
           bookingId: claim.bookingId,
           attempt: claim.attempts,
           category: failure.category,
+          // The mail sender wraps its own errors. Anything else is ours, such as a database error.
+          ...(error instanceof TicketDeliveryError ? error.details : { err: error }),
         },
       );
       await settle(claim, {
@@ -201,6 +203,12 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       });
       return;
     }
+    log.info("email.sent", {
+      type: "tickets",
+      deliveryId: claim.id,
+      bookingId: claim.bookingId,
+      attempt: claim.attempts,
+    });
     await settle(claim, {
       status: "accepted",
       acceptedAt: await currentTime(),
@@ -237,7 +245,7 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       } while (rerun && !stopped);
     })()
       .catch((error: unknown) => {
-        log.error("ticket_delivery_pass_failed", { err: error });
+        log.error("ticket_delivery.pass_failed", { err: error });
       })
       .finally(() => {
         running = null;

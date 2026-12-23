@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { log } from "~/log";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { readDiscountOffer } from "~/features/discounts/redemption";
@@ -248,5 +249,11 @@ export async function issueBooking(
   );
   await tx.insert(ticketDeliveries).values({ bookingId: booking.id });
 
+  log.info("booking.created", {
+    bookingId: booking.id,
+    performanceId: booking.performanceId,
+    tickets: booking.lines.reduce((sum, line) => sum + line.quantity, 0),
+    online: booking.molliePaymentId !== null,
+  });
   return booking;
 }
