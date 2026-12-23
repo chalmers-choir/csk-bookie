@@ -1,0 +1,32 @@
+{
+  "version": "0.3.0",
+  "date": "2026-12-23",
+  "locales": {
+    "en": {
+      "summary": "Old QR codes stop working when a guest’s email is corrected, and Bookie keeps guest details for a shorter time.",
+      "changes": [
+        {
+          "title": "QR codes that have been replaced",
+          "description": "When an organizer corrects a guest’s email address, the guest gets new tickets. The old QR codes no longer work at the door, so ask the guest for the latest email."
+        },
+        {
+          "title": "Guest details are removed sooner",
+          "description": "Names, email addresses, QR codes and check-in times are removed 30 days after each performance. You can still see that a ticket was used."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Gamla QR-koder slutar fungera när en gästs e-postadress rättas, och Bookie sparar gästernas uppgifter kortare tid.",
+      "changes": [
+        {
+          "title": "QR-koder som har ersatts",
+          "description": "När en arrangör rättar en gästs e-postadress får gästen nya biljetter. De gamla QR-koderna fungerar inte längre i entrén, så be gästen om det senaste mejlet."
+        },
+        {
+          "title": "Gästernas uppgifter tas bort tidigare",
+          "description": "Namn, e-postadresser, QR-koder och incheckningstider tas bort 30 dagar efter varje föreställning. Du ser fortfarande att en biljett har använts."
+        }
+      ]
+    }
+  }
+}
