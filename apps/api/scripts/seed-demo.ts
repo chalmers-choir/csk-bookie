@@ -1,14 +1,15 @@
 /**
- * Demo Event with several Performances and Bookings, for local development, Preview and production.
+ * Demo Event with several Performances and Bookings, for local and shared development.
  * Safe to run again: an Event whose link already exists is left as it is.
  *
- *   DATABASE_URL=… bun scripts/seed-demo.ts
+ *   ENVIRONMENT=development DATABASE_URL=… bun scripts/seed-demo.ts
  *
- * Refuses the production database. Seeded Ticket deliveries are marked as already sent, so the
+ * Refuses any other environment, and a database with Events that the seeds didn't create. Seeded Ticket deliveries are marked as already sent, so the
  * delivery worker never emails the example addresses.
  */
 import { Temporal } from "@js-temporal/polyfill";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, notInArray } from "drizzle-orm";
+import { fixtureEventSlug } from "~/auth/local-staff";
 import { connectDatabase } from "~/db/client";
 import { issueBooking } from "~/features/bookings/public-service";
 import type { BookingLine } from "~/features/bookings/price";
@@ -16,16 +17,11 @@ import type { PriceClass } from "~/features/events/price-classes";
 import { events, performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error("DATABASE_URL is required");
-const production = process.env.BOKKIE_PRODUCTION_DATABASE_URL;
-if (
-  production &&
-  new URL(production).host === new URL(databaseUrl).host &&
-  process.env.BOOKIE_ALLOW_PRODUCTION_SEED !== "yes"
-) {
-  throw new Error("Demo data is for development and Preview databases only");
+const { ENVIRONMENT, DATABASE_URL: databaseUrl } = process.env;
+if (ENVIRONMENT !== "development") {
+  throw new Error("Demo data is only for deployments with ENVIRONMENT=development");
 }
+if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
 const zone = "Europe/Stockholm";
 const published = { status: "published" as const, firstPublishedAt: new Date() };
@@ -141,6 +137,18 @@ const { db, close } = connectDatabase(databaseUrl);
 let guest = 0;
 
 try {
+  const seeded = [fixtureEventSlug, ...demoEvents.map(({ slug }) => slug)];
+  const [other] = await db
+    .select({ slug: events.slug })
+    .from(events)
+    .where(notInArray(events.slug, seeded))
+    .limit(1);
+  if (other) {
+    throw new Error(
+      `This database has an event that isn't demo data: ${other.slug}. Nothing was added.`,
+    );
+  }
+
   for (const demo of demoEvents) {
     const [existing] = await db
       .select({ id: events.id })
