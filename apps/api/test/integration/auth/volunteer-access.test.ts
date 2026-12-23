@@ -2,6 +2,7 @@ import { ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { createApp } from "~/app";
+import { log } from "~/log";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver, issueStaffSession } from "~/auth/sessions";
 import { authorizeStaff } from "~/auth/staff";
@@ -416,7 +417,7 @@ test("issuance rejects unknown Events, ended Events and blank names", async () =
 test("failed sign-ins are rate limited without logging the submitted code", async () => {
   const limited = buildApp({ limit: 3, windowMs: 60_000 });
   const { code } = await issueGrant();
-  const logs = [spyOn(console, "log"), spyOn(console, "warn"), spyOn(console, "error")];
+  const logs = [spyOn(log, "info"), spyOn(log, "warn"), spyOn(log, "error"), spyOn(log, "audit")];
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const response = await signIn("AAAA-AAAA-AAAA-AAAA", "bearer", limited);

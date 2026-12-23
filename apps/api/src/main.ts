@@ -9,14 +9,14 @@ const { app, close, deliveryWorker, maintenance } = createRuntime(process.env, {
   enableTicketDelivery: true,
   web: templatePath ? publicWebConfig(process.env, readFileSync(templatePath, "utf8")) : undefined,
 });
-console.log(featureReport(process.env, Boolean(templatePath)));
+const features = featureReport(process.env, Boolean(templatePath));
 const server = Bun.serve({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? 3000),
   fetch: app.fetch,
 });
 
-log.info("api_listening", { url: server.url.href, version: process.env.APP_VERSION ?? "dev" });
+log.info("api_listening", { url: server.url.href, features });
 deliveryWorker?.start();
 maintenance?.start();
 

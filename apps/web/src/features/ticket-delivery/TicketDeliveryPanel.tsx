@@ -49,7 +49,9 @@ export function TicketDeliveryPanel({
       queryClient.setQueryData(query.queryKey, summary);
       setEmail("");
       setCorrecting(false);
-      setNotice("Address saved. The Tickets are on their way to it.");
+      setNotice(
+        "Address saved. New Tickets are on their way to it, and the earlier QR codes no longer work.",
+      );
     },
     onError: () => setNotice("Couldn’t save the address. Check it and try again."),
   });
@@ -200,7 +202,8 @@ export function TicketDeliveryPanel({
           )}
           <p className="text-xs text-muted-foreground">
             Resend sends the original Tickets to the saved address. Before correcting it, check the
-            caller knows the Booking reference and name. The QR codes stay the same.
+            caller knows the Booking reference and name. A correction replaces the QR codes, so
+            Tickets already sent stop working.
           </p>
         </>
       )}

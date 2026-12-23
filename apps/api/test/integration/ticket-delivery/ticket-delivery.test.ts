@@ -165,6 +165,28 @@ async function resend(bookingId: string, headers = organizerAuth, target = app) 
   return { status: response.status, body: await response.json() };
 }
 
+async function correct(bookingId: string, email: string, headers = organizerAuth, target = app) {
+  const response = await target.request(
+    `/api/staff/bookings/${bookingId}/ticket-delivery/recipient`,
+    {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    },
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+/** The Booking's current codes in Ticket order. */
+async function savedScanCodes(bookingId: string) {
+  const rows = await database.db
+    .select({ scanCode: tickets.scanCode })
+    .from(tickets)
+    .where(eq(tickets.bookingId, bookingId))
+    .orderBy(tickets.number);
+  return rows.map(({ scanCode }) => scanCode);
+}
+
 async function emailedScanCodes(email: TicketEmail) {
   const pdfs = await Promise.all(email.attachments.map(({ content }) => readTicketPdf(content)));
   return pdfs.map(({ qr }) => qr);
@@ -556,4 +578,123 @@ test("only an Organizer can read delivery status or resend", async () => {
 
   expect(await resend(randomUUID())).toEqual({ status: 404, body: { code: "BOOKING_NOT_FOUND" } });
   expect((await deliveryStatus("not-a-uuid")).status).toBe(400);
+});
+
+test("correcting the address after an accepted delivery sends new codes to the new address only", async () => {
+  await drain();
+  const { booking, tickets: issued } = await book(2);
+  await workerFor().worker.runDue();
+
+  const corrected = await correct(booking.id, "right@example.com");
+
+  expect(corrected.status).toBe(202);
+  expect(ticketDeliverySummary.parse(corrected.body)).toMatchObject({
+    recipientEmail: "right@example.com",
+    status: "queued",
+  });
+  const codes = await savedScanCodes(booking.id);
+  expect(new Set([...codes, ...issued.map(({ scanCode }) => scanCode)]).size).toBe(4);
+  const { worker, outbox } = workerFor();
+  expect(await worker.runDue()).toBe(1);
+  expect(outbox.map(({ to }) => to)).toEqual(["right@example.com"]);
+  expect(await emailedScanCodes(outbox[0]!)).toEqual(codes.map(expectedQr));
+});
+
+test("submitting the saved address again keeps the codes", async () => {
+  await drain();
+  const { booking, tickets: issued } = await book(1);
+  await workerFor().worker.runDue();
+
+  expect((await correct(booking.id, booking.bookerEmail)).status).toBe(202);
+
+  expect(await savedScanCodes(booking.id)).toEqual(issued.map(({ scanCode }) => scanCode));
+});
+
+test("a correction keeps the code of a void Ticket", async () => {
+  await drain();
+  const { booking, tickets: issued } = await book(2);
+  await database.db
+    .update(tickets)
+    .set({ voidedAt: now, voidReason: "cancelled" })
+    .where(eq(tickets.scanCode, issued[0]!.scanCode));
+
+  await correct(booking.id, "right@example.com");
+
+  const codes = await savedScanCodes(booking.id);
+  expect(codes[0]).toBe(issued[0]!.scanCode);
+  expect(codes[1]).not.toBe(issued[1]!.scanCode);
+});
+
+test("a correction while an email is being sent still delivers to the new address", async () => {
+  await drain();
+  const { booking, tickets: issued } = await book(1);
+  const sent: TicketEmail[] = [];
+  const { worker } = workerFor(database.db, {
+    async send(email) {
+      sent.push(email);
+      if (sent.length === 1) {
+        expect((await correct(booking.id, "right@example.com")).status).toBe(202);
+      }
+    },
+  });
+
+  expect(await worker.runDue()).toBe(2);
+
+  expect(sent.map(({ to }) => to)).toEqual([booking.bookerEmail, "right@example.com"]);
+  expect(await emailedScanCodes(sent[0]!)).toEqual([expectedQr(issued[0]!.scanCode)]);
+  const codes = await savedScanCodes(booking.id);
+  expect(codes).not.toEqual(issued.map(({ scanCode }) => scanCode));
+  expect(await emailedScanCodes(sent[1]!)).toEqual(codes.map(expectedQr));
+  expect((await deliveryStatus(booking.id)).body.status).toBe("accepted");
+});
+
+test("a correction replaces a waiting retry with a prompt delivery to the new address", async () => {
+  await drain();
+  const { booking } = await book(1);
+  await workerFor(database.db, {
+    fail: () => new TicketDeliveryError("connection", true),
+  }).worker.runDue();
+
+  const corrected = await correct(booking.id, "right@example.com");
+
+  expect(corrected.body.deliveries).toMatchObject([
+    { kind: "initial", status: "queued", attempts: 0, errorCategory: null },
+  ]);
+  now = new Date(Math.max(now.getTime(), Date.now()));
+  const { worker, outbox } = workerFor();
+  await worker.runDue();
+  expect(outbox.map(({ to }) => to)).toEqual(["right@example.com"]);
+});
+
+test("simultaneous corrections leave one address, one delivery and matching codes", async () => {
+  await drain();
+  const { booking } = await book(1);
+  await workerFor().worker.runDue();
+  const otherApp = appFor(otherConnection.db);
+
+  const results = await Promise.all([
+    correct(booking.id, "first@example.com"),
+    correct(booking.id, "second@example.com", organizerAuth, otherApp),
+  ]);
+
+  expect(results.map(({ status }) => status)).toEqual([202, 202]);
+  const { recipientEmail, deliveries } = (await deliveryStatus(booking.id)).body;
+  expect(deliveries).toHaveLength(2);
+  const { worker, outbox } = workerFor();
+  await worker.runDue();
+  expect(outbox.map(({ to }) => to)).toEqual([recipientEmail]);
+  expect(await emailedScanCodes(outbox[0]!)).toEqual(
+    (await savedScanCodes(booking.id)).map(expectedQr),
+  );
+});
+
+test("only an Organizer can correct the address", async () => {
+  await drain();
+  const { booking, tickets: issued } = await book(1);
+
+  expect((await correct(booking.id, "right@example.com", doorAuth)).status).toBe(403);
+  expect((await correct(booking.id, "right@example.com", {})).status).toBe(401);
+
+  expect((await deliveryStatus(booking.id)).body.recipientEmail).toBe(booking.bookerEmail);
+  expect(await savedScanCodes(booking.id)).toEqual(issued.map(({ scanCode }) => scanCode));
 });

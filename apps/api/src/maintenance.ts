@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
-import { describeError, log } from "~/log";
+import { log } from "~/log";
 
 interface Job {
   name: string;
@@ -43,9 +43,7 @@ export function createMaintenance(jobs: Job[]) {
     busy.add(job.name);
     const task = job
       .run()
-      .catch((error: unknown) =>
-        log.error("maintenance_job_failed", { job: job.name, ...describeError(error) }),
-      )
+      .catch((error: unknown) => log.error("maintenance_job_failed", { job: job.name, err: error }))
       .finally(() => {
         busy.delete(job.name);
         running.delete(task);
