@@ -32,9 +32,10 @@ test("reads mail settings only when SMTP is configured", () => {
   expect(readTicketMailConfig({})).toBeNull();
   expect(
     readTicketMailConfig({
-      SMTP_SERVER: "127.0.0.1",
+      EMAIL_MODE: "smtp",
+      SMTP_HOST: "127.0.0.1",
       SMTP_PORT: "1025",
-      TICKET_MAIL_FROM: "Bookie <bookie@example.test>",
+      SMTP_FROM: "Bookie <bookie@example.test>",
       TICKET_SUPPORT_EMAIL: "help@example.test",
     }),
   ).toEqual({
@@ -47,11 +48,12 @@ test("reads mail settings only when SMTP is configured", () => {
   });
   expect(
     readTicketMailConfig({
-      SMTP_SERVER: "smtp.gmail.com",
+      EMAIL_MODE: "smtp",
+      SMTP_HOST: "smtp.gmail.com",
       SMTP_USERNAME: "bookie@example.com",
       SMTP_PASSWORD: "app-password",
       SMTP_PORT: "587",
-      TICKET_MAIL_FROM: "Bookie <bookie@example.com>",
+      SMTP_FROM: "Bookie <bookie@example.com>",
       TICKET_SUPPORT_EMAIL: "help@example.com",
     }),
   ).toEqual({
@@ -64,9 +66,9 @@ test("reads mail settings only when SMTP is configured", () => {
   });
   expect(() =>
     readTicketMailConfig({
-      SMTP_SERVER: "127.0.0.1",
+      SMTP_HOST: "127.0.0.1",
       SMTP_PORT: "abc",
-      TICKET_MAIL_FROM: "Bookie <bookie@example.test>",
+      SMTP_FROM: "Bookie <bookie@example.test>",
       TICKET_SUPPORT_EMAIL: "help@example.test",
     }),
   ).toThrow("SMTP_PORT must be an integer");
@@ -74,20 +76,34 @@ test("reads mail settings only when SMTP is configured", () => {
 
 test("missing mail settings turn ticket mail off instead of stopping the API", () => {
   const sender = {
-    TICKET_MAIL_FROM: "Bookie <bookie@example.com>",
+    EMAIL_MODE: "smtp",
+    SMTP_FROM: "Bookie <bookie@example.com>",
     TICKET_SUPPORT_EMAIL: "help@example.com",
   };
   for (const env of [
     { SMTP_PORT: "587", ...sender },
-    { SMTP_SERVER: "smtp.gmail.com", ...sender },
+    { SMTP_HOST: "smtp.gmail.com", ...sender },
     {
-      SMTP_SERVER: "smtp.gmail.com",
+      SMTP_HOST: "smtp.gmail.com",
       SMTP_PORT: "587",
       SMTP_USERNAME: "bookie@example.com",
       ...sender,
     },
-    { SMTP_SERVER: "127.0.0.1", SMTP_PORT: "1025" },
+    { EMAIL_MODE: "smtp", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025" },
   ]) {
     expect(readTicketMailConfig(env)).toBeNull();
   }
+});
+
+test("email is sent only when EMAIL_MODE is smtp", () => {
+  const complete = {
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "1025",
+    SMTP_FROM: "Bookie <bookie@example.test>",
+    TICKET_SUPPORT_EMAIL: "help@example.test",
+  };
+  expect(readTicketMailConfig(complete)).toBeNull();
+  expect(readTicketMailConfig({ ...complete, EMAIL_MODE: "log" })).toBeNull();
+  expect(readTicketMailConfig({ ...complete, EMAIL_MODE: "smtp" })).not.toBeNull();
+  expect(() => readTicketMailConfig({ ...complete, EMAIL_MODE: "on" })).toThrow("EMAIL_MODE");
 });

@@ -6,6 +6,7 @@ import { readMollieConfig } from "~/features/payments/mollie";
 test("disabled integrations explain dependencies without printing settings", () => {
   const env = {
     CHOIR_WEBSITE_URL: "https://site.example",
+    EMAIL_MODE: "smtp",
     SMTP_PASSWORD: "private",
     MOLLIE_TEST_API_KEY: "test_private",
   };

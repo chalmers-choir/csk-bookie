@@ -5,7 +5,7 @@ Runbooks for the people running a sale or a concert night. The [domain guide](do
 ## Check the system
 
 - `GET /api/health` returns 200 `{"status":"ok","version":…,"environment":…}` when the API and its database answer, and 503 `unavailable` when the database does not. It is the readiness check csk-infra uses after a deploy.
-- In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `BOOKIE_ORIGIN`; check that it is the stack you mean.
+- In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `APP_ORIGIN`; check that it is the stack you mean.
 - The API logs each feature that is off and which settings it is missing at start-up.
 
 ## Alerts
@@ -67,7 +67,7 @@ On the Booking page under **Ticket delivery**:
 - **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct a mistyped address**. Bookie sends the Tickets to it with new QR codes, so the ones already sent stop working, and audits the change.
 - **Needs attention** with a server category: check the SMTP settings and the Gmail app password, then **Resend**.
 - **Accepted but the guest has nothing:** ask them to check spam, then resend. Accepted only means the mail server took it.
-- **Backlog alert:** SMTP is down or not configured. Deliveries stay queued and go out once it works again; nothing is lost.
+- **Backlog alert:** SMTP is down or not configured, or `EMAIL_MODE` is not `smtp`. Deliveries stay queued and go out once it works again; nothing is lost.
 
 Locally, every message lands in Mailpit.
 

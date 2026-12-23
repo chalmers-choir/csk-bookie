@@ -14,15 +14,15 @@ const handoffMs = 90 * 1000;
  * before Bookie has a Hub client. A setting that is present but invalid stops the API.
  */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { BOOKIE_HUB_ISSUER, BOOKIE_HUB_CLIENT_ID, BOOKIE_HUB_CLIENT_SECRET, BOOKIE_ORIGIN } = env;
-  const issuer = BOOKIE_HUB_ISSUER ? URL.parse(BOOKIE_HUB_ISSUER) : null;
-  const origin = BOOKIE_ORIGIN ? URL.parse(BOOKIE_ORIGIN) : null;
+  const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, APP_ORIGIN } = env;
+  const issuer = OIDC_ISSUER ? URL.parse(OIDC_ISSUER) : null;
+  const origin = APP_ORIGIN ? URL.parse(APP_ORIGIN) : null;
   const localOrigin =
     env.NODE_ENV === "development" &&
     origin?.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    BOOKIE_HUB_ISSUER &&
+    OIDC_ISSUER &&
     (!issuer ||
       issuer.protocol !== "https:" ||
       issuer.username ||
@@ -30,28 +30,22 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
       issuer.search ||
       issuer.hash)
   )
-    throw new Error("Invalid BOOKIE_HUB_ISSUER");
+    throw new Error("Invalid OIDC_ISSUER");
   if (
-    BOOKIE_ORIGIN &&
+    APP_ORIGIN &&
     (!origin ||
       (origin.protocol !== "https:" && !localOrigin) ||
       origin.href !== origin.origin + "/")
   )
-    throw new Error("Invalid BOOKIE_ORIGIN");
-  if (
-    !issuer ||
-    !origin ||
-    !BOOKIE_HUB_ISSUER ||
-    !BOOKIE_HUB_CLIENT_ID ||
-    !BOOKIE_HUB_CLIENT_SECRET
-  )
+    throw new Error("Invalid APP_ORIGIN");
+  if (!issuer || !origin || !OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET)
     return undefined;
   return {
     issuer,
-    expectedIssuer: BOOKIE_HUB_ISSUER,
+    expectedIssuer: OIDC_ISSUER,
     origin,
-    clientId: BOOKIE_HUB_CLIENT_ID,
-    clientSecret: BOOKIE_HUB_CLIENT_SECRET,
+    clientId: OIDC_CLIENT_ID,
+    clientSecret: OIDC_CLIENT_SECRET,
   };
 }
 
@@ -201,11 +195,8 @@ export function createHubSignIn(
 }
 
 export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = [
-    "BOOKIE_HUB_ISSUER",
-    "BOOKIE_HUB_CLIENT_ID",
-    "BOOKIE_HUB_CLIENT_SECRET",
-    "BOOKIE_ORIGIN",
-  ].filter((name) => !env[name]);
+  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN"].filter(
+    (name) => !env[name],
+  );
   return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }

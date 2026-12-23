@@ -10,10 +10,10 @@ function hubToken(expiresIn: number | undefined) {
   let clock = 1_000_000;
   let issued = 0;
   const hub = readHubConfig({
-    BOOKIE_HUB_ISSUER: issuer,
-    BOOKIE_HUB_CLIENT_ID: "bookie",
-    BOOKIE_HUB_CLIENT_SECRET: "test-client-secret",
-    BOOKIE_ORIGIN: "https://bookie.example",
+    OIDC_ISSUER: issuer,
+    OIDC_CLIENT_ID: "bookie",
+    OIDC_CLIENT_SECRET: "test-client-secret",
+    APP_ORIGIN: "https://bookie.example",
   })!;
   const token = createHubMachineToken(
     hub,

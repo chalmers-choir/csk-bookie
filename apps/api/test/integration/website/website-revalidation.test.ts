@@ -83,10 +83,10 @@ beforeAll(async () => {
   await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
   await seedLocalStaff(db);
   const env = {
-    BOOKIE_ORIGIN: "https://bookie.example",
-    BOOKIE_HUB_ISSUER: issuer,
-    BOOKIE_HUB_CLIENT_ID: clientId,
-    BOOKIE_HUB_CLIENT_SECRET: clientSecret,
+    APP_ORIGIN: "https://bookie.example",
+    OIDC_ISSUER: issuer,
+    OIDC_CLIENT_ID: clientId,
+    OIDC_CLIENT_SECRET: clientSecret,
     CHOIR_WEBSITE_URL: websiteUrl,
   };
   const hub = readHubConfig(env)!;
@@ -364,10 +364,10 @@ test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", 
   expect(
     readWebsite({
       CHOIR_WEBSITE_URL: "https://website.example/",
-      BOOKIE_HUB_ISSUER: issuer,
-      BOOKIE_HUB_CLIENT_ID: clientId,
-      BOOKIE_HUB_CLIENT_SECRET: clientSecret,
-      BOOKIE_ORIGIN: "https://bookie.example",
+      OIDC_ISSUER: issuer,
+      OIDC_CLIENT_ID: clientId,
+      OIDC_CLIENT_SECRET: clientSecret,
+      APP_ORIGIN: "https://bookie.example",
     }),
   ).toEqual({
     receiver,

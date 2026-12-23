@@ -31,3 +31,11 @@ test("health answers 503 when the database doesn't", async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ status: "unavailable", version: "1.2.3" });
 });
+
+test("reports a database that never answers within four seconds", async () => {
+  const started = Date.now();
+  const response = await appWith(() => new Promise(() => {})).request("/api/health");
+
+  expect(response.status).toBe(503);
+  expect(Date.now() - started).toBeLessThan(4000);
+});

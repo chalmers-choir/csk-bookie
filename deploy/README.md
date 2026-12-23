@@ -28,26 +28,26 @@ image serves, and `compose.dev.yaml` for local development.
 
 Deploy a Hub release that includes the merged [CSK Hub PR #169](https://github.com/chalmers-choir/csk-hub/pull/169) before enabling Bookie sign-in. Set up and verify the integration in staging first.
 
-1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${BOOKIE_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
+1. In Hub under **Admin → OIDC clients**, create or edit Bookie's client. Enable **Users sign in through this client**, **Basic profile**, and **Bookie access control**. Register the exact redirect URI `${APP_ORIGIN}/api/staff/hub/callback`, substituting the public Bookie origin. Web and iOS use the same Hub client and callback.
 2. Set the values below in the Bookie stack's environment variables, then redeploy the stack so its API loads them.
 3. In staging, sign in from Bookie web and the iPhone app. Check access with a Hub Admin, the 1:a Konsertmästare, a Choir Konsertmästare, and a regular Hub member. The first three should receive Organizer access, and the regular member should see an access message. Confirm that a Volunteer sign-in code still opens only its assigned Event. Once staging passes, repeat the configuration and rollout for production.
 
 Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/claims/bookie-roles` in UserInfo when the claim group is enabled and the signed-in user qualifies. Bookie grants Organizer access when the array of role strings contains `"organizer"`.
 
-Hub sign-in needs these values. In csk-infra's stack, `BOOKIE_ORIGIN` comes from `PUBLIC_HOST`.
+Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `PUBLIC_HOST`.
 
-| Variable                   | Value                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `BOOKIE_ORIGIN`            | The public Bookie origin, such as `https://tickets.example.org`.                                               |
-| `BOOKIE_HUB_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`. |
-| `BOOKIE_HUB_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
-| `BOOKIE_HUB_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
+| Variable             | Value                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `APP_ORIGIN`         | The public Bookie origin, such as `https://tickets.example.org`.                                               |
+| `OIDC_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`. |
+| `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
+| `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
 
 The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
 
 ## Connect the Choir website
 
-The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `BOOKIE_ORIGIN`.
+The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `APP_ORIGIN`.
 
 After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
 
