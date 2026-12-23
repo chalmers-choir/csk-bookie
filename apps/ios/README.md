@@ -8,7 +8,7 @@ Search by title or venue, then open an Event to manage shared details, Subchoirs
 
 ## Run the app
 
-Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
+Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator. The Mac build does not compile at the moment ([#146](https://github.com/chalmers-choir/csk-bookie/issues/146)), so CI builds only for iOS. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
 Start the local API using the [repo setup](../../README.md#run-it-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Set `BOOKIE_API_ORIGIN` explicitly for Release builds.
 
