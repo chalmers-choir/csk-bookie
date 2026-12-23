@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "date": "2026-12-23",
+  "locales": {
+    "en": {
+      "summary": "A small behind-the-scenes update. You work in Bookie the same way as before.",
+      "changes": [
+        {
+          "title": "Release notes",
+          "description": "We have changed how Bookie shows release notes. There is nothing you need to do."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "En liten uppdatering bakom kulisserna. Du arbetar i Bookie på samma sätt som förut.",
+      "changes": [
+        {
+          "title": "Versionsinformation",
+          "description": "Vi har ändrat hur Bookie visar versionsinformation. Du behöver inte göra något."
+        }
+      ]
+    }
+  }
+}
