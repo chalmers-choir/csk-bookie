@@ -65,7 +65,7 @@ Each client address may make 30 booking or checkout requests and 20 failed Disco
 
 ## Guest data retention
 
-A daily job removes guest data Bookie no longer needs. The names and emails of failed and expired checkouts are blanked after 30 days (`CHECKOUT_CONTACT_RETENTION_DAYS`). Bookings of Performances that ended more than 400 days ago (`GUEST_DATA_RETENTION_DAYS`) lose their contact details, unless a review is open; amounts, Tickets and check-ins stay for the accounts. Demo payments go after 90 days. Each removal is audited without the removed data.
+A daily job removes guest data Bookie no longer needs. The names and emails of failed and expired checkouts are blanked after 30 days (`CHECKOUT_CONTACT_RETENTION_DAYS`). Bookings lose their contact details 30 days after their Performance starts (`GUEST_DATA_RETENTION_DAYS`), and so do the checkouts that paid for them, unless a review is open; amounts, Tickets and check-ins stay for the accounts. Demo payments go after 90 days. Each removal is audited without the removed data.
 
 ## Audit trail
 

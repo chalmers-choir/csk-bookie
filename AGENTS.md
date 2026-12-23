@@ -9,8 +9,7 @@ The human guides are the only description of this project. Start from the table 
 
 ## Issues
 
-- Read `docs/agents/issue-tracker.md` when working with tickets.
-- Read `docs/agents/triage-labels.md` when triaging an issue.
+- Read the shared [issue tracker guide](https://github.com/chalmers-choir/.github/blob/main/docs/issue-tracker.md) when working with tickets or triaging an issue.
 
 ## Releases
 
