@@ -1,8 +1,11 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { readEnv } from "./src/env";
+
+const env = readEnv(process.env);
 
 async function health() {
-  const port = Number(process.env.API_PORT ?? 3000);
+  const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
   const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
     signal: AbortSignal.timeout(5000),
@@ -13,7 +16,7 @@ async function health() {
 }
 
 async function database() {
-  const url = process.env.DATABASE_URL;
+  const url = env.DATABASE_URL;
   if (!url) throw new Error();
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
@@ -47,7 +50,7 @@ const commands: Command[] = [
 ];
 
 const target = targetLabel(
-  process.env.BOOKIE_ORIGIN,
+  env.APP_ORIGIN,
   ["bookie.chalmerssangkor.se"],
   "staging-bookie.chalmerssangkor.se",
 );

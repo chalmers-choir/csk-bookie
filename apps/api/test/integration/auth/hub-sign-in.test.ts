@@ -54,10 +54,10 @@ function idToken(params: URLSearchParams, sub: string) {
 beforeAll(async () => {
   database = await createTestDatabase();
   const settings = readHubConfig({
-    BOOKIE_ORIGIN: origin,
-    BOOKIE_HUB_ISSUER: issuer,
-    BOOKIE_HUB_CLIENT_ID: clientId,
-    BOOKIE_HUB_CLIENT_SECRET: clientSecret,
+    APP_ORIGIN: origin,
+    OIDC_ISSUER: issuer,
+    OIDC_CLIENT_ID: clientId,
+    OIDC_CLIENT_SECRET: clientSecret,
   });
   if (!settings) throw new Error("Missing test Hub settings");
   const { db } = database;

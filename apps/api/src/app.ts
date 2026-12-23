@@ -46,6 +46,20 @@ const healthSchema = z.object({
   version: z.string(),
   environment: z.enum(environments).optional(),
 });
+const healthTimeoutMs = 3000;
+
+async function withTimeout(work: Promise<unknown>, ms: number) {
+  let timer: Timer | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+  });
+  try {
+    await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const healthRoute = createRoute({
   method: "get",
   path: "/api/health",
@@ -149,8 +163,9 @@ export function createApp({
     const environment = environments.find((name) => name === process.env.ENVIRONMENT);
     c.header("Cache-Control", "no-store");
     try {
-      await checkDatabase();
-    } catch {
+      await withTimeout(checkDatabase(), healthTimeoutMs);
+    } catch (error) {
+      log.error("health_check_failed", { err: error });
       return c.json({ status: "unavailable" as const, version, environment }, 503);
     }
     return c.json({ status: "ok" as const, version, environment }, 200);

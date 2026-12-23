@@ -6,9 +6,9 @@ function run(args: string[], input = "") {
     stdin: Buffer.from(input),
     env: {
       ...process.env,
-      BOOKIE_ORIGIN: "https://bookie.chalmerssangkor.se",
+      APP_ORIGIN: "https://bookie.chalmerssangkor.se",
       DATABASE_URL: "",
-      API_PORT: "secret-invalid-port",
+      PORT: "secret-invalid-port",
     },
   });
   return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };

@@ -30,19 +30,21 @@ The staff resolver reads an opaque session from the same-origin HTTP-only cookie
 
 ## Configuration
 
-`DATABASE_URL` is required. `API_HOST` and `API_PORT` change the listener (default `127.0.0.1:3000`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. [.env.example](../../.env.example) has local values.
+`DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. [.env.example](../../.env.example) has local values.
 
-| Feature              | Settings                                                                                                             |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Ticket mail          | `SMTP_SERVER`, `SMTP_PORT`, `TICKET_MAIL_FROM`, `TICKET_SUPPORT_EMAIL`; `SMTP_USERNAME` and `SMTP_PASSWORD` together |
-| Online payments      | `MOLLIE_LIVE_API_KEY`, `MOLLIE_RETURN_ORIGIN` (guest web origin), `MOLLIE_WEBHOOK_ORIGIN` (public API origin)        |
-| Organizer demo       | `MOLLIE_TEST_API_KEY`, with the same origins                                                                         |
-| Hub sign-in, website | See [deploy](../../deploy/README.md)                                                                                 |
-| Public rate limits   | On by default; `PUBLIC_RATE_LIMITS=off` turns them off                                                               |
-| Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (30)                                             |
-| Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`                                                        |
+The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration). [env.ts](src/env.ts) still accepts the former ones, such as `BOOKIE_ORIGIN` and `SMTP_SERVER`, until every deployed stack is updated.
 
-Mollie origins have no path, credentials or query string, and live checkout needs HTTPS. Gmail SMTP uses `smtp.gmail.com`, port 587, the full account email and an app password; port 465 uses implicit TLS. Without SMTP, deliveries stay queued until it is configured. Locally they go to Mailpit on port 1025.
+| Feature              | Settings                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Ticket mail          | `EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `TICKET_SUPPORT_EMAIL`; `SMTP_USERNAME` and `SMTP_PASSWORD` together |
+| Online payments      | `MOLLIE_LIVE_API_KEY`, `MOLLIE_RETURN_ORIGIN` (guest web origin), `MOLLIE_WEBHOOK_ORIGIN` (public API origin)                  |
+| Organizer demo       | `MOLLIE_TEST_API_KEY`, with the same origins                                                                                   |
+| Hub sign-in, website | See [deploy](../../deploy/README.md)                                                                                           |
+| Public rate limits   | On by default; `PUBLIC_RATE_LIMITS=off` turns them off                                                                         |
+| Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (30)                                                       |
+| Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`                                                                  |
+
+Mollie origins have no path, credentials or query string, and live checkout needs HTTPS. Gmail SMTP uses `smtp.gmail.com`, port 587, the full account email and an app password; port 465 uses implicit TLS. Without SMTP, or with `EMAIL_MODE=log` (the default), deliveries stay queued until it is configured. Locally they go to Mailpit on port 1025.
 
 Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text; other characters such as emoji print as `?`.
 
