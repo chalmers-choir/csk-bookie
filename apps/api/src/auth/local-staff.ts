@@ -6,7 +6,7 @@ import type { StaffRole } from "./staff";
 import { staffActors, staffEventGrants, staffPerformanceAssignments } from "./tables";
 
 const localIssuer = "bookie:local-development";
-const fixtureEventSlug = "winter-concert";
+export const fixtureEventSlug = "winter-concert";
 export const localSessionLifetimeSeconds = 24 * 60 * 60;
 
 export function requireLocalDatabase(databaseUrl: string) {

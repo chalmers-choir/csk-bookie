@@ -14,7 +14,7 @@ Start with [Run it locally](../README.md#run-it-locally). This guide covers what
 
 ## Demo data
 
-`bun run --cwd apps/api db:seed:demo` adds an event three weeks ahead with performances and bookings to the database in `DATABASE_URL`. An event that already exists is left alone. Shared dev runs the same command in the API image after a [reset](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md).
+`bun run db:seed:demo` adds an event three weeks ahead with performances and bookings to the database in `DATABASE_URL`. If the demo event already exists, it is left alone. The command needs `ENVIRONMENT=development`, which `.env.example` sets, and refuses a database that has any event besides the demo event and `winter-concert`. Shared dev runs the same command in the API image after a [reset](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md).
 
 ## Checks
 
