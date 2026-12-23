@@ -50,7 +50,10 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
     }
     const { code, verifier } = c.req.valid("json");
     const session = await hub.redeem(code, verifier);
-    if (!session) return c.json({ code: "HUB_CODE_INVALID" as const }, 401);
+    if (!session) {
+      log.warn("auth.sign_in_failed", { method: "hub", reason: "handoff_invalid" });
+      return c.json({ code: "HUB_CODE_INVALID" as const }, 401);
+    }
     return c.json({ token: session.token }, 200);
   });
 
@@ -76,8 +79,8 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
         { ...cookie, maxAge: transactionAge },
       );
       return c.redirect(authorization.href, 303);
-    } catch {
-      log.error("hub_sign_in_start_failed");
+    } catch (error) {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
       return failure(c, native);
     }
   });
@@ -88,21 +91,35 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
     deleteCookie(c, cookieName, cookie);
     const [verifier, state, nonce, expires, challenge, prompt] = signed ? signed.split(".") : [];
     const native = Boolean(challenge);
-    if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) return failure(c, native);
+    if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
+      log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
+      return failure(c, native);
+    }
 
     const { search, searchParams } = new URL(c.req.url);
-    if (searchParams.get("state") !== state) return failure(c, native);
+    if (searchParams.get("state") !== state) {
+      log.warn("auth.sign_in_failed", { method: "hub", reason: "state_mismatch" });
+      return failure(c, native);
+    }
     const error = searchParams.get("error");
     if (error !== null) {
       if (prompt === "none" && interactionErrors.has(error)) {
         return c.redirect("/staff?hub=manual", 303);
       }
+      log.warn("auth.sign_in_failed", {
+        method: "hub",
+        reason: "refused_by_hub",
+        hubError: error.slice(0, 50),
+      });
       return failure(c, native);
     }
 
     try {
       const actorId = await hub.finish(search, { verifier, state, nonce });
-      if (!actorId) return failure(c, native, "denied");
+      if (!actorId) {
+        log.audit("auth.sign_in_denied", { method: "hub" });
+        return failure(c, native, "denied");
+      }
       if (challenge) {
         const code = await hub.createHandoff(actorId, challenge);
         return c.redirect(`${nativeCallback}?code=${code}`, 303);
@@ -110,8 +127,8 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
       const session = await hub.issueWebSession(actorId);
       setStaffSessionCookie(c, session.token, session.expiresAt, hub.secure);
       return c.redirect("/staff", 303);
-    } catch {
-      log.error("hub_sign_in_complete_failed");
+    } catch (error) {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: error });
       return failure(c, native);
     }
   });

@@ -1,12 +1,17 @@
+import type { LogFields } from "@chalmers-choir/logging";
 import nodemailer from "nodemailer";
 import type { TicketEmail } from "./email";
 import type { TicketDeliveryErrorCategory } from "./tables";
 
-/** A delivery attempt failed. Only the category and retry decision are stored or exposed. */
+/**
+ * A delivery attempt failed. Only the category and retry decision are stored or exposed. `details`
+ * are for the log, so they must not hold the mail server's reply, which can repeat the address.
+ */
 export class TicketDeliveryError extends Error {
   constructor(
     readonly category: TicketDeliveryErrorCategory,
     readonly transient: boolean,
+    readonly details: LogFields = {},
   ) {
     super(`Ticket delivery failed: ${category}`);
     this.name = "TicketDeliveryError";
@@ -26,37 +31,38 @@ interface SmtpFailure {
 export function classifySmtpError(error: unknown): TicketDeliveryError {
   if (error instanceof TicketDeliveryError) return error;
   const { code, responseCode, command } = (error ?? {}) as SmtpFailure;
+  const details = { code, responseCode, command };
   if (typeof responseCode === "number") {
     if (responseCode >= 400 && responseCode < 500) {
-      return new TicketDeliveryError("temporarily_rejected", true);
+      return new TicketDeliveryError("temporarily_rejected", true, details);
     }
     if (responseCode >= 500) {
-      if (code === "EAUTH") return new TicketDeliveryError("authentication", false);
+      if (code === "EAUTH") return new TicketDeliveryError("authentication", false, details);
       if (code === "EENVELOPE" || command === "RCPT TO") {
-        return new TicketDeliveryError("recipient_rejected", false);
+        return new TicketDeliveryError("recipient_rejected", false, details);
       }
-      return new TicketDeliveryError("message_rejected", false);
+      return new TicketDeliveryError("message_rejected", false, details);
     }
   }
   switch (code) {
     case "EAUTH":
     case "ENOAUTH":
     case "EOAUTH2":
-      return new TicketDeliveryError("authentication", false);
+      return new TicketDeliveryError("authentication", false, details);
     case "ETIMEDOUT":
-      return new TicketDeliveryError("timeout", true);
+      return new TicketDeliveryError("timeout", true, details);
     case "ECONNECTION":
     case "ESOCKET":
     case "EDNS":
     case "ETLS":
     case "EPROTOCOL":
-      return new TicketDeliveryError("connection", true);
+      return new TicketDeliveryError("connection", true, details);
     case "EENVELOPE":
-      return new TicketDeliveryError("recipient_rejected", false);
+      return new TicketDeliveryError("recipient_rejected", false, details);
     case "EMESSAGE":
-      return new TicketDeliveryError("message_rejected", false);
+      return new TicketDeliveryError("message_rejected", false, details);
     default:
-      return new TicketDeliveryError("unknown", true);
+      return new TicketDeliveryError("unknown", true, details);
   }
 }
 

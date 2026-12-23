@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "~/app";
 import { createHubSignIn, readHubConfig } from "~/auth/hub-sign-in";
 import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
+import { log } from "~/log";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -221,4 +222,34 @@ test("exchanges an app-bound callback once, even with concurrent redemption", as
     headers: { authorization: `Bearer ${token}` },
   });
   expect(await identity.json()).toMatchObject({ role: "organizer" });
+});
+
+test("logs why a sign-in failed, without the callback's code", async () => {
+  const warn = spyOn(log, "warn").mockImplementation(() => {});
+  const error = spyOn(log, "error").mockImplementation(() => {});
+  try {
+    const { callback, cookie } = await begin("logged");
+    const refused = new URL(callback, origin);
+    refused.searchParams.set("error", "access_denied");
+    await app.request(callback);
+    await app.request(`${callback}x`, { headers: { cookie } });
+    await app.request(refused.pathname + refused.search, { headers: { cookie } });
+    expect(warn.mock.calls).toEqual([
+      ["auth.sign_in_failed", { method: "hub", reason: "expired" }],
+      ["auth.sign_in_failed", { method: "hub", reason: "state_mismatch" }],
+      [
+        "auth.sign_in_failed",
+        { method: "hub", reason: "refused_by_hub", hubError: "access_denied" },
+      ],
+    ]);
+
+    const failing = await begin("wrong-subject");
+    await app.request(failing.callback, { headers: { cookie: failing.cookie } });
+    expect(error.mock.calls).toEqual([
+      ["auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: expect.any(Error) }],
+    ]);
+  } finally {
+    warn.mockRestore();
+    error.mockRestore();
+  }
 });

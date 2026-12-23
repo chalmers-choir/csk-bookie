@@ -15,16 +15,18 @@ The API writes one JSON object per line, with the event in `msg`. Route these ev
 
 | Event                               | Meaning                                                    | Runbook                                                 |
 | ----------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| `checkout_needs_review`             | A guest paid but got no Tickets                            | [Payment exceptions](#handle-payment-exceptions)        |
-| `payment_review_opened`             | A refund, chargeback or mismatch needs a decision          | [Payment exceptions](#handle-payment-exceptions)        |
-| `payment_exceptions_open`           | Reviews are still open after a reconciliation run          | [Payment exceptions](#handle-payment-exceptions)        |
-| `payment_reconciliation_incomplete` | Bookie could not reach Mollie for some payments            | Check Mollie's status page; the next run retries        |
-| `ticket_delivery_needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
-| `ticket_delivery_backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
-| `website_revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
-| `request_failed`                    | An unexpected 500                                          | Read the error in the log line                          |
+| `checkout.needs_review`             | A guest paid but got no Tickets                            | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment.review_opened`             | A refund, chargeback or mismatch needs a decision          | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment.exceptions_open`           | Reviews are still open after a reconciliation run          | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment_reconciliation.incomplete` | Bookie could not reach Mollie for some payments            | Check Mollie's status page; the next run retries        |
+| `ticket_delivery.needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
+| `ticket_delivery.backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
+| `website.revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
+| `request.failed`                    | An unexpected 500                                          | Read the error in the log line                          |
 
-Every audited action is also logged as `audit` with its kind and `"audit": true`.
+Every audited action is also logged as `audit` with its kind and `"audit": true`. So are sign-ins, as `auth.signed_in`. A sign-in that fails is `auth.sign_in_failed`, with a `reason`.
+
+Bookings, ticket emails, finished jobs and changes to Events and volunteer access are logged as `info`, with IDs and never guest details.
 
 Each request is logged as `request.completed`. Its `requestId` is on every line logged while handling it and in the response's `X-Request-ID`. `LOG_LEVEL` sets how much is logged; see the [logging package](https://github.com/chalmers-choir/csk-shared/tree/main/packages/logging#configuration).
 

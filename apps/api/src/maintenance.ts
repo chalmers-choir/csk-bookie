@@ -1,3 +1,4 @@
+import { type LogFields, withLogContext } from "@chalmers-choir/logging";
 import { sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
@@ -6,7 +7,8 @@ import { log } from "~/log";
 interface Job {
   name: string;
   everyMs: number;
-  run: () => Promise<unknown>;
+  /** Returns counts for the log. */
+  run: () => Promise<LogFields>;
 }
 
 /** Ticket deliveries waiting longer than this mean the mail worker or SMTP is stuck. */
@@ -22,7 +24,9 @@ export function deliveryBacklogJob(db: Database): Job {
         where ${ticketDeliveries.status} = 'queued'
           and ${ticketDeliveries.createdAt} < statement_timestamp() - make_interval(mins => ${backlogMinutes})`);
       // An alert for maintainers: guests are waiting for their Tickets.
-      if (row && row.waiting > 0) log.error("ticket_delivery_backlog", { waiting: row.waiting });
+      const waiting = row?.waiting ?? 0;
+      if (waiting > 0) log.error("ticket_delivery.backlog", { waiting });
+      return { waiting };
     },
   };
 }
@@ -41,9 +45,16 @@ export function createMaintenance(jobs: Job[]) {
   function trigger(job: Job) {
     if (stopped || busy.has(job.name)) return;
     busy.add(job.name);
-    const task = job
-      .run()
-      .catch((error: unknown) => log.error("maintenance_job_failed", { job: job.name, err: error }))
+    const started = performance.now();
+    const task = withLogContext({ requestId: crypto.randomUUID() }, () => job.run())
+      .then((counts) =>
+        log.info("job.completed", {
+          job: job.name,
+          durationMs: Math.round(performance.now() - started),
+          ...counts,
+        }),
+      )
+      .catch((error: unknown) => log.error("job.failed", { job: job.name, err: error }))
       .finally(() => {
         busy.delete(job.name);
         running.delete(task);

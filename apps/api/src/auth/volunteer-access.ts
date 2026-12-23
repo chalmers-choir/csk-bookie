@@ -1,3 +1,4 @@
+import { log } from "~/log";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, isNotNull, inArray } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
@@ -296,6 +297,7 @@ export function createVolunteerAccess(
         grantId: grant.id,
         expiresAt: sessionExpiresAt,
       });
+      log.audit("auth.signed_in", { method: "volunteer_code", actorId: grant.actorId });
       return { token, expiresAt: sessionExpiresAt };
     });
   }

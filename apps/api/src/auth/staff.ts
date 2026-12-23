@@ -5,6 +5,13 @@ export type StaffActor =
   | { id: string; role: "organizer" }
   | { id: string; role: "door"; performanceIds: string[] };
 
+declare module "hono" {
+  interface ContextVariableMap {
+    /** The signed-in Organizer, set by the Organizer routes for the log. */
+    actorId: string;
+  }
+}
+
 type StaffScope = "staff" | "organizer" | { performanceId: string };
 
 type StaffAccess =

@@ -1,3 +1,4 @@
+import { log } from "~/log";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { rateLimiter } from "hono-rate-limiter";
@@ -80,7 +81,10 @@ export function registerVolunteerRoutes(
   app.openapi(volunteerSignInRoute, async (c) => {
     const { code, transport } = c.req.valid("json");
     const session = await volunteerAccess.signIn(code);
-    if (!session) return c.json({ code: "SIGN_IN_CODE_INVALID" as const }, 401);
+    if (!session) {
+      log.audit("auth.sign_in_denied", { method: "volunteer_code" });
+      return c.json({ code: "SIGN_IN_CODE_INVALID" as const }, 401);
+    }
 
     const role = "door" as const;
     if (transport === "bearer") return c.json({ role, token: session.token }, 200);
@@ -100,6 +104,7 @@ export function registerVolunteerRoutes(
     const staff = (await resolveStaffActor?.(c.req.raw.headers)) ?? null;
     const access = authorizeStaff(staff, "organizer");
     if ("status" in access) return c.json({ code: access.code }, access.status);
+    c.set("actorId", access.actor.id);
     if (
       c.req.method === "POST" &&
       c.req.path === "/api/staff/door-staff-grants" &&
@@ -119,6 +124,8 @@ export function registerVolunteerRoutes(
   app.openapi(issueDoorStaffGrantRoute, async (c) => {
     const { eventId, displayName, performanceIds } = c.req.valid("json");
     const result = await volunteerAccess.issue(eventId, displayName, performanceIds);
+    if (result.status === 201)
+      log.audit("volunteer.access_issued", { actorId: c.var.actorId, grantId: result.grant.id });
     if (result.status === 201) return c.json({ grant: result.grant, code: result.code }, 201);
     if (result.status === 400) return c.json({ code: result.code }, 400);
     if (result.status === 404) return c.json({ code: result.code }, 404);
@@ -131,6 +138,8 @@ export function registerVolunteerRoutes(
       c.req.valid("param").grantId,
       c.req.valid("json").performanceIds,
     );
+    if (result.status === 200)
+      log.audit("volunteer.access_changed", { actorId: c.var.actorId, grantId: result.grant.id });
     if (result.status === 200) return c.json(result.grant, 200);
     if (result.status === 400) return c.json({ code: result.code }, 400);
     if (result.status === 404) return c.json({ code: result.code }, 404);
@@ -139,6 +148,8 @@ export function registerVolunteerRoutes(
 
   app.openapi(rotateDoorStaffGrantRoute, async (c) => {
     const result = await volunteerAccess.rotate(c.req.valid("param").grantId);
+    if (result.status === 200)
+      log.audit("volunteer.code_replaced", { actorId: c.var.actorId, grantId: result.grant.id });
     if (result.status === 200) return c.json({ grant: result.grant, code: result.code }, 200);
     if (result.status === 404) return c.json({ code: result.code }, 404);
     return c.json({ code: result.code }, 409);
@@ -146,6 +157,8 @@ export function registerVolunteerRoutes(
 
   app.openapi(revokeDoorStaffGrantRoute, async (c) => {
     const result = await volunteerAccess.revoke(c.req.valid("param").grantId);
+    if (result.status === 200)
+      log.audit("volunteer.access_revoked", { actorId: c.var.actorId, grantId: result.grant.id });
     if (result.status === 200) return c.json(result.grant, 200);
     return c.json({ code: result.code }, 404);
   });

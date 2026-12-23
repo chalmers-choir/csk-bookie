@@ -70,7 +70,7 @@ export function createWebsiteRevalidation(
       } catch (error) {
         const delay = retryDelaysMs[attempt];
         if (delay === undefined) {
-          log.error("website_revalidation_failed", { err: error });
+          log.error("website.revalidation_failed", { err: error });
           return;
         }
         await wait(delay);

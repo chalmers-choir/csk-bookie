@@ -5,6 +5,7 @@ import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
 import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
+import { log } from "~/log";
 import { credentialDigest, issueStaffSession, organizerSessionLifetimeMs } from "./sessions";
 import { hubSignInCodes, staffActors } from "./tables";
 
@@ -151,6 +152,7 @@ export function createHubSignIn(
   async function issueSession(connection: Database | Transaction, actorId: string) {
     const expiresAt = new Date(Date.now() + organizerSessionLifetimeMs);
     const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
+    log.audit("auth.signed_in", { method: "hub", actorId });
     return { token, expiresAt };
   }
 
