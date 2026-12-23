@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { readMollieConfig } from "~/features/bookings/mollie";
+import { readMollieConfig } from "~/features/payments/mollie";
 test("live checkout is separate from demos and requires secure origins", () => {
   const env = {
     MOLLIE_RETURN_ORIGIN: "https://tickets.example",

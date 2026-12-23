@@ -557,7 +557,14 @@ test("Organizer can run a priced simulation from Payments without publishing an 
   await signInAsOrganizer(page);
   await page.route("**/api/staff/payments?*", (route) =>
     route.fulfill({
-      json: { liveEnabled: false, demoEnabled: true, hasMore: false, payments: [], demos: [] },
+      json: {
+        liveEnabled: false,
+        demoEnabled: true,
+        hasMore: false,
+        payments: [],
+        demos: [],
+        exceptions: { checkoutsNeedingReview: 0, deliveriesNeedingAttention: 0, bookings: [] },
+      },
     }),
   );
   await page.route("**/api/staff/payments/demo", (route) =>

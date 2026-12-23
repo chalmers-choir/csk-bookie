@@ -63,6 +63,10 @@ export const doorTicket = z
     priceClassName: z.string(),
     // Inline, because OpenAPI 3.0 cannot mark a referenced schema as nullable.
     checkIn: z.strictObject(doorCheckIn.shape).nullable().describe("The active check-in"),
+    voidedAt: z.iso
+      .datetime()
+      .optional()
+      .describe("Present when the Ticket was cancelled or refunded and no longer admits anyone"),
   })
   .openapi("DoorTicket", { description: "A Ticket with its active check-in, if any" });
 
@@ -151,6 +155,17 @@ export const paymentRequired = z
     ticket: doorTicket,
   })
   .openapi("CheckInPaymentRequired");
+
+export const ticketVoided = z
+  .strictObject({
+    code: z.literal("TICKET_VOIDED"),
+    replayed,
+    bookingId: z.uuid(),
+    ticket: doorTicket,
+  })
+  .openapi("CheckInTicketVoided", {
+    description: "The Ticket was cancelled, refunded or charged back. Do not admit the guest.",
+  });
 
 export const wrongPerformance = z
   .strictObject({ code: z.literal("WRONG_PERFORMANCE"), replayed })
@@ -337,7 +352,7 @@ export const checkInTicketRoute = createRoute({
   path: `${performancePath}/check-ins`,
   operationId: "checkInTicket",
   description:
-    "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid.",
+    "Admit one Ticket by its QR scan code or its Ticket ID. Its Booking must be free or paid and the Ticket not void.",
   request: {
     params: z.object({ performanceId: pathId("performanceId") }),
     headers: idempotencyHeader,
@@ -354,7 +369,12 @@ export const checkInTicketRoute = createRoute({
     409: jsonResponse(
       "Ticket not admitted",
       z
-        .discriminatedUnion("code", [paymentRequired, wrongPerformance, idempotencyConflict])
+        .discriminatedUnion("code", [
+          paymentRequired,
+          ticketVoided,
+          wrongPerformance,
+          idempotencyConflict,
+        ])
         .openapi("CheckInConflict"),
     ),
     200: jsonResponse("Ticket admitted or already admitted", checkInResult),

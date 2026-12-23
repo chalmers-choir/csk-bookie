@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
-import { bookings, onlineCheckouts } from "~/features/bookings/tables";
+import { bookings } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 import type { PriceClass } from "~/features/events/price-classes";
 import { discountCodes, discountPriceClasses } from "./tables";
 
@@ -18,7 +19,7 @@ export async function lockDiscountCode(tx: Transaction, codeId: string) {
 export async function discountUsage(db: Pick<Database, "execute">, codeId: string) {
   const [row] = await db.execute<{ confirmed: number; held: number; now: string }>(sql`
     select
-      (select coalesce(sum(${bookings.discountedQuantity}), 0)::double precision
+      (select coalesce(sum(${bookings.discountedQuantity} - ${bookings.releasedDiscountQuantity}), 0)::double precision
         from ${bookings} where ${bookings.discountCodeId} = ${codeId}) as confirmed,
       (select coalesce(sum(${onlineCheckouts.discountedQuantity}), 0)::double precision
         from ${onlineCheckouts} where ${onlineCheckouts.discountCodeId} = ${codeId}

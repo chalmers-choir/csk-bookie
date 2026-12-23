@@ -1,11 +1,40 @@
 import { Client, type HTTPClient } from "mollie-api-typescript";
 
+type Amount = { currency: string; value: string };
+
 export interface CheckoutPayment {
   id: string;
   mode: string;
   status: string;
-  amount: { currency: string; value: string };
+  amount: Amount;
   metadata?: unknown;
+  amountRefunded?: Amount | undefined;
+  amountChargedBack?: Amount | undefined;
+}
+
+export interface ProviderRefund {
+  id: string;
+  status: string;
+  amount: Amount;
+  metadata?: unknown;
+}
+
+/** Mollie formats amounts as decimal strings such as "270.00". */
+export function toMinor(amount: Amount | undefined) {
+  if (!amount) return 0;
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount.value);
+  if (!match) throw new Error("Unexpected Mollie amount");
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+}
+
+export function toAmount(minor: number, currency: string): Amount {
+  return { value: (minor / 100).toFixed(2), currency };
+}
+
+/** Mollie refused the request itself, as opposed to a network or server failure worth retrying. */
+export function isProviderRejection(error: unknown) {
+  const status = (error as { statusCode?: unknown } | null)?.statusCode;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 429;
 }
 
 export interface CheckoutProvider {
@@ -17,6 +46,9 @@ export interface CheckoutProvider {
     webhookUrl: string;
   }): Promise<CheckoutPayment & { checkoutUrl: string | null }>;
   get(id: string): Promise<CheckoutPayment>;
+  /** `refundId` is Bookie's refund row: Mollie's idempotency key and the refund's metadata. */
+  refund(input: { paymentId: string; refundId: string; amount: Amount }): Promise<ProviderRefund>;
+  listRefunds(paymentId: string): Promise<ProviderRefund[]>;
 }
 
 function readOrigin(value: string | undefined, name: string) {
@@ -68,5 +100,18 @@ export function createMollieProvider(apiKey: string, httpClient?: HTTPClient): C
       return { ...payment, checkoutUrl: payment.links.checkout?.href ?? null };
     },
     get: (paymentId) => client.payments.get({ paymentId }),
+    refund: ({ paymentId, refundId, amount }) =>
+      client.refunds.create({
+        paymentId,
+        idempotencyKey: refundId,
+        refundRequest: { amount, metadata: refundId, description: `CSK Bookie refund ${refundId}` },
+      }),
+    async listRefunds(paymentId) {
+      const found: ProviderRefund[] = [];
+      for await (const page of await client.refunds.list({ paymentId, limit: 250 })) {
+        found.push(...page.result.embedded.refunds);
+      }
+      return found;
+    },
   };
 }

@@ -1,14 +1,18 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { createMiddleware } from "hono/factory";
-import { internalError, invalidRequest } from "~/errors";
+import { internalError, invalidRequest, tooManyAttempts } from "~/errors";
 import { performanceNotFound, performanceParams } from "~/features/events/contracts";
 import {
   checkoutStatuses,
   molliePaymentIdPattern,
   type createOnlineCheckout,
 } from "./online-checkout";
-import { bookingRequest, bookingResponse, publicBookingConflict } from "./public-contracts";
-import { bookingLine } from "./price";
+import {
+  bookingRequest,
+  bookingResponse,
+  publicBookingConflict,
+} from "~/features/bookings/public-contracts";
+import { bookingLine } from "~/features/bookings/price";
 
 const checkoutNotFound = z.object({ code: z.literal("CHECKOUT_NOT_FOUND") });
 const checkoutId = z.uuid();
@@ -33,6 +37,10 @@ const startCheckout = createRoute({
     400: bookingResponse("Invalid request", invalidRequest),
     404: bookingResponse("Checkout unavailable", performanceNotFound),
     409: bookingResponse("Checkout rejected", publicBookingConflict),
+    429: bookingResponse(
+      "Too many attempts or unpaid holds from this client or email address",
+      tooManyAttempts,
+    ),
     500: bookingResponse("Retry with the original attempt key", internalError),
   },
 });
@@ -76,6 +84,7 @@ export function registerOnlineCheckoutRoutes(
     );
     if (!result || result.status === 404) return c.json({ code: "PERFORMANCE_NOT_FOUND" }, 404);
     if (result.status === 409) return c.json(result.conflict, 409);
+    if (result.status === 429) return c.json({ code: "TOO_MANY_ATTEMPTS" as const }, 429);
     return c.json({ checkoutId: result.checkoutId, checkoutUrl: result.checkoutUrl }, 200);
   });
 

@@ -6,7 +6,9 @@ export {
   staffSessions,
   staffPerformanceAssignments,
 } from "~/auth/tables";
-export { bookings, demoPayments, onlineCheckouts, tickets } from "~/features/bookings/tables";
+export { bookings, tickets } from "~/features/bookings/tables";
+export { cancellations, demoPayments, onlineCheckouts, refunds } from "~/features/payments/tables";
+export { auditEvents } from "~/features/audit/tables";
 export { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 export { events, performances, performanceStatus } from "~/features/events/tables";
 export { ticketDeliveries } from "~/features/ticket-delivery/tables";

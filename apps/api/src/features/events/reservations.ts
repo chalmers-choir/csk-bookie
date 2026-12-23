@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
+import { bookings, tickets } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 import { performanceEventJoin, performanceSelection, withEvent } from "./performance";
 import { events, performances } from "./tables";
 
@@ -32,10 +33,18 @@ export const performanceHasBookings = sql<boolean>`exists (
     and online_checkouts.status = 'pending' and online_checkouts.expires_at > statement_timestamp()
 )`;
 
+/**
+ * Seats taken by Bookings. A void Ticket gives its seat back unless someone was admitted with it,
+ * because that guest is in the hall.
+ */
 export const performanceReservedTicketCount = sql<number>`(
   select count(*) from ${tickets}
   inner join ${bookings} on bookings.id = tickets.booking_id
   where bookings.performance_id = performances.id
+    and (tickets.voided_at is null or exists (
+      select 1 from ticket_check_ins
+      where ticket_check_ins.ticket_id = tickets.id and ticket_check_ins.undone_at is null
+    ))
 )`.mapWith(Number);
 
 export const performanceCommittedAndHeldTicketCount =

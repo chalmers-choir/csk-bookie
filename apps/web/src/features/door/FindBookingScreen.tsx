@@ -86,6 +86,15 @@ export function FindBookingScreen({
         )}
         <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
         {event.data && <DoorEventSummary event={event.data} />}
+        {isOrganizer && (
+          <a
+            className="w-fit text-sm text-primary underline"
+            href={`/api/staff/performances/${eventId}/admission-list`}
+            download
+          >
+            Download the outage admission list
+          </a>
+        )}
       </header>
       <div role="search">
         <Field>

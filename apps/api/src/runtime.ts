@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { createPaymentAdmin } from "./features/bookings/payment-admin";
+import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
@@ -8,12 +8,18 @@ import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
-import { createMollieProvider, readMollieConfig } from "./features/bookings/mollie";
-import { createOnlineCheckout } from "./features/bookings/online-checkout";
+import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
+import { createOnlineCheckout } from "./features/payments/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
 import { createDiscounts } from "./features/discounts/service";
 import { createDoorCommands } from "./features/door/commands";
 import { createDoorLookup } from "./features/door/lookup";
+import { createAdmissionList } from "./features/door/admission-list";
+import { createRetention, readRetentionPolicy } from "./features/bookings/retention";
+import { createBookingFinance } from "./features/payments/booking-finance";
+import { createPaymentReconciliation } from "./features/payments/reconciliation";
+import { createMaintenance, deliveryBacklogJob } from "./maintenance";
+import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
 import { createPostgresImageStorage } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
@@ -71,13 +77,31 @@ export function createRuntime(
   const onWebsiteChange = revalidation?.notify;
   const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
-  const onlineCheckout = mollie?.liveKey
-    ? createOnlineCheckout(db, {
-        ...mollie,
-        provider: createMollieProvider(mollie.liveKey),
-        onConfirmed: wakeDeliveryWorker,
-      })
-    : undefined;
+  const liveProvider = mollie?.liveKey ? createMollieProvider(mollie.liveKey) : undefined;
+  const bookingFinance = createBookingFinance(db, { provider: liveProvider });
+  const onlineCheckout =
+    mollie && liveProvider
+      ? createOnlineCheckout(db, {
+          ...mollie,
+          provider: liveProvider,
+          onConfirmed: wakeDeliveryWorker,
+          onPaymentChanged: bookingFinance.syncPayment,
+        })
+      : undefined;
+  const reconciliation = createPaymentReconciliation(db, {
+    checkout: onlineCheckout,
+    finance: bookingFinance,
+  });
+  const retention = createRetention(db, readRetentionPolicy(env));
+  const maintenance = enableTicketDelivery
+    ? createMaintenance([
+        ...(liveProvider
+          ? [{ name: "payment_reconciliation", everyMs: 10 * 60_000, run: reconciliation.run }]
+          : []),
+        deliveryBacklogJob(db),
+        { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
+      ])
+    : null;
   const app = createApp({
     checkDatabase: () => db.execute(sql`select 1`),
     web,
@@ -104,7 +128,13 @@ export function createRuntime(
     websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: readBookieOrigin(env),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
-    door: { lookup: createDoorLookup(db), commands: createDoorCommands(db) },
+    door: {
+      lookup: createDoorLookup(db),
+      commands: createDoorCommands(db),
+      admissionList: createAdmissionList(db),
+    },
+    bookingFinance,
+    publicLimits: env.PUBLIC_RATE_LIMITS === "off" ? undefined : defaultPublicLimits,
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
     resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
@@ -121,5 +151,5 @@ export function createRuntime(
       }),
     );
   }
-  return { app, close, deliveryWorker };
+  return { app, close, deliveryWorker, maintenance };
 }

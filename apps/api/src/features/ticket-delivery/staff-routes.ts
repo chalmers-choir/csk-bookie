@@ -1,6 +1,10 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { authorizeStaff, type ResolveStaffActor, type StaffActor } from "~/auth/staff";
-import { getTicketDeliveryRoute, resendTicketsRoute } from "./staff-contracts";
+import {
+  correctRecipientRoute,
+  getTicketDeliveryRoute,
+  resendTicketsRoute,
+} from "./staff-contracts";
 import type { TicketDeliveries } from "./staff-service";
 
 declare module "hono" {
@@ -17,6 +21,7 @@ export function registerTicketDeliveryRoutes(
   if (!deliveries) {
     app.openAPIRegistry.registerPath(getTicketDeliveryRoute);
     app.openAPIRegistry.registerPath(resendTicketsRoute);
+    app.openAPIRegistry.registerPath(correctRecipientRoute);
     return;
   }
 
@@ -39,7 +44,19 @@ export function registerTicketDeliveryRoutes(
     const { bookingId } = c.req.valid("param");
     const result = await deliveries.resend(bookingId, c.get("organizer").id);
     if (!result) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
+    if (result.status === 409) return c.json({ code: "BOOKING_CANCELLED" as const }, 409);
     if (result.status === 202) return c.json(result.summary, 202);
     return c.json(result.summary, 200);
+  });
+
+  app.openapi(correctRecipientRoute, async (c) => {
+    if (c.req.header("Sec-Fetch-Site") === "cross-site")
+      return c.json({ code: "STAFF_ACCESS_DENIED" as const }, 403);
+    const { bookingId } = c.req.valid("param");
+    const { email } = c.req.valid("json");
+    const result = await deliveries.correctRecipient(bookingId, c.get("organizer").id, email);
+    if (!result) return c.json({ code: "BOOKING_NOT_FOUND" as const }, 404);
+    if (result.status === 409) return c.json({ code: "BOOKING_CANCELLED" as const }, 409);
+    return c.json(result.summary, 202);
   });
 }

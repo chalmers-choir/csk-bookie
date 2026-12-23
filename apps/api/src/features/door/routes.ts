@@ -1,6 +1,7 @@
 import { type OpenAPIHono, z } from "@hono/zod-openapi";
 import { createMiddleware } from "hono/factory";
 import { authorizeStaff, type ResolveStaffActor, type StaffActor } from "~/auth/staff";
+import { type AdmissionList, admissionListRoute } from "./admission-list";
 import type { DoorCommands } from "./commands";
 import {
   checkInTicketRoute,
@@ -23,6 +24,7 @@ declare module "hono" {
 export interface DoorServices {
   lookup: DoorLookup;
   commands: DoorCommands;
+  admissionList?: AdmissionList;
 }
 
 const performanceIdSchema = z.uuid();
@@ -34,6 +36,7 @@ export function registerDoorRoutes(
 ) {
   if (!door) {
     for (const route of doorRoutes) app.openAPIRegistry.registerPath(route);
+    app.openAPIRegistry.registerPath(admissionListRoute);
     return;
   }
 
@@ -59,6 +62,22 @@ export function registerDoorRoutes(
     }
     c.set("staffActor", access.actor);
     await next();
+  });
+
+  app.openapi(admissionListRoute, async (c) => {
+    c.header("Cache-Control", "no-store");
+    const access = authorizeStaff(
+      (await resolveStaffActor?.(c.req.raw.headers)) ?? null,
+      "organizer",
+    );
+    if ("status" in access) return c.body(null, access.status);
+    const performanceId = performanceIdSchema.safeParse(c.req.param("performanceId"));
+    if (!performanceId.success) return c.body(null, 400);
+    const csv = await door.admissionList?.(performanceId.data, access.actor.id);
+    if (csv === null || csv === undefined) return c.body(null, 404);
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", 'attachment; filename="admission-list.csv"');
+    return c.body(csv, 200);
   });
 
   app.openapi({ ...listDoorPerformancesRoute, middleware: [anyStaff] }, async (c) =>

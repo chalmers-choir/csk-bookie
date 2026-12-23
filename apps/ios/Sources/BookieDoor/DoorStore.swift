@@ -943,6 +943,12 @@ extension DoorStore {
                 show(.paymentRequired(prompt), fromScan: fromScan)
             case .WRONG_PERFORMANCE:
                 show(.wrongEvent, fromScan: fromScan)
+            case .TICKET_VOIDED(let voided):
+                show(
+                    .failed(
+                        "Ticket \(voided.ticket.number) was cancelled or refunded. Don’t admit it."),
+                    fromScan: fromScan)
+                await refreshOpenBooking(voided.bookingId)
             case .IDEMPOTENCY_CONFLICT:
                 show(
                     .failed("Bookie rejected a repeated request. Scan or select the Ticket again."),

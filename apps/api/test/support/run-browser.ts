@@ -7,7 +7,7 @@ import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
-import { createPaymentAdmin } from "~/features/bookings/payment-admin";
+import { createPaymentAdmin } from "~/features/payments/payment-admin";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createDoorCommands } from "~/features/door/commands";

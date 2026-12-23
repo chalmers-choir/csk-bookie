@@ -1,7 +1,9 @@
+import { describeError, log } from "~/log";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { bookings, onlineCheckouts, tickets } from "~/features/bookings/tables";
+import { bookings, tickets } from "~/features/bookings/tables";
+import { onlineCheckouts } from "~/features/payments/tables";
 import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type { TicketDeliveryContent } from "./copy";
@@ -145,12 +147,17 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       )
       .returning({ id: ticketDeliveries.id });
     if (settled.length === 0) {
-      console.warn(`Ticket delivery ${claim.id} lost its claim before recording the outcome`);
+      log.warn("ticket_delivery_claim_lost", { deliveryId: claim.id });
     }
   }
 
   async function deliver(claim: Claim) {
     if (claim.attempts > maxAttempts) {
+      log.error("ticket_delivery_needs_attention", {
+        deliveryId: claim.id,
+        bookingId: claim.bookingId,
+        category: "interrupted",
+      });
       await settle(claim, { status: "needs_attention", errorCategory: "interrupted" });
       return;
     }
@@ -162,10 +169,17 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       await send(email);
     } catch (error) {
       const failure = classifySmtpError(error);
-      console.warn(
-        `Ticket delivery ${claim.id} attempt ${claim.attempts} failed: ${failure.category}`,
-      );
       const retry = failure.transient && claim.attempts < maxAttempts;
+      // needs_attention is an alert: an Organizer must resend or correct the address.
+      log[retry ? "warn" : "error"](
+        retry ? "ticket_delivery_failed" : "ticket_delivery_needs_attention",
+        {
+          deliveryId: claim.id,
+          bookingId: claim.bookingId,
+          attempt: claim.attempts,
+          category: failure.category,
+        },
+      );
       await settle(claim, {
         status: retry ? "queued" : "needs_attention",
         errorCategory: failure.category,
@@ -209,7 +223,7 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
       } while (rerun && !stopped);
     })()
       .catch((error: unknown) => {
-        console.error("Ticket delivery pass failed", error instanceof Error ? error.name : error);
+        log.error("ticket_delivery_pass_failed", describeError(error));
       })
       .finally(() => {
         running = null;

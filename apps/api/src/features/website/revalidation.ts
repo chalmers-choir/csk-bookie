@@ -1,3 +1,4 @@
+import { describeError, log } from "~/log";
 import type { MachineToken } from "~/auth/hub-machine-token";
 import { readHubConfig } from "~/auth/hub-sign-in";
 
@@ -68,10 +69,7 @@ export function createWebsiteRevalidation(
       } catch (error) {
         const delay = retryDelaysMs[attempt];
         if (delay === undefined) {
-          console.error(
-            "Could not ask the Choir website to revalidate its concerts",
-            error instanceof Error ? error.message : error,
-          );
+          log.error("website_revalidation_failed", describeError(error));
           return;
         }
         await wait(delay);

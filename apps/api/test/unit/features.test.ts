@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { featureReport } from "~/features-report";
 import { readTicketMailConfig } from "~/features/ticket-delivery/config";
-import { readMollieConfig } from "~/features/bookings/mollie";
+import { readMollieConfig } from "~/features/payments/mollie";
 
 test("disabled integrations explain dependencies without printing settings", () => {
   const env = {

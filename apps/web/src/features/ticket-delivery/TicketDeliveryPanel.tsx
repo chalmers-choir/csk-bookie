@@ -8,6 +8,8 @@ import { Badge } from "~/shared/ui/badge";
 import { SectionHeading } from "~/shared/page";
 import { Skeleton } from "~/shared/ui/skeleton";
 import { MailIcon, SendIcon } from "lucide-react";
+import { correctRecipient } from "~/features/bookings/booking-finance";
+import { Input } from "~/shared/ui/input";
 import { resendOriginalTickets, ticketDeliveryQuery } from "./ticket-delivery";
 
 const statusLabels: Record<TicketDelivery["status"], string> = {
@@ -37,6 +39,20 @@ export function TicketDeliveryPanel({
   const delivery = useQuery(query);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [email, setEmail] = useState("");
+  const [correcting, setCorrecting] = useState(false);
+  const correct = useMutation({
+    mutationFn: () => correctRecipient(bookingId, email),
+    retry: false,
+    onMutate: () => setNotice(null),
+    onSuccess: (summary) => {
+      queryClient.setQueryData(query.queryKey, summary);
+      setEmail("");
+      setCorrecting(false);
+      setNotice("Address saved. The Tickets are on their way to it.");
+    },
+    onError: () => setNotice("Couldn’t save the address. Check it and try again."),
+  });
   const resend = useMutation({
     mutationFn: () => resendOriginalTickets(bookingId),
     retry: false,
@@ -147,8 +163,44 @@ export function TicketDeliveryPanel({
               </li>
             ))}
           </ol>
+          {correcting ? (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                correct.mutate();
+              }}
+            >
+              <label className="grid gap-1 text-sm">
+                Correct address
+                <Input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </label>
+              <Button size="sm" variant="outline" type="submit" disabled={correct.isPending}>
+                Save and send
+              </Button>
+              <Button size="sm" variant="ghost" type="button" onClick={() => setCorrecting(false)}>
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              className="justify-self-start"
+              onClick={() => setCorrecting(true)}
+            >
+              Correct a mistyped address
+            </Button>
+          )}
           <p className="text-xs text-muted-foreground">
-            Resend sends the original Tickets to the saved address. The address can’t be changed.
+            Resend sends the original Tickets to the saved address. Before correcting it, check the
+            caller knows the Booking reference and name. The QR codes stay the same.
           </p>
         </>
       )}

@@ -1,3 +1,4 @@
+import { describeError, log } from "./log";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -8,9 +9,12 @@ import type { createLocalSignIn } from "./auth/local-staff";
 import type { ResolveStaffActor } from "./auth/staff";
 import type { VolunteerAccess } from "./auth/volunteer-access";
 import { registerVolunteerRoutes, type SignInLimit } from "./auth/volunteer-routes";
-import { registerPaymentAdmin, type createPaymentAdmin } from "./features/bookings/payment-admin";
-import { registerOnlineCheckoutRoutes } from "./features/bookings/online-routes";
-import type { createOnlineCheckout } from "./features/bookings/online-checkout";
+import { registerPaymentAdmin, type createPaymentAdmin } from "./features/payments/payment-admin";
+import { registerOnlineCheckoutRoutes } from "./features/payments/online-routes";
+import type { createOnlineCheckout } from "./features/payments/online-checkout";
+import type { BookingFinance } from "./features/payments/booking-finance";
+import { registerFinanceRoutes } from "./features/payments/finance-routes";
+import { type PublicLimits, registerPublicLimits } from "./public-limits";
 import { registerPublicBookingRoutes } from "./features/bookings/public-routes";
 import type { createPublicBooking } from "./features/bookings/public-service";
 import { registerDiscountRoutes } from "./features/discounts/routes";
@@ -76,6 +80,9 @@ interface AppDependencies {
   websiteConcerts?: WebsiteConcerts;
   /** Bookie's public origin, for absolute links in responses read by other apps. */
   publicOrigin?: string;
+  bookingFinance?: BookingFinance;
+  /** Rate limits for public booking routes. Off unless given. */
+  publicLimits?: PublicLimits;
 }
 
 export function createApp({
@@ -98,6 +105,8 @@ export function createApp({
   hubSignIn,
   websiteConcerts,
   publicOrigin,
+  bookingFinance,
+  publicLimits,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -119,12 +128,14 @@ export function createApp({
   app.use("/api/mollie/*", smallBody);
   app.use("/api/staff/sign-in", smallBody);
   app.use("/api/staff/payments/*", smallBody);
+  app.use("/api/staff/bookings/*", smallBody);
+  if (publicLimits) registerPublicLimits(app, publicLimits, webProxy);
 
   app.onError((error, c) => {
     if (error instanceof HTTPException && error.status === 400) {
       return c.json({ code: "INVALID_REQUEST" }, 400);
     }
-    console.error("API request failed", error.name);
+    log.error("request_failed", { path: c.req.path, ...describeError(error) });
     return c.json({ code: "INTERNAL_ERROR" }, 500);
   });
 
@@ -143,6 +154,7 @@ export function createApp({
   registerPublicBookingRoutes(app, reserveBooking);
   registerOnlineCheckoutRoutes(app, onlineCheckout);
   registerPaymentAdmin(app, paymentAdmin, resolveStaffActor);
+  registerFinanceRoutes(app, bookingFinance, resolveStaffActor);
   registerHubRoutes(app, hubSignIn);
   registerStaffRoutes(app, { resolveStaffActor, localSignIn });
   registerVolunteerRoutes(app, {

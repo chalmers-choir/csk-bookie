@@ -110,6 +110,8 @@ export type DoorOutcome =
   /** A newer check-in is active, so the targeted one was left alone. */
   | { kind: "stale_check_in"; ticket: DoorTicket }
   | { kind: "not_found" }
+  /** The Ticket was cancelled, refunded or charged back. */
+  | { kind: "ticket_voided"; ticket: DoorTicket }
   /** The API refused the request as sent. Refresh and choose again. */
   | { kind: "rejected" }
   | { kind: "access_lost" }
@@ -168,6 +170,8 @@ async function sendCheckIn(
   switch (error?.code) {
     case "PAYMENT_REQUIRED":
       return { kind: "payment_required", payment: error.payment };
+    case "TICKET_VOIDED":
+      return { kind: "ticket_voided", ticket: error.ticket };
     case "TICKET_NOT_FOUND":
     case "WRONG_PERFORMANCE":
       return { kind: "not_found" };
