@@ -1,3 +1,4 @@
+import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { log } from "~/log";
 import type { MachineToken } from "~/auth/hub-machine-token";
 import { readHubConfig } from "~/auth/hub-sign-in";
@@ -43,7 +44,7 @@ export function createWebsiteRevalidation(
   website: WebsiteConfig,
   {
     token,
-    fetch = globalThis.fetch,
+    fetch = fetchWithRequestId,
     schedule = (task) => void task,
     retryDelaysMs = [1000, 5000],
   }: {

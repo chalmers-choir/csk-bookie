@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { and, eq, gt, lte } from "drizzle-orm";
 import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
@@ -55,7 +56,10 @@ export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
  * CSK Hub's server metadata for Bookie's client, fetched once and fetched again after a failure.
  * `fetchHub` replaces `fetch` for discovery and every later Hub request, for tests.
  */
-export function createHubDiscovery(settings: HubConfig, fetchHub?: oidc.CustomFetch) {
+export function createHubDiscovery(
+  settings: HubConfig,
+  fetchHub = fetchWithRequestId as oidc.CustomFetch,
+) {
   let discovery: Promise<oidc.Configuration> | undefined;
   return function discover() {
     discovery ??= oidc
