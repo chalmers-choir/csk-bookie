@@ -26,6 +26,10 @@ export const ticketDeliveryErrorCategories = [
   "unknown",
 ] as const;
 
+/** Fixed choices rather than free text, so the audit trail cannot collect guest details. */
+export const recipientCorrectionReasons = ["mistyped", "not_receiving", "new_recipient"] as const;
+export type RecipientCorrectionReason = (typeof recipientCorrectionReasons)[number];
+
 export type TicketDeliveryErrorCategory = (typeof ticketDeliveryErrorCategories)[number];
 
 /**

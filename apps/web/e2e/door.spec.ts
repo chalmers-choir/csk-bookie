@@ -266,8 +266,9 @@ test("an Organizer reviews Ticket delivery and resends the original Tickets", as
   await expect(delivery.getByRole("listitem").first()).toContainText("Accepted by mail service");
   await expect(delivery).toContainText(email);
 
-  await delivery.getByRole("button", { name: "Correct a mistyped address" }).click();
+  await delivery.getByRole("button", { name: "Correct the address" }).click();
   await delivery.getByLabel("Correct address").fill("corrected-guest@example.com");
+  await delivery.getByLabel("Reason").selectOption("The guest mistyped it");
   await delivery.getByRole("button", { name: "Save and send" }).click();
   await expect(delivery.getByRole("status")).toContainText("earlier QR codes no longer work");
   await expect(delivery).toContainText("corrected-guest@example.com");

@@ -1,9 +1,10 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { createMiddleware } from "hono/factory";
-import { authorizeStaff, type ResolveStaffActor } from "~/auth/staff";
+import type { ResolveStaffActor } from "~/auth/staff";
 import type { Database } from "~/db/client";
 import { events, performances } from "~/features/events/tables";
+import { recordAudit } from "~/features/audit/record";
+import { organizerOnly, resolutionInput } from "./finance-routes";
 import type { CheckoutProvider } from "./mollie";
 import { molliePaymentIdPattern, type createOnlineCheckout } from "./online-checkout";
 import { bookingTotalDue } from "~/features/bookings/price";
@@ -99,6 +100,33 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
     await live.receive(id, row.molliePaymentId);
     return true;
   }
+
+  /** Close a paid checkout that got no Booking, after an Organizer settled it with the guest. */
+  async function resolveCheckout(id: string, actorId: string, note: string) {
+    return db.transaction(async (tx) => {
+      const [resolved] = await tx
+        .update(onlineCheckouts)
+        .set({ reviewResolvedAt: sql`statement_timestamp()` })
+        .where(
+          and(
+            eq(onlineCheckouts.id, id),
+            eq(onlineCheckouts.live, true),
+            eq(onlineCheckouts.status, "needs_review"),
+            isNull(onlineCheckouts.reviewResolvedAt),
+          ),
+        )
+        .returning({ performanceId: onlineCheckouts.performanceId });
+      if (!resolved) return false;
+      await recordAudit(tx, {
+        kind: "review_resolved",
+        actorId,
+        performanceId: resolved.performanceId,
+        details: { checkoutId: id, reason: "paid_without_booking", note },
+      });
+      return true;
+    });
+  }
+
   async function list(offset: number, review: boolean) {
     const c = onlineCheckouts;
     const rows = await db
@@ -110,13 +138,19 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
         reference: bookings.reference,
         paymentId: c.molliePaymentId,
         lines: c.lines,
-        status: sql<string>`case when ${c.status} = 'pending' and ${c.expiresAt} <= statement_timestamp() then 'expired' else ${c.status} end`,
+        status: sql<string>`case when ${c.status} = 'pending' and ${c.expiresAt} <= statement_timestamp() then 'expired'
+          when ${c.reviewResolvedAt} is not null then 'resolved' else ${c.status} end`,
       })
       .from(c)
       .innerJoin(performances, eq(performances.id, c.performanceId))
       .innerJoin(events, eq(events.id, performances.eventId))
       .leftJoin(bookings, eq(bookings.id, c.bookingId))
-      .where(and(eq(c.live, true), review ? eq(c.status, "needs_review") : undefined))
+      .where(
+        and(
+          eq(c.live, true),
+          review ? and(eq(c.status, "needs_review"), isNull(c.reviewResolvedAt)) : undefined,
+        ),
+      )
       .orderBy(desc(c.createdAt), desc(c.id))
       .limit(26)
       .offset(offset);
@@ -141,7 +175,8 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
       deliveriesNeedingAttention: number;
     }>(sql`select
       (select count(*)::int from ${onlineCheckouts}
-        where ${onlineCheckouts.status} = 'needs_review' and ${onlineCheckouts.live}) as "checkoutsNeedingReview",
+        where ${onlineCheckouts.status} = 'needs_review' and ${onlineCheckouts.live}
+          and ${onlineCheckouts.reviewResolvedAt} is null) as "checkoutsNeedingReview",
       (select count(*)::int from ${ticketDeliveries}
         where ${ticketDeliveries.status} = 'needs_attention') as "deliveriesNeedingAttention"`);
     const tests = await db
@@ -176,7 +211,7 @@ export function createPaymentAdmin(db: Database, live?: Live, demo?: DemoOptions
       })),
     };
   }
-  return { start, list, refresh, verifyDemo };
+  return { start, list, refresh, resolveCheckout, verifyDemo };
 }
 
 const base = {
@@ -261,22 +296,30 @@ const refresh = createRoute({
     200: bookingResponse("Checked with Mollie", z.object({ checked: z.boolean() })),
   },
 });
+const resolveCheckout = createRoute({
+  method: "post",
+  path: path + "/live/{id}/resolve",
+  security,
+  operationId: "resolveCheckoutReview",
+  description:
+    "Close the review of a paid checkout that got no Booking, once the guest has been refunded or booked by hand.",
+  request: {
+    params: z.object({ id: z.uuid() }),
+    body: { required: true, content: { "application/json": { schema: resolutionInput } } },
+  },
+  responses: {
+    ...errors,
+    409: bookingResponse("Nothing to resolve", z.object({ code: z.string() })),
+    200: bookingResponse("Resolved", z.object({ resolved: z.boolean() })),
+  },
+});
 
 export function registerPaymentAdmin(
   app: OpenAPIHono,
   service?: ReturnType<typeof createPaymentAdmin>,
   resolve?: ResolveStaffActor,
 ) {
-  const middleware = [
-    createMiddleware(async (c, next) => {
-      c.header("Cache-Control", "no-store");
-      const access = authorizeStaff((await resolve?.(c.req.raw.headers)) ?? null, "organizer");
-      if ("status" in access) return c.json({ code: access.code }, access.status);
-      if (c.req.method === "POST" && c.req.header("Sec-Fetch-Site") === "cross-site")
-        return c.json({ code: "STAFF_ACCESS_DENIED" }, 403);
-      await next();
-    }),
-  ];
+  const middleware = organizerOnly(resolve);
   app.openapi({ ...list, middleware }, async (c) => {
     const { offset, review } = c.req.valid("query");
     return service
@@ -292,6 +335,13 @@ export function registerPaymentAdmin(
     return (await service?.refresh(id, kind))
       ? c.json({ checked: true }, 200)
       : c.json({ code: "UNAVAILABLE" }, 404);
+  });
+  app.openapi({ ...resolveCheckout, middleware }, async (c) => {
+    if (!service) return c.json({ code: "UNAVAILABLE" }, 404);
+    const { id } = c.req.valid("param");
+    return (await service.resolveCheckout(id, c.get("actorId"), c.req.valid("json").note))
+      ? c.json({ resolved: true }, 200)
+      : c.json({ code: "NOTHING_TO_RESOLVE" }, 409);
   });
   app.post("/api/mollie/demo/:id", async (c) => {
     const id = z.uuid().safeParse(c.req.param("id"));

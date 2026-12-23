@@ -88,6 +88,10 @@ const cancellationInput = z
   })
   .openapi("CancellationInput");
 
+export const resolutionInput = z.strictObject({
+  note: z.string().trim().min(1).max(500).describe("What was done, without guest details"),
+});
+
 const getFinance = createRoute({
   method: "get",
   path,
@@ -150,14 +154,7 @@ const resolveReview = createRoute({
       required: true,
       content: {
         "application/json": {
-          schema: z.strictObject({
-            note: z
-              .string()
-              .trim()
-              .min(1)
-              .max(500)
-              .describe("What was done, without guest details"),
-          }),
+          schema: resolutionInput,
         },
       },
     },

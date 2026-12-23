@@ -7,7 +7,11 @@ import {
   getBookingFinance,
   resolveBookingReview,
 } from "~/api/generated/sdk.gen";
-import type { BookingFinance, CancellationInput } from "~/api/generated/types.gen";
+import type {
+  BookingFinance,
+  CancellationInput,
+  TicketRecipientInput,
+} from "~/api/generated/types.gen";
 import { staffDataKey } from "~/auth/staff-session";
 
 export function bookingFinanceQuery(bookingId: string) {
@@ -59,8 +63,8 @@ export async function resolveReview(bookingId: string, note: string) {
   return result.data;
 }
 
-export async function correctRecipient(bookingId: string, email: string) {
-  const result = await correctTicketRecipient({ client, path: { bookingId }, body: { email } });
+export async function correctRecipient(bookingId: string, body: TicketRecipientInput) {
+  const result = await correctTicketRecipient({ client, path: { bookingId }, body });
   if (!result.data) throw new Error("Couldn’t save the address.");
   return result.data;
 }

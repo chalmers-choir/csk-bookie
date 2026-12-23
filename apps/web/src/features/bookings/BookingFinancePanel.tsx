@@ -214,6 +214,8 @@ export function BookingFinancePanel({
                   <li key={index}>
                     {formatInEventTime(entry.occurredAt, timeZone)} · {entry.actor} ·{" "}
                     {entry.kind.replaceAll("_", " ")}
+                    {typeof entry.details.reason === "string" &&
+                      ` (${entry.details.reason.replaceAll("_", " ")})`}
                   </li>
                 ))}
               </ol>

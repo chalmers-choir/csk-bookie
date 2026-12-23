@@ -18,10 +18,12 @@ import { discountCodes, discountPriceClasses } from "~/features/discounts/tables
 import { createAdmissionList } from "~/features/door/admission-list";
 import { createDoorCommands } from "~/features/door/commands";
 import { createDoorLookup } from "~/features/door/lookup";
+import { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 import { performanceReservedTicketCount } from "~/features/events/reservations";
 import { performances } from "~/features/events/tables";
 import { createBookingFinance } from "~/features/payments/booking-finance";
 import type { CheckoutPayment, CheckoutProvider, ProviderRefund } from "~/features/payments/mollie";
+import { createPaymentAdmin } from "~/features/payments/payment-admin";
 import { createOnlineCheckout } from "~/features/payments/online-checkout";
 import { createPaymentReconciliation } from "~/features/payments/reconciliation";
 import { onlineCheckouts, refunds } from "~/features/payments/tables";
@@ -515,7 +517,7 @@ test("organizers export a minimal admission list and correct a mistyped address,
   const corrected = await staff(
     `/api/staff/bookings/${booking.id}/ticket-delivery/recipient`,
     "POST",
-    { email: "bo.berg@example.com" },
+    { email: "bo.berg@example.com", reason: "mistyped" },
   );
   expect(corrected.status).toBe(202);
   const [saved] = await database.db.select().from(bookings).where(eq(bookings.id, booking.id));
@@ -530,6 +532,13 @@ test("organizers export a minimal admission list and correct a mistyped address,
     expect.arrayContaining(["admission_list_exported", "booking_email_corrected"]),
   );
   expect(JSON.stringify(await database.db.select().from(auditEvents))).not.toContain("example.com");
+  const { history } = await (await staff(`/api/staff/bookings/${booking.id}`)).json();
+  expect(history).toContainEqual(
+    expect.objectContaining({
+      kind: "booking_email_corrected",
+      details: { reason: "mistyped" },
+    }),
+  );
 });
 
 test("retention removes contact details 30 days after the Performance but keeps the money records", async () => {
@@ -575,6 +584,146 @@ test("retention removes contact details 30 days after the Performance but keeps 
   expect((await readBooking(reviewed.id)).bookerEmail).toBe(reviewed.bookerEmail);
 
   expect(await retention.run()).toMatchObject({ bookings: 0, checkouts: 0 });
+});
+
+test("retention removes scan codes and check-in history but keeps which Tickets were used", async () => {
+  const { db } = database;
+  const { event, doorBooking, commands, reserved } = await setup("finance-retention-door", 10);
+  const booking = await doorBooking(2);
+  const reviewed = await doorBooking(1);
+  await db
+    .update(bookings)
+    .set({ reviewReason: "amount_mismatch", reviewOpenedAt: new Date() })
+    .where(eq(bookings.id, reviewed.id));
+  const ticketsOf = (id: string) =>
+    db.select().from(tickets).where(eq(tickets.bookingId, id)).orderBy(tickets.number);
+  const checkInsOf = (id: string) =>
+    db.select().from(ticketCheckIns).where(eq(ticketCheckIns.bookingId, id));
+  const admit = async (bookingId: string, ticketId: string) => {
+    await commands.recordPayment(event.id, bookingId, door);
+    const result = await commands.checkIn(
+      { performanceId: event.id, actorId: door, idempotencyKey: randomUUID() },
+      { ticketId },
+    );
+    if (result.status !== 200 || !("checkIn" in result.body)) throw new Error("Not admitted");
+    return result.body.checkIn.id;
+  };
+  const [first, second] = await ticketsOf(booking.id);
+  const [reviewedTicket] = await ticketsOf(reviewed.id);
+  await admit(booking.id, first!.id);
+  const undone = await admit(booking.id, second!.id);
+  await commands.undo(
+    { performanceId: event.id, actorId: door, idempotencyKey: randomUUID() },
+    undone,
+  );
+  await admit(reviewed.id, reviewedTicket!.id);
+  const reviewedCheckIns = await checkInsOf(reviewed.id);
+  const receipts = () =>
+    db.select().from(doorCommandReceipts).where(eq(doorCommandReceipts.performanceId, event.id));
+  const retention = createRetention(db, readRetentionPolicy({}));
+  const startDaysAgo = async (days: number) => {
+    const startsAt = new Date(Date.now() - days * 86_400_000);
+    await db.update(performances).set({ startsAt }).where(eq(performances.id, event.id));
+    return startsAt;
+  };
+
+  await startDaysAgo(29);
+  await retention.run();
+  expect(await ticketsOf(booking.id)).toEqual([first!, second!]);
+  expect(await checkInsOf(booking.id)).toHaveLength(2);
+  expect(await receipts()).toHaveLength(4);
+
+  const startsAt = await startDaysAgo(31);
+  const outcome = await retention.run();
+
+  expect(outcome).toMatchObject({ bookings: 1, scanCodes: 2, checkIns: 2, doorReceipts: 4 });
+  expect(await receipts()).toEqual([]);
+  const codes = (await ticketsOf(booking.id)).map(({ scanCode }) => scanCode);
+  expect(codes).toEqual([`removed-${first!.id}`, `removed-${second!.id}`]);
+  expect(await checkInsOf(booking.id)).toMatchObject([
+    { ticketId: first!.id, checkedInAt: startsAt, undoneAt: null },
+  ]);
+  const [saved] = await db.select().from(bookings).where(eq(bookings.id, booking.id));
+  expect(saved).toMatchObject({ idempotencyKey: null, requestFingerprint: null });
+  expect(await reserved()).toBe(3);
+  // An open review keeps everything until an Organizer resolves it.
+  expect(await ticketsOf(reviewed.id)).toEqual([reviewedTicket!]);
+  expect(await checkInsOf(reviewed.id)).toEqual(reviewedCheckIns);
+
+  expect(Object.values(await retention.run()).every((count) => count === 0)).toBe(true);
+  const removals = await db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.kind, "guest_data_removed"));
+  expect(JSON.stringify(removals)).not.toContain(first!.scanCode);
+});
+
+test("a paid checkout without a Booking keeps its contact until an Organizer resolves it", async () => {
+  const { db } = database;
+  const { event, app, mollie, checkout, webhook } = await setup("finance-checkout-review");
+  const admin = createPaymentAdmin(db, checkout);
+  const adminApp = createApp({
+    reserveBooking: createPublicBooking(db),
+    paymentAdmin: admin,
+    async resolveStaffActor(headers): Promise<StaffActor | null> {
+      const role = headers.get("fixture-role");
+      if (role === "organizer") return { id: organizer, role };
+      return role === "door" ? { id: door, role, performanceIds: [event.id] } : null;
+    },
+  });
+  const start = await app.request(`/api/performances/${event.id}/checkout`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": randomUUID() },
+    body: JSON.stringify({
+      name: "Cy Dahl",
+      email: "cy@example.com",
+      payment: "online",
+      quote: ordinaryQuote(1),
+    }),
+  });
+  const { checkoutId } = await start.json();
+  const paymentId = `tr_${checkoutId.replaceAll("-", "")}`;
+  const resolve = (role = "organizer") =>
+    adminApp.request(`/api/staff/payments/live/${checkoutId}/resolve`, {
+      method: "POST",
+      headers: { "fixture-role": role, "content-type": "application/json" },
+      body: JSON.stringify({ note: "Refunded in Mollie" }),
+    });
+  const read = async () =>
+    (await db.select().from(onlineCheckouts).where(eq(onlineCheckouts.id, checkoutId)))[0]!;
+  expect((await resolve()).status).toBe(409);
+
+  Object.assign(mollie.payments.get(paymentId)!, {
+    status: "paid",
+    amount: { currency: "SEK", value: "1.00" },
+  });
+  await webhook(checkoutId, paymentId);
+  await db
+    .update(onlineCheckouts)
+    .set({ expiresAt: new Date(Date.now() - 31 * 86_400_000) })
+    .where(eq(onlineCheckouts.id, checkoutId));
+  const retention = createRetention(db, readRetentionPolicy({}));
+  await retention.run();
+  expect(await read()).toMatchObject({ status: "needs_review", bookerEmail: "cy@example.com" });
+  expect((await admin.list(0, true)).payments.map(({ id }) => id)).toContain(checkoutId);
+
+  expect((await resolve("door")).status).toBe(403);
+  expect((await resolve()).status).toBe(200);
+  expect((await resolve()).status).toBe(409);
+  const review = await admin.list(0, true);
+  expect(review.payments.map(({ id }) => id)).not.toContain(checkoutId);
+  expect(review.exceptions.checkoutsNeedingReview).toBe(0);
+  const all = await admin.list(0, false);
+  expect(all.payments.find(({ id }) => id === checkoutId)?.status).toBe("resolved");
+
+  await retention.run();
+  expect(await read()).toMatchObject({
+    bookerName: removedName,
+    bookerEmail: removedEmail,
+    requestFingerprint: "",
+    checkoutUrl: null,
+    molliePaymentId: paymentId,
+  });
 });
 
 test("public booking routes are rate limited per client, and one address cannot hoard seat holds", async () => {

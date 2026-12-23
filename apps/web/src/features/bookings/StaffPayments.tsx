@@ -3,11 +3,17 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { CreditCardIcon, RefreshCwIcon } from "lucide-react";
 import { client } from "~/api/client";
-import { listPayments, refreshPayment, startDemoPayment } from "~/api/generated/sdk.gen";
+import {
+  listPayments,
+  refreshPayment,
+  resolveCheckoutReview,
+  startDemoPayment,
+} from "~/api/generated/sdk.gen";
 import { staffDataKey } from "~/auth/staff-session";
 import { formatMoney } from "~/shared/guest-locale";
 import { Button } from "~/shared/ui/button";
 import { Input } from "~/shared/ui/input";
+import { Textarea } from "~/shared/ui/textarea";
 import { Badge } from "~/shared/ui/badge";
 import { parsePrice } from "~/features/events/event-draft";
 
@@ -70,6 +76,14 @@ export function StaffPayments() {
       await history.refetch();
     },
   });
+  const resolve = useMutation({
+    retry: false,
+    mutationFn: async ({ id, note }: { id: string; note: string }) => {
+      const result = await resolveCheckoutReview({ client, path: { id }, body: { note } });
+      if (!result.data) throw new Error("Resolve failed");
+      await history.refetch();
+    },
+  });
   function verify(kind: "demo" | "live", id: string) {
     return (
       <Button
@@ -114,7 +128,7 @@ export function StaffPayments() {
             </Button>
           </div>
           {history.isLoading && <p role="status">Loading payments…</p>}
-          {(history.isError || check.isError || demo.isError) && (
+          {(history.isError || check.isError || resolve.isError || demo.isError) && (
             <p role="alert" className="text-destructive">
               Couldn’t reach the payment service. Refresh and try again.
             </p>
@@ -194,10 +208,35 @@ export function StaffPayments() {
                         ["pending", "expired"].includes(p.status) &&
                         verify("live", p.id)}
                       {p.status === "needs_review" && (
-                        <p className="w-full text-destructive">
-                          Paid without tickets. Check the actual amount and resolve in Mollie before
-                          issuing any refund.
-                        </p>
+                        <form
+                          className="grid w-full gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const note = new FormData(event.currentTarget).get("note");
+                            if (typeof note === "string") resolve.mutate({ id: p.id, note });
+                          }}
+                        >
+                          <p className="text-destructive">
+                            Paid without Tickets. Check the amount in Mollie, then refund it there
+                            or book the guest by hand before you resolve this.
+                          </p>
+                          <Textarea
+                            name="note"
+                            required
+                            maxLength={500}
+                            aria-label="What was done"
+                            placeholder="What was done, without guest details"
+                          />
+                          <Button
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            className="w-fit"
+                            disabled={resolve.isPending}
+                          >
+                            Mark as resolved
+                          </Button>
+                        </form>
                       )}
                     </li>
                   ))}

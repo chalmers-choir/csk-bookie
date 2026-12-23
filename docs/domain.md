@@ -20,7 +20,7 @@ The reserved count of a Performance is its confirmed Tickets plus active Seat ho
 
 ## Payment confirmation
 
-Mollie's webhook and the guest's return page both read the payment from Mollie and check its ID, mode, metadata, amount and currency. Concurrent confirmations produce one Booking, its Tickets and one queued email in one transaction. A late payment after the hold expired still confirms if capacity and the code's limit allow. Otherwise, or if the Performance changed time or Location, was unpublished or has started, or the amount does not match, the checkout goes to **needs review** without Tickets and an Organizer decides on a refund in Mollie.
+Mollie's webhook and the guest's return page both read the payment from Mollie and check its ID, mode, metadata, amount and currency. Concurrent confirmations produce one Booking, its Tickets and one queued email in one transaction. A late payment after the hold expired still confirms if capacity and the code's limit allow. Otherwise, or if the Performance changed time or Location, was unpublished or has started, or the amount does not match, the checkout goes to **needs review** without Tickets and an Organizer refunds it in Mollie or books the guest by hand, then resolves it with a note.
 
 A door Booking's amount due is the sum of its valid Tickets' door or online prices. A Door payment settles it once and records the staff member; a repeat returns the original mark. Test-mode payments from the Organizer demo use separate tables and never issue Tickets.
 
@@ -44,7 +44,7 @@ A Booking commits with a queued delivery. A worker in the API process claims it 
 
 - **Retries.** Network faults, timeouts and SMTP 4xx replies are retried after 30 seconds, 1, 2, 4 and 8 minutes. Authentication failures, SMTP 5xx and rendering failures are final. A final failure, or a sixth failed attempt, marks the delivery **needs attention**. Only a sanitized error category is stored.
 - **Accepted** means the mail server took the message, not that it reached the inbox. A worker that dies mid-send lets the lease expire, so a guest may get the same Tickets twice.
-- **Resend and correction.** An Organizer can resend the original Tickets, or correct a mistyped address and send the Tickets to it. A correction gives every valid Ticket a new scan code, so a code from an earlier email is refused at the door as unknown. An email already being sent to the earlier address carries only the old codes, and the Tickets are still sent to the new one. A correction is audited without storing either address in the audit trail. A cancelled Booking cannot be resent. A failed delivery never changes the Booking.
+- **Resend and correction.** An Organizer can resend the original Tickets, or correct a mistyped address and send the Tickets to it. A correction gives every valid Ticket a new scan code, so a code from an earlier email is refused at the door as unknown. An email already being sent to the earlier address carries only the old codes, and the Tickets are still sent to the new one. A correction is audited with one of three reasons (mistyped, not receiving, new recipient) and without either address. A cancelled Booking cannot be resent. A failed delivery never changes the Booking.
 
 ## Admission
 
@@ -65,7 +65,22 @@ Each client address may make 30 booking or checkout requests and 20 failed Disco
 
 ## Guest data retention
 
-A daily job removes guest data Bookie no longer needs. The names and emails of failed and expired checkouts are blanked after 30 days (`CHECKOUT_CONTACT_RETENTION_DAYS`). Bookings lose their contact details 30 days after their Performance starts (`GUEST_DATA_RETENTION_DAYS`), and so do the checkouts that paid for them, unless a review is open; amounts, Tickets and check-ins stay for the accounts. Demo payments go after 90 days. Each removal is audited without the removed data.
+A daily job removes guest data Bookie no longer needs, and running it again changes nothing. A Booking counts from its own Performance, not the Event's last one. The periods are `GUEST_DATA_RETENTION_DAYS` and `CHECKOUT_CONTACT_RETENTION_DAYS`, both 30 days by default.
+
+| Data                                                                | Removed                                                     |
+| ------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Booking contact, and the copy on the checkout that paid for it      | 30 days after the Performance starts                        |
+| Request fingerprints, which are derived from the contact            | With the contact                                            |
+| Ticket scan codes                                                   | With the contact                                            |
+| Check-in times and undone check-ins                                 | With the contact; that a Ticket was used stays              |
+| Stored door command outcomes                                        | 30 days after the Performance starts                        |
+| Contact on a failed or expired checkout                             | 30 days after it expired                                    |
+| Contact on a paid checkout that got no Booking                      | 30 days after it expired, once an Organizer has resolved it |
+| Demo payments                                                       | After 90 days                                               |
+| References, amounts, payment and refund IDs and dates, Void Tickets | Kept for the accounts and for late refunds and chargebacks  |
+| Email delivery times and error categories, audit trail              | Kept; they hold no contact details                          |
+
+A Booking under review keeps its data until the review is resolved. Each run that removes something is audited with counts only. Logs and exported admission lists live outside Bookie and are not covered.
 
 ## Audit trail
 

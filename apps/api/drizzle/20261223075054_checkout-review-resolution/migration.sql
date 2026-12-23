@@ -1,0 +1,2 @@
+ALTER TABLE "online_checkouts" ADD COLUMN "review_resolved_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "online_checkouts" ADD CONSTRAINT "online_checkouts_review_resolved" CHECK ("review_resolved_at" is null or "status" = 'needs_review');

@@ -751,11 +751,10 @@ describe("Scan codes after an address correction", () => {
     await pay(ids.concert, booking.id);
     await database.db.insert(ticketDeliveries).values({ bookingId: booking.id });
 
-    await createTicketDeliveries(database.db).correctRecipient(
-      booking.id,
-      ids.organizer,
-      "right@example.com",
-    );
+    await createTicketDeliveries(database.db).correctRecipient(booking.id, ids.organizer, {
+      email: "right@example.com",
+      reason: "mistyped",
+    });
 
     expect(await checkIn(ids.concert, { scanCode: issued[0]!.scanCode })).toMatchObject({
       status: 404,

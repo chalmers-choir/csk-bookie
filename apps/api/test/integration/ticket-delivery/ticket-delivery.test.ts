@@ -171,7 +171,7 @@ async function correct(bookingId: string, email: string, headers = organizerAuth
     {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, reason: "mistyped" }),
     },
   );
   return { status: response.status, body: await response.json() };
