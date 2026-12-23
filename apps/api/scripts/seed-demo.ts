@@ -7,6 +7,7 @@
  * Refuses the production database. Seeded Ticket deliveries are marked as already sent, so the
  * delivery worker never emails the example addresses.
  */
+import { Temporal } from "@js-temporal/polyfill";
 import { eq, inArray } from "drizzle-orm";
 import { connectDatabase } from "~/db/client";
 import { issueBooking } from "~/features/bookings/public-service";
@@ -41,7 +42,10 @@ function price(name: string, online: number, door: number | null = null): PriceC
 interface DemoPerformance {
   /** A Location that replaces the Event's. */
   locationOverride?: { venue: string; address: string };
-  startsAt: string;
+  /** Days from today. */
+  day: number;
+  /** Swedish time. */
+  time: string;
   capacity: number;
   draft?: boolean;
   bookingOpensAt?: string;
@@ -88,7 +92,8 @@ const demoEvents: DemoEvent[] = [
     address: "Övre Husargatan 21, Göteborg",
     performances: [
       {
-        startsAt: "2026-12-18T18:00:00Z",
+        day: 21,
+        time: "19:00",
         capacity: 220,
         bookings: [
           [2, 0],
@@ -102,7 +107,8 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        startsAt: "2026-12-19T14:00:00Z",
+        day: 22,
+        time: "15:00",
         capacity: 220,
         bookings: [
           [2, 0],
@@ -114,13 +120,22 @@ const demoEvents: DemoEvent[] = [
       },
       {
         locationOverride: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
-        startsAt: "2026-12-20T16:00:00Z",
+        day: 23,
+        time: "17:00",
         capacity: 220,
         draft: true,
       },
     ],
   },
 ];
+
+function startsAt({ day, time }: DemoPerformance) {
+  const local = Temporal.Now.plainDateISO(zone).add({ days: day }).toZonedDateTime({
+    timeZone: zone,
+    plainTime: time,
+  });
+  return new Date(local.epochMilliseconds);
+}
 
 const { db, close } = connectDatabase(databaseUrl);
 let guest = 0;
@@ -162,7 +177,7 @@ try {
           .values({
             eventId: event.id,
             ...show.locationOverride,
-            startsAt: new Date(show.startsAt),
+            startsAt: startsAt(show),
             timeZone: zone,
             capacity: show.capacity,
             bookingOpensAt: show.bookingOpensAt ? new Date(show.bookingOpensAt) : null,
