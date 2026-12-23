@@ -26,7 +26,7 @@ The API runs on Bun and uses Hono with `@hono/zod-openapi` for routing, Zod inpu
 
 Define tables in the owning feature or in auth and re-export them through [src/db/schema.ts](src/db/schema.ts) for Drizzle Kit. [Change the database](../../docs/development.md#change-the-database) has the migration workflow.
 
-The staff resolver reads an opaque session from the same-origin HTTP-only cookie or the `Authorization` bearer header. PostgreSQL stores the token's digest and links it to a Staff Actor and, for Door Staff, an Event grant; expiry and the grant are checked on every request. Protect an operation with `authorizeStaff` and the role or Event it needs, and Organizer-only finance routes with `organizerOnly`. Writes that a browser can send cross-site also use the same-origin guard. `GET /api/staff/session` returns the effective role or 401. The [domain guide](../../docs/domain.md#staff-access) describes the sign-in methods.
+The staff resolver reads an opaque session from the same-origin HTTP-only cookie or the `Authorization` bearer header. PostgreSQL stores the token's digest and links it to a Staff Actor and, for Door Staff, a grant for selected Performances; expiry and the grant are checked on every request. Protect an operation with `authorizeStaff` and the role or Performance it needs, and Organizer-only finance routes with `organizerOnly`. Writes that a browser can send cross-site also use the same-origin guard. `GET /api/staff/session` returns the effective role or 401. The [domain guide](../../docs/domain.md#staff-access) describes the sign-in methods.
 
 ## Configuration
 
