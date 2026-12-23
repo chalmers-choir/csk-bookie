@@ -1,4 +1,4 @@
-import { and, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { recordAudit } from "~/features/audit/record";
 import { performances } from "~/features/events/tables";
@@ -26,7 +26,7 @@ export function readRetentionPolicy(env: NodeJS.ProcessEnv): RetentionPolicy {
   };
   return {
     checkoutDays: days("CHECKOUT_CONTACT_RETENTION_DAYS", 30),
-    bookingDays: days("GUEST_DATA_RETENTION_DAYS", 400),
+    bookingDays: days("GUEST_DATA_RETENTION_DAYS", 30),
   };
 }
 
@@ -37,21 +37,6 @@ export function readRetentionPolicy(env: NodeJS.ProcessEnv): RetentionPolicy {
  */
 export function createRetention(db: Database, policy: RetentionPolicy) {
   async function run() {
-    const checkouts = await db
-      .update(onlineCheckouts)
-      .set({ bookerName: removedName, bookerEmail: removedEmail })
-      .where(
-        and(
-          inArray(onlineCheckouts.status, ["failed", "pending"]),
-          lt(
-            onlineCheckouts.expiresAt,
-            sql`statement_timestamp() - make_interval(days => ${policy.checkoutDays})`,
-          ),
-          sql`${onlineCheckouts.bookerEmail} <> ${removedEmail}`,
-        ),
-      )
-      .returning({ id: onlineCheckouts.id });
-
     const demos = await db
       .delete(demoPayments)
       .where(lt(demoPayments.createdAt, sql`statement_timestamp() - interval '90 days'`))
@@ -79,6 +64,33 @@ export function createRetention(db: Database, policy: RetentionPolicy) {
         ),
       )
       .returning({ id: bookings.id });
+
+    // After the Bookings, so that a paid checkout loses its copy of the contact in the same run.
+    const checkouts = await db
+      .update(onlineCheckouts)
+      .set({ bookerName: removedName, bookerEmail: removedEmail })
+      .where(
+        and(
+          sql`${onlineCheckouts.bookerEmail} <> ${removedEmail}`,
+          or(
+            and(
+              inArray(onlineCheckouts.status, ["failed", "pending"]),
+              lt(
+                onlineCheckouts.expiresAt,
+                sql`statement_timestamp() - make_interval(days => ${policy.checkoutDays})`,
+              ),
+            ),
+            inArray(
+              onlineCheckouts.bookingId,
+              db
+                .select({ id: bookings.id })
+                .from(bookings)
+                .where(eq(bookings.bookerEmail, removedEmail)),
+            ),
+          ),
+        ),
+      )
+      .returning({ id: onlineCheckouts.id });
 
     const outcome = { checkouts: checkouts.length, demos: demos.length, bookings: removed.length };
     if (outcome.checkouts + outcome.demos + outcome.bookings > 0)

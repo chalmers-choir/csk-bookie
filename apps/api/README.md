@@ -39,7 +39,7 @@ The staff resolver reads an opaque session from the same-origin HTTP-only cookie
 | Organizer demo       | `MOLLIE_TEST_API_KEY`, with the same origins                                                                         |
 | Hub sign-in, website | See [deploy](../../deploy/README.md)                                                                                 |
 | Public rate limits   | On by default; `PUBLIC_RATE_LIMITS=off` turns them off                                                               |
-| Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (400)                                            |
+| Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (30)                                             |
 | Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`                                                        |
 
 Mollie origins have no path, credentials or query string, and live checkout needs HTTPS. Gmail SMTP uses `smtp.gmail.com`, port 587, the full account email and an app password; port 465 uses implicit TLS. Without SMTP, deliveries stay queued until it is configured. Locally they go to Mailpit on port 1025.
