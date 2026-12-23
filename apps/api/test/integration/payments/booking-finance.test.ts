@@ -5,7 +5,12 @@ import { createApp } from "~/app";
 import type { StaffActor } from "~/auth/staff";
 import { staffActors } from "~/auth/tables";
 import { auditEvents } from "~/features/audit/tables";
-import { createRetention, removedEmail } from "~/features/bookings/retention";
+import {
+  createRetention,
+  readRetentionPolicy,
+  removedEmail,
+  removedName,
+} from "~/features/bookings/retention";
 import { createPublicBooking, issueBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { discountUsage } from "~/features/discounts/redemption";
@@ -527,22 +532,49 @@ test("organizers export a minimal admission list and correct a mistyped address,
   expect(JSON.stringify(await database.db.select().from(auditEvents))).not.toContain("example.com");
 });
 
-test("retention removes old contact details but keeps the money records", async () => {
+test("retention removes contact details 30 days after the Performance but keeps the money records", async () => {
   const { db } = database;
-  const { doorBooking } = await setup("finance-retention");
+  const { event, doorBooking, paidOnlineBooking } = await setup("finance-retention");
   const booking = await doorBooking(1);
+  const paid = await paidOnlineBooking(1);
+  const reviewed = await doorBooking(1);
   await db
-    .update(performances)
-    .set({ startsAt: new Date(Date.now() - 500 * 86_400_000) })
-    .where(eq(performances.id, booking.performanceId));
-  const outcome = await createRetention(db, { checkoutDays: 30, bookingDays: 400 }).run();
-  expect(outcome.bookings).toBeGreaterThanOrEqual(1);
-  const [saved] = await db.select().from(bookings).where(eq(bookings.id, booking.id));
-  expect(saved).toMatchObject({
-    bookerEmail: removedEmail,
+    .update(bookings)
+    .set({ reviewReason: "amount_mismatch", reviewOpenedAt: new Date() })
+    .where(eq(bookings.id, reviewed.id));
+  const retention = createRetention(db, readRetentionPolicy({}));
+  const startedDaysAgo = (days: number) =>
+    db
+      .update(performances)
+      .set({ startsAt: new Date(Date.now() - days * 86_400_000) })
+      .where(eq(performances.id, event.id));
+  const readBooking = async (id: string) =>
+    (await db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+  const readCheckout = async () =>
+    (await db.select().from(onlineCheckouts).where(eq(onlineCheckouts.id, paid.checkoutId)))[0]!;
+
+  await startedDaysAgo(29);
+  await retention.run();
+  expect((await readBooking(booking.id)).bookerEmail).toBe(booking.bookerEmail);
+  expect((await readCheckout()).bookerName).toBe("Ada Lind");
+
+  await startedDaysAgo(31);
+  await retention.run();
+  const removed = { bookerName: removedName, bookerEmail: removedEmail };
+  expect(await readBooking(booking.id)).toMatchObject({
+    ...removed,
     reference: booking.reference,
     lines: booking.lines,
   });
+  expect(await readBooking(paid.bookingId)).toMatchObject(removed);
+  expect(await readCheckout()).toMatchObject({
+    ...removed,
+    status: "confirmed",
+    molliePaymentId: paid.paymentId,
+  });
+  expect((await readBooking(reviewed.id)).bookerEmail).toBe(reviewed.bookerEmail);
+
+  expect(await retention.run()).toMatchObject({ bookings: 0, checkouts: 0 });
 });
 
 test("public booking routes are rate limited per client, and one address cannot hoard seat holds", async () => {
