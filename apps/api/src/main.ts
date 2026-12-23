@@ -1,9 +1,12 @@
+import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { log } from "./log";
 import { featureReport } from "./features-report";
 import { readFileSync } from "node:fs";
 import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
+
+logCrashes(log);
 
 const { env } = process;
 const templatePath = env.WEB_HTML_FILE;

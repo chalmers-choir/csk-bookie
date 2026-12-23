@@ -22,6 +22,7 @@ The API writes one JSON object per line, with the event in `msg`. Route these ev
 | `ticket_delivery.needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
 | `ticket_delivery.backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
 | `website.revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
+| `app.crashed`                       | The API stopped on an unexpected error                     | Read the error; Docker starts the API again             |
 | `request.failed`                    | An unexpected 500                                          | Read the error in the log line                          |
 
 Every audited action is also logged as `audit` with its kind and `"audit": true`. So are sign-ins, as `auth.signed_in`. A sign-in that fails is `auth.sign_in_failed`, with a `reason`.
