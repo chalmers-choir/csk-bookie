@@ -71,3 +71,24 @@ Permission given by an Organizer to a named person to act as Door Staff for sele
 
 **Volunteer sign-in code**:
 A reusable credential issued by Bookie for one named volunteer's Door Staff grant.
+
+**Void Ticket**:
+A Ticket that no longer admits anyone because it was cancelled, refunded or charged back. Its place goes back on sale unless it was already admitted.
+_Avoid_: Deleted ticket, invalid ticket
+
+**Cancellation**:
+An Organizer's decision to void some or all of a Booking's unadmitted Tickets, with or without a Refund.
+
+**Refund**:
+Money returned for a Booking, either through Mollie or paid out manually and recorded in Bookie. A Refund made directly in Mollie is noticed and recorded too.
+
+**Chargeback**:
+A payment the guest's bank reversed. It voids the unused Tickets and puts the Booking under Review.
+_Avoid_: Dispute (for the recorded outcome)
+
+**Review**:
+A Booking or paid checkout that Bookie cannot settle on its own and that waits for an Organizer's decision and note.
+_Avoid_: Exception (for a single case)
+
+**Admission list**:
+A download of every valid Ticket for a Performance, kept to admit guests on paper if the door loses its connection.

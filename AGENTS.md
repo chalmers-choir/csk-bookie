@@ -1,19 +1,17 @@
-## Agent skills
+## Project guides
 
-### Issue tracker
+The human guides are the only description of this project. Start from the table in `README.md`; do not add parallel documentation for agents.
 
-Issues and specs live in GitHub Issues. Read `docs/agents/issue-tracker.md` when working with tickets.
+- Read `docs/architecture.md` before changing code, and follow the code style in `docs/development.md`.
+- Read `docs/domain.md` before changing booking, payment, delivery or admission behaviour, and use the terms in `GLOSSARY.md` in code, tests, issues and proposals.
+- Check `docs/adr/` before proposing to change how something works. If a proposal conflicts with a decision, cite it and explain why to reopen it.
+- Update the guide that covers what you change. Track unfinished work in GitHub Issues, not in the guides.
 
-### Triage labels
+## Issues
 
-Use the default Matt Pocock triage labels. Read `docs/agents/triage-labels.md` when triaging an issue.
-
-### Domain docs
-
-The API and web apps share a single domain context. Read `docs/agents/domain.md` before exploring domain behavior or decisions.
+- Read `docs/agents/issue-tracker.md` when working with tickets.
+- Read `docs/agents/triage-labels.md` when triaging an issue.
 
 ## Releases
 
-Change only `VERSION` to declare a release. Review the PR preview before merging.
-Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
-and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
+Ordinary PRs need no release edits. See [releases](docs/development.md#releases).

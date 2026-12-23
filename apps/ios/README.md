@@ -10,7 +10,7 @@ Search by title or venue, then open an Event to manage shared details, Subchoirs
 
 Use Xcode 27.2 to match [Native CI](../../.github/workflows/native.yml). Open [Bookie.xcodeproj](Bookie.xcodeproj) and run the shared **Bookie** scheme on an iPhone or iPad simulator, or select **My Mac**. Approve the Swift OpenAPI Generator plugin if Xcode prompts on the first build.
 
-Start the local API using the [repo setup](../../README.md#run-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Set `BOOKIE_API_ORIGIN` explicitly for Release builds.
+Start the local API using the [repo setup](../../README.md#run-it-locally), then expand **Developer tools** on the Debug sign-in screen and select **Check API connection**. The check reads the seeded `winter-concert` Event through the generated client. Debug builds embed the API origin from [Debug.xcconfig](Bookie/Debug.xcconfig), which defaults to `http://localhost:3000` for the simulator and the Mac app. Set `BOOKIE_API_ORIGIN` explicitly for Release builds.
 
 ## Run on a physical iPhone
 
@@ -70,7 +70,18 @@ If the check can't reach the API, it shows the URL loading error.
 
 Use `BookieAPI.makeClient(serverURL:)` to create the generated `Client`. The factory supplies URLSession transport and date decoding that accepts ISO 8601 timestamps with or without fractional seconds. The app's connection check uses the generated `getPublicEvent` operation. The package tests exercise generated operations, including `getPublicEvent` and the door check-in and undo operations, with an injected transport.
 
-`BookieDoor` holds the door client state in `DoorStore`, an `@Observable` model over the generated client. It owns the Keychain session, Event selection, scan de-duplication, payment, undo and recovery of uncertain writes. Its tests drive it through a scripted fake API, so they need no simulator. The app target keeps the SwiftUI screens and the VisionKit scanner.
+`BookieDoor` holds the door client state in `DoorStore`, an `@Observable` model over the generated client. It owns the Keychain session, Event selection, scan de-duplication, payment, undo and recovery of uncertain writes. Its tests drive it through a scripted fake API, so they need no simulator. The app target keeps the SwiftUI screens and the VisionKit scanner, grouped like the web app's features:
+
+| Folder                                                  | Holds                                               |
+| ------------------------------------------------------- | --------------------------------------------------- |
+| [Bookie/App](Bookie/App/)                               | The app entry point and shared styling              |
+| [Bookie/Features/Auth](Bookie/Features/Auth/)           | Hub, volunteer and fixture sign-in                  |
+| [Bookie/Features/Events](Bookie/Features/Events/)       | Event selection                                     |
+| [Bookie/Features/Door](Bookie/Features/Door/)           | Scanner, result card, haptics and the Live Activity |
+| [Bookie/Features/Bookings](Bookie/Features/Bookings/)   | Find Booking and the Booking detail                 |
+| [Bookie/Features/Organizer](Bookie/Features/Organizer/) | Event management, payments and Door Staff grants    |
+
+Add a Swift file to the matching group in Xcode so the project file stays in step.
 
 When an API route changes, run `bun run generate:api` from the repo root to update the shared contract and browser SDK. Then build the native app or run the package tests to regenerate and compile the Swift client. Include the updated root contract and browser SDK with the API change.
 

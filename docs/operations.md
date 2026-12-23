@@ -1,0 +1,87 @@
+# Operations
+
+Runbooks for the people running a sale or a concert night. The [domain guide](domain.md) explains the rules behind each step, and [deploy](../deploy/README.md) covers configuration. Open problems belong in [GitHub Issues](https://github.com/chalmers-choir/csk-bookie/issues).
+
+## Check the system
+
+- `GET /api/health` returns 200 `{"status":"ok","version":…}` when the API and its database answer, and 503 `unavailable` when the database does not. It is the readiness check csk-infra uses after a deploy.
+- In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `BOOKIE_ORIGIN`; check that it is the stack you mean.
+- The API logs each feature that is off and which settings it is missing at start-up.
+
+## Alerts
+
+The API writes one JSON object per line. Route these events to an Organizer; they all mean a person has to act:
+
+| Event                               | Meaning                                                    | Runbook                                                 |
+| ----------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| `checkout_needs_review`             | A guest paid but got no Tickets                            | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment_review_opened`             | A refund, chargeback or mismatch needs a decision          | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment_exceptions_open`           | Reviews are still open after a reconciliation run          | [Payment exceptions](#handle-payment-exceptions)        |
+| `payment_reconciliation_incomplete` | Bookie could not reach Mollie for some payments            | Check Mollie's status page; the next run retries        |
+| `ticket_delivery_needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
+| `ticket_delivery_backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
+| `website_revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
+| `request_failed`                    | An unexpected 500                                          | Read the error in the log line                          |
+
+Every audited action is also logged as `audit` with its kind.
+
+## Before taking payments
+
+1. Back up PostgreSQL and rehearse a restore. Apply migrations before starting a new API.
+2. Tickets issued during earlier tests stay valid. Before reusing a tested Performance, list them without guest details:
+
+   ```sql
+   SELECT b.performance_id, b.reference, b.mollie_payment_id
+   FROM online_checkouts c JOIN bookings b ON b.id = c.booking_id
+   WHERE NOT c.live;
+   ```
+
+3. Set the Mollie variables (see [deploy](../deploy/README.md#enable-online-payments)) only in the production secret store. Verify Hub Organizer access, SMTP and the support address, and that `/api/mollie/webhook/` and `/api/mollie/demo/` reach the API without a login page.
+4. In **Staff → Online payments**, run the demo with several quantities and outcomes. Each should show its status and **Webhook received**; a manual check alone only proves Bookie can reach Mollie.
+5. After merchant activation, turn on online payment for one SEK Event and make a real purchase. Check the guest total, one Booking, one email, valid QR codes, paid status at the door and the payment ID in Mollie. Repeat with a Discount code and with door reservations if offered. Then make a refund from the Booking page and check it in Mollie.
+
+## Stop online sales
+
+Clear **Accept online payments with Mollie** on the Event. Keep the key and the webhook reachable so payments already in progress still confirm and refunds still sync. To stop door reservations too, pause bookings on the Performance. Before closing the box office, clear the exceptions below.
+
+## Handle payment exceptions
+
+**Staff → Online payments** lists everything that needs an Organizer: checkouts in review, deliveries needing attention and Bookings under review. Open each from there.
+
+- **Checkout in review** (paid, no Tickets). Check the payment ID and amount in Mollie. Either refund it in Mollie, which Bookie records on the next sync, or contact the guest and book them manually.
+- **Outside refund or chargeback.** Bookie already voided unused Tickets on a full refund or chargeback. Decide what happens to any Tickets left, cancel them from the Booking page if needed, then **Mark as resolved** with a note saying what you did.
+- **Failed refund.** Read the reason in Mollie (often an insufficient balance). Retry by cancelling again with the same choice, or refund manually and record it as manual.
+- **Amount mismatch.** Compare Mollie with the Booking and decide on a refund. Resolve with a note.
+- **Check now.** **Check with Mollie** on the Booking page reads it from Mollie at once instead of waiting for the next reconciliation.
+
+## Cancel or refund a Booking
+
+Open the Booking from Find Booking as an Organizer. Under **Payment and cancellation**, pick the Tickets to cancel, or all, and choose how to refund: through Mollie (online Bookings), as a manual refund you already paid out, or no refund. Admitted Tickets cannot be cancelled. Cancelled Tickets are refused at the door and their places go back on sale. Tell the guest yourself; Bookie does not email them about cancellations.
+
+## Fix ticket delivery
+
+On the Booking page under **Ticket delivery**:
+
+- **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct a mistyped address**. Bookie resends to it and audits the change.
+- **Needs attention** with a server category: check the SMTP settings and the Gmail app password, then **Resend**.
+- **Accepted but the guest has nothing:** ask them to check spam, then resend. Accepted only means the mail server took it.
+- **Backlog alert:** SMTP is down or not configured. Deliveries stay queued and go out once it works again; nothing is lost.
+
+Locally, every message lands in Mailpit.
+
+## The door loses its connection
+
+Before the doors open, an Organizer downloads **the outage admission list** from Find Booking for each Performance. Keep it on a laptop or printed, and treat it as confidential. If the network fails:
+
+1. Admit guests from the list by reference and name, and mark them on the list. Collect door payments for the amount due.
+2. Phones keep their pending writes and retry them with their original keys, but a phone without a connection cannot admit anyone authoritatively.
+3. When the connection returns, check in the marked Tickets and record the payments in Bookie, so the counts are right. Then delete the list.
+
+## Bookie is down before a concert
+
+1. Check `GET /api/health`. A 503 means the database does not answer: check the shared PostgreSQL in csk-infra. No answer at all means the API or Caddy is down: check the stack in Portainer and roll back to the previous image digest if a deploy caused it.
+2. If it will not be back by the doors, use the most recent admission list and the procedure above. Without one, admit guests by the Tickets in their email and settle later.
+
+## Guest data
+
+Retention runs daily (see [domain](domain.md#guest-data-retention)); the periods are environment variables. Exported admission lists and logs live outside Bookie, so delete lists after the concert. For a guest's request to see or delete their data, look the Booking up by reference and contact an Organizer with database access; Bookie has no self-service.
