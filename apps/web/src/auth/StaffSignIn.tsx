@@ -51,11 +51,12 @@ const problems: Record<SignInProblem, { title: string; description: string }> = 
   },
   fixtures_missing: {
     title: "Development identities aren’t set up",
-    description: "Run the database seed, then try again.",
+    description: "Run bun run db:seed, then try again.",
   },
   dev_sign_in_off: {
     title: "Development sign-in is turned off",
-    description: "Set BOOKIE_LOCAL_STAFF_SIGN_IN=true for the local API and restart it.",
+    description:
+      "Set BOOKIE_LOCAL_STAFF_SIGN_IN=true in .env, run the database seed and restart bun run dev.",
   },
   failed: {
     title: "Couldn’t sign in",
@@ -269,6 +270,14 @@ export function StaffSignIn({
               onClick={() => signIn.mutate({ kind: "fixture", role: "door" })}
             >
               Sign in as Door Staff
+            </Button>
+            <Button
+              variant="outline"
+              className="sm:col-span-2"
+              disabled={signIn.isPending}
+              onClick={() => setProblem("hub_denied")}
+            >
+              Sign in as ordinary member
             </Button>
           </div>
         </section>

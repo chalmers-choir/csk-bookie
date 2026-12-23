@@ -42,7 +42,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | Hub sign-in, website | See [deploy](../../deploy/README.md)                                                                                           |
 | Public rate limits   | On by default; `PUBLIC_RATE_LIMITS=off` turns them off                                                                         |
 | Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (30)                                                       |
-| Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`                                                                  |
+| Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`, which `bun run dev` sets                                        |
 
 Mollie origins have no path, credentials or query string, and live checkout needs HTTPS. Gmail SMTP uses `smtp.gmail.com`, port 587, the full account email and an app password; port 465 uses implicit TLS. Without SMTP, or with `EMAIL_MODE=log` (the default), deliveries stay queued until it is configured. Locally they go to Mailpit on port 1025.
 
