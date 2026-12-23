@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   release:
-    uses: chalmers-choir/.github/.github/workflows/app-release.yml@0eaab45fa19cbdc1e010938abcaf99fe39b5c8d4
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@1d0c3a341609e3f7ad656c77a974dde23a74b5eb
     permissions:
       contents: write
       pull-requests: write
@@ -17,7 +17,7 @@ jobs:
     secrets:
       CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
-      shared-ref: 0eaab45fa19cbdc1e010938abcaf99fe39b5c8d4
+      shared-ref: 1d0c3a341609e3f7ad656c77a974dde23a74b5eb
       migrations: apps/api/drizzle
       images: |
         [
