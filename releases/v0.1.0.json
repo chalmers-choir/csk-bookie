@@ -8,26 +8,6 @@
         {
           "title": "Cancelled tickets",
           "description": "Bookie shows when a ticket has been cancelled and doesn’t let you check it in."
-        },
-        {
-          "title": "Cancel and refund",
-          "description": "Open a booking and go to Payment and cancellation. Choose the tickets to cancel, and whether to refund them through Mollie, record a refund you have already made, or give none. The places go back on sale. Bookie doesn’t email the guest, so let them know yourself.",
-          "organizer": true
-        },
-        {
-          "title": "Payments that need a decision",
-          "description": "Refunds and disputed payments in Mollie now show up in Bookie. Cases that need a decision are listed under Online payments.",
-          "organizer": true
-        },
-        {
-          "title": "Misspelled email address",
-          "description": "Correct the address under Ticket delivery in the booking. Bookie then sends the tickets there.",
-          "organizer": true
-        },
-        {
-          "title": "If the connection fails",
-          "description": "Before the concert, download the outage admission list for each performance from the page where you search for bookings. It contains guest details, so keep it safe and delete it afterwards.",
-          "organizer": true
         }
       ]
     },
@@ -37,26 +17,6 @@
         {
           "title": "Avbokade biljetter",
           "description": "Bookie visar när en biljett är avbokad och låter dig inte checka in den."
-        },
-        {
-          "title": "Avboka och återbetala",
-          "description": "Öppna en bokning och gå till Payment and cancellation. Välj vilka biljetter som ska avbokas och om du vill återbetala via Mollie, registrera en återbetalning du redan har gjort eller avstå från återbetalning. Platserna går att boka igen. Bookie mejlar inte gästen, så meddela gästen själv.",
-          "organizer": true
-        },
-        {
-          "title": "Betalningar som kräver beslut",
-          "description": "Återbetalningar och bestridda betalningar i Mollie syns nu i Bookie. Fall som kräver ett beslut finns under Online payments.",
-          "organizer": true
-        },
-        {
-          "title": "Felstavad e-postadress",
-          "description": "Rätta adressen under Ticket delivery i bokningen. Bookie skickar sedan biljetterna dit.",
-          "organizer": true
-        },
-        {
-          "title": "Om uppkopplingen försvinner",
-          "description": "Ladda ner reservlistan för varje föreställning före konserten, på sidan där du söker efter bokningar. Den innehåller gästernas uppgifter, så förvara den säkert och radera den efteråt.",
-          "organizer": true
         }
       ]
     }

@@ -27,6 +27,8 @@ const webBuild = await mkdtemp(join(tmpdir(), "bookie-browser-"));
 try {
   const build = Bun.spawn(["bun", "run", "build", "--outDir", webBuild], {
     cwd: webDirectory,
+    // A version with release notes, so the announcement journey doesn't depend on VERSION.
+    env: { ...process.env, APP_VERSION: "0.1.0" },
     stdout: "inherit",
     stderr: "inherit",
   });

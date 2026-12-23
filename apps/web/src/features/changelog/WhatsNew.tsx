@@ -3,25 +3,8 @@ import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "~/shared/ui/button";
 
-type Locale = "en" | "sv";
-type Release = {
-  version: string;
-  date: string;
-  locales: Record<
-    Locale,
-    { summary: string; changes: { title: string; description: string; organizer?: boolean }[] }
-  >;
-};
-
-const files = import.meta.glob<Release>("../../../../../releases/v*.json", {
-  eager: true,
-  import: "default",
-});
-const releases = Object.values(files).sort(
-  (a, b) =>
-    b.date.localeCompare(a.date) || b.version.localeCompare(a.version, "en", { numeric: true }),
-);
-const [current] = releases;
+import type { Locale, Release } from "./releases";
+import { useReleases } from "./use-releases";
 
 function useLanguage() {
   const [locale, setLocale] = useState<Locale>(() =>
@@ -40,16 +23,8 @@ function useLanguage() {
   return { locale, toggle };
 }
 
-function Notes({
-  release,
-  locale,
-  organizer,
-}: {
-  release: Release;
-  locale: Locale;
-  organizer: boolean;
-}) {
-  const notes = release.locales[locale];
+function Notes({ release }: { release: Release }) {
+  const { locale } = release;
   return (
     <article className="space-y-4 leading-relaxed">
       <h2 className="font-semibold">
@@ -61,28 +36,27 @@ function Notes({
           })}
         </time>
       </h2>
-      <p>{notes.summary}</p>
-      {notes.changes
-        .filter((note) => organizer || !note.organizer)
-        .map((note) => (
-          <div key={note.title}>
-            <h3 className="font-medium">
-              {note.title}
-              {note.organizer && (
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {locale === "sv" ? "Endast arrangörer" : "Organizers only"}
-                </span>
-              )}
-            </h3>
-            <p className="text-muted-foreground">{note.description}</p>
-          </div>
-        ))}
+      <p>{release.summary}</p>
+      {release.changes.map((note) => (
+        <div key={note.title}>
+          <h3 className="font-medium">
+            {note.title}
+            {note.organizer && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {locale === "sv" ? "Endast arrangörer" : "Organizers only"}
+              </span>
+            )}
+          </h3>
+          <p className="text-muted-foreground">{note.description}</p>
+        </div>
+      ))}
     </article>
   );
 }
 
 export function Changelog({ organizer }: { organizer: boolean }) {
   const { locale, toggle } = useLanguage();
+  const { history } = useReleases({ locale, organizer });
   return (
     <section lang={locale} className="mx-auto max-w-2xl divide-y [&>article]:py-7">
       <div className="flex items-center justify-between py-6">
@@ -91,37 +65,51 @@ export function Changelog({ organizer }: { organizer: boolean }) {
         </h1>
         {toggle}
       </div>
-      {releases.map((release) => (
-        <Notes key={release.version} release={release} locale={locale} organizer={organizer} />
+      {history.map((release) => (
+        <Notes key={release.version} release={release} />
       ))}
     </section>
   );
 }
 
-function hasRead(key: string) {
+function readVersion(key: string) {
   try {
-    return localStorage.getItem(key) === current?.version;
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
+/** Announces the running version until this person dismisses it, and always links to the history. */
 export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: boolean }) {
   const key = `bookie:news:${staffId}:${organizer ? "organizer" : "door"}`;
-  const [seen, setSeen] = useState(() => hasRead(key));
+  const [readUpTo, setReadUpTo] = useState(() => readVersion(key));
   const dialog = useRef<HTMLDialogElement>(null);
   const { locale, toggle } = useLanguage();
+  const { current } = useReleases({ locale, organizer });
   const sv = locale === "sv";
-  const version = current?.version;
+  const historyLink = (
+    <Link className="block underline underline-offset-4" to="/changelog">
+      {sv ? "Versionshistorik" : "Changelog"}
+    </Link>
+  );
+  if (!current) {
+    return (
+      <section lang={locale} className="mt-4 text-sm">
+        {historyLink}
+      </section>
+    );
+  }
+  const { version } = current;
+  const seen = readUpTo === version;
   function dismiss() {
-    setSeen(true);
+    setReadUpTo(version);
     try {
-      if (version) localStorage.setItem(key, version);
+      localStorage.setItem(key, version);
     } catch {
       /* Keep dismissed for this visit. */
     }
   }
-  if (!current) return null;
   const title = sv ? "Nytt i Bookie" : "What’s new in Bookie";
   return (
     <section lang={locale} className="mt-4 text-sm">
@@ -146,7 +134,7 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
         </button>
         {!seen && (
           <>
-            <p>{current.locales[locale].summary}</p>
+            <p>{current.summary}</p>
             <Button
               variant="ghost"
               size="icon"
@@ -158,9 +146,7 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
             </Button>
           </>
         )}
-        <Link className="block underline underline-offset-4" to="/changelog">
-          {sv ? "Versionshistorik" : "Changelog"}
-        </Link>
+        {historyLink}
       </div>
       <dialog
         ref={dialog}
@@ -181,7 +167,7 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
             <X />
           </Button>
         </div>
-        <Notes release={current} locale={locale} organizer={organizer} />
+        <Notes release={current} />
       </dialog>
     </section>
   );

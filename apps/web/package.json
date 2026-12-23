@@ -6,11 +6,13 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
+    "test:unit": "bun test ./src/",
     "generate:client": "openapi-ts",
     "test:e2e": "bun ../api/test/support/run-browser.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@chalmers-choir/release-notes": "0.2.0",
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource-variable/schibsted-grotesk": "5.3.0",
     "@tanstack/react-form": "1.33.5",

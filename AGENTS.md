@@ -14,4 +14,4 @@ The human guides are the only description of this project. Start from the table 
 
 ## Releases
 
-Ordinary PRs need no release edits. See [releases](docs/development.md#releases).
+Ordinary PRs need no release edits. Before releasing or writing release notes, read [releases](docs/development.md#releases).

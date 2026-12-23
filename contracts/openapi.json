@@ -3273,6 +3273,16 @@
                     },
                     "version": {
                       "type": "string"
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "development",
+                        "test",
+                        "preview",
+                        "staging",
+                        "production"
+                      ]
                     }
                   },
                   "required": [
@@ -3299,6 +3309,16 @@
                     },
                     "version": {
                       "type": "string"
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "development",
+                        "test",
+                        "preview",
+                        "staging",
+                        "production"
+                      ]
                     }
                   },
                   "required": [

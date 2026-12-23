@@ -1047,6 +1047,7 @@ export type GetHealthErrors = {
     503: {
         status: 'ok' | 'unavailable';
         version: string;
+        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
     };
 };
 
@@ -1059,6 +1060,7 @@ export type GetHealthResponses = {
     200: {
         status: 'ok' | 'unavailable';
         version: string;
+        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
     };
 };
 

@@ -9,18 +9,20 @@ function appWith(checkDatabase: () => Promise<unknown>) {
   return createApp({ checkDatabase, reserveBooking } as Parameters<typeof createApp>[0]);
 }
 
-test("health reports ok with the image's version once the database answers", async () => {
+test("health reports ok with the image's version and environment once the database answers", async () => {
   process.env.APP_VERSION = "1.2.3";
+  process.env.ENVIRONMENT = "staging";
 
   const response = await appWith(async () => {}).request("/api/health");
 
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(await response.json()).toEqual({ status: "ok", version: "1.2.3" });
+  expect(await response.json()).toEqual({ status: "ok", version: "1.2.3", environment: "staging" });
 });
 
 test("health answers 503 when the database doesn't", async () => {
   process.env.APP_VERSION = "1.2.3";
+  delete process.env.ENVIRONMENT;
 
   const response = await appWith(async () => {
     throw new Error("connection refused");
