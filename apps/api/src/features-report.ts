@@ -11,7 +11,6 @@ export function featureReport(env: NodeJS.ProcessEnv, web: boolean) {
       : `✓ Mollie (${label})`;
   }
   return [
-    `CSK Bookie ${env.APP_VERSION ?? "dev"} — features`,
     "✓ Database",
     web ? "✓ Public pages" : "✗ Public pages missing WEB_HTML_FILE",
     hubStatus(env),
@@ -23,5 +22,5 @@ export function featureReport(env: NodeJS.ProcessEnv, web: boolean) {
     ticketMailStatus(env),
     checkout("test", "MOLLIE_TEST_API_KEY"),
     checkout("live", "MOLLIE_LIVE_API_KEY"),
-  ].join("\n");
+  ];
 }

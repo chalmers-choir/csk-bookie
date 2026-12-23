@@ -1,4 +1,4 @@
-import { describeError, log } from "~/log";
+import { log } from "~/log";
 import type { MachineToken } from "~/auth/hub-machine-token";
 import { readHubConfig } from "~/auth/hub-sign-in";
 
@@ -69,7 +69,7 @@ export function createWebsiteRevalidation(
       } catch (error) {
         const delay = retryDelaysMs[attempt];
         if (delay === undefined) {
-          log.error("website_revalidation_failed", describeError(error));
+          log.error("website_revalidation_failed", { err: error });
           return;
         }
         await wait(delay);

@@ -9,7 +9,7 @@ test("disabled integrations explain dependencies without printing settings", () 
     SMTP_PASSWORD: "private",
     MOLLIE_TEST_API_KEY: "test_private",
   };
-  const report = featureReport(env, true);
+  const report = featureReport(env, true).join("\n");
   expect(report).toContain("needs Hub sign-in");
   expect(report).toContain("SMTP_USERNAME");
   expect(report).toContain("MOLLIE_RETURN_ORIGIN");

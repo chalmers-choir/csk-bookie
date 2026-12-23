@@ -8,7 +8,7 @@ import { bookingTotalDue, ticketLineClassIds, ticketUnitPrices } from "~/feature
 import { bookings, tickets, type TicketVoidReason } from "~/features/bookings/tables";
 import { discountCodes } from "~/features/discounts/tables";
 import { ticketCheckIns } from "~/features/door/tables";
-import { log, describeError } from "~/log";
+import { log } from "~/log";
 import {
   type CheckoutProvider,
   type ProviderRefund,
@@ -247,7 +247,7 @@ export function createBookingFinance(
         }));
     } catch (error) {
       if (!isProviderRejection(error)) {
-        log.warn("refund_submit_retry", { refundId, ...describeError(error) });
+        log.warn("refund_submit_retry", { refundId, err: error });
         return;
       }
       await db.transaction(async (tx) => {

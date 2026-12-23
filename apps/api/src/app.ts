@@ -1,4 +1,5 @@
-import { describeError, log } from "./log";
+import { requestLogger } from "@chalmers-choir/logging/hono";
+import { log } from "./log";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -117,6 +118,7 @@ export function createApp({
     },
   });
 
+  app.use(requestLogger(log));
   app.use("*", async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
@@ -138,7 +140,7 @@ export function createApp({
     if (error instanceof HTTPException && error.status === 400) {
       return c.json({ code: "INVALID_REQUEST" }, 400);
     }
-    log.error("request_failed", { path: c.req.path, ...describeError(error) });
+    log.error("request_failed", { err: error });
     return c.json({ code: "INTERNAL_ERROR" }, 500);
   });
 

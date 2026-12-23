@@ -15,6 +15,7 @@ import {
   readWebsiteConfig,
   websiteRevalidateScope,
 } from "~/features/website/revalidation";
+import { log } from "~/log";
 import { insertEvent } from "../../support/fixtures";
 import { ordinaryPrice } from "../../support/pricing-fixtures";
 import { createTestDatabase } from "../../support/test-db";
@@ -320,7 +321,7 @@ test("Bookie asks CSK Hub for a website token and reuses it until shortly before
 });
 
 test("a failing website or CSK Hub never fails the Organizer's write", async () => {
-  const errors = spyOn(console, "error").mockImplementation(() => {});
+  const errors = spyOn(log, "error").mockImplementation(() => {});
   try {
     const { event, performance } = await newShow();
     websiteAnswers.push(() => new Response(null, { status: 503 }));
