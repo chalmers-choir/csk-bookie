@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/main.ts",
+    "dev": "bun --watch src/main.ts | pino-pretty --colorize --singleLine --ignore service,version,environment",
     "start": "bun src/main.ts",
     "build": "bun build src/main.ts --target=bun --outdir=dist",
     "typecheck": "tsc --noEmit",
@@ -17,7 +17,7 @@
     "test:integration": "bun test ./test/integration/"
   },
   "dependencies": {
-    "@chalmers-choir/logging": "0.1.0",
+    "@chalmers-choir/logging": "0.2.0",
     "@chalmers-choir/maintenance": "0.2.0",
     "@hono/zod-openapi": "1.6.3",
     "@js-temporal/polyfill": "^0.5.1",
@@ -36,6 +36,7 @@
   "devDependencies": {
     "@types/nodemailer": "8.0.2",
     "@types/qrcode": "1.5.6",
-    "drizzle-kit": "1.0.0-rc.6"
+    "drizzle-kit": "1.0.0-rc.6",
+    "pino-pretty": "13.2.0"
   }
 }
