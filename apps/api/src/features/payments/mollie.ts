@@ -81,6 +81,8 @@ export function readMollieConfig(env: NodeJS.ProcessEnv) {
   return { liveKey, testKey, returnOrigin, webhookOrigin };
 }
 
+export type MollieConfig = NonNullable<ReturnType<typeof readMollieConfig>>;
+
 export function createMollieProvider(apiKey: string, httpClient?: HTTPClient): CheckoutProvider {
   const client = new Client({ security: { apiKey }, httpClient });
 

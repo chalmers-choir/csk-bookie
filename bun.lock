@@ -15,7 +15,7 @@
       "name": "@csk-bookie/api",
       "dependencies": {
         "@chalmers-choir/logging": "0.2.0",
-        "@chalmers-choir/maintenance": "0.2.0",
+        "@chalmers-choir/maintenance": "0.3.0",
         "@hono/zod-openapi": "1.6.3",
         "@js-temporal/polyfill": "^0.5.1",
         "@scalar/hono-api-reference": "0.12.22",
@@ -125,7 +125,7 @@
 
     "@chalmers-choir/logging": ["@chalmers-choir/logging@0.2.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-HNFJmQZ2CHEy8NSlcOC0GWz+YW/7SFr3tz5prAiUiw5yg5eM2pFxNd24KodCQpU9QdJuzVOdaFwlT7sV2FRHHw=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.2.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-jad5hchlOwaSirKNWFy7NnfzAppPBnxGeGMqQ0kM2JxtvSJlG2cgvYUFxR5cChUQ9PatOc8vGuum4HG18ekLOw=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.3.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-+YLmJVvOQ0DXda75WDoMeWF6y5cAKYFlgi9DoimLAzRXnp7LvZg/5satNK/rPbT8DpCSgY51qbHDK6+WMLiz9A=="],
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 

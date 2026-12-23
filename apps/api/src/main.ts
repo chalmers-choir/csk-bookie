@@ -1,3 +1,4 @@
+import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { readEnv } from "./env";
 import { log } from "./log";
 import { featureReport } from "./features-report";
@@ -7,7 +8,7 @@ import { createRuntime } from "./runtime";
 
 const env = readEnv(process.env);
 const templatePath = env.WEB_HTML_FILE;
-const { app, close, deliveryWorker, maintenance } = createRuntime(env, {
+const { app, close, deliveryWorker, maintenance, featureChecks } = createRuntime(env, {
   enableTicketDelivery: true,
   web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
 });
@@ -21,8 +22,14 @@ const server = Bun.serve({
 log.info("api_listening", { url: server.url.href, features });
 deliveryWorker?.start();
 maintenance?.start();
+// Deployed stacks only: the health page in Grafana reads these.
+const stopChecks =
+  env.NODE_ENV === "production"
+    ? reportChecks(featureChecks, (result) => log.info("feature.checked", result))
+    : undefined;
 
 async function shutdown() {
+  stopChecks?.();
   await server.stop();
   await deliveryWorker?.stop();
   await maintenance?.stop();
