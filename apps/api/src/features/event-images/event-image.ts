@@ -28,18 +28,43 @@ export const eventImage = z
 
 export const optionalEventImage = eventImage.nullable();
 
+export const eventPoster = z
+  .strictObject({
+    url: z
+      .string()
+      .describe(
+        "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. " +
+          "A new poster gets a new URL.",
+      )
+      .openapi({
+        example: "https://bookie.chalmerssangkor.se/api/events/winter-concert/poster/Xq3v9sKd2mPa",
+      }),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  })
+  .describe(
+    "The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own.",
+  );
+
+export const optionalEventPoster = eventPoster.nullable();
+
+export type EventPoster = z.infer<typeof eventPoster>;
 export type EventImage = z.infer<typeof eventImage>;
 export type FocalPoint = z.infer<typeof focalPoint>;
 
-/** The Event's image as stored on the Event row. `storageKey` stays inside Bookie. */
-export interface EventImageRecord {
+/** The Event's poster as stored on the Event row. `storageKey` stays inside Bookie. */
+export interface EventPosterRecord {
   storageKey: string;
   version: string;
+  width: number;
+  height: number;
+}
+
+/** The Event's image as stored on the Event row, with what guests need to know about it. */
+export interface EventImageRecord extends EventPosterRecord {
   alt: string;
   credit: string | null;
   focalPoint: FocalPoint;
-  width: number;
-  height: number;
 }
 
 export function publicImagePath(slug: string, version: string) {
@@ -60,6 +85,21 @@ export function toEventImage(
   url: (version: string) => string,
 ): EventImage {
   return { url: url(version), alt, credit, focalPoint, width, height };
+}
+
+export function publicPosterUrl(origin: string, slug: string, version: string) {
+  return new URL(`/api/events/${slug}/poster/${version}`, origin).href;
+}
+
+export function organizerPosterPath(eventId: string, version: string) {
+  return `/api/staff/events/${eventId}/poster/${version}`;
+}
+
+export function toEventPoster(
+  { version, width, height }: EventPosterRecord,
+  url: (version: string) => string,
+): EventPoster {
+  return { url: url(version), width, height };
 }
 
 export function lacksAltText(image: EventImageRecord | null) {

@@ -1,6 +1,6 @@
 import { CalendarDaysIcon, MapPinIcon, TicketIcon } from "lucide-react";
 import { motion } from "motion/react";
-import type { PublicPerformance } from "~/api/generated/types.gen";
+import type { PublicEvent, PublicPerformance } from "~/api/generated/types.gen";
 import { type GuestPerformance, placesWithDirections } from "./guest-performance";
 import {
   formatEventDateTime,
@@ -194,6 +194,36 @@ export function Directions({
         </div>
       ))}
     </motion.section>
+  );
+}
+
+/** The Event's poster, shown whole, with a link to it in full size. */
+export function Poster({
+  event: { poster, title },
+  locale,
+}: {
+  event: Pick<PublicEvent, "poster" | "title">;
+  locale: GuestLocale;
+}) {
+  if (!poster) return null;
+  return (
+    <motion.a
+      href={poster.url}
+      target="_blank"
+      rel="noreferrer"
+      className="block w-fit max-w-full"
+      variants={programmeEntrance}
+      custom={3}
+    >
+      <img
+        src={poster.url}
+        alt={guestMessages[locale].posterFor(title)}
+        width={poster.width}
+        height={poster.height}
+        loading="lazy"
+        className="h-auto w-full max-w-sm rounded-xl border"
+      />
+    </motion.a>
   );
 }
 

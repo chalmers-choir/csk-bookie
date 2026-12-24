@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const photo = fileURLToPath(new URL("../../api/test/fixtures/images/photo.png", import.meta.url));
 
-test("an Organizer adds an Event image that guests see with its alt text and credit", async ({
+test("an Organizer adds an Event image and a poster that guests see", async ({
   page,
   browser,
   baseURL,
@@ -63,6 +63,8 @@ test("an Organizer adds an Event image that guests see with its alt text and cre
   await page.keyboard.press("ArrowLeft");
   await page.getByRole("button", { name: "Save image details" }).click();
   await expect(page.getByRole("status")).toHaveText("Image details saved.");
+  await page.getByLabel("Choose a poster").setInputFiles(photo);
+  await expect(page.getByText("Poster uploaded.")).toBeVisible();
 
   await page.goto(`/staff/events/${eventId}`);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -77,5 +79,8 @@ test("an Organizer adds an Event image that guests see with its alt text and cre
   await expect(image).toHaveJSProperty("naturalWidth", 30);
   await expect(image).toHaveCSS("object-position", "45% 50%");
   await expect(guest.getByText("Foto: Anna Foto")).toBeVisible();
+  const poster = guest.getByRole("img", { name: "Affisch för Pictured concert" });
+  await poster.scrollIntoViewIfNeeded();
+  await expect(poster).toHaveJSProperty("naturalWidth", 30);
   await context.close();
 });

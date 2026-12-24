@@ -11,7 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { EventImageRecord } from "~/features/event-images/event-image";
+import type { EventImageRecord, EventPosterRecord } from "~/features/event-images/event-image";
 import type { PriceClass } from "./price-classes";
 import type { Subchoir } from "./subchoirs";
 
@@ -44,6 +44,7 @@ export const events = snakeCase.table(
     currency: text(),
     subchoirs: text().$type<Subchoir>().array().notNull().default([]),
     image: jsonb().$type<EventImageRecord>(),
+    poster: jsonb().$type<EventPosterRecord>(),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),

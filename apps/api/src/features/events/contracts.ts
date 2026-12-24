@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { optionalEventImage } from "~/features/event-images/event-image";
+import { optionalEventImage, optionalEventPoster } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import { currencyCode, priceClass } from "./price-classes";
 import { subchoir } from "./subchoirs";
@@ -67,6 +67,7 @@ export const publicEvent = z
     body: z.string().describe("Plain-text paragraphs separated by blank lines"),
     paymentNote: z.string().nullable(),
     image: optionalEventImage,
+    poster: optionalEventPoster,
     freeEntry: z.boolean().describe("Guests attend without a Booking"),
     priceClasses: z.array(priceClass).describe("Empty for a Free-entry Event"),
     allowReservations: z.boolean(),

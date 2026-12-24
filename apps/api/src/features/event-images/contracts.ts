@@ -25,6 +25,8 @@ export const imageUpload = z
   })
   .openapi("EventImageUpload");
 
+export const posterUpload = imageUpload.pick({ file: true }).openapi("EventPosterUpload");
+
 export const imageDescription = z
   .strictObject({
     alt: z.string().optional(),
@@ -71,6 +73,16 @@ const eventOrImageNotFound = jsonResponse(
   z.object({ code: z.enum(["EVENT_NOT_FOUND", "EVENT_IMAGE_NOT_FOUND"]) }),
 );
 
+const unusableFile = jsonResponse(
+  "Invalid request, or not a JPEG, PNG or WebP image",
+  z.object({ code: z.enum(["INVALID_REQUEST", "IMAGE_UNSUPPORTED"]) }),
+);
+const fileTooLarge = jsonResponse(
+  "The file or its dimensions are too large",
+  z.object({ code: z.literal("IMAGE_TOO_LARGE") }),
+);
+
+const posterPath = "/api/staff/events/{eventId}/poster";
 const imagePath = "/api/staff/events/{eventId}/image";
 
 export const uploadEventImageRoute = createRoute({
@@ -86,16 +98,10 @@ export const uploadEventImageRoute = createRoute({
   responses: {
     ...staffErrors,
     200: jsonResponse("Updated Event", organizerEvent),
-    400: jsonResponse(
-      "Invalid request, or not a JPEG, PNG or WebP image",
-      z.object({ code: z.enum(["INVALID_REQUEST", "IMAGE_UNSUPPORTED"]) }),
-    ),
+    400: unusableFile,
     404: jsonResponse("Event unavailable", eventNotFound),
     409: imageConflict,
-    413: jsonResponse(
-      "The file or its dimensions are too large",
-      z.object({ code: z.literal("IMAGE_TOO_LARGE") }),
-    ),
+    413: fileTooLarge,
   },
 });
 
@@ -155,6 +161,63 @@ export const getPublicEventImageRoute = createRoute({
     200: imageFile,
     400: jsonResponse("Invalid request", invalidRequest),
     404: jsonResponse("Event or image unavailable", eventNotFound),
+    500: jsonResponse("The request failed", internalError),
+  },
+});
+
+export const uploadEventPosterRoute = createRoute({
+  ...staffRoute,
+  method: "put",
+  path: posterPath,
+  operationId: "uploadEventPoster",
+  description: "Upload or replace the Event's poster. A new poster gets a new URL.",
+  request: {
+    params: z.object({ eventId }),
+    body: { required: true, content: { "multipart/form-data": { schema: posterUpload } } },
+  },
+  responses: {
+    ...staffErrors,
+    200: jsonResponse("Updated Event", organizerEvent),
+    400: unusableFile,
+    404: jsonResponse("Event unavailable", eventNotFound),
+    413: fileTooLarge,
+  },
+});
+
+export const removeEventPosterRoute = createRoute({
+  ...staffRoute,
+  method: "delete",
+  path: posterPath,
+  operationId: "removeEventPoster",
+  request: { params: z.object({ eventId }) },
+  responses: {
+    ...staffErrors,
+    200: jsonResponse("Updated Event", organizerEvent),
+    404: jsonResponse("Event unavailable", eventNotFound),
+  },
+});
+
+export const getOrganizerEventPosterRoute = createRoute({
+  ...staffRoute,
+  method: "get",
+  path: `${posterPath}/{version}`,
+  operationId: "getOrganizerEventPoster",
+  description: "The Event's poster, also while the Event is a draft.",
+  request: { params: z.object({ eventId, version }) },
+  responses: { ...staffErrors, 200: imageFile, 404: eventOrImageNotFound },
+});
+
+export const getPublicEventPosterRoute = createRoute({
+  method: "get",
+  path: "/api/events/{slug}/poster/{version}",
+  operationId: "getPublicEventPoster",
+  description:
+    "A published Event's poster. Each version is immutable. Unpublished Events answer 404.",
+  request: { params: publicEventParams.extend({ version }) },
+  responses: {
+    200: imageFile,
+    400: jsonResponse("Invalid request", invalidRequest),
+    404: jsonResponse("Event or poster unavailable", eventNotFound),
     500: jsonResponse("The request failed", internalError),
   },
 });

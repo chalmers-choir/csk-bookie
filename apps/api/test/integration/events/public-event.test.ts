@@ -110,6 +110,7 @@ test("returns the Event with its published Performances in start order", async (
     body: "An evening of choral music.",
     paymentNote: null,
     image: null,
+    poster: null,
     freeEntry: false,
     priceClasses: [ordinaryPrice()],
     allowReservations: true,

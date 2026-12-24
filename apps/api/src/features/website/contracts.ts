@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError } from "~/errors";
-import { focalPoint } from "~/features/event-images/event-image";
+import { focalPoint, optionalEventPoster } from "~/features/event-images/event-image";
 import { directionsText, location } from "~/features/events/contracts";
 import { currencyCode } from "~/features/events/price-classes";
 import { subchoir } from "~/features/events/subchoirs";
@@ -56,6 +56,7 @@ export const websiteConcert = z
         height: z.number().int().positive(),
       })
       .nullable(),
+    poster: optionalEventPoster,
     subchoirs: z
       .array(subchoir)
       .describe("Performing Subchoirs once each, in the Choir website's order"),

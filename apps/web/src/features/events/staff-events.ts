@@ -13,11 +13,13 @@ import {
   publishPerformance,
   publishPerformances,
   removeEventImage,
+  removeEventPoster,
   resumePerformanceBookings,
   unpublishPerformance,
   updateOrganizerEvent,
   updatePerformance,
   uploadEventImage,
+  uploadEventPoster,
 } from "~/api/generated/sdk.gen";
 import type {
   EventImageDescription,
@@ -274,6 +276,24 @@ export async function removeImage(
   const result = await removeEventImage({ client, path: { eventId } });
   if (result.data) return { event: result.data };
   return { problem: problemFrom(imageProblems, result.error, "Could not remove the image") };
+}
+
+/** Uploads or replaces the Event's poster. */
+export async function uploadPoster(
+  eventId: string,
+  file: File,
+): Promise<{ event: OrganizerEvent } | { problem: ImageProblem }> {
+  const result = await uploadEventPoster({ client, path: { eventId }, body: { file } });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(imageProblems, result.error, "Could not upload the poster") };
+}
+
+export async function removePoster(
+  eventId: string,
+): Promise<{ event: OrganizerEvent } | { problem: ImageProblem }> {
+  const result = await removeEventPoster({ client, path: { eventId } });
+  if (result.data) return { event: result.data };
+  return { problem: problemFrom(imageProblems, result.error, "Could not remove the poster") };
 }
 
 /** What each Organizer-facing problem means, in one place for every screen. */

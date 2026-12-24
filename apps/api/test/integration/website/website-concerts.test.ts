@@ -178,6 +178,7 @@ test("the feed shows a ticketed Event with its published Performances and public
       width: 30,
       height: 20,
     },
+    poster: null,
     subchoirs: ["mk", "kk"],
     freeEntry: false,
     currency: "SEK",

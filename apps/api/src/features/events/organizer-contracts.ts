@@ -1,6 +1,6 @@
 import { createRoute, type RouteConfig, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { optionalEventImage } from "~/features/event-images/event-image";
+import { optionalEventImage, optionalEventPoster } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import {
   directionsInput,
@@ -132,6 +132,7 @@ export const organizerEvent = z
     address: z.string(),
     directions: z.string().nullable(),
     image: optionalEventImage,
+    poster: optionalEventPoster,
     freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),
     allowOnline: z.boolean(),

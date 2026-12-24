@@ -10,6 +10,7 @@ import { Button } from "~/shared/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import { EventDetailsForm } from "./EventDetailsForm";
 import { EventImagePanel } from "./EventImagePanel";
+import { EventPosterPanel } from "./EventPosterPanel";
 import { useOrganizerEvent } from "./EventLayout";
 import { storeEvent } from "./staff-events";
 
@@ -86,6 +87,13 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
       </div>
       <div className="min-w-0 max-w-3xl">
         <EventImagePanel
+          key={event.data.id}
+          event={event.data}
+          onSaved={(updated) => storeEvent(queryClient, updated)}
+        />
+      </div>
+      <div className="min-w-0 max-w-3xl">
+        <EventPosterPanel
           key={event.data.id}
           event={event.data}
           onSaved={(updated) => storeEvent(queryClient, updated)}

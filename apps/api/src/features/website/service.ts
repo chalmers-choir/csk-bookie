@@ -1,6 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { publicImageUrl, toEventImage } from "~/features/event-images/event-image";
+import {
+  publicImageUrl,
+  publicPosterUrl,
+  toEventImage,
+  toEventPoster,
+} from "~/features/event-images/event-image";
 import {
   type Event,
   performanceDirections,
@@ -20,6 +25,9 @@ function toWebsiteConcert(event: Event, origin: string): WebsiteConcert {
     image:
       event.image &&
       toEventImage(event.image, (version) => publicImageUrl(origin, event.slug, version)),
+    poster:
+      event.poster &&
+      toEventPoster(event.poster, (version) => publicPosterUrl(origin, event.slug, version)),
     subchoirs: orderSubchoirs(event.subchoirs),
     freeEntry: event.freeEntry,
     currency: event.currency,

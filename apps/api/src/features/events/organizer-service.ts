@@ -5,7 +5,9 @@ import type { Database, Transaction } from "~/db/client";
 import {
   lacksAltText,
   organizerImagePath,
+  organizerPosterPath,
   toEventImage,
+  toEventPoster,
 } from "~/features/event-images/event-image";
 import { bookingStateOf } from "./booking-state";
 import type {
@@ -97,6 +99,9 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     directions: event.directions,
     image:
       event.image && toEventImage(event.image, (version) => organizerImagePath(event.id, version)),
+    poster:
+      event.poster &&
+      toEventPoster(event.poster, (version) => organizerPosterPath(event.id, version)),
     freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
     allowOnline: event.allowOnline,
@@ -302,6 +307,7 @@ const websiteEventFields: (keyof Event)[] = [
   "address",
   "directions",
   "image",
+  "poster",
   "subchoirs",
   "freeEntry",
   "currency",

@@ -47,6 +47,17 @@ export type PublicEvent = {
         height: number;
     } | null;
     /**
+     * The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own.
+     */
+    poster: {
+        /**
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.
+         */
+        url: string;
+        width: number;
+        height: number;
+    } | null;
+    /**
      * Guests attend without a Booking
      */
     freeEntry: boolean;
@@ -129,6 +140,17 @@ export type WebsiteConcert = {
         alt: string;
         credit: string | null;
         focalPoint: FocalPoint;
+        width: number;
+        height: number;
+    } | null;
+    /**
+     * The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own.
+     */
+    poster: {
+        /**
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.
+         */
+        url: string;
         width: number;
         height: number;
     } | null;
@@ -445,6 +467,17 @@ export type OrganizerEvent = {
         width: number;
         height: number;
     } | null;
+    /**
+     * The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own.
+     */
+    poster: {
+        /**
+         * A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.
+         */
+        url: string;
+        width: number;
+        height: number;
+    } | null;
     freeEntry: boolean;
     priceClasses: Array<PriceClass>;
     allowOnline: boolean;
@@ -694,6 +727,13 @@ export type EventImageDescription = {
     alt?: string;
     credit?: string | null;
     focalPoint?: FocalPoint;
+};
+
+export type EventPosterUpload = {
+    /**
+     * A JPEG, PNG or WebP file of at most 1.5 MB and 2400 px on each side
+     */
+    file: Blob | File;
 };
 
 export type Venue = {
@@ -3290,6 +3330,214 @@ export type GetPublicEventImageResponses = {
 };
 
 export type GetPublicEventImageResponse = GetPublicEventImageResponses[keyof GetPublicEventImageResponses];
+
+export type RemoveEventPosterData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/poster';
+};
+
+export type RemoveEventPosterErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type RemoveEventPosterError = RemoveEventPosterErrors[keyof RemoveEventPosterErrors];
+
+export type RemoveEventPosterResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type RemoveEventPosterResponse = RemoveEventPosterResponses[keyof RemoveEventPosterResponses];
+
+export type UploadEventPosterData = {
+    body: EventPosterUpload;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/poster';
+};
+
+export type UploadEventPosterErrors = {
+    /**
+     * Invalid request, or not a JPEG, PNG or WebP image
+     */
+    400: {
+        code: 'INVALID_REQUEST' | 'IMAGE_UNSUPPORTED';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The file or its dimensions are too large
+     */
+    413: {
+        code: 'IMAGE_TOO_LARGE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UploadEventPosterError = UploadEventPosterErrors[keyof UploadEventPosterErrors];
+
+export type UploadEventPosterResponses = {
+    /**
+     * Updated Event
+     */
+    200: OrganizerEvent;
+};
+
+export type UploadEventPosterResponse = UploadEventPosterResponses[keyof UploadEventPosterResponses];
+
+export type GetOrganizerEventPosterData = {
+    body?: never;
+    path: {
+        eventId: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/staff/events/{eventId}/poster/{version}';
+};
+
+export type GetOrganizerEventPosterErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Event or image unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND' | 'EVENT_IMAGE_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetOrganizerEventPosterError = GetOrganizerEventPosterErrors[keyof GetOrganizerEventPosterErrors];
+
+export type GetOrganizerEventPosterResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetOrganizerEventPosterResponse = GetOrganizerEventPosterResponses[keyof GetOrganizerEventPosterResponses];
+
+export type GetPublicEventPosterData = {
+    body?: never;
+    path: {
+        slug: string;
+        version: string;
+    };
+    query?: never;
+    url: '/api/events/{slug}/poster/{version}';
+};
+
+export type GetPublicEventPosterErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * Event or poster unavailable
+     */
+    404: {
+        code: 'EVENT_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type GetPublicEventPosterError = GetPublicEventPosterErrors[keyof GetPublicEventPosterErrors];
+
+export type GetPublicEventPosterResponses = {
+    /**
+     * The image file
+     */
+    200: Blob | File;
+};
+
+export type GetPublicEventPosterResponse = GetPublicEventPosterResponses[keyof GetPublicEventPosterResponses];
 
 export type ListVenuesData = {
     body?: never;
