@@ -1,0 +1,24 @@
+{
+  "version": "0.4.1",
+  "date": "2026-12-24",
+  "locales": {
+    "sv": {
+      "summary": "Gästerna ser nu att biljettsidan inte är klar än.",
+      "changes": [
+        {
+          "title": "Inte klar än",
+          "description": "Överst på gästernas sidor står det att inget går att boka på riktigt. Sökmotorer får inte heller visa sidorna. Båda tas bort när Bookie öppnar."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Guests now see that the ticket site isn’t ready yet.",
+      "changes": [
+        {
+          "title": "Not ready yet",
+          "description": "The top of the guest pages says that bookings aren’t real. Search engines may not list the pages either. Both go away when Bookie opens."
+        }
+      ]
+    }
+  }
+}
