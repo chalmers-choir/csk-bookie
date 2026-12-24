@@ -1,16 +1,21 @@
-## Project guides
+# Agent instructions
 
-The human guides are the only description of this project. Start from the table in `README.md`; do not add parallel documentation for agents.
+## Shared instructions
 
-- Read `docs/architecture.md` before changing code, and follow the code style in `docs/development.md`.
-- Read `docs/domain.md` before changing booking, payment, delivery or admission behaviour, and use the terms in `GLOSSARY.md` in code, tests, issues and proposals.
-- Check `docs/adr/` before proposing to change how something works. If a proposal conflicts with a decision, cite it and explain why to reopen it.
-- Update the guide that covers what you change. Track unfinished work in GitHub Issues, not in the guides.
+Before you start, read the instructions that all CSK repositories share. They aren't in this repository, so
+fetch them:
 
-## Issues
+```sh
+curl -fsSL https://raw.githubusercontent.com/chalmers-choir/.github/main/AGENTS.md
+```
 
-- Read the shared [issue tracker guide](https://github.com/chalmers-choir/.github/blob/main/docs/issue-tracker.md) when working with tickets or triaging an issue.
+If the network is blocked, ask for permission to run it. If you still can't read them, say so and continue
+with this file.
 
-## Releases
+## This repository
 
-Ordinary PRs need no release edits. Before releasing or writing release notes, read [releases](docs/development.md#releases).
+- Start from the table in the [README](README.md). Read [architecture](docs/architecture.md) before changing
+  code, and follow the code style and checks in [development](docs/development.md).
+- Read the [domain rules](docs/domain.md) before changing booking, payment, delivery or admission.
+- Domain docs: [GLOSSARY.md](GLOSSARY.md) and [docs/adr](docs/adr/).
+- Before releasing or writing release notes, read [releases](docs/development.md#releases).
