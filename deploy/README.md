@@ -71,7 +71,7 @@ Bookie's requirements on a rollout:
 
 ## Verify public pages after a rollout
 
-- Fetch the home page and a published Event with `curl`. Check the visible copy, the canonical URL, and Open Graph tags in the returned HTML. Confirm a draft or nonexistent Event returns HTTP 404 and staff, preview, and checkout pages send `X-Robots-Tag: noindex`. Outside production, every page sends it.
+- Fetch the home page and a published Event with `curl`. Check the visible copy, the canonical URL, and Open Graph tags in the returned HTML. Confirm a draft or nonexistent Event returns HTTP 404 and staff, preview, and checkout pages send `X-Robots-Tag: noindex`. Every page sends it outside production, and in production until Bookie opens for guests.
 - Check that `/robots.txt` points to the live `/sitemap.xml` and that the sitemap reflects which Events have a published Performance. Submit the sitemap in Google Search Console and inspect the Swedish home URL and a representative Event URL.
 - Measure Core Web Vitals for the home and Event pages after the rollout. Record lab LCP and CLS with PageSpeed Insights and check field LCP, INP, and CLS in Search Console as data becomes available.
 

@@ -11,7 +11,7 @@ export function SiteNotice({ locale }: { locale: GuestLocale }) {
   if (isTestSite(environment, import.meta.env.DEV)) {
     return <Notice text={t.testSiteNotice} link={t.goToRealSite} />;
   }
-  // Remove this, and its two messages, when Bookie opens for guests.
+  // When Bookie opens for guests, remove this, its two messages, and `notOpenYet` in the API's public pages.
   if (environment === "production") {
     return <Notice text={t.notOpenNotice} link={t.goToChoirWebsite} />;
   }

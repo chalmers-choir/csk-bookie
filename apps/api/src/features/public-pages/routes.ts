@@ -28,6 +28,9 @@ function isTestSite() {
   return environment !== undefined && environment !== "" && environment !== "production";
 }
 
+/** Bookie has no real concerts yet. When it opens for guests, remove this and the notice in the web app's `SiteNotice`. */
+const notOpenYet = true;
+
 export function publicPages(events: PublicEventReadModel, { template, origin }: PublicWeb) {
   const pages = new Hono();
 
@@ -48,7 +51,9 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
   ) {
     c.header("Cache-Control", "no-store");
     c.header("Content-Security-Policy", contentSecurityPolicy);
-    if (privatePage || status === 404 || isTestSite()) c.header("X-Robots-Tag", "noindex");
+    if (privatePage || status === 404 || notOpenYet || isTestSite()) {
+      c.header("X-Robots-Tag", "noindex");
+    }
     return c.html(renderDocument(template, language, head, content), status);
   }
 
