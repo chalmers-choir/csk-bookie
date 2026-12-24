@@ -131,7 +131,8 @@ test.each([
 });
 
 test.each([
-  ["production", null],
+  // null when Bookie opens for guests
+  ["production", "noindex"],
   ["staging", "noindex"],
   ["development", "noindex"],
 ])("in %s, tells search engines about public pages with %p", async (environment, expected) => {
