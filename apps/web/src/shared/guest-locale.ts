@@ -54,6 +54,9 @@ export function formatMoney(locale: GuestLocale, amountMinor: number, currency: 
 }
 
 const sv = {
+  testSite: "Testsida",
+  testSiteNotice: "Det här är en testsida. Inget här är på riktigt.",
+  goToRealSite: "Gå till den riktiga sidan",
   concertHeadline: "Körsång live",
   concertInvitation: "Välkommen på konsert med Chalmers Sångkör.",
   seeConcerts: "Se konserter",
@@ -173,6 +176,9 @@ const sv = {
 export type GuestMessages = typeof sv;
 
 const en: GuestMessages = {
+  testSite: "Test site",
+  testSiteNotice: "This is a test site. Nothing here is real.",
+  goToRealSite: "Go to the real site",
   concertHeadline: "Hear the choir live",
   concertInvitation: "Join Chalmers Sångkör for a live concert.",
   seeConcerts: "See concerts",

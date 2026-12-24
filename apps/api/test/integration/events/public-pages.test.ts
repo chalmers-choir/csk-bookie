@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { readFileSync } from "node:fs";
 import { createApp } from "~/app";
@@ -45,6 +45,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database?.close();
+});
+
+const originalEnvironment = process.env.ENVIRONMENT;
+
+afterEach(() => {
+  if (originalEnvironment === undefined) delete process.env.ENVIRONMENT;
+  else process.env.ENVIRONMENT = originalEnvironment;
 });
 
 test("serves the published Event links in the initial Swedish home page", async () => {
@@ -121,6 +128,19 @@ test.each([
   expect(response.status).toBe(200);
   expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
   expect(await response.text()).toContain('<script type="module"');
+});
+
+test.each([
+  ["production", null],
+  ["staging", "noindex"],
+  ["development", "noindex"],
+])("in %s, tells search engines about public pages with %p", async (environment, expected) => {
+  process.env.ENVIRONMENT = environment;
+  for (const path of ["/", "/events/winter-concert"]) {
+    const response = await app.request(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Robots-Tag")).toBe(expected);
+  }
 });
 
 test("sitemap follows publication changes and robots.txt allows public pages", async () => {

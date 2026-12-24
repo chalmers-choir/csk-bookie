@@ -10,3 +10,9 @@ export function badgeFor(environment: Environment, devServer: boolean) {
   if (environment === "development") return devServer ? LOCAL : DEVELOPMENT;
   return null;
 }
+
+/** Whether strangers could reach this site and take it for the real one. */
+export function isTestSite(environment: Environment, devServer: boolean) {
+  const badge = badgeFor(environment, devServer);
+  return badge !== null && badge !== LOCAL;
+}
