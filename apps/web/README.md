@@ -64,7 +64,7 @@ Review generated components and dependency changes, then run the root format, li
 
 ## Run and build
 
-Use the [root setup](../../README.md#run-it-locally) to launch the web app and API together. Vite proxies relative `/api/` requests to the API on port 3000. Set `VITE_API_PROXY_TARGET` to point Vite at a different listener. The browser SDK sends requests to the current origin with same-origin credentials.
+Use the [root setup](../../README.md#run-it-locally) to launch the web app and API together. Vite proxies relative `/api/` requests to the API on port 3102. Set `VITE_API_PROXY_TARGET` to point Vite at a different listener. The browser SDK sends requests to the current origin with same-origin credentials.
 
 From the root, use `bun run --cwd apps/web build` to build static assets into `apps/web/dist`. The production host sends HTML and API requests to Hono and serves the bundled assets directly. See the [deployment guide](../../deploy/README.md) for Caddy configuration. Use `bun run test:e2e` with the [test database and Chromium setup](../../docs/development.md#database-tests) to test the full browser path.
 
