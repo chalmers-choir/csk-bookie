@@ -1,5 +1,6 @@
 import { useEnvironment } from "~/api/environment";
-import { type Locale, selectReleases } from "./releases";
+import type { Locale } from "~/shared/locale";
+import { selectReleases } from "./releases";
 
 // Embedded by vite.config.ts.
 declare const BOOKIE_VERSION: string;

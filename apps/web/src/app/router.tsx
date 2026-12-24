@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -25,7 +26,7 @@ import { PerformancesScreen } from "~/features/events/PerformancesScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
 import { VenuesScreen } from "~/features/venues/VenuesScreen";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
-import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
+import { guestLocaleFrom, parseGuestSearch, useDocumentLanguage } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
 import { buttonVariants } from "~/shared/ui/button";
 import { CompassIcon, LockKeyholeIcon, TriangleAlertIcon } from "lucide-react";
@@ -34,22 +35,28 @@ import { StaffLayout } from "./layouts/StaffLayout";
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Outlet,
-  notFoundComponent: () => (
+  notFoundComponent: PageNotFound,
+});
+
+function PageNotFound() {
+  const t = useTranslations();
+  useDocumentLanguage(useLocale());
+  return (
     <main className="site-width">
       <ScreenMessage
         icon={<CompassIcon />}
-        title="Page not found"
+        title={t("App.notFound.title")}
         actions={
           <Link className={buttonVariants({ variant: "outline" })} to="/">
-            Go to CSK Tickets
+            {t("App.notFound.home")}
           </Link>
         }
       >
-        Check the link and try again.
+        {t("App.notFound.body")}
       </ScreenMessage>
     </main>
-  ),
-});
+  );
+}
 
 const publicLayout = createRoute({
   getParentRoute: () => rootRoute,
@@ -121,26 +128,26 @@ function CheckoutReturnPage() {
 }
 
 function StaffAccessError({ error }: ErrorComponentProps) {
+  const t = useTranslations();
+  useDocumentLanguage(useLocale());
   if (error instanceof StaffAccessDenied) {
     return (
       <ScreenMessage
         icon={<LockKeyholeIcon />}
-        title={error.message}
+        title={t(`App.accessDenied.${error.scope}.title`)}
         actions={
           <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-            Go to staff home
+            {t("App.staffHome")}
           </Link>
         }
       >
-        {error.scope === "event"
-          ? "Your sign-in doesn’t cover this performance. Ask the Organizer if you expected access."
-          : "Only Organizers can manage Events and volunteer access."}
+        {t(`App.accessDenied.${error.scope}.body`)}
       </ScreenMessage>
     );
   }
   return (
-    <ScreenMessage icon={<TriangleAlertIcon />} title="Couldn’t check staff access">
-      <p role="alert">Try reloading this page.</p>
+    <ScreenMessage icon={<TriangleAlertIcon />} title={t("App.accessCheckFailed.title")}>
+      <p role="alert">{t("App.accessCheckFailed.body")}</p>
     </ScreenMessage>
   );
 }

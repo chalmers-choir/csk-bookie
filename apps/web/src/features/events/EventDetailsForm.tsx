@@ -1,4 +1,5 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { useTranslations } from "~/shared/i18n/translations";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -14,7 +15,6 @@ import { Spinner } from "~/shared/ui/spinner";
 import { subchoirNames, subchoirOrder } from "~/shared/subchoirs";
 import {
   type DraftProblem,
-  draftProblemMessages,
   type EventDetailsField,
   type EventDetailsValues,
   eventDetailsFrom,
@@ -26,13 +26,7 @@ import {
   validateEventDetails,
 } from "./event-draft";
 import { SaveBar, TextField } from "./form-fields";
-import {
-  createEvent,
-  type EventOutcome,
-  type EventProblem,
-  problemMessages,
-  saveEvent,
-} from "./staff-events";
+import { createEvent, type EventOutcome, type EventProblem, saveEvent } from "./staff-events";
 
 type SaveProblem = EventProblem | "failed";
 
@@ -58,9 +52,10 @@ export function EventDetailsForm({
   /** Reloads the Event after the server reports it changed meanwhile. */
   onStale?: () => void;
 }) {
+  const t = useTranslations();
   const id = useId();
-  const [initial] = useState(newEventDetails);
-  const savedValues = event ? eventDetailsFrom(event) : initial;
+  const [initial] = useState(() => newEventDetails(t("EventForm.ordinary")));
+  const savedValues = event ? eventDetailsFrom(event, t("EventForm.ordinary")) : initial;
   const published = event?.hasBeenPublished ?? false;
   const currency = event?.currency ?? newEventCurrency;
   // The server refuses to switch free entry once a Performance has Bookings or Seat holds.
@@ -111,7 +106,10 @@ export function EventDetailsForm({
       }
       const field = fieldForProblem[outcome.problem];
       if (field) {
-        setFieldProblems((current) => ({ ...current, [field]: problemMessages[outcome.problem] }));
+        setFieldProblems((current) => ({
+          ...current,
+          [field]: t(`EventProblems.${outcome.problem}`),
+        }));
         inputs.current[field]?.focus();
       } else {
         setProblem(outcome.problem);
@@ -138,7 +136,7 @@ export function EventDetailsForm({
 
   function fieldError(name: EventDetailsField, errors: unknown[]) {
     const clientProblem = errors[0] as DraftProblem | undefined;
-    return clientProblem ? draftProblemMessages[clientProblem] : fieldProblems[name];
+    return clientProblem ? t(`DraftProblems.${clientProblem}`) : fieldProblems[name];
   }
 
   function touched(name: EventDetailsField) {
@@ -198,31 +196,31 @@ export function EventDetailsForm({
     >
       <section aria-labelledby={`${id}-copy`} className="grid gap-5">
         <h2 id={`${id}-copy`} className="text-xl font-semibold">
-          Concert Info
+          {t("EventForm.info")}
         </h2>
-        {text("title", "Title", { autoComplete: "off" })}
-        {text("summary", "Summary", {
+        {text("title", t("EventForm.title"), { autoComplete: "off" })}
+        {text("summary", t("EventForm.summary"), {
           kind: "multiline",
-          hint: "One or two sentences for event cards and the top of the guest page.",
+          hint: t("EventForm.summaryHint"),
         })}
-        {text("body", "Body", {
+        {text("body", t("EventForm.body"), {
           kind: "multiline",
-          hint: "The full presentation. Leave a blank line between paragraphs.",
+          hint: t("EventForm.bodyHint"),
         })}
-        {text("paymentNote", "Payment note", {
-          hint: "Optional. For example, how guests can pay at the door.",
+        {text("paymentNote", t("EventForm.paymentNote"), {
+          hint: t("EventForm.paymentNoteHint"),
           autoComplete: "off",
         })}
         {!published &&
-          text("slug", "Link", {
+          text("slug", t("EventForm.link"), {
             prefix: "/events/",
-            hint: "Every performance shares this link. You can change it until the first one is published.",
+            hint: t("EventForm.linkHint"),
             autoComplete: "off",
           })}
         <form.Field name="subchoirs">
           {(field) => (
             <fieldset className="grid gap-3">
-              <legend className="mb-3 text-sm font-medium">Performing subchoirs</legend>
+              <legend className="mb-3 text-sm font-medium">{t("EventForm.subchoirs")}</legend>
               {subchoirOrder.map((code) => (
                 <Field key={code} orientation="horizontal">
                   <Checkbox
@@ -254,7 +252,7 @@ export function EventDetailsForm({
 
       <section aria-labelledby={`${id}-location`} className="grid gap-5 border-t pt-6">
         <h2 id={`${id}-location`} className="text-xl font-semibold">
-          Location
+          {t("EventForm.location")}
         </h2>
         <div className="grid max-w-md gap-5">
           <form.Subscribe selector={({ values }) => [values.venue, values.address] as const}>
@@ -271,22 +269,22 @@ export function EventDetailsForm({
               />
             )}
           </form.Subscribe>
-          {text("venue", "Venue", {
+          {text("venue", t("Location.venue"), {
             autoComplete: "off",
-            hint: "Every performance takes place here unless you give it a different location.",
+            hint: t("EventForm.venueHint"),
           })}
-          {text("address", "Address", { autoComplete: "off" })}
-          {text("directions", "Directions (optional)", {
+          {text("address", t("Location.address"), { autoComplete: "off" })}
+          {text("directions", t("Location.directionsOptional"), {
             kind: "multiline",
             maxLength: 2000,
-            hint: "How guests find the way. Shown as you write it, whichever language the guest reads.",
+            hint: t("Location.directionsHint"),
           })}
         </div>
       </section>
 
       <section aria-labelledby={`${id}-tickets`} className="grid gap-5 border-t pt-6">
         <h2 id={`${id}-tickets`} className="text-xl font-semibold">
-          Tickets
+          {t("Common.tickets")}
         </h2>
         <form.Field name="freeEntry">
           {(field) => (
@@ -308,12 +306,10 @@ export function EventDetailsForm({
                   htmlFor={`${id}-free-entry`}
                   className="cursor-pointer"
                 >
-                  Free entry
+                  {t("EventForm.freeEntry")}
                 </FieldLabel>
                 <p id={`${id}-free-entry-hint`} className="text-sm text-muted-foreground">
-                  {entryLocked
-                    ? "Fixed now that guests have booked."
-                    : "Guests come without booking. There are no prices, seats, discount codes or door list."}
+                  {entryLocked ? t("EventForm.freeEntryLocked") : t("EventForm.freeEntryHint")}
                 </p>
               </div>
             </Field>
@@ -329,7 +325,7 @@ export function EventDetailsForm({
                     const error = fieldError("priceClasses", field.state.meta.errors);
                     return (
                       <div className="grid gap-3">
-                        <p className="text-sm font-medium">Price classes</p>
+                        <p className="text-sm font-medium">{t("EventForm.priceClasses")}</p>
                         <ol className="grid gap-4">
                           {classes.map((priceClass, index) => (
                             <li
@@ -338,9 +334,9 @@ export function EventDetailsForm({
                             >
                               {(
                                 [
-                                  ["name", "Class name"],
-                                  ["online", `Online price (${currency})`],
-                                  ["door", `Door price (${currency})`],
+                                  ["name", t("EventForm.className")],
+                                  ["online", t("EventForm.onlinePriceIn", { currency })],
+                                  ["door", t("EventForm.doorPriceIn", { currency })],
                                 ] as const
                               ).map(([key, label]) => (
                                 <Field key={key}>
@@ -350,7 +346,9 @@ export function EventDetailsForm({
                                   <Input
                                     id={`${id}-${priceClass.id}-${key}`}
                                     value={priceClass[key]}
-                                    placeholder={key === "door" ? "Same as online" : undefined}
+                                    placeholder={
+                                      key === "door" ? t("EventForm.sameAsOnline") : undefined
+                                    }
                                     ref={
                                       index === 0 && key === "name"
                                         ? (element) => {
@@ -375,7 +373,9 @@ export function EventDetailsForm({
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  aria-label={`Move ${priceClass.name || "class"} up`}
+                                  aria-label={t("EventForm.moveUp", {
+                                    name: priceClass.name || t("EventForm.unnamedClass"),
+                                  })}
                                   disabled={index === 0}
                                   onClick={() => field.moveValue(index, index - 1)}
                                 >
@@ -385,7 +385,9 @@ export function EventDetailsForm({
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  aria-label={`Move ${priceClass.name || "class"} down`}
+                                  aria-label={t("EventForm.moveDown", {
+                                    name: priceClass.name || t("EventForm.unnamedClass"),
+                                  })}
                                   disabled={index === classes.length - 1}
                                   onClick={() => field.moveValue(index, index + 1)}
                                 >
@@ -395,7 +397,9 @@ export function EventDetailsForm({
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  aria-label={`Remove ${priceClass.name || "class"}`}
+                                  aria-label={t("EventForm.remove", {
+                                    name: priceClass.name || t("EventForm.unnamedClass"),
+                                  })}
                                   disabled={classes.length === 1}
                                   onClick={() => field.removeValue(index)}
                                 >
@@ -421,7 +425,7 @@ export function EventDetailsForm({
                           }
                         >
                           <PlusIcon aria-hidden="true" />
-                          Add price class
+                          {t("EventForm.addPriceClass")}
                         </Button>
                       </div>
                     );
@@ -445,7 +449,7 @@ export function EventDetailsForm({
                           htmlFor={`${id}-online`}
                           className="cursor-pointer"
                         >
-                          Accept online payments with Mollie (requires live setup)
+                          {t("EventForm.allowOnline")}
                         </FieldLabel>
                       </Field>
                     )}
@@ -468,7 +472,7 @@ export function EventDetailsForm({
                         htmlFor={`${id}-reservations`}
                         className="cursor-pointer"
                       >
-                        Let guests pay at the door
+                        {t("EventForm.allowDoor")}
                       </FieldLabel>
                     </Field>
                   )}
@@ -482,7 +486,7 @@ export function EventDetailsForm({
       <Reveal show={problem !== null}>
         {problem && (
           <Alert variant="destructive">
-            <AlertDescription>{problemMessages[problem]}</AlertDescription>
+            <AlertDescription>{t(`EventProblems.${problem}`)}</AlertDescription>
           </Alert>
         )}
       </Reveal>
@@ -491,11 +495,11 @@ export function EventDetailsForm({
           {save.isPending && (
             <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
           )}
-          {event ? "Save changes" : "Create Event"}
+          {event ? t("EventForm.save") : t("EventForm.create")}
         </Button>
         {onCancel && (
           <Button type="button" variant="outline" disabled={save.isPending} onClick={onCancel}>
-            Cancel
+            {t("Common.cancel")}
           </Button>
         )}
       </SaveBar>

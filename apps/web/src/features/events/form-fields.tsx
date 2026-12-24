@@ -1,4 +1,5 @@
 import { CheckIcon } from "lucide-react";
+import { useTranslations } from "~/shared/i18n/translations";
 import { AnimatePresence, motion } from "motion/react";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
@@ -123,7 +124,7 @@ export function FormPanel({
 export function SaveBar({
   children,
   saved = false,
-  savedLabel = "Changes saved.",
+  savedLabel,
   sticky = true,
 }: {
   children: React.ReactNode;
@@ -131,6 +132,7 @@ export function SaveBar({
   savedLabel?: string;
   sticky?: boolean;
 }) {
+  const t = useTranslations();
   return (
     <div
       className={cn(
@@ -150,7 +152,7 @@ export function SaveBar({
             exit={{ opacity: 0 }}
           >
             <CheckIcon aria-hidden="true" className="size-4" />
-            {savedLabel}
+            {savedLabel ?? t("Common.changesSaved")}
           </motion.span>
         )}
       </AnimatePresence>

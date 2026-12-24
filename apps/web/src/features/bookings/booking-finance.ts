@@ -26,15 +26,26 @@ export function bookingFinanceQuery(bookingId: string) {
   });
 }
 
-const cancelMessages: Record<string, string> = {
-  TICKET_ADMITTED:
-    "A selected Ticket was already used. Undo its check-in first if that was a mistake.",
-  TICKET_ALREADY_VOID: "A selected Ticket is already cancelled.",
-  NOTHING_TO_REFUND: "There is nothing to refund: the Booking is unpaid or the Tickets are free.",
-  REFUND_UNAVAILABLE:
-    "Bookie can’t refund this payment online. Choose “Returned outside Bookie” instead.",
-  REFUND_EXCEEDS_PAYMENT: "That is more than what is left of the payment. Check the refunds below.",
-};
+const cancelProblems = [
+  "TICKET_ADMITTED",
+  "TICKET_ALREADY_VOID",
+  "NOTHING_TO_REFUND",
+  "REFUND_UNAVAILABLE",
+  "REFUND_EXCEEDS_PAYMENT",
+] as const;
+
+export type FinanceProblemCode =
+  | (typeof cancelProblems)[number]
+  | "cancel_failed"
+  | "check_failed"
+  | "resolve_failed";
+
+/** A failure the panel explains to the Organizer. */
+export class FinanceProblem extends Error {
+  constructor(readonly code: FinanceProblemCode) {
+    super(code);
+  }
+}
 
 /** One key per confirmed cancellation, so a retry after a lost response cannot cancel twice. */
 export async function cancelTickets(bookingId: string, key: string, body: CancellationInput) {
@@ -45,26 +56,24 @@ export async function cancelTickets(bookingId: string, key: string, body: Cancel
     body,
   });
   if (result.data) return result.data;
-  const code = (result.error as { code?: string } | undefined)?.code ?? "";
-  throw new Error(
-    cancelMessages[code] ?? "Couldn’t cancel. Reload the Booking before trying again.",
-  );
+  const code = (result.error as { code?: string } | undefined)?.code;
+  throw new FinanceProblem(cancelProblems.find((known) => known === code) ?? "cancel_failed");
 }
 
 export async function checkPayment(bookingId: string) {
   const result = await checkBookingPayment({ client, path: { bookingId } });
-  if (!result.data) throw new Error("Mollie didn’t answer. Try again in a minute.");
+  if (!result.data) throw new FinanceProblem("check_failed");
   return result.data;
 }
 
 export async function resolveReview(bookingId: string, note: string) {
   const result = await resolveBookingReview({ client, path: { bookingId }, body: { note } });
-  if (!result.data) throw new Error("Couldn’t resolve the review.");
+  if (!result.data) throw new FinanceProblem("resolve_failed");
   return result.data;
 }
 
 export async function correctRecipient(bookingId: string, body: TicketRecipientInput) {
   const result = await correctTicketRecipient({ client, path: { bookingId }, body });
-  if (!result.data) throw new Error("Couldn’t save the address.");
+  if (!result.data) throw new Error("Could not save the address");
   return result.data;
 }

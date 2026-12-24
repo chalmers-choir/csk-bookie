@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { ImageIcon, ImageUpIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { FocalPoint, OrganizerEvent } from "~/api/generated/types.gen";
@@ -8,13 +9,7 @@ import { Button } from "~/shared/ui/button";
 import { Spinner } from "~/shared/ui/spinner";
 import { acceptedImageTypes, prepareEventImage } from "./event-image-file";
 import { FormPanel, SaveBar, TextField } from "./form-fields";
-import {
-  describeImage,
-  type ImageProblem,
-  problemMessages,
-  removeImage,
-  uploadImage,
-} from "./staff-events";
+import { describeImage, type ImageProblem, removeImage, uploadImage } from "./staff-events";
 
 type EventImage = NonNullable<OrganizerEvent["image"]>;
 type ImageOutcome = { event: OrganizerEvent } | { problem: ImageProblem };
@@ -38,13 +33,17 @@ function FocalPointPicker({
   focalPoint: FocalPoint;
   onChange: (point: FocalPoint) => void;
 }) {
+  const t = useTranslations();
   const objectPosition = `${focalPoint.x}% ${focalPoint.y}%`;
   return (
     <div className="grid gap-3">
       <button
         type="button"
         className="relative w-full cursor-crosshair overflow-hidden rounded-xl border outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
-        aria-label={`Focal point, ${Math.round(focalPoint.x)}% from the left and ${Math.round(focalPoint.y)}% from the top. Click the image or use the arrow keys to move it.`}
+        aria-label={t("EventImage.focalPoint", {
+          x: Math.round(focalPoint.x),
+          y: Math.round(focalPoint.y),
+        })}
         onClick={(click) => {
           const box = click.currentTarget.getBoundingClientRect();
           onChange({
@@ -106,6 +105,7 @@ export function EventImagePanel({
   event: OrganizerEvent;
   onSaved: (event: OrganizerEvent) => void;
 }) {
+  const t = useTranslations();
   const id = useId();
   const image = event.image;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -144,32 +144,29 @@ export function EventImagePanel({
         ...(credit.trim() && { credit }),
       });
     },
-    onSuccess: (outcome) => settle(outcome, "Image uploaded."),
+    onSuccess: (outcome) => settle(outcome, t("EventImage.uploaded")),
     onError: failed,
   });
   const describe = useMutation({
     mutationFn: () => describeImage(event.id, { alt, credit: credit.trim() || null, focalPoint }),
-    onSuccess: (outcome) => settle(outcome, "Image details saved."),
+    onSuccess: (outcome) => settle(outcome, t("EventImage.saved")),
     onError: failed,
   });
   const remove = useMutation({
     mutationFn: () => removeImage(event.id),
-    onSuccess: (outcome) => settle(outcome, "Image removed."),
+    onSuccess: (outcome) => settle(outcome, t("EventImage.removed")),
     onError: failed,
   });
   const busy = upload.isPending || describe.isPending || remove.isPending;
 
   return (
-    <FormPanel
-      title="Event image"
-      description="Shown on the Choir website and the guest page. Choose a JPEG, PNG or WebP photo. It is resized before upload."
-    >
+    <FormPanel title={t("EventImage.title")} description={t("EventImage.description")}>
       {image ? (
         <FocalPointPicker image={image} focalPoint={focalPoint} onChange={setFocalPoint} />
       ) : (
         <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed text-muted-foreground">
           <ImageIcon aria-hidden="true" className="size-8" />
-          <span className="sr-only">No image yet</span>
+          <span className="sr-only">{t("EventImage.none")}</span>
         </div>
       )}
       <input
@@ -179,7 +176,7 @@ export function EventImagePanel({
         accept={acceptedImageTypes}
         className="sr-only"
         tabIndex={-1}
-        aria-label={image ? "Replace image" : "Upload image"}
+        aria-label={image ? t("EventImage.replace") : t("EventImage.upload")}
         onChange={(change) => {
           const chosen = change.target.files?.[0];
           change.target.value = "";
@@ -189,8 +186,8 @@ export function EventImagePanel({
       <TextField
         id={`${id}-alt`}
         name="alt"
-        label="Alt text"
-        hint="Describe the photo for guests who can’t see it. Required before publishing."
+        label={t("EventImage.alt")}
+        hint={t("EventImage.altHint")}
         value={alt}
         onChange={setAlt}
         onBlur={() => {}}
@@ -198,7 +195,7 @@ export function EventImagePanel({
       <TextField
         id={`${id}-credit`}
         name="credit"
-        label="Photo credit (optional)"
+        label={t("EventImage.credit")}
         value={credit}
         onChange={setCredit}
         onBlur={() => {}}
@@ -206,7 +203,7 @@ export function EventImagePanel({
       <Reveal show={problem !== null}>
         {problem && (
           <Alert variant="destructive">
-            <AlertDescription>{problemMessages[problem]}</AlertDescription>
+            <AlertDescription>{t(`EventProblems.${problem}`)}</AlertDescription>
           </Alert>
         )}
       </Reveal>
@@ -222,7 +219,7 @@ export function EventImagePanel({
           ) : (
             <ImageUpIcon aria-hidden="true" />
           )}
-          {image ? "Replace image" : "Upload image"}
+          {image ? t("EventImage.replace") : t("EventImage.upload")}
         </Button>
         {image && (
           <>
@@ -230,11 +227,11 @@ export function EventImagePanel({
               {describe.isPending && (
                 <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
               )}
-              Save image details
+              {t("EventImage.saveDetails")}
             </Button>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => remove.mutate()}>
               <Trash2Icon aria-hidden="true" />
-              Remove image
+              {t("EventImage.remove")}
             </Button>
           </>
         )}

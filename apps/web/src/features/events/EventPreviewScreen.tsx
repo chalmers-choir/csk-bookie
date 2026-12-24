@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslations } from "~/shared/i18n/translations";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, EyeIcon, LanguagesIcon, TriangleAlertIcon } from "lucide-react";
@@ -15,26 +16,25 @@ import { organizerEventPreviewQuery, organizerEventQuery } from "./staff-events"
 
 /** The guest layout for an Event in any state, visible only to signed-in Organizers. */
 export function EventPreviewScreen({ eventId, locale }: { eventId: string; locale: GuestLocale }) {
+  const t = useTranslations();
   const preview = useQuery(organizerEventPreviewQuery(eventId));
   const organizer = useQuery(organizerEventQuery(eventId));
   const [selected, setSelected] = useState<string>();
-  const t = guestMessages[locale];
+  const guest = guestMessages[locale];
 
-  if (preview.isPending) return <GuestEventSkeleton label="Loading preview…" />;
+  if (preview.isPending) return <GuestEventSkeleton label={t("Preview.loading")} />;
   if (preview.isError || preview.data === null) {
     return (
       <ScreenMessage
         icon={<TriangleAlertIcon />}
-        title="Preview"
+        title={t("Preview.title")}
         actions={
           <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-            Choose an Event
+            {t("Preview.choose")}
           </Link>
         }
       >
-        <p role="alert">
-          {preview.data === null ? "This Event no longer exists." : "Couldn’t load the preview."}
-        </p>
+        <p role="alert">{preview.data === null ? t("Preview.gone") : t("Preview.failed")}</p>
       </ScreenMessage>
     );
   }
@@ -47,7 +47,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
     event.performances.find((show) => show.id === selected) ??
     event.performances.find((show) => !show.started) ??
     event.performances.at(-1);
-  const bookingHeading = shown ? bookingStateHeading(shown.bookingState, t) : t.pastEvent;
+  const bookingHeading = shown ? bookingStateHeading(shown.bookingState, guest) : guest.pastEvent;
   const target = locale === "sv" ? "en" : "sv";
 
   return (
@@ -58,11 +58,8 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
       >
         <EyeIcon aria-hidden="true" className="size-4 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Private preview</p>
-          <p className="text-accent-foreground/80">
-            This is how guests see the Event page, including drafts they can’t see yet. Only
-            Organizers can open this preview, and booking is turned off here.
-          </p>
+          <p className="font-semibold">{t("Preview.private")}</p>
+          <p className="text-accent-foreground/80">{t("Preview.body")}</p>
         </div>
         <Link
           className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -70,11 +67,11 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
           params={{ eventId }}
         >
           <ArrowLeftIcon aria-hidden="true" />
-          Back to the Event
+          {t("Preview.back")}
         </Link>
       </div>
       {event.performances.length > 1 && (
-        <nav aria-label="Performance to preview" className="mt-4 flex flex-wrap gap-2">
+        <nav aria-label={t("Preview.choosePerformance")} className="mt-4 flex flex-wrap gap-2">
           {event.performances.map((show) => (
             <button
               key={show.id}
@@ -90,7 +87,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
               )}
             >
               {formatEventDateTime(locale, show.startsAt, show.timeZone)}
-              {drafts.has(show.id) && " (draft)"}
+              {drafts.has(show.id) && ` (${t("Preview.draft")})`}
             </button>
           ))}
         </nav>
@@ -98,7 +95,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
       <div lang={locale}>
         <GuestEventLayout
           toolbar={
-            <nav aria-label={t.languageNav}>
+            <nav aria-label={guest.languageNav}>
               <Link
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
                 to="/staff/events/$eventId/preview"
@@ -109,7 +106,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
                 hrefLang={target}
               >
                 <LanguagesIcon aria-hidden="true" />
-                {t.switchLanguage}
+                {guest.switchLanguage}
               </Link>
             </nav>
           }
@@ -121,9 +118,7 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
                 <Poster event={event} locale={locale} />
               </div>
             ) : (
-              <p className="rounded-xl border bg-card p-4">
-                This Event has no performances yet. Add one to see the full guest page.
-              </p>
+              <p className="rounded-xl border bg-card p-4">{t("Preview.none")}</p>
             )
           }
           ticket={

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useId, useState } from "react";
-import type { TicketDelivery, TicketRecipientInput } from "~/api/generated/types.gen";
+import type { TicketRecipientInput } from "~/api/generated/types.gen";
 import { formatInEventTime } from "~/shared/event-time";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -13,24 +14,11 @@ import { Input } from "~/shared/ui/input";
 import { NativeSelect } from "~/shared/ui/native-select";
 import { resendOriginalTickets, ticketDeliveryQuery } from "./ticket-delivery";
 
-const statusLabels: Record<TicketDelivery["status"], string> = {
-  queued: "Queued",
-  accepted: "Accepted by mail service",
-  needs_attention: "Needs attention",
-};
-
-const kindLabels: Record<TicketDelivery["kind"], string> = {
-  initial: "First delivery",
-  resend: "Resend",
-};
-
-const correctionReasons: Record<TicketRecipientInput["reason"], string> = {
-  mistyped: "The guest mistyped it",
-  not_receiving: "The guest can’t get email there",
-  new_recipient: "Someone else should get the Tickets",
-};
-
-const localeLabels = { sv: "Swedish", en: "English" } as const;
+const correctionReasons: TicketRecipientInput["reason"][] = [
+  "mistyped",
+  "not_receiving",
+  "new_recipient",
+];
 
 /** Organizer view of where a Booking's Tickets were sent, with a resend to the saved address. */
 export function TicketDeliveryPanel({
@@ -40,6 +28,8 @@ export function TicketDeliveryPanel({
   bookingId: string;
   timeZone: string;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const headingId = useId();
   const queryClient = useQueryClient();
   const query = ticketDeliveryQuery(bookingId);
@@ -51,7 +41,7 @@ export function TicketDeliveryPanel({
   const [correcting, setCorrecting] = useState(false);
   const correct = useMutation({
     mutationFn: async () => {
-      if (!reason) throw new Error("Choose a reason");
+      if (!reason) throw new Error(t("TicketDelivery.chooseReason"));
       return correctRecipient(bookingId, { email, reason });
     },
     retry: false,
@@ -62,11 +52,9 @@ export function TicketDeliveryPanel({
       setReason("");
       void queryClient.invalidateQueries({ queryKey: bookingFinanceQuery(bookingId).queryKey });
       setCorrecting(false);
-      setNotice(
-        "Address saved. New Tickets are on their way to it, and the earlier QR codes no longer work.",
-      );
+      setNotice(t("TicketDelivery.corrected"));
     },
-    onError: () => setNotice("Couldn’t save the address. Check it and try again."),
+    onError: () => setNotice(t("TicketDelivery.correctFailed")),
   });
   const resend = useMutation({
     mutationFn: () => resendOriginalTickets(bookingId),
@@ -75,14 +63,10 @@ export function TicketDeliveryPanel({
     onMutate: () => setNotice(null),
     onSuccess: ({ queued, summary }) => {
       queryClient.setQueryData(query.queryKey, summary);
-      setNotice(
-        queued
-          ? "Resend queued. The guest gets the same Tickets again."
-          : "A delivery is already queued, so nothing new was sent.",
-      );
+      setNotice(queued ? t("TicketDelivery.resent") : t("TicketDelivery.alreadyQueued"));
     },
     onError: () => {
-      setNotice("Couldn’t resend. Check the delivery status before trying again.");
+      setNotice(t("TicketDelivery.resendFailed"));
       void queryClient.invalidateQueries({ queryKey: query.queryKey });
     },
   });
@@ -100,16 +84,16 @@ export function TicketDeliveryPanel({
               onClick={() => resend.mutate()}
             >
               <SendIcon aria-hidden="true" />
-              Resend Tickets
+              {t("TicketDelivery.resend")}
             </Button>
           )
         }
       >
-        Ticket delivery
+        {t("TicketDelivery.title")}
       </SectionHeading>
       {delivery.isPending && (
         <div className="grid gap-2">
-          <p className="sr-only">Loading Ticket delivery…</p>
+          <p className="sr-only">{t("TicketDelivery.loading")}</p>
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-6 w-2/3" />
         </div>
@@ -117,9 +101,9 @@ export function TicketDeliveryPanel({
       {delivery.isError && (
         <Alert variant="destructive">
           <AlertDescription>
-            Couldn’t load Ticket delivery.{" "}
+            {t("TicketDelivery.loadFailed")}{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void delivery.refetch()}>
-              Try again
+              {t("Common.tryAgain")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -128,18 +112,24 @@ export function TicketDeliveryPanel({
         <>
           <dl className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
             <div className="grid min-w-0 gap-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">Recipient</dt>
+              <dt className="text-xs font-medium text-muted-foreground">
+                {t("TicketDelivery.recipient")}
+              </dt>
               <dd className="flex items-center gap-1.5 text-sm font-medium [overflow-wrap:anywhere]">
                 <MailIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                 {delivery.data.recipientEmail}
               </dd>
             </div>
             <div className="grid gap-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">Language</dt>
-              <dd className="text-sm font-medium">{localeLabels[delivery.data.deliveryLocale]}</dd>
+              <dt className="text-xs font-medium text-muted-foreground">{t("Common.language")}</dt>
+              <dd className="text-sm font-medium">
+                {t(`TicketDelivery.locale.${delivery.data.deliveryLocale}`)}
+              </dd>
             </div>
             <div className="grid gap-0.5">
-              <dt className="text-xs font-medium text-muted-foreground">Status</dt>
+              <dt className="text-xs font-medium text-muted-foreground">
+                {t("TicketDelivery.statusTitle")}
+              </dt>
               <dd>
                 <Badge
                   variant={
@@ -150,30 +140,34 @@ export function TicketDeliveryPanel({
                         : "outline"
                   }
                 >
-                  {statusLabels[delivery.data.status]}
+                  {t(`TicketDelivery.status.${delivery.data.status}`)}
                 </Badge>
               </dd>
             </div>
           </dl>
           {delivery.data.status === "accepted" && (
-            <p className="text-sm text-muted-foreground">
-              Acceptance doesn’t prove the email arrived. Suggest the guest checks spam.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("TicketDelivery.acceptedHint")}</p>
           )}
-          <ol className="grid gap-0 border-l pl-4 text-sm" aria-label="Deliveries, newest first">
+          <ol
+            className="grid gap-0 border-l pl-4 text-sm"
+            aria-label={t("TicketDelivery.newestFirst")}
+          >
             {delivery.data.deliveries.map((entry) => (
               <li
                 key={entry.id}
                 className="relative py-1.5 before:absolute before:top-3 before:-left-[1.3rem] before:size-2 before:rounded-full before:bg-border first:before:bg-primary"
               >
-                <span className="font-medium">{kindLabels[entry.kind]}</span>
+                <span className="font-medium">{t(`TicketDelivery.kind.${entry.kind}`)}</span>
                 <span className="text-muted-foreground">
                   {" "}
-                  · requested {formatInEventTime(entry.requestedAt, timeZone)} ·{" "}
-                  {statusLabels[entry.status]}
-                  {entry.acceptedAt && ` ${formatInEventTime(entry.acceptedAt, timeZone)}`}
+                  ·{" "}
+                  {t("TicketDelivery.requested", {
+                    time: formatInEventTime(locale, entry.requestedAt, timeZone),
+                  })}{" "}
+                  · {t(`TicketDelivery.status.${entry.status}`)}
+                  {entry.acceptedAt && ` ${formatInEventTime(locale, entry.acceptedAt, timeZone)}`}
                   {entry.errorCategory &&
-                    ` · last error: ${entry.errorCategory.replaceAll("_", " ")}`}
+                    ` · ${t("TicketDelivery.lastError", { error: t(`TicketDelivery.errors.${entry.errorCategory}`) })}`}
                 </span>
               </li>
             ))}
@@ -187,7 +181,7 @@ export function TicketDeliveryPanel({
               }}
             >
               <label className="grid gap-1 text-sm">
-                Correct address
+                {t("TicketDelivery.correctAddress")}
                 <Input
                   type="email"
                   required
@@ -196,25 +190,25 @@ export function TicketDeliveryPanel({
                 />
               </label>
               <label className="grid gap-1 text-sm">
-                Reason
+                {t("TicketDelivery.reason")}
                 <NativeSelect
                   required
                   value={reason}
                   onChange={(event) => setReason(event.target.value as typeof reason)}
                 >
-                  <option value="">Choose a reason</option>
-                  {Object.entries(correctionReasons).map(([value, label]) => (
+                  <option value="">{t("TicketDelivery.chooseReason")}</option>
+                  {correctionReasons.map((value) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(`TicketDelivery.reasons.${value}`)}
                     </option>
                   ))}
                 </NativeSelect>
               </label>
               <Button size="sm" variant="outline" type="submit" disabled={correct.isPending}>
-                Save and send
+                {t("TicketDelivery.saveAndSend")}
               </Button>
               <Button size="sm" variant="ghost" type="button" onClick={() => setCorrecting(false)}>
-                Cancel
+                {t("Common.cancel")}
               </Button>
             </form>
           ) : (
@@ -225,14 +219,10 @@ export function TicketDeliveryPanel({
               className="justify-self-start"
               onClick={() => setCorrecting(true)}
             >
-              Correct the address
+              {t("TicketDelivery.correct")}
             </Button>
           )}
-          <p className="text-xs text-muted-foreground">
-            Resend sends the original Tickets to the saved address. Before correcting it, check the
-            caller knows the Booking reference and name. A correction replaces the QR codes, so
-            Tickets already sent stop working.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("TicketDelivery.hint")}</p>
         </>
       )}
       {notice && (

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useNavigate } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -19,14 +20,15 @@ import { storeEvent } from "./staff-events";
  * added next, on the Event's own page.
  */
 export function NewEventScreen() {
+  const t = useTranslations();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return (
     <section className="mx-auto max-w-3xl">
       <PageHeader
-        back={{ label: "All Events", to: "/staff", search: {} }}
-        title="New Event"
-        meta="Start with what every performance shares. You’ll add dates next. Nothing is public until you publish a performance."
+        back={{ label: t("Common.allEvents"), to: "/staff", search: {} }}
+        title={t("Events.new")}
+        meta={t("EventForm.intro")}
       />
       <EventDetailsForm
         event={null}
@@ -41,6 +43,7 @@ export function NewEventScreen() {
 
 /** The Event's copy, link and ticket settings, shared by every Performance. */
 export function EventDetailsScreen({ eventId }: { eventId: string }) {
+  const t = useTranslations();
   const event = useOrganizerEvent(eventId);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -60,12 +63,12 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
         <div className="flex items-center justify-end gap-3">
           {saved && (
             <p role="status" className="text-sm font-medium text-success">
-              Changes saved.
+              {t("Common.changesSaved")}
             </p>
           )}
           <Button ref={editButton} variant="outline" onClick={() => setEditing(true)}>
             <PencilIcon aria-hidden="true" />
-            Edit
+            {t("Common.edit")}
           </Button>
         </div>
       )}
@@ -104,50 +107,54 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
 }
 
 function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <div className="grid gap-8">
       <section className="grid gap-5">
-        <h2 className="text-xl font-semibold">Concert Info</h2>
+        <h2 className="text-xl font-semibold">{t("EventForm.info")}</h2>
         <dl className="grid gap-4 text-sm">
           <div className="grid gap-1">
-            <dt className="font-medium">Title</dt>
+            <dt className="font-medium">{t("EventForm.title")}</dt>
             <dd className="text-muted-foreground [overflow-wrap:anywhere]">
-              {event.title || "Untitled Event"}
+              {event.title || t("Common.untitledEvent")}
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Summary</dt>
+            <dt className="font-medium">{t("EventForm.summary")}</dt>
             <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-              {event.summary || "No summary"}
+              {event.summary || t("EventSummary.noSummary")}
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Body</dt>
+            <dt className="font-medium">{t("EventForm.body")}</dt>
             <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-              {event.body || "No body"}
+              {event.body || t("EventSummary.noBody")}
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Payment note</dt>
+            <dt className="font-medium">{t("EventForm.paymentNote")}</dt>
             <dd className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-              {event.paymentNote || "No payment note"}
+              {event.paymentNote || t("EventSummary.noPaymentNote")}
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Performing subchoirs</dt>
+            <dt className="font-medium">{t("EventForm.subchoirs")}</dt>
             <dd className="text-muted-foreground">
-              {event.subchoirs.length ? formatSubchoirs(event.subchoirs, "en") : "None named"}
+              {event.subchoirs.length
+                ? formatSubchoirs(event.subchoirs, locale)
+                : t("EventSummary.noSubchoirs")}
             </dd>
           </div>
         </dl>
       </section>
       <section className="grid gap-5 border-t pt-6">
-        <h2 className="text-xl font-semibold">Location</h2>
+        <h2 className="text-xl font-semibold">{t("EventForm.location")}</h2>
         <dl className="grid gap-4 text-sm">
           <div className="grid gap-1">
-            <dt className="font-medium">Venue</dt>
+            <dt className="font-medium">{t("Location.venue")}</dt>
             <dd className="text-muted-foreground [overflow-wrap:anywhere]">
-              {event.venue || "No venue"}
+              {event.venue || t("EventSummary.noVenue")}
               {event.address && (
                 <>
                   <br />
@@ -157,19 +164,17 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
             </dd>
           </div>
           <div className="grid gap-1">
-            <dt className="font-medium">Directions</dt>
+            <dt className="font-medium">{t("Location.directions")}</dt>
             <dd className="whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
-              {event.directions || "No directions"}
+              {event.directions || t("EventSummary.noDirections")}
             </dd>
           </div>
         </dl>
       </section>
       <section className="grid gap-5 border-t pt-6">
-        <h2 className="text-xl font-semibold">Tickets</h2>
+        <h2 className="text-xl font-semibold">{t("Common.tickets")}</h2>
         {event.currency === null ? (
-          <p className="text-sm text-muted-foreground">
-            Free entry. Guests come without booking, so there are no prices, seats or door list.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("EventSummary.freeEntry")}</p>
         ) : (
           <TicketSettings event={event} currency={event.currency} />
         )}
@@ -179,14 +184,16 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
 }
 
 function TicketSettings({ event, currency }: { event: OrganizerEvent; currency: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Price class</TableHead>
-            <TableHead scope="col">Online price</TableHead>
-            <TableHead scope="col">Door price</TableHead>
+            <TableHead scope="col">{t("EventForm.priceClass")}</TableHead>
+            <TableHead scope="col">{t("EventForm.onlinePrice")}</TableHead>
+            <TableHead scope="col">{t("EventForm.doorPrice")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -195,21 +202,23 @@ function TicketSettings({ event, currency }: { event: OrganizerEvent; currency: 
               <TableCell className="font-medium whitespace-normal [overflow-wrap:anywhere]">
                 {name}
               </TableCell>
-              <TableCell>{formatMoney("en", onlinePriceMinor, currency)}</TableCell>
+              <TableCell>{formatMoney(locale, onlinePriceMinor, currency)}</TableCell>
               <TableCell>
                 {doorPriceMinor === null
-                  ? "Same as online"
-                  : formatMoney("en", doorPriceMinor, currency)}
+                  ? t("EventForm.sameAsOnline")
+                  : formatMoney(locale, doorPriceMinor, currency)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
       <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-        <dt className="font-medium">Online payment requested</dt>
-        <dd>{event.allowOnline ? "Yes" : "No"}</dd>
-        <dt className="font-medium">Guests can pay at the door</dt>
-        <dd className="text-muted-foreground">{event.allowReservations ? "Yes" : "No"}</dd>
+        <dt className="font-medium">{t("EventSummary.onlineRequested")}</dt>
+        <dd>{event.allowOnline ? t("EventSummary.yes") : t("EventSummary.no")}</dd>
+        <dt className="font-medium">{t("EventSummary.doorPayment")}</dt>
+        <dd className="text-muted-foreground">
+          {event.allowReservations ? t("EventSummary.yes") : t("EventSummary.no")}
+        </dd>
       </dl>
     </>
   );

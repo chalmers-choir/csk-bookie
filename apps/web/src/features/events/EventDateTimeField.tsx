@@ -1,4 +1,8 @@
 import { CalendarIcon } from "lucide-react";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
+import { enGB as britishEnglish } from "react-day-picker/locale/en-GB";
+import { sv as swedish } from "react-day-picker/locale/sv";
+import { intlLocale } from "~/shared/locale";
 import { useState } from "react";
 import { Button } from "~/shared/ui/button";
 import { Calendar } from "~/shared/ui/calendar";
@@ -43,6 +47,7 @@ function fromCalendarDate(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+const calendarLocale = { sv: swedish, en: britishEnglish };
 const thisYear = new Date().getFullYear();
 
 /** A wall-clock date and time in the Event zone, entered with a calendar and a time input. */
@@ -58,18 +63,20 @@ export function EventDateTimeField({
   clearLabel,
   dateRef,
 }: EventDateTimeFieldProps) {
+  const t = useTranslations();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const { date, time } = splitWallTime(value);
   const selected = toCalendarDate(date);
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   const dateText = selected
-    ? selected.toLocaleDateString("en-GB", {
+    ? selected.toLocaleDateString(intlLocale[locale], {
         weekday: "short",
         day: "numeric",
         month: "short",
         year: "numeric",
       })
-    : "Choose date";
+    : t("DateTimeField.choose");
 
   return (
     <FieldSet className="gap-3" data-invalid={Boolean(error)} disabled={disabled}>
@@ -91,7 +98,7 @@ export function EventDateTimeField({
                   variant="outline"
                   className="min-w-44 justify-start font-normal"
                   disabled={disabled}
-                  aria-label={`${label} date: ${dateText}`}
+                  aria-label={t("DateTimeField.date", { label, date: dateText })}
                   aria-invalid={Boolean(error)}
                   aria-describedby={describedBy || undefined}
                 />
@@ -103,6 +110,7 @@ export function EventDateTimeField({
             <PopoverContent className="w-auto p-0" align="start">
               <Calendar
                 mode="single"
+                locale={calendarLocale[locale]}
                 captionLayout="dropdown"
                 selected={selected}
                 defaultMonth={selected}
@@ -119,7 +127,7 @@ export function EventDateTimeField({
         </Field>
         <Field className="w-32">
           <Label htmlFor={`${id}-time`} className="sr-only">
-            {label} time
+            {t("DateTimeField.time", { label })}
           </Label>
           <Input
             id={`${id}-time`}

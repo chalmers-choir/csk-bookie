@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations, type Translator } from "~/shared/i18n/translations";
 import { Link } from "@tanstack/react-router";
 import {
   CopyPlusIcon,
@@ -42,7 +43,6 @@ import {
   changePerformance,
   type PerformanceAction,
   type PerformanceProblem,
-  problemMessages,
   publishSelected,
   removePerformance,
   storeEvent,
@@ -53,17 +53,10 @@ type Confirmable =
   | { kind: "publish" | "unpublish" | "delete"; show: OrganizerPerformance }
   | { kind: "publish-drafts"; shows: OrganizerPerformance[] };
 
-const done: Record<PerformanceAction | "delete" | "publish-drafts", string> = {
-  publish: "Published. Guests can see it at the Event link.",
-  unpublish: "Unpublished. Guests no longer see it.",
-  pause: "Bookings paused. Existing tickets stay valid.",
-  resume: "Bookings resumed.",
-  delete: "Performance deleted.",
-  "publish-drafts": "Drafts published. Guests can see them at the Event link.",
-};
-
 /** The Event's running order: every Performance with its sales, state and next action. */
 export function PerformancesScreen({ eventId }: { eventId: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const event = useOrganizerEvent(eventId).data;
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState<PerformanceValues | null>(null);
@@ -92,7 +85,10 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
     onSuccess: (outcome, request) => {
       const key = "action" in request ? request.action : request.kind;
       if ("problem" in outcome) {
-        setNotice({ text: problemMessages[outcome.problem as PerformanceProblem], problem: true });
+        setNotice({
+          text: t(`EventProblems.${outcome.problem as PerformanceProblem}`),
+          problem: true,
+        });
         void queryClient.invalidateQueries({ queryKey: staffDataKey });
         return;
       }
@@ -102,9 +98,9 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
         void queryClient.invalidateQueries({ queryKey: staffDataKey });
         setEditing(null);
       }
-      setNotice({ text: done[key], problem: false });
+      setNotice({ text: t(`Performances.done.${key}`), problem: false });
     },
-    onError: () => setNotice({ text: problemMessages.failed, problem: true }),
+    onError: () => setNotice({ text: t("EventProblems.failed"), problem: true }),
     onSettled: () => setConfirming(null),
   });
 
@@ -147,7 +143,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
       {!adding && !empty && (
         <Button className="justify-self-end" variant="outline" onClick={() => startAdding()}>
           <PlusIcon aria-hidden="true" />
-          Add performance
+          {t("Performances.add")}
         </Button>
       )}
       <Overview event={event} />
@@ -155,8 +151,11 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
       {drafts.length > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed bg-card/60 px-4 py-3">
           <p className="text-sm">
-            <span className="font-semibold">{drafts.length} drafts</span>{" "}
-            <span className="text-muted-foreground">are hidden from guests.</span>
+            {t.rich("Performances.hiddenDrafts", {
+              count: drafts.length,
+              strong: (chunks) => <span className="font-semibold">{chunks}</span>,
+              muted: (chunks) => <span className="text-muted-foreground">{chunks}</span>,
+            })}
           </p>
           <Button
             size="sm"
@@ -164,7 +163,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
             onClick={() => confirm({ kind: "publish-drafts", shows: drafts })}
           >
             <SendIcon aria-hidden="true" />
-            Publish all {drafts.length}
+            {t("Performances.publishAll", { count: drafts.length })}
           </Button>
         </div>
       )}
@@ -180,7 +179,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
       </p>
 
       {!empty && (
-        <ol className="grid gap-3" aria-label="Performances in start order">
+        <ol className="grid gap-3" aria-label={t("Performances.inOrder")}>
           {event.performances.map((show) => (
             <PerformanceRow
               key={show.id}
@@ -219,13 +218,10 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
                 tabIndex={-1}
                 className="display-title text-2xl focus:outline-none"
               >
-                {empty ? "Add the first performance" : "Add a performance"}
+                {empty ? t("Performances.addFirst") : t("Performances.addAnother")}
               </h2>
               {empty && (
-                <p className="text-sm text-muted-foreground">
-                  When and where the Event happens, and how many can come. It stays a draft until
-                  you publish it.
-                </p>
+                <p className="text-sm text-muted-foreground">{t("Performances.addHint")}</p>
               )}
             </div>
             <PerformanceForm
@@ -238,7 +234,9 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
                 storePerformance(queryClient, show);
                 setAdding(null);
                 setNotice({
-                  text: `Added ${formatShowDate(show.startsAt, show.timeZone)} as a draft.`,
+                  text: t("Performances.added", {
+                    date: formatShowDate(locale, show.startsAt, show.timeZone),
+                  }),
                   problem: false,
                 });
               }}
@@ -257,13 +255,13 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
         <AlertDialogContent>
           {dialog && <ConfirmCopy request={dialog} event={event} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={act.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={act.isPending}>{t("Common.cancel")}</AlertDialogCancel>
             <Button
               variant={dialog?.kind === "delete" ? "destructive" : "default"}
               disabled={act.isPending}
               onClick={() => confirming && act.mutate(confirming)}
             >
-              {dialog && confirmLabel(dialog)}
+              {dialog && confirmLabel(t, dialog)}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -274,6 +272,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
 
 /** Totals across published Performances: what guests can see and how full it is. */
 function Overview({ event }: { event: OrganizerEvent }) {
+  const t = useTranslations();
   const published = event.performances.filter((show) => show.status === "published");
   const onSale = published.filter(
     (show) => !show.started && !show.bookingsPaused && show.bookingState === "open",
@@ -284,22 +283,24 @@ function Overview({ event }: { event: OrganizerEvent }) {
   return (
     <dl className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-[1fr_1fr_2fr]">
       <div className="grid gap-0.5 bg-card px-4 py-3">
-        <dt className="text-xs font-medium text-muted-foreground">Published</dt>
+        <dt className="text-xs font-medium text-muted-foreground">{t("Performances.published")}</dt>
         <dd className="text-lg font-semibold tabular">
-          {published.length}
-          <span className="text-sm font-normal text-muted-foreground">
-            {" "}
-            of {event.performances.length}
-          </span>
+          {t.rich("Performances.publishedOf", {
+            published: published.length,
+            total: event.performances.length,
+            muted: (chunks) => (
+              <span className="text-sm font-normal text-muted-foreground">{chunks}</span>
+            ),
+          })}
         </dd>
       </div>
       <div className="grid gap-0.5 bg-card px-4 py-3">
-        <dt className="text-xs font-medium text-muted-foreground">On sale now</dt>
+        <dt className="text-xs font-medium text-muted-foreground">{t("Performances.onSaleNow")}</dt>
         <dd className="text-lg font-semibold tabular">{onSale.length}</dd>
       </div>
       <div className="grid gap-1 bg-card px-4 py-3">
         <dt className="text-xs font-medium text-muted-foreground">
-          Tickets across published performances
+          {t("Performances.ticketsPublished")}
         </dt>
         <dd>
           <HouseFill reserved={reserved} capacity={capacity} />
@@ -328,6 +329,8 @@ function PerformanceRow({
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const panelId = useId();
   const published = show.status === "published";
@@ -336,13 +339,13 @@ function PerformanceRow({
     draft && !show.started
       ? {
           action: "publish",
-          label: show.hasBeenPublished ? "Republish" : "Publish",
+          label: show.hasBeenPublished ? t("Performances.republish") : t("Performances.publish"),
           icon: SendIcon,
         }
       : published && !show.started && show.bookingsPaused
-        ? { action: "resume", label: "Resume bookings", icon: PlayIcon }
+        ? { action: "resume", label: t("Performances.resume"), icon: PlayIcon }
         : published && !show.started
-          ? { action: "pause", label: "Pause bookings", icon: PauseIcon }
+          ? { action: "pause", label: t("Performances.pause"), icon: PauseIcon }
           : null;
 
   return (
@@ -357,10 +360,10 @@ function PerformanceRow({
         <DateStub startsAt={show.startsAt} timeZone={show.timeZone} draft={draft} />
         <div className="grid min-w-0 gap-1.5">
           <h3 className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-semibold">
-            <span className="tabular">{formatShowTime(show.startsAt, show.timeZone)}</span>
+            <span className="tabular">{formatShowTime(locale, show.startsAt, show.timeZone)}</span>
             <span className="min-w-0 truncate font-normal text-muted-foreground">{show.venue}</span>
           </h3>
-          <span className="sr-only">{formatShowDate(show.startsAt, show.timeZone)}.</span>
+          <span className="sr-only">{formatShowDate(locale, show.startsAt, show.timeZone)}.</span>
           <StatusChip show={show} />
         </div>
         {show.capacity !== null && (
@@ -390,7 +393,7 @@ function PerformanceRow({
               params={{ performanceId: show.id }}
             >
               <TicketIcon aria-hidden="true" />
-              Bookings
+              {t("Performances.bookings")}
             </Link>
           )}
           <Button
@@ -401,7 +404,7 @@ function PerformanceRow({
             onClick={onEdit}
           >
             <PencilIcon aria-hidden="true" />
-            {editing ? "Close" : "Edit"}
+            {editing ? t("Common.close") : t("Common.edit")}
           </Button>
         </div>
       </div>
@@ -417,15 +420,12 @@ function PerformanceRow({
           />
           <div className="grid gap-3 border-t pt-4">
             {published && event.publicPath && (
-              <ShareLink
-                path={`${event.publicPath}?performance=${show.id}`}
-                label="Performance link"
-              />
+              <ShareLink path={`${event.publicPath}?performance=${show.id}`} kind="performance" />
             )}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={onDuplicate}>
                 <CopyPlusIcon aria-hidden="true" />
-                Add another like this
+                {t("Performances.duplicate")}
               </Button>
               {published && !show.hasBookings && (
                 <Button
@@ -435,7 +435,7 @@ function PerformanceRow({
                   onClick={() => onAction("unpublish")}
                 >
                   <Undo2Icon aria-hidden="true" />
-                  Unpublish
+                  {t("Performances.unpublish")}
                 </Button>
               )}
               {!show.hasBeenPublished && (
@@ -447,13 +447,13 @@ function PerformanceRow({
                   onClick={onDelete}
                 >
                   <Trash2Icon aria-hidden="true" />
-                  Delete draft
+                  {t("Performances.deleteDraft")}
                 </Button>
               )}
             </div>
             {published && show.hasBookings && (
               <p className="text-xs text-muted-foreground">
-                This performance has bookings, so it stays public. Pause bookings to stop new ones.
+                {t("EventProblems.PERFORMANCE_HAS_BOOKINGS")}
               </p>
             )}
           </div>
@@ -463,74 +463,77 @@ function PerformanceRow({
   );
 }
 
-function confirmLabel(request: Confirmable) {
+function confirmLabel(t: Translator, request: Confirmable) {
   switch (request.kind) {
     case "publish":
-      return request.show.hasBeenPublished ? "Republish" : "Publish";
+      return request.show.hasBeenPublished
+        ? t("Performances.republish")
+        : t("Performances.publish");
     case "publish-drafts":
-      return `Publish ${request.shows.length} performances`;
+      return t("Performances.publishCount", { count: request.shows.length });
     case "unpublish":
-      return "Unpublish";
+      return t("Performances.unpublish");
     case "delete":
-      return "Delete draft";
+      return t("Performances.deleteDraft");
   }
 }
 
 function ConfirmCopy({ request, event }: { request: Confirmable; event: OrganizerEvent }) {
-  const firstPublication = !event.hasBeenPublished;
+  const t = useTranslations();
+  const locale = useLocale();
   const link = `/events/${event.slug}`;
-  const locking = firstPublication ? (
+  const date =
+    "show" in request ? formatShowDate(locale, request.show.startsAt, request.show.timeZone) : "";
+  const locking = event.hasBeenPublished ? null : (
     <>
       {" "}
-      This is the Event’s first publication, so the link <strong>{link}</strong>
-      {event.currency && ` and the currency ${event.currency}`} {event.freeEntry ? "is" : "are"}{" "}
-      fixed from now on.
+      {t.rich(event.currency ? "Performances.locksLinkAndCurrency" : "Performances.locksLink", {
+        link,
+        currency: event.currency ?? "",
+        strong: (chunks) => <strong>{chunks}</strong>,
+      })}
     </>
-  ) : null;
+  );
   switch (request.kind) {
     case "publish":
       return (
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Publish {formatShowDate(request.show.startsAt, request.show.timeZone)}?
-          </AlertDialogTitle>
+          <AlertDialogTitle>{t("Performances.confirm.publish", { date })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Guests see it at {link} and can book it while booking is open.{locking}
+            {t("Performances.confirm.publishBody", { link })}
+            {locking}
           </AlertDialogDescription>
         </AlertDialogHeader>
       );
     case "publish-drafts":
       return (
         <AlertDialogHeader>
-          <AlertDialogTitle>Publish {request.shows.length} performances?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t("Performances.confirm.publishDrafts", { count: request.shows.length })}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {request.shows.map((show) => formatShowDate(show.startsAt, show.timeZone)).join(", ")}{" "}
-            all appear at {link} together.{locking}
+            {t("Performances.confirm.publishDraftsBody", {
+              dates: request.shows
+                .map((show) => formatShowDate(locale, show.startsAt, show.timeZone))
+                .join(", "),
+              link,
+            })}
+            {locking}
           </AlertDialogDescription>
         </AlertDialogHeader>
       );
     case "unpublish":
       return (
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Unpublish {formatShowDate(request.show.startsAt, request.show.timeZone)}?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            It returns to draft and guests no longer see it. Other performances stay public. You can
-            republish it later.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("Performances.confirm.unpublish", { date })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("Performances.confirm.unpublishBody")}</AlertDialogDescription>
         </AlertDialogHeader>
       );
     case "delete":
       return (
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Delete {formatShowDate(request.show.startsAt, request.show.timeZone)}?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            This draft was never published, so nobody has seen or booked it. Volunteers assigned to
-            it lose that assignment.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("Performances.confirm.delete", { date })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("Performances.confirm.deleteBody")}</AlertDialogDescription>
         </AlertDialogHeader>
       );
   }

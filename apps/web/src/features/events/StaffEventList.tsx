@@ -1,4 +1,6 @@
 import { StaffPayments } from "~/features/bookings/StaffPayments";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
+import { intlLocale, type Locale } from "~/shared/locale";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarPlusIcon, ChevronRightIcon, MapPinIcon, PlusIcon, TicketIcon } from "lucide-react";
@@ -18,12 +20,13 @@ export function StaffEventList({ role }: { role: StaffSession["role"] }) {
 }
 
 function LoadProblem({ retry }: { retry: () => void }) {
+  const t = useTranslations();
   return (
     <Alert className="max-w-lg" variant="destructive">
       <AlertDescription>
-        Couldn’t load the list.{" "}
+        {t("Events.listFailed")}{" "}
         <Button variant="link" className="h-auto p-0" onClick={retry}>
-          Try again
+          {t("Common.tryAgain")}
         </Button>
       </AlertDescription>
     </Alert>
@@ -31,26 +34,27 @@ function LoadProblem({ retry }: { retry: () => void }) {
 }
 
 function OrganizerEvents() {
+  const t = useTranslations();
   const events = useQuery(organizerEventsQuery);
   return (
     <section>
       <PageHeader
-        title="Events"
+        title={t("Events.title")}
         actions={
           <>
             <Link className={buttonVariants({ variant: "outline" })} to="/staff/venues">
               <MapPinIcon aria-hidden="true" />
-              Venues
+              {t("Venues.title")}
             </Link>
             <Link className={buttonVariants()} to="/staff/events/new">
               <PlusIcon aria-hidden="true" />
-              New Event
+              {t("Events.new")}
             </Link>
           </>
         }
       />
       <StaffPayments />
-      {events.isPending && <LoadingRows label="Loading Events…" rows={3} />}
+      {events.isPending && <LoadingRows label={t("Events.loading")} rows={3} />}
       {events.isError && <LoadProblem retry={() => void events.refetch()} />}
       {events.data?.length === 0 && (
         <Empty className="border border-dashed bg-card/60">
@@ -58,10 +62,8 @@ function OrganizerEvents() {
             <EmptyMedia variant="icon">
               <CalendarPlusIcon />
             </EmptyMedia>
-            <EmptyTitle>No Events yet</EmptyTitle>
-            <EmptyDescription>
-              Create an Event, then add its performances. Nothing is public until you publish.
-            </EmptyDescription>
+            <EmptyTitle>{t("Events.none")}</EmptyTitle>
+            <EmptyDescription>{t("Events.noneBody")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -77,8 +79,8 @@ function OrganizerEvents() {
 }
 
 /** A short performance tag such as `12 Nov 18.00`. */
-function performanceTag(show: OrganizerEvent["performances"][number]) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+function performanceTag(locale: Locale, show: OrganizerEvent["performances"][number]) {
+  const parts = new Intl.DateTimeFormat(intlLocale[locale], {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -92,12 +94,14 @@ function performanceTag(show: OrganizerEvent["performances"][number]) {
 }
 
 function EventRow({ event }: { event: OrganizerEvent }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const shows = event.performances;
   const published = shows.filter((show) => show.status === "published");
   const drafts = shows.length - published.length;
   const reserved = published.reduce((total, show) => total + show.reservedTicketCount, 0);
   const capacity = published.reduce((total, show) => total + (show.capacity ?? 0), 0);
-  const title = event.title || "Untitled Event";
+  const title = event.title || t("Common.untitledEvent");
 
   return (
     <li>
@@ -113,21 +117,21 @@ function EventRow({ event }: { event: OrganizerEvent }) {
               .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
               .map((show) => (
                 <Badge key={show.id} variant="outline">
-                  {performanceTag(show)}
+                  {performanceTag(locale, show)}
                 </Badge>
               ))}
           </div>
           {event.freeEntry ? (
-            <p className="text-sm text-muted-foreground">Free entry</p>
+            <p className="text-sm text-muted-foreground">{t("PerformanceState.freeEntry")}</p>
           ) : (
             <HouseFill reserved={reserved} capacity={capacity} muted={published.length === 0} />
           )}
           {shows.length === 0 && (
-            <p className="text-sm text-muted-foreground">No performances yet. Add the first one.</p>
+            <p className="text-sm text-muted-foreground">{t("Events.noPerformances")}</p>
           )}
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {!event.publicPath && <span>Not public yet</span>}
-            {drafts > 0 && <span>{drafts === 1 ? "1 draft" : `${drafts} drafts`}</span>}
+            {!event.publicPath && <span>{t("Events.notPublic")}</span>}
+            {drafts > 0 && <span>{t("Events.drafts", { count: drafts })}</span>}
           </p>
         </div>
         <ChevronRightIcon
@@ -140,11 +144,12 @@ function EventRow({ event }: { event: OrganizerEvent }) {
 }
 
 function DoorPerformances() {
+  const t = useTranslations();
   const performances = useQuery(doorEventsQuery);
   return (
     <section>
-      <PageHeader title="Door" meta="Choose the performance you’re working." />
-      {performances.isPending && <LoadingRows label="Loading performances…" rows={3} />}
+      <PageHeader title={t("Door.title")} meta={t("Door.choose")} />
+      {performances.isPending && <LoadingRows label={t("Door.loadingPerformances")} rows={3} />}
       {performances.isError && <LoadProblem retry={() => void performances.refetch()} />}
       {performances.data?.length === 0 && (
         <Empty className="border border-dashed bg-card/60">
@@ -152,11 +157,8 @@ function DoorPerformances() {
             <EmptyMedia variant="icon">
               <TicketIcon />
             </EmptyMedia>
-            <EmptyTitle>No performances to work</EmptyTitle>
-            <EmptyDescription>
-              Your sign-in doesn’t cover a published performance right now. Ask the Organizer if you
-              expected one.
-            </EmptyDescription>
+            <EmptyTitle>{t("Door.none")}</EmptyTitle>
+            <EmptyDescription>{t("Door.noneBody")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -172,6 +174,8 @@ function DoorPerformances() {
 }
 
 function DoorRow({ show }: { show: DoorPerformance }) {
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <li>
       <Link
@@ -183,10 +187,10 @@ function DoorRow({ show }: { show: DoorPerformance }) {
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h2 className="truncate font-semibold group-hover:text-primary">{show.title}</h2>
           <p className="truncate text-sm text-muted-foreground">
-            {formatShowTime(show.startsAt, show.timeZone)}, {show.venue}
+            {formatShowTime(locale, show.startsAt, show.timeZone)}, {show.venue}
           </p>
         </div>
-        <span className="hidden text-sm font-medium text-primary sm:inline">Open door list</span>
+        <span className="hidden text-sm font-medium text-primary sm:inline">{t("Door.open")}</span>
         <ChevronRightIcon aria-hidden="true" className="size-5 text-muted-foreground" />
       </Link>
     </li>

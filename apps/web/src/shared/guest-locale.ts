@@ -1,7 +1,8 @@
 import { useEffect } from "react";
+import { intlLocale, type Locale } from "./locale";
 
 /** Languages offered by the guest UI. Swedish is the default on the shared Event link. */
-export type GuestLocale = "sv" | "en";
+export type GuestLocale = Locale;
 
 export interface GuestSearch {
   lang?: "en";
@@ -20,7 +21,7 @@ export function guestLocaleFrom(search: GuestSearch): GuestLocale {
   return search.lang ?? "sv";
 }
 
-/** Keeps the document language in step with the guest UI for screen readers and hyphenation. */
+/** Keeps the document language in step with the page for screen readers and hyphenation. */
 export function useDocumentLanguage(locale: GuestLocale) {
   useEffect(() => {
     const previous = document.documentElement.lang;
@@ -30,8 +31,6 @@ export function useDocumentLanguage(locale: GuestLocale) {
     };
   }, [locale]);
 }
-
-const intlLocale: Record<GuestLocale, string> = { sv: "sv-SE", en: "en-GB" };
 
 export function formatEventDateTime(locale: GuestLocale, iso: string, timeZone: string) {
   return new Intl.DateTimeFormat(intlLocale[locale], {

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import type { DoorPerformance as DoorEvent } from "~/api/generated/types.gen";
@@ -21,11 +22,12 @@ export function useDoorEvent(eventId: string) {
 
 /** The Event name, time and venue shown throughout door work. */
 export function DoorEventSummary({ event }: { event: DoorEvent }) {
+  const locale = useLocale();
   return (
     <div className="grid gap-0.5">
       <p className="text-sm font-semibold">{event.title}</p>
       <p className="text-xs text-muted-foreground">
-        {formatInEventTime(event.startsAt, event.timeZone)} · {event.venue}
+        {formatInEventTime(locale, event.startsAt, event.timeZone)} · {event.venue}
       </p>
     </div>
   );
@@ -33,6 +35,7 @@ export function DoorEventSummary({ event }: { event: DoorEvent }) {
 
 /** Replaces door work once access ends, dropping every guest detail held for the Event. */
 export function DoorAccessEnded({ eventId }: { eventId: string }) {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   useEffect(() => {
     queryClient.removeQueries({ queryKey: doorEventKey(eventId) });
@@ -44,14 +47,14 @@ export function DoorAccessEnded({ eventId }: { eventId: string }) {
   return (
     <ScreenMessage
       icon={<DoorClosedIcon />}
-      title="No access to this performance"
+      title={t("App.accessDenied.event.title")}
       actions={
         <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-          Choose a performance
+          {t("Door.choosePerformance")}
         </Link>
       }
     >
-      Your sign-in no longer covers this performance. Ask the Organizer if you expected access.
+      {t("Door.accessEnded")}
     </ScreenMessage>
   );
 }

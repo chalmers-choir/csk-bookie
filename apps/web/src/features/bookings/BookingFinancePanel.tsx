@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { translateCode, useLocale, useTranslations } from "~/shared/i18n/translations";
+import { formatMoney } from "~/shared/guest-locale";
 import { useId, useState } from "react";
 import type { BookingFinance } from "~/api/generated/types.gen";
 import { formatInEventTime } from "~/shared/event-time";
@@ -10,30 +12,13 @@ import { Checkbox } from "~/shared/ui/checkbox";
 import { NativeSelect } from "~/shared/ui/native-select";
 import { Skeleton } from "~/shared/ui/skeleton";
 import { Textarea } from "~/shared/ui/textarea";
-import { bookingFinanceQuery, cancelTickets, checkPayment, resolveReview } from "./booking-finance";
-
-const stateLabels: Record<BookingFinance["paymentState"], string> = {
-  not_required: "Free",
-  due: "Due at the door",
-  paid: "Paid",
-  partially_refunded: "Partly refunded",
-  refunded: "Refunded",
-  charged_back: "Charged back",
-};
-
-const reviewLabels: Record<NonNullable<BookingFinance["review"]>["reason"], string> = {
-  external_refund:
-    "Someone refunded this payment in Mollie. Decide which Tickets to cancel, then resolve.",
-  chargeback:
-    "The guest’s bank reversed the payment. Unused Tickets are cancelled. Contact the treasurer.",
-  refund_failed: "Mollie couldn’t pay a refund. Return the money another way or try again.",
-  amount_mismatch:
-    "Mollie reports a different amount than the Booking. Check it with the treasurer.",
-};
-
-function money(minor: number, currency: string) {
-  return new Intl.NumberFormat("sv-SE", { style: "currency", currency }).format(minor / 100);
-}
+import {
+  bookingFinanceQuery,
+  cancelTickets,
+  checkPayment,
+  FinanceProblem,
+  resolveReview,
+} from "./booking-finance";
 
 /** Organizer view of a Booking's money: payment, refunds, cancellation and their history. */
 export function BookingFinancePanel({
@@ -43,6 +28,15 @@ export function BookingFinancePanel({
   bookingId: string;
   timeZone: string;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const money = (minor: number, currency: string) => formatMoney(locale, minor, currency);
+  const explain = (error: Error) =>
+    setNotice(
+      error instanceof FinanceProblem
+        ? t(`Finance.problems.${error.code}`)
+        : t("Common.requestFailed"),
+    );
   const headingId = useId();
   const queryClient = useQueryClient();
   const query = bookingFinanceQuery(bookingId);
@@ -66,22 +60,22 @@ export function BookingFinancePanel({
     onSuccess: (summary) => {
       setKey(crypto.randomUUID());
       setSelected([]);
-      done(summary, "Tickets cancelled. Their seats are back on sale.");
+      done(summary, t("Finance.cancelled"));
     },
-    onError: (error) => setNotice(error.message),
+    onError: explain,
   });
   const check = useMutation({
     mutationFn: () => checkPayment(bookingId),
-    onSuccess: (summary) => done(summary, "Checked with Mollie."),
-    onError: (error) => setNotice(error.message),
+    onSuccess: (summary) => done(summary, t("Finance.checked")),
+    onError: explain,
   });
   const resolve = useMutation({
     mutationFn: () => resolveReview(bookingId, note),
     onSuccess: (summary) => {
       setNote("");
-      done(summary, "Review resolved.");
+      done(summary, t("Finance.resolved"));
     },
-    onError: (error) => setNotice(error.message),
+    onError: explain,
   });
 
   const data = finance.data;
@@ -104,35 +98,36 @@ export function BookingFinancePanel({
               disabled={check.isPending}
               onClick={() => check.mutate()}
             >
-              Check with Mollie
+              {t("Finance.check")}
             </Button>
           )
         }
       >
-        Payment and cancellation
+        {t("Finance.title")}
       </SectionHeading>
       {finance.isPending && <Skeleton className="h-16 w-full" />}
       {finance.isError && (
-        <p className="text-sm text-muted-foreground">Couldn’t load the payment.</p>
+        <p className="text-sm text-muted-foreground">{t("Finance.loadFailed")}</p>
       )}
       {data && (
         <>
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant={data.paymentState === "charged_back" ? "destructive" : "secondary"}>
-              {stateLabels[data.paymentState]}
+              {t(`Finance.state.${data.paymentState}`)}
             </Badge>
             {money(data.totalMinor, data.currency)}
             {data.paymentMethod &&
-              ` · paid ${data.paymentMethod === "online" ? "online" : "at the door"}`}
-            {paid && ` · ${money(data.refundableMinor, data.currency)} can still be refunded`}
+              ` · ${data.paymentMethod === "online" ? t("Finance.paidOnline") : t("Finance.paidAtDoor")}`}
+            {paid &&
+              ` · ${t("Finance.refundable", { amount: money(data.refundableMinor, data.currency) })}`}
           </p>
           {data.review && (
             <Alert variant="destructive">
               <AlertDescription className="grid gap-2">
-                <span>{reviewLabels[data.review.reason]}</span>
+                <span>{t(`Finance.review.${data.review.reason}`)}</span>
                 <Textarea
-                  aria-label="What was done"
-                  placeholder="What was done, without guest details"
+                  aria-label={t("Payments.whatWasDone")}
+                  placeholder={t("Payments.whatWasDoneHint")}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
@@ -142,14 +137,14 @@ export function BookingFinancePanel({
                   disabled={!note.trim() || resolve.isPending}
                   onClick={() => resolve.mutate()}
                 >
-                  Mark as resolved
+                  {t("Payments.resolve")}
                 </Button>
               </AlertDescription>
             </Alert>
           )}
           {cancellable.length > 0 && (
             <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">Cancel Tickets</legend>
+              <legend className="text-sm font-medium">{t("Finance.cancelTickets")}</legend>
               {cancellable.map((ticket) => (
                 <label key={ticket.number} className="flex items-center gap-2 text-sm">
                   <Checkbox
@@ -160,21 +155,21 @@ export function BookingFinancePanel({
                       )
                     }
                   />
-                  Ticket {ticket.number} · {ticket.priceClassName} ·{" "}
+                  {t("Finance.ticket", { number: ticket.number })} · {ticket.priceClassName} ·{" "}
                   {money(ticket.priceMinor, data.currency)}
                 </label>
               ))}
               <label className="grid gap-1 text-sm">
-                Refund
+                {t("Finance.refund")}
                 <NativeSelect
                   value={refund}
                   onChange={(event) => setRefund(event.target.value as typeof refund)}
                 >
-                  <option value="none">No refund</option>
+                  <option value="none">{t("Finance.noRefund")}</option>
                   {data.onlineRefunds && (
-                    <option value="mollie">Refund online through Mollie</option>
+                    <option value="mollie">{t("Finance.refundOnline")}</option>
                   )}
-                  {paid && <option value="manual">Returned outside Bookie (cash, Swish)</option>}
+                  {paid && <option value="manual">{t("Finance.refundManual")}</option>}
                 </NativeSelect>
               </label>
               <Button
@@ -183,39 +178,41 @@ export function BookingFinancePanel({
                 disabled={selected.length === 0 || cancel.isPending}
                 onClick={() => cancel.mutate()}
               >
-                Cancel {selected.length || ""} {selected.length === 1 ? "Ticket" : "Tickets"}
-                {refund !== "none" &&
-                  selectedTotal > 0 &&
-                  ` and refund ${money(selectedTotal, data.currency)}`}
+                {refund !== "none" && selectedTotal > 0
+                  ? t("Finance.cancelAndRefund", {
+                      count: selected.length,
+                      amount: money(selectedTotal, data.currency),
+                    })
+                  : t("Finance.cancelCount", { count: selected.length })}
               </Button>
-              <p className="text-xs text-muted-foreground">
-                Used Tickets can’t be cancelled. To refund an amount without cancelling Tickets,
-                refund it in Mollie: Bookie picks it up and asks you to review.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("Finance.cancelHint")}</p>
             </fieldset>
           )}
           {data.refunds.length > 0 && (
-            <ul className="grid gap-1 text-sm" aria-label="Refunds">
+            <ul className="grid gap-1 text-sm" aria-label={t("Finance.refunds")}>
               {data.refunds.map((row) => (
                 <li key={row.id}>
                   {money(row.amountMinor, data.currency)} ·{" "}
-                  {row.method === "manual" ? "outside Bookie" : "Mollie"} · {row.status} ·{" "}
-                  {formatInEventTime(row.createdAt, timeZone)}
-                  {!row.requestedByStaffId && row.method === "mollie" && " · made in Mollie"}
+                  {row.method === "manual" ? t("Finance.outsideBookie") : "Mollie"} ·{" "}
+                  {t(`Finance.refundStatus.${row.status}`)} ·{" "}
+                  {formatInEventTime(locale, row.createdAt, timeZone)}
+                  {!row.requestedByStaffId &&
+                    row.method === "mollie" &&
+                    ` · ${t("Finance.madeInMollie")}`}
                 </li>
               ))}
             </ul>
           )}
           {data.history.length > 0 && (
             <details className="text-sm">
-              <summary className="cursor-pointer font-medium">History</summary>
+              <summary className="cursor-pointer font-medium">{t("Finance.history")}</summary>
               <ol className="mt-2 grid gap-1 text-muted-foreground">
                 {data.history.map((entry, index) => (
                   <li key={index}>
-                    {formatInEventTime(entry.occurredAt, timeZone)} · {entry.actor} ·{" "}
-                    {entry.kind.replaceAll("_", " ")}
+                    {formatInEventTime(locale, entry.occurredAt, timeZone)} · {entry.actor} ·{" "}
+                    {t(`Finance.event.${entry.kind}`)}
                     {typeof entry.details.reason === "string" &&
-                      ` (${entry.details.reason.replaceAll("_", " ")})`}
+                      ` (${translateCode(t, "HistoryReason", entry.details.reason)})`}
                   </li>
                 ))}
               </ol>

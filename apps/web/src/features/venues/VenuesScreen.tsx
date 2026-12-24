@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { MapPinIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import type { Venue } from "~/api/generated/types.gen";
@@ -21,6 +22,7 @@ import { removeVenue, saveVenue, venuesQuery } from "./venues";
 
 /** The Organizers' shared list of Venues, used to fill in where an Event takes place. */
 export function VenuesScreen() {
+  const t = useTranslations();
   const venues = useQuery(venuesQuery);
   const queryClient = useQueryClient();
   /** The Venue being edited, `"new"` while adding one. */
@@ -43,14 +45,14 @@ export function VenuesScreen() {
   return (
     <section className="max-w-3xl">
       <PageHeader
-        back={{ label: "All Events", to: "/staff", search: {} }}
-        title="Venues"
-        meta="Pick these when you say where an Event takes place. Changes here don’t affect Events that already use a venue."
+        back={{ label: t("Common.allEvents"), to: "/staff", search: {} }}
+        title={t("Venues.title")}
+        meta={t("Venues.intro")}
         actions={
           editing !== "new" && (
             <Button onClick={() => setEditing("new")}>
               <PlusIcon aria-hidden="true" />
-              New venue
+              {t("Venues.new")}
             </Button>
           )
         }
@@ -60,13 +62,13 @@ export function VenuesScreen() {
           <VenueForm venue={null} onClose={closeForm} />
         </div>
       )}
-      {venues.isPending && <LoadingRows label="Loading venues…" />}
+      {venues.isPending && <LoadingRows label={t("Venues.loading")} />}
       {venues.isError && (
         <Alert className="max-w-lg" variant="destructive">
           <AlertDescription>
-            Couldn’t load the venues.{" "}
+            {t("Venues.loadFailed")}{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void venues.refetch()}>
-              Try again
+              {t("Common.tryAgain")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -77,15 +79,13 @@ export function VenuesScreen() {
             <EmptyMedia variant="icon">
               <MapPinIcon />
             </EmptyMedia>
-            <EmptyTitle>No venues yet</EmptyTitle>
-            <EmptyDescription>
-              Save the places you perform at, so you don’t have to type the address every time.
-            </EmptyDescription>
+            <EmptyTitle>{t("Venues.none")}</EmptyTitle>
+            <EmptyDescription>{t("Venues.noneBody")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
       {venues.data && venues.data.length > 0 && (
-        <ul className="grid gap-3" aria-label="Venues">
+        <ul className="grid gap-3" aria-label={t("Venues.title")}>
           {venues.data.map((venue) => (
             <li key={venue.id} className="rounded-2xl border bg-card p-4">
               {editing === venue.id ? (
@@ -103,7 +103,7 @@ export function VenuesScreen() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Edit ${venue.name}`}
+                      aria-label={t("Venues.edit", { name: venue.name })}
                       onClick={() => setEditing(venue.id)}
                     >
                       <PencilIcon aria-hidden="true" />
@@ -111,7 +111,7 @@ export function VenuesScreen() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Delete ${venue.name}`}
+                      aria-label={t("Venues.deleteNamed", { name: venue.name })}
                       onClick={() => {
                         remove.reset();
                         setDeleting(venue);
@@ -129,25 +129,24 @@ export function VenuesScreen() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              It disappears from the list. Events that already use it keep their address and
-              directions.
-            </AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("Venues.confirmDelete", { name: deleting?.name ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("Venues.deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           {remove.isError && (
             <p role="alert" className="text-sm text-destructive">
-              Couldn’t delete the venue. Try again.
+              {t("Venues.deleteFailed")}
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("Common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={remove.isPending}
               onClick={() => deleting && remove.mutate(deleting)}
             >
-              Delete
+              {t("Venues.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -157,6 +156,7 @@ export function VenuesScreen() {
 }
 
 function VenueForm({ venue, onClose }: { venue: Venue | null; onClose: () => void }) {
+  const t = useTranslations();
   const id = useId();
   const [name, setName] = useState(venue?.name ?? "");
   const [address, setAddress] = useState(venue?.address ?? "");
@@ -174,12 +174,12 @@ function VenueForm({ venue, onClose }: { venue: Venue | null; onClose: () => voi
     },
   });
   const problem = save.data && "problem" in save.data ? save.data.problem : null;
-  const nameTaken = problem === "VENUE_NAME_IN_USE" && "Another venue already has this name.";
+  const nameTaken = problem === "VENUE_NAME_IN_USE" && t("Venues.nameTaken");
 
   return (
     <form
       className="grid max-w-md gap-5"
-      aria-label={venue ? `Edit ${venue.name}` : "New venue"}
+      aria-label={venue ? t("Venues.edit", { name: venue.name }) : t("Venues.new")}
       noValidate
       onSubmit={(submit) => {
         submit.preventDefault();
@@ -190,7 +190,7 @@ function VenueForm({ venue, onClose }: { venue: Venue | null; onClose: () => voi
       <TextField
         id={`${id}-name`}
         name="name"
-        label="Name"
+        label={t("Venues.name")}
         autoComplete="off"
         autoFocus
         maxLength={200}
@@ -200,43 +200,41 @@ function VenueForm({ venue, onClose }: { venue: Venue | null; onClose: () => voi
           save.reset();
         }}
         onBlur={() => {}}
-        error={submitted && !name.trim() ? "Enter the venue’s name." : nameTaken || undefined}
+        error={submitted && !name.trim() ? t("Venues.nameRequired") : nameTaken || undefined}
       />
       <TextField
         id={`${id}-address`}
         name="address"
-        label="Address"
+        label={t("Location.address")}
         autoComplete="off"
         maxLength={200}
         value={address}
         onChange={setAddress}
         onBlur={() => {}}
-        error={submitted && !address.trim() ? "Enter the street address." : undefined}
+        error={submitted && !address.trim() ? t("DraftProblems.addressRequired") : undefined}
       />
       <TextField
         id={`${id}-directions`}
         name="directions"
-        label="Directions (optional)"
+        label={t("Location.directionsOptional")}
         kind="multiline"
         maxLength={2000}
-        hint="How guests find the way. Shown as you write it, whichever language the guest reads."
+        hint={t("Location.directionsHint")}
         value={directions}
         onChange={setDirections}
         onBlur={() => {}}
       />
       {(save.isError || problem === "VENUE_NOT_FOUND") && (
         <Alert variant="destructive">
-          <AlertDescription>
-            {problem ? "This venue was deleted." : "Couldn’t save the venue. Try again."}
-          </AlertDescription>
+          <AlertDescription>{problem ? t("Venues.gone") : t("Venues.saveFailed")}</AlertDescription>
         </Alert>
       )}
       <SaveBar sticky={false}>
         <Button type="submit" disabled={save.isPending}>
-          {venue ? "Save venue" : "Add venue"}
+          {venue ? t("Venues.save") : t("Venues.add")}
         </Button>
         <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>
-          Cancel
+          {t("Common.cancel")}
         </Button>
       </SaveBar>
     </form>

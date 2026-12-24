@@ -1,4 +1,7 @@
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
+import { formatInEventTime } from "~/shared/event-time";
+import { intlLocale, type Locale } from "~/shared/locale";
 import { motion } from "motion/react";
 import { useState } from "react";
 import type { OrganizerPerformance } from "~/api/generated/types.gen";
@@ -24,7 +27,9 @@ export function StatusChip({
   show: OrganizerPerformance;
   className?: string;
 }) {
-  const { label, tone } = performanceStatus(show);
+  const t = useTranslations();
+  const locale = useLocale();
+  const { state, tone } = performanceStatus(show);
   return (
     <span
       className={cn(
@@ -39,7 +44,11 @@ export function StatusChip({
           className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
         />
       )}
-      {label}
+      {state === "notOpenYet" && show.bookingOpensAt
+        ? t("PerformanceOpens", {
+            date: formatInEventTime(locale, show.bookingOpensAt, show.timeZone),
+          })
+        : t(`PerformanceState.${state}`)}
     </span>
   );
 }
@@ -59,13 +68,18 @@ export function HouseFill({
   muted?: boolean;
   className?: string;
 }) {
+  const t = useTranslations();
   const share = capacity > 0 ? Math.min(1, reserved / capacity) : 0;
   return (
     <div className={cn("grid gap-1.5", className)}>
       <p className="flex items-baseline justify-between gap-2 text-sm">
         <span>
-          <span className="font-semibold tabular">{reserved}</span>
-          <span className="text-muted-foreground"> of {capacity} reserved</span>
+          {t.rich("Events.reservedOf", {
+            reserved,
+            capacity,
+            strong: (chunks) => <span className="font-semibold tabular">{chunks}</span>,
+            muted: (chunks) => <span className="text-muted-foreground">{chunks}</span>,
+          })}
         </span>
         {capacity > 0 && (
           <span className="text-xs text-muted-foreground tabular">{Math.round(share * 100)}%</span>
@@ -86,8 +100,8 @@ export function HouseFill({
   );
 }
 
-function dateParts(iso: string, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+function dateParts(locale: Locale, iso: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat(intlLocale[locale], {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -112,7 +126,8 @@ export function DateStub({
   draft?: boolean;
   className?: string;
 }) {
-  const { weekday, day, month } = dateParts(startsAt, timeZone);
+  const locale = useLocale();
+  const { weekday, day, month } = dateParts(locale, startsAt, timeZone);
   return (
     <div
       aria-hidden="true"
@@ -134,8 +149,8 @@ export function DateStub({
 }
 
 /** The time of day and the zone abbreviation, such as `19:00 CET`. */
-export function formatShowTime(iso: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatShowTime(locale: Locale, iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
     hour: "2-digit",
     minute: "2-digit",
     timeZone,
@@ -144,8 +159,8 @@ export function formatShowTime(iso: string, timeZone: string) {
 }
 
 /** A full date for sentences and labels, such as `Fri 2 Apr 2027, 19:00`. */
-export function formatShowDate(iso: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatShowDate(locale: Locale, iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -157,7 +172,8 @@ export function formatShowDate(iso: string, timeZone: string) {
 }
 
 /** A public link with copy and open buttons. */
-export function ShareLink({ path, label }: { path: string; label: string }) {
+export function ShareLink({ path, kind }: { path: string; kind: "event" | "performance" }) {
+  const t = useTranslations();
   const url = `${window.location.origin}${path}`;
   const [copied, setCopied] = useState<boolean | null>(null);
   return (
@@ -167,7 +183,7 @@ export function ShareLink({ path, label }: { path: string; label: string }) {
         target="_blank"
         rel="noreferrer"
         className="min-w-0 truncate text-sm font-medium text-foreground decoration-muted-foreground/50"
-        aria-label={`${label}: ${url} (opens in a new tab)`}
+        aria-label={t(`ShareLink.${kind}.open`, { url })}
       >
         {url.replace(/^https?:\/\//, "")}
         <ExternalLinkIcon
@@ -186,11 +202,11 @@ export function ShareLink({ path, label }: { path: string; label: string }) {
         }
       >
         {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-        {copied ? "Copied" : `Copy ${label.toLowerCase()}`}
+        {copied ? t("ShareLink.copied") : t(`ShareLink.${kind}.copy`)}
       </button>
       <span role="status" className="sr-only">
-        {copied === true && "Link copied."}
-        {copied === false && "Couldn’t copy. Select the link instead."}
+        {copied === true && t("ShareLink.done")}
+        {copied === false && t("ShareLink.failed")}
       </span>
     </div>
   );

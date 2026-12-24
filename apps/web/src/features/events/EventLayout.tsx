@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { Link, Outlet } from "@tanstack/react-router";
 import { EyeIcon, TriangleAlertIcon } from "lucide-react";
 import type { OrganizerEvent } from "~/api/generated/types.gen";
@@ -9,12 +10,12 @@ import { organizerEventQuery } from "./staff-events";
 
 /** Discount codes and door volunteers only apply to ticketed Events. */
 const sections = [
-  { to: "/staff/events/$eventId", label: "Performances", exact: true, ticketed: false },
-  { to: "/staff/events/$eventId/details", label: "Event details", exact: false, ticketed: false },
-  { to: "/staff/events/$eventId/discounts", label: "Discount codes", exact: false, ticketed: true },
+  { to: "/staff/events/$eventId", label: "performances", exact: true, ticketed: false },
+  { to: "/staff/events/$eventId/details", label: "details", exact: false, ticketed: false },
+  { to: "/staff/events/$eventId/discounts", label: "discounts", exact: false, ticketed: true },
   {
     to: "/staff/events/$eventId/volunteers",
-    label: "Door volunteers",
+    label: "volunteers",
     exact: false,
     ticketed: true,
   },
@@ -30,24 +31,23 @@ export function useOrganizerEvent(eventId: string) {
  * Performance, ticket setting, code and volunteer lives under its Event.
  */
 export function EventLayout({ eventId }: { eventId: string }) {
+  const t = useTranslations();
   const event = useOrganizerEvent(eventId);
 
-  if (event.isPending) return <LoadingRows label="Loading Event…" />;
+  if (event.isPending) return <LoadingRows label={t("EventLayout.loading")} />;
   if (event.isError || event.data === null) {
     return (
       <ScreenMessage
         icon={<TriangleAlertIcon />}
-        title={event.data === null ? "Event not found" : "Couldn’t load the Event"}
+        title={event.data === null ? t("EventLayout.notFound") : t("EventLayout.loadFailed")}
         actions={
           <Link className={buttonVariants({ variant: "outline" })} to="/staff" search={{}}>
-            All Events
+            {t("Common.allEvents")}
           </Link>
         }
       >
         <p role="alert">
-          {event.data === null
-            ? "It may have been removed. Choose another Event."
-            : "Check your connection and reload the page."}
+          {event.data === null ? t("EventLayout.notFoundBody") : t("EventLayout.loadFailedBody")}
         </p>
       </ScreenMessage>
     );
@@ -57,8 +57,8 @@ export function EventLayout({ eventId }: { eventId: string }) {
   return (
     <section>
       <PageHeader
-        back={{ label: "All Events", to: "/staff", search: {} }}
-        title={current.title || "Untitled Event"}
+        back={{ label: t("Common.allEvents"), to: "/staff", search: {} }}
+        title={current.title || t("Common.untitledEvent")}
         meta={<EventLinkLine event={current} />}
         actions={
           <Link
@@ -67,11 +67,11 @@ export function EventLayout({ eventId }: { eventId: string }) {
             params={{ eventId }}
           >
             <EyeIcon aria-hidden="true" />
-            Preview guest page
+            {t("EventLayout.preview")}
           </Link>
         }
       />
-      <nav aria-label="Event sections" className="mb-6 border-b">
+      <nav aria-label={t("EventLayout.sections")} className="mb-6 border-b">
         <ul className="flex flex-wrap gap-x-1">
           {sections
             .filter(({ ticketed }) => !ticketed || !current.freeEntry)
@@ -83,7 +83,7 @@ export function EventLayout({ eventId }: { eventId: string }) {
                   activeOptions={{ exact }}
                   className="relative -mb-px inline-flex h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
                 >
-                  {label}
+                  {t(`EventLayout.${label}`)}
                   {to === "/staff/events/$eventId" && (
                     <span className="ml-1.5 rounded-full bg-muted px-1.5 text-xs tabular text-muted-foreground">
                       {current.performances.length}
@@ -100,11 +100,14 @@ export function EventLayout({ eventId }: { eventId: string }) {
 }
 
 function EventLinkLine({ event }: { event: OrganizerEvent }) {
-  if (event.publicPath) return <ShareLink path={event.publicPath} label="Event link" />;
+  const t = useTranslations();
+  if (event.publicPath) return <ShareLink path={event.publicPath} kind="event" />;
   return (
     <span>
-      Not public yet. Guests can open <span className="font-medium">/events/{event.slug}</span> once
-      you publish a performance.
+      {t.rich("EventLayout.notPublic", {
+        path: `/events/${event.slug}`,
+        strong: (chunks) => <span className="font-medium">{chunks}</span>,
+      })}
     </span>
   );
 }

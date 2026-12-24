@@ -1,32 +1,34 @@
 import type { DoorPayment } from "~/api/generated/types.gen";
+import { type Translator } from "~/shared/i18n/translations";
 import { formatInEventTime } from "~/shared/event-time";
 import { formatMoney } from "~/shared/guest-locale";
+import type { Locale } from "~/shared/locale";
 import type { DoorOutcome, DoorWrite } from "./door-api";
 
-export function formatDue(payment: DoorPayment) {
-  return formatMoney("en", payment.amountDueMinor, payment.currency);
+export function formatDue(locale: Locale, payment: DoorPayment) {
+  return formatMoney(locale, payment.amountDueMinor, payment.currency);
 }
 
 /** Short payment state for a search result. */
-export function paymentSummary(payment: DoorPayment) {
+export function paymentSummary(t: Translator, locale: Locale, payment: DoorPayment) {
   switch (payment.state) {
     case "not_required":
-      return "Free";
+      return t("Door.payment.free");
     case "paid":
-      return "Paid";
+      return t("Door.payment.paid");
     case "due":
-      return `Due ${formatDue(payment)}`;
+      return t("Door.payment.due", { amount: formatDue(locale, payment) });
   }
 }
 
-export function uncertainMessage(write: DoorWrite) {
+export function uncertainMessage(t: Translator, write: DoorWrite) {
   switch (write.kind) {
     case "payment":
-      return "Bookie couldn’t confirm the payment. It may have been recorded.";
+      return t("Door.uncertain.payment");
     case "check_in":
-      return `Bookie couldn’t confirm the check-in for Ticket ${write.ticketNumber}. It may have been recorded.`;
+      return t("Door.uncertain.checkIn", { number: write.ticketNumber });
     case "undo":
-      return `Bookie couldn’t confirm the undo for Ticket ${write.ticketNumber}. It may have been recorded.`;
+      return t("Door.uncertain.undo", { number: write.ticketNumber });
   }
 }
 
@@ -35,41 +37,36 @@ export function uncertainMessage(write: DoorWrite) {
  * session or Event access, have no message here.
  */
 export function outcomeMessage(
+  t: Translator,
+  locale: Locale,
   write: DoorWrite,
   outcome: DoorOutcome,
   timeZone: string,
 ): string | null {
-  const number = "ticketNumber" in write ? write.ticketNumber : null;
-  const at = (iso: string) => formatInEventTime(iso, timeZone);
+  const number = "ticketNumber" in write ? write.ticketNumber : "";
   switch (outcome.kind) {
     case "payment_recorded":
-      return "Payment recorded for the whole Booking.";
     case "already_paid":
-      return "Payment was already recorded for this Booking.";
     case "payment_not_required":
-      return "This Booking is free. No payment needed.";
+    case "not_found":
+    case "rejected":
+      return t(`Door.outcome.${outcome.kind}`);
     case "checked_in":
-      return `Ticket ${number} checked in.`;
+    case "no_longer_checked_in":
+    case "undone":
+    case "already_undone":
+    case "stale_check_in":
+    case "ticket_voided":
+      return t(`Door.outcome.${outcome.kind}`, { number });
     case "already_checked_in":
       return outcome.ticket.checkIn
-        ? `Ticket ${number} was already checked in at ${at(outcome.ticket.checkIn.checkedInAt)}.`
-        : `Ticket ${number} was already checked in.`;
-    case "no_longer_checked_in":
-      return `Ticket ${number} was checked in, but that check-in has since been undone.`;
+        ? t("Door.outcome.already_checked_in_at", {
+            number,
+            time: formatInEventTime(locale, outcome.ticket.checkIn.checkedInAt, timeZone),
+          })
+        : t("Door.outcome.already_checked_in", { number });
     case "payment_required":
-      return `Payment required: ${formatDue(outcome.payment)} is due for the whole Booking.`;
-    case "undone":
-      return `Check-in for Ticket ${number} undone.`;
-    case "already_undone":
-      return `Check-in for Ticket ${number} was already undone.`;
-    case "stale_check_in":
-      return `Ticket ${number} has a newer check-in, so nothing was undone.`;
-    case "ticket_voided":
-      return `Ticket ${number} was cancelled or refunded. Don’t admit it.`;
-    case "not_found":
-      return "That Booking, Ticket or check-in is no longer available. The Booking has been refreshed.";
-    case "rejected":
-      return "Bookie couldn’t apply that action. The Booking has been refreshed. Try again.";
+      return t("Door.outcome.payment_required", { amount: formatDue(locale, outcome.payment) });
     case "access_lost":
     case "session_ended":
     case "uncertain":
