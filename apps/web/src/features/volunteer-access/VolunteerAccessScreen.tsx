@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useId, useRef, useState } from "react";
 import type {
   DoorStaffGrant,
@@ -46,25 +47,11 @@ import {
   saveAssignments,
 } from "./door-staff-grants";
 
-const problemMessages: Record<GrantProblem | "failed", string> = {
-  event_access_ended:
-    "Every chosen performance started more than six hours ago, so the code would never work. Choose an upcoming one.",
-  event_missing: "This Event no longer exists.",
-  grant_inactive: "This volunteer’s access has ended, so their code can’t be replaced.",
-  invalid_assignments: "Choose at least one performance.",
-  grant_missing: "That volunteer’s access no longer exists.",
-  failed: "The request failed. Check your connection and try again.",
-};
-
-const statusLabels: Record<DoorStaffGrant["status"], string> = {
-  active: "Active",
-  expired: "Ended",
-  revoked: "Removed",
-};
-
 type PendingChange = { kind: "rotate" | "revoke"; grant: DoorStaffGrant };
 
 export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const id = useId();
   const queryClient = useQueryClient();
   const event = useOrganizerEvent(eventId);
@@ -135,12 +122,12 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
 
   if (!event.data) return null;
   const timeZone = performances[0]?.timeZone ?? "Europe/Stockholm";
-  const cutoff = (grant: DoorStaffGrant) => formatInEventTime(grant.expiresAt, timeZone);
+  const cutoff = (grant: DoorStaffGrant) => formatInEventTime(locale, grant.expiresAt, timeZone);
 
   return (
     <section className="grid gap-6">
       <Button className="justify-self-end" variant="outline" onClick={() => setAdding(true)}>
-        <PlusIcon aria-hidden="true" /> Add a volunteer
+        <PlusIcon aria-hidden="true" /> {t("Volunteers.add")}
       </Button>
       <AlertDialog
         open={adding}
@@ -153,7 +140,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
       >
         <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>Add a volunteer</AlertDialogTitle>
+            <AlertDialogTitle>{t("Volunteers.add")}</AlertDialogTitle>
           </AlertDialogHeader>
           <form
             className="grid gap-4"
@@ -172,7 +159,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
             }}
           >
             <Field data-invalid={nameError}>
-              <FieldLabel htmlFor={`${id}-name`}>Volunteer name</FieldLabel>
+              <FieldLabel htmlFor={`${id}-name`}>{t("Volunteers.name")}</FieldLabel>
               <Input
                 ref={nameInput}
                 id={`${id}-name`}
@@ -184,7 +171,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                 aria-describedby={nameError ? `${id}-name-error` : undefined}
               />
               {nameError && (
-                <FieldError id={`${id}-name-error`}>Enter the volunteer’s name.</FieldError>
+                <FieldError id={`${id}-name-error`}>{t("Volunteers.nameRequired")}</FieldError>
               )}
             </Field>
             <AssignmentPicker
@@ -194,11 +181,11 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
             />
             <Button type="submit" disabled={issue.isPending || !assignments.length}>
               <PlusIcon aria-hidden="true" />
-              Create sign-in code
+              {t("Volunteers.createCode")}
             </Button>
             {problem && (
               <Alert variant="destructive">
-                <AlertDescription>{problemMessages[problem]}</AlertDescription>
+                <AlertDescription>{t(`Volunteers.problems.${problem}`)}</AlertDescription>
               </Alert>
             )}
             <Button
@@ -207,7 +194,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               onClick={() => setAdding(false)}
               disabled={issue.isPending}
             >
-              Cancel
+              {t("Common.cancel")}
             </Button>
           </form>
         </AlertDialogContent>
@@ -215,7 +202,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
 
       {problem && !adding && (
         <Alert variant="destructive">
-          <AlertDescription>{problemMessages[problem]}</AlertDescription>
+          <AlertDescription>{t(`Volunteers.problems.${problem}`)}</AlertDescription>
         </Alert>
       )}
 
@@ -224,7 +211,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
           <RevealedCode
             key={revealed.grant.id}
             issued={revealed}
-            cutoff={formatInEventTime(revealed.grant.expiresAt, timeZone, {
+            cutoff={formatInEventTime(locale, revealed.grant.expiresAt, timeZone, {
               showTimeZone: false,
             })}
             onDone={() => setRevealed(null)}
@@ -234,15 +221,15 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
       <div className="grid gap-3">
         {grants.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading volunteer access…
+            {t("Volunteers.loading")}
           </p>
         )}
         {grants.isError && (
           <Alert variant="destructive">
             <AlertDescription>
-              Couldn’t load volunteer access.{" "}
+              {t("Volunteers.loadFailed")}{" "}
               <Button variant="link" className="h-auto p-0" onClick={() => void grants.refetch()}>
-                Try again
+                {t("Common.tryAgain")}
               </Button>
             </AlertDescription>
           </Alert>
@@ -253,7 +240,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               <EmptyMedia variant="icon">
                 <KeyRoundIcon />
               </EmptyMedia>
-              <EmptyDescription>No volunteers yet.</EmptyDescription>
+              <EmptyDescription>{t("Volunteers.none")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -262,10 +249,10 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Volunteer</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead className="pl-4">{t("Volunteers.volunteer")}</TableHead>
+                  <TableHead>{t("Volunteers.statusTitle")}</TableHead>
                   <TableHead className="pr-4">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t("Volunteers.actions")}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -285,7 +272,7 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                               : "outline"
                         }
                       >
-                        {statusLabels[grant.status]}
+                        {t(`Volunteers.status.${grant.status}`)}
                       </Badge>
                     </TableCell>
                     <TableCell className="pr-4">
@@ -299,27 +286,31 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
                               setEditing({ grant, ids: grant.performanceIds });
                             }}
                           >
-                            Performances
+                            {t("Common.performances")}
                           </Button>
                           {grant.status === "active" && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              aria-label={`Replace code for ${grant.displayName}`}
+                              aria-label={t("Volunteers.replaceCodeFor", {
+                                name: grant.displayName,
+                              })}
                               onClick={() => setPending({ kind: "rotate", grant })}
                             >
                               <RefreshCwIcon aria-hidden="true" />
-                              <span className="hidden md:inline">New code</span>
+                              <span className="hidden md:inline">{t("Volunteers.newCode")}</span>
                             </Button>
                           )}
                           <Button
                             variant="destructive"
                             size="sm"
-                            aria-label={`Remove access for ${grant.displayName}`}
+                            aria-label={t("Volunteers.removeAccessFor", {
+                              name: grant.displayName,
+                            })}
                             onClick={() => setPending({ kind: "revoke", grant })}
                           >
                             <UserXIcon aria-hidden="true" />
-                            <span className="hidden md:inline">Remove</span>
+                            <span className="hidden md:inline">{t("Volunteers.remove")}</span>
                           </Button>
                         </div>
                       )}
@@ -339,7 +330,9 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Performances for {editing?.grant.displayName}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Volunteers.performancesFor", { name: editing?.grant.displayName ?? "" })}
+            </AlertDialogTitle>
           </AlertDialogHeader>
           {editing && (
             <AssignmentPicker
@@ -348,14 +341,16 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
               onChange={(ids) => setEditing({ ...editing, ids })}
             />
           )}
-          {editAssignments.isError && <p role="alert">Couldn’t save the assignments. Try again.</p>}
+          {editAssignments.isError && <p role="alert">{t("Volunteers.saveFailed")}</p>}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={editAssignments.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={editAssignments.isPending}>
+              {t("Common.cancel")}
+            </AlertDialogCancel>
             <Button
               disabled={!editing?.ids.length || editAssignments.isPending}
               onClick={() => editing && editAssignments.mutate(editing)}
             >
-              Save performances
+              {t("Volunteers.savePerformances")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -370,13 +365,15 @@ export function VolunteerAccessScreen({ eventId }: { eventId: string }) {
         <AlertDialogContent>
           {pending && <ChangeConfirmation change={pending} cutoff={cutoff(pending.grant)} />}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={change.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={change.isPending}>{t("Common.cancel")}</AlertDialogCancel>
             <Button
               variant={pending?.kind === "revoke" ? "destructive" : "default"}
               disabled={change.isPending}
               onClick={() => pending && change.mutate(pending)}
             >
-              {pending?.kind === "revoke" ? "Remove access" : "Replace code"}
+              {pending?.kind === "revoke"
+                ? t("Volunteers.removeAccess")
+                : t("Volunteers.replaceCode")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -394,10 +391,12 @@ function AssignmentPicker({
   ids: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const id = useId();
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Performances</legend>
+      <legend className="mb-2 text-sm font-medium">{t("Common.performances")}</legend>
       {performances.map((show) => (
         <label key={show.id} className="flex cursor-pointer items-start gap-2 text-sm">
           <Checkbox
@@ -409,11 +408,11 @@ function AssignmentPicker({
             }
           />
           <span id={`${id}-${show.id}`}>
-            {formatShowDate(show.startsAt, show.timeZone)}
+            {formatShowDate(locale, show.startsAt, show.timeZone)}
             <span className="block text-xs text-muted-foreground">
               {show.venue}
-              {show.status === "draft" && ", draft"}
-              {show.started && ", started"}
+              {show.status === "draft" && `, ${t("Volunteers.draft")}`}
+              {show.started && `, ${t("Volunteers.started")}`}
             </span>
           </span>
         </label>
@@ -423,22 +422,19 @@ function AssignmentPicker({
 }
 
 function ChangeConfirmation({ change, cutoff }: { change: PendingChange; cutoff: string }) {
+  const t = useTranslations();
   const name = change.grant.displayName;
   return change.kind === "rotate" ? (
     <AlertDialogHeader>
-      <AlertDialogTitle>Give {name} a new code?</AlertDialogTitle>
+      <AlertDialogTitle>{t("Volunteers.confirmRotate", { name })}</AlertDialogTitle>
       <AlertDialogDescription>
-        Their current code stops working and they’re signed out. Hand them the new one. It still
-        works until {cutoff}.
+        {t("Volunteers.confirmRotateBody", { cutoff })}
       </AlertDialogDescription>
     </AlertDialogHeader>
   ) : (
     <AlertDialogHeader>
-      <AlertDialogTitle>Remove {name}’s access?</AlertDialogTitle>
-      <AlertDialogDescription>
-        They’re signed out and their code stops working for good. Payments and check-ins they
-        recorded keep their name.
-      </AlertDialogDescription>
+      <AlertDialogTitle>{t("Volunteers.confirmRevoke", { name })}</AlertDialogTitle>
+      <AlertDialogDescription>{t("Volunteers.confirmRevokeBody")}</AlertDialogDescription>
     </AlertDialogHeader>
   );
 }
@@ -452,6 +448,7 @@ function RevealedCode({
   cutoff: string;
   onDone: () => void;
 }) {
+  const t = useTranslations();
   const headingId = useId();
   // Tied to the code it describes, so a rotation never shows the old code's copy result.
   const [copyResult, setCopyResult] = useState<{ code: string; ok: boolean } | null>(null);
@@ -471,7 +468,7 @@ function RevealedCode({
         <div className="flex h-13 items-center gap-2 bg-brass px-5 text-white">
           <KeyRoundIcon aria-hidden="true" className="size-4" />
           <h2 id={headingId} className="truncate text-sm font-semibold">
-            Sign-in code for {name}
+            {t("Volunteers.codeFor", { name })}
           </h2>
         </div>
         <TicketTear className="border-transparent" />
@@ -482,9 +479,7 @@ function RevealedCode({
           >
             {issued.code}
           </code>
-          <p className="text-sm text-muted-foreground">
-            Valid until {cutoff}. Bookie won’t show it again.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("Volunteers.codeOnce", { cutoff })}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -497,14 +492,14 @@ function RevealedCode({
               }
             >
               {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-              Copy code
+              {t("Volunteers.copy")}
             </Button>
             <Button size="sm" variant="ghost" onClick={onDone}>
-              Done
+              {t("Volunteers.done")}
             </Button>
             <span role="status" className="text-sm text-muted-foreground">
-              {copied === true && "Copied."}
-              {copied === false && "Couldn’t copy. Select the code instead."}
+              {copied === true && t("Volunteers.copied")}
+              {copied === false && t("Volunteers.copyFailed")}
             </span>
           </div>
         </div>

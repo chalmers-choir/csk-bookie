@@ -1,36 +1,22 @@
 import { Link } from "@tanstack/react-router";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
+import { intlLocale } from "~/shared/locale";
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "~/shared/ui/button";
 
-import type { Locale, Release } from "./releases";
+import type { Release } from "./releases";
 import { useReleases } from "./use-releases";
 
-function useLanguage() {
-  const [locale, setLocale] = useState<Locale>(() =>
-    navigator.language.startsWith("sv") ? "sv" : "en",
-  );
-  const toggle = (
-    <button
-      type="button"
-      className="text-sm underline underline-offset-4"
-      lang={locale === "en" ? "sv" : "en"}
-      onClick={() => setLocale(locale === "en" ? "sv" : "en")}
-    >
-      {locale === "en" ? "Svenska" : "English"}
-    </button>
-  );
-  return { locale, toggle };
-}
-
 function Notes({ release }: { release: Release }) {
-  const { locale } = release;
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <article className="space-y-4 leading-relaxed">
       <h2 className="font-semibold">
         v{release.version} ·{" "}
         <time dateTime={release.date}>
-          {new Date(release.date).toLocaleDateString(locale, {
+          {new Date(release.date).toLocaleDateString(intlLocale[locale], {
             dateStyle: "long",
             timeZone: "UTC",
           })}
@@ -43,7 +29,7 @@ function Notes({ release }: { release: Release }) {
             {note.title}
             {note.organizer && (
               <span className="ml-2 text-xs text-muted-foreground">
-                {locale === "sv" ? "Endast arrangörer" : "Organizers only"}
+                {t("Changelog.organizersOnly")}
               </span>
             )}
           </h3>
@@ -55,16 +41,12 @@ function Notes({ release }: { release: Release }) {
 }
 
 export function Changelog({ organizer }: { organizer: boolean }) {
-  const { locale, toggle } = useLanguage();
+  const t = useTranslations();
+  const locale = useLocale();
   const { history } = useReleases({ locale, organizer });
   return (
-    <section lang={locale} className="mx-auto max-w-2xl divide-y [&>article]:py-7">
-      <div className="flex items-center justify-between py-6">
-        <h1 className="text-3xl font-semibold">
-          {locale === "sv" ? "Versionshistorik" : "Changelog"}
-        </h1>
-        {toggle}
-      </div>
+    <section className="mx-auto max-w-2xl divide-y [&>article]:py-7">
+      <h1 className="py-6 text-3xl font-semibold">{t("Changelog.title")}</h1>
       {history.map((release) => (
         <Notes key={release.version} release={release} />
       ))}
@@ -82,23 +64,19 @@ function readVersion(key: string) {
 
 /** Announces the running version until this person dismisses it, and always links to the history. */
 export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: boolean }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const key = `bookie:news:${staffId}:${organizer ? "organizer" : "door"}`;
   const [readUpTo, setReadUpTo] = useState(() => readVersion(key));
   const dialog = useRef<HTMLDialogElement>(null);
-  const { locale, toggle } = useLanguage();
   const { current } = useReleases({ locale, organizer });
-  const sv = locale === "sv";
   const historyLink = (
     <Link className="block underline underline-offset-4" to="/changelog">
-      {sv ? "Versionshistorik" : "Changelog"}
+      {t("Changelog.title")}
     </Link>
   );
   if (!current) {
-    return (
-      <section lang={locale} className="mt-4 text-sm">
-        {historyLink}
-      </section>
-    );
+    return <section className="mt-4 text-sm">{historyLink}</section>;
   }
   const { version } = current;
   const seen = readUpTo === version;
@@ -110,9 +88,9 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
       /* Keep dismissed for this visit. */
     }
   }
-  const title = sv ? "Nytt i Bookie" : "What’s new in Bookie";
+  const title = t("Changelog.whatsNew");
   return (
-    <section lang={locale} className="mt-4 text-sm">
+    <section className="mt-4 text-sm">
       <div
         className={
           seen
@@ -139,7 +117,7 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
               variant="ghost"
               size="icon"
               className="absolute right-1 top-1"
-              aria-label={sv ? "Dölj sammanfattningen" : "Dismiss release summary"}
+              aria-label={t("Changelog.dismiss")}
               onClick={dismiss}
             >
               <X />
@@ -157,11 +135,10 @@ export function WhatsNew({ staffId, organizer }: { staffId: string; organizer: b
           <h2 id="news-title" className="mr-auto text-xl font-semibold">
             {title}
           </h2>
-          {toggle}
           <Button
             variant="ghost"
             size="icon"
-            aria-label={sv ? "Stäng" : "Close"}
+            aria-label={t("Common.close")}
             onClick={() => dialog.current?.close()}
           >
             <X />

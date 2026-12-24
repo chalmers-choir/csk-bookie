@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { client } from "~/api/client";
@@ -31,38 +32,6 @@ type SignInProblem =
   | "fixtures_missing"
   | "dev_sign_in_off"
   | "failed";
-
-const problems: Record<SignInProblem, { title: string; description: string }> = {
-  hub_denied: {
-    title: "Organizer access required",
-    description: "This CSK Hub account does not have Organizer access in Bookie.",
-  },
-  hub_failed: {
-    title: "Couldn’t sign in with CSK Hub",
-    description: "Try signing in again.",
-  },
-  code_invalid: {
-    title: "That code isn’t valid",
-    description: "The code may have expired, been used or been replaced. Use a current code.",
-  },
-  rate_limited: {
-    title: "Too many attempts",
-    description: "Wait a few minutes before trying another code.",
-  },
-  fixtures_missing: {
-    title: "Development identities aren’t set up",
-    description: "Run bun run db:seed, then try again.",
-  },
-  dev_sign_in_off: {
-    title: "Development sign-in is turned off",
-    description:
-      "Set BOOKIE_LOCAL_STAFF_SIGN_IN=true in .env, run the database seed and restart bun run dev.",
-  },
-  failed: {
-    title: "Couldn’t sign in",
-    description: "Check your connection and try again.",
-  },
-};
 
 type SignInRequest =
   | { kind: "code"; code: string }
@@ -104,6 +73,7 @@ export function StaffSignIn({
   sessionEnded: boolean;
   hubStatus?: "denied" | "failed" | "manual";
 }) {
+  const t = useTranslations();
   const id = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -158,19 +128,11 @@ export function StaffSignIn({
   });
 
   if (hubAvailability.isPending && !sessionEnded && !hubStatus) {
-    return <LoadingRows label="Checking available sign-in methods…" rows={2} />;
+    return <LoadingRows label={t("SignIn.checkingMethods")} rows={2} />;
   }
-  if (autoSignIn) return <LoadingRows label="Checking CSK Hub sign-in…" rows={2} />;
+  if (autoSignIn) return <LoadingRows label={t("SignIn.checkingHub")} rows={2} />;
 
-  const notice = problem
-    ? problems[problem]
-    : sessionEnded
-      ? {
-          title: "Your staff session has ended",
-          description:
-            "It expired, was revoked, or you signed in on another device. Sign in again to continue.",
-        }
-      : null;
+  const notice = problem ?? (sessionEnded ? "session_ended" : null);
 
   return (
     <section className="mx-auto grid w-full max-w-sm gap-6 pt-10 sm:pt-20">
@@ -186,14 +148,14 @@ export function StaffSignIn({
         >
           <KeyRoundIcon className="size-5" />
         </span>
-        <h1 className="display-title text-4xl">Staff sign-in</h1>
+        <h1 className="display-title text-4xl">{t("SignIn.title")}</h1>
       </motion.div>
 
       <Reveal show={notice !== null}>
         {notice && (
           <Alert variant="destructive">
-            <AlertTitle>{notice.title}</AlertTitle>
-            <AlertDescription>{notice.description}</AlertDescription>
+            <AlertTitle>{t(`SignIn.problems.${notice}.title`)}</AlertTitle>
+            <AlertDescription>{t(`SignIn.problems.${notice}.description`)}</AlertDescription>
           </Alert>
         )}
       </Reveal>
@@ -201,7 +163,7 @@ export function StaffSignIn({
       {hubAvailability.data && (
         <form action={hubSignInPath} method="get">
           <Button type="submit" size="lg" className="h-11 w-full" disabled={signIn.isPending}>
-            Sign in with CSK Hub
+            {t("SignIn.withHub")}
           </Button>
         </form>
       )}
@@ -218,7 +180,7 @@ export function StaffSignIn({
         }}
       >
         <Field data-invalid={missingCode}>
-          <FieldLabel htmlFor={`${id}-code`}>Sign-in code</FieldLabel>
+          <FieldLabel htmlFor={`${id}-code`}>{t("SignIn.code")}</FieldLabel>
           <Input
             id={`${id}-code`}
             name="code"
@@ -232,16 +194,16 @@ export function StaffSignIn({
             aria-invalid={missingCode}
             aria-describedby={`${id}-code-hint${missingCode ? ` ${id}-code-error` : ""}`}
           />
-          <FieldDescription id={`${id}-code-hint`}>
-            Enter the sign-in code you were given.
-          </FieldDescription>
-          {missingCode && <FieldError id={`${id}-code-error`}>Enter your sign-in code.</FieldError>}
+          <FieldDescription id={`${id}-code-hint`}>{t("SignIn.codeHint")}</FieldDescription>
+          {missingCode && (
+            <FieldError id={`${id}-code-error`}>{t("SignIn.codeRequired")}</FieldError>
+          )}
         </Field>
         <Button type="submit" size="lg" className="h-10" disabled={signIn.isPending}>
           {signIn.isPending && (
             <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
           )}
-          Sign in
+          {t("SignIn.signIn")}
         </Button>
       </form>
 
@@ -250,11 +212,9 @@ export function StaffSignIn({
           <Separator />
           <div>
             <h2 id={`${id}-dev`} className="text-sm font-medium">
-              Development sign-in
+              {t("SignIn.devTitle")}
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Seeded identities for local development only.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("SignIn.devHint")}</p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <Button
@@ -262,14 +222,14 @@ export function StaffSignIn({
               disabled={signIn.isPending}
               onClick={() => signIn.mutate({ kind: "fixture", role: "organizer" })}
             >
-              Sign in as Organizer
+              {t("SignIn.devOrganizer")}
             </Button>
             <Button
               variant="outline"
               disabled={signIn.isPending}
               onClick={() => signIn.mutate({ kind: "fixture", role: "door" })}
             >
-              Sign in as Door Staff
+              {t("SignIn.devDoor")}
             </Button>
             <Button
               variant="outline"
@@ -277,7 +237,7 @@ export function StaffSignIn({
               disabled={signIn.isPending}
               onClick={() => setProblem("hub_denied")}
             >
-              Sign in as ordinary member
+              {t("SignIn.devMember")}
             </Button>
           </div>
         </section>

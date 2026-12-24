@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { translateCode, useLocale, useTranslations } from "~/shared/i18n/translations";
+import { intlLocale } from "~/shared/locale";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { CreditCardIcon, RefreshCwIcon } from "lucide-react";
@@ -17,15 +19,16 @@ import { Textarea } from "~/shared/ui/textarea";
 import { Badge } from "~/shared/ui/badge";
 import { parsePrice } from "~/features/events/event-draft";
 
-const sek = (minor: number) => formatMoney("en", minor, "SEK");
-const date = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Stockholm",
-  });
-
 export function StaffPayments() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const sek = (minor: number) => formatMoney(locale, minor, "SEK");
+  const date = (iso: string) =>
+    new Date(iso).toLocaleString(intlLocale[locale], {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Europe/Stockholm",
+    });
   const [open, setOpen] = useState(window.location.hash === "#payments");
   const [review, setReview] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -92,7 +95,7 @@ export function StaffPayments() {
         disabled={check.isPending}
         onClick={() => check.mutate({ kind, id })}
       >
-        Check Mollie
+        {t("Payments.check")}
       </Button>
     );
   }
@@ -104,9 +107,9 @@ export function StaffPayments() {
         onClick={() => setOpen(!open)}
       >
         <CreditCardIcon aria-hidden="true" className="size-5 text-primary" />
-        Online payments
+        {t("Payments.title")}
         <span className="ml-auto text-sm text-primary">
-          {open ? "Hide" : "History & test payment"}
+          {open ? t("Payments.hide") : t("Payments.show")}
         </span>
       </button>
       {open && (
@@ -114,7 +117,7 @@ export function StaffPayments() {
           <div className="flex flex-wrap items-center gap-3">
             {data && (
               <Badge variant="outline">
-                {data.liveEnabled ? "Live key configured" : "Live checkout off"}
+                {data.liveEnabled ? t("Payments.liveOn") : t("Payments.liveOff")}
               </Badge>
             )}
             <Button
@@ -124,13 +127,13 @@ export function StaffPayments() {
               onClick={() => void history.refetch()}
             >
               <RefreshCwIcon />
-              Refresh
+              {t("Payments.refresh")}
             </Button>
           </div>
-          {history.isLoading && <p role="status">Loading payments…</p>}
+          {history.isLoading && <p role="status">{t("Payments.loading")}</p>}
           {(history.isError || check.isError || resolve.isError || demo.isError) && (
             <p role="alert" className="text-destructive">
-              Couldn’t reach the payment service. Refresh and try again.
+              {t("Payments.failed")}
             </p>
           )}
           {data &&
@@ -138,17 +141,19 @@ export function StaffPayments() {
               data.exceptions.checkoutsNeedingReview > 0 ||
               data.exceptions.deliveriesNeedingAttention > 0) && (
               <div role="alert" className="grid gap-2 rounded-xl border border-destructive/40 p-3">
-                <h2 className="font-semibold">Needs an Organizer</h2>
+                <h2 className="font-semibold">{t("Payments.needsOrganizer")}</h2>
                 {data.exceptions.checkoutsNeedingReview > 0 && (
                   <p>
-                    {data.exceptions.checkoutsNeedingReview} paid checkout(s) issued no Booking.
-                    Tick “Needs review only” below.
+                    {t("Payments.checkoutsWithoutBooking", {
+                      count: data.exceptions.checkoutsNeedingReview,
+                    })}
                   </p>
                 )}
                 {data.exceptions.deliveriesNeedingAttention > 0 && (
                   <p>
-                    {data.exceptions.deliveriesNeedingAttention} Ticket email(s) failed. Open the
-                    Booking and resend or correct the address.
+                    {t("Payments.failedEmails", {
+                      count: data.exceptions.deliveriesNeedingAttention,
+                    })}
                   </p>
                 )}
                 {data.exceptions.bookings.length > 0 && (
@@ -162,7 +167,7 @@ export function StaffPayments() {
                         >
                           {row.reference}
                         </Link>{" "}
-                        · {row.title} · {row.reason.replaceAll("_", " ")}
+                        · {row.title} · {translateCode(t, "HistoryReason", row.reason)}
                       </li>
                     ))}
                   </ul>
@@ -172,10 +177,8 @@ export function StaffPayments() {
           {data && (
             <>
               <div>
-                <h2 className="display-title text-xl">Guest payments</h2>
-                <p className="mb-3 text-muted-foreground">
-                  Enable online payment in each Event’s settings. Times shown in Stockholm.
-                </p>
+                <h2 className="display-title text-xl">{t("Payments.guestPayments")}</h2>
+                <p className="mb-3 text-muted-foreground">{t("Payments.guestPaymentsHint")}</p>
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -185,11 +188,11 @@ export function StaffPayments() {
                       setOffset(0);
                     }}
                   />
-                  Needs review only
+                  {t("Payments.reviewOnly")}
                 </label>
                 {!data.payments.length && (
                   <p className="mt-3 text-muted-foreground">
-                    {review ? "No payments need review." : "No guest payments yet."}
+                    {review ? t("Payments.noneToReview") : t("Payments.none")}
                   </p>
                 )}
                 <ul className="divide-y">
@@ -198,12 +201,12 @@ export function StaffPayments() {
                       <div className="min-w-0 flex-1 basis-48">
                         <strong>{p.title}</strong> · {date(p.startsAt)}
                         <p className="break-all text-xs text-muted-foreground">
-                          {date(p.createdAt)} · {p.paymentId ?? "Awaiting payment ID"}{" "}
+                          {date(p.createdAt)} · {p.paymentId ?? t("Payments.awaitingId")}{" "}
                           {p.reference && "· " + p.reference}
                         </p>
                       </div>
                       <strong className="tabular-nums">{sek(p.totalMinor)}</strong>
-                      <Badge variant="outline">{p.status.replace("_", " ")}</Badge>
+                      <Badge variant="outline">{translateCode(t, "PaymentStatus", p.status)}</Badge>
                       {p.paymentId &&
                         ["pending", "expired"].includes(p.status) &&
                         verify("live", p.id)}
@@ -216,13 +219,10 @@ export function StaffPayments() {
                             if (typeof note === "string") resolve.mutate({ id: p.id, note });
                           }}
                         >
-                          <p className="text-destructive">
-                            Paid without Tickets. Check the amount in Mollie, then refund it there
-                            or book the guest by hand before you resolve this.
-                          </p>
+                          <p className="text-destructive">{t("Payments.paidWithoutTickets")}</p>
                           {p.contact && (
                             <p className="[overflow-wrap:anywhere]">
-                              Paid by {p.contact.name} ·{" "}
+                              {t("Payments.paidBy", { name: p.contact.name })} ·{" "}
                               <a
                                 className="text-primary underline"
                                 href={`mailto:${encodeURIComponent(p.contact.email)}`}
@@ -235,8 +235,8 @@ export function StaffPayments() {
                             name="note"
                             required
                             maxLength={500}
-                            aria-label="What was done"
-                            placeholder="What was done, without guest details"
+                            aria-label={t("Payments.whatWasDone")}
+                            placeholder={t("Payments.whatWasDoneHint")}
                           />
                           <Button
                             type="submit"
@@ -245,7 +245,7 @@ export function StaffPayments() {
                             className="w-fit"
                             disabled={resolve.isPending}
                           >
-                            Mark as resolved
+                            {t("Payments.resolve")}
                           </Button>
                         </form>
                       )}
@@ -259,21 +259,21 @@ export function StaffPayments() {
                       disabled={!offset}
                       onClick={() => setOffset(offset - 25)}
                     >
-                      Newer
+                      {t("Payments.newer")}
                     </Button>
                     <Button
                       variant="outline"
                       disabled={!data.hasMore}
                       onClick={() => setOffset(offset + 25)}
                     >
-                      Older
+                      {t("Payments.older")}
                     </Button>
                   </div>
                 )}
               </div>
               <div className="grid gap-3 rounded-xl bg-muted/60 p-4">
-                <h2 className="display-title text-xl">Test payment · Spring concert</h2>
-                <p>This private demo never charges money, holds seats or sends tickets.</p>
+                <h2 className="display-title text-xl">{t("Payments.testTitle")}</h2>
+                <p>{t("Payments.testHint")}</p>
                 {data.demoEnabled ? (
                   <form
                     className="flex flex-wrap items-end gap-3"
@@ -283,7 +283,7 @@ export function StaffPayments() {
                     }}
                   >
                     <label className="grid gap-1">
-                      Price per ticket (SEK)
+                      {t("Payments.pricePerTicket")}
                       <Input
                         required
                         inputMode="decimal"
@@ -292,7 +292,7 @@ export function StaffPayments() {
                       />
                     </label>
                     <label className="grid gap-1">
-                      Tickets
+                      {t("Common.tickets")}
                       <Input
                         required
                         className="w-24"
@@ -305,25 +305,26 @@ export function StaffPayments() {
                     </label>
                     <Button type="submit" disabled={!valid || demo.isPending}>
                       {demo.isPending
-                        ? "Opening Mollie…"
+                        ? t("Payments.opening")
                         : valid
-                          ? "Test payment · " + sek(unitMinor * quantity)
-                          : "Enter a valid price"}
+                          ? t("Payments.testAmount", { amount: sek(unitMinor * quantity) })
+                          : t("Payments.priceInvalid")}
                     </Button>
                   </form>
                 ) : (
-                  <p>Set the Mollie test key and both callback origins to run a demo.</p>
+                  <p>{t("Payments.testUnavailable")}</p>
                 )}
                 <ul className="divide-y" aria-live="polite">
                   {data.demos.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
                       <div className="flex-1 basis-48">
                         <strong>
-                          {d.quantity} × {sek(d.unitMinor)} · {d.status.replace("_", " ")}
+                          {d.quantity} × {sek(d.unitMinor)} ·{" "}
+                          {translateCode(t, "PaymentStatus", d.status)}
                         </strong>
                         <p className="text-xs">
                           {date(d.createdAt)} ·{" "}
-                          {d.webhookAt ? "Webhook received" : "No webhook yet"}
+                          {d.webhookAt ? t("Payments.webhook") : t("Payments.noWebhook")}
                         </p>
                         <p className="break-all text-xs text-muted-foreground">{d.paymentId}</p>
                       </div>

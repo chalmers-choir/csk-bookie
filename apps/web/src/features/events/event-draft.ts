@@ -64,11 +64,12 @@ export type PerformanceField = keyof PerformanceValues;
 
 export const newEventCurrency = "SEK";
 
-function newPriceClasses(): PriceClassDraft[] {
-  return [{ id: crypto.randomUUID(), name: "Ordinary", online: "", door: "" }];
+function newPriceClasses(name: string): PriceClassDraft[] {
+  return [{ id: crypto.randomUUID(), name, online: "", door: "" }];
 }
 
-export function newEventDetails(): EventDetailsValues {
+/** A blank Event with one price class, named by the caller in the language of the page. */
+export function newEventDetails(priceClassName: string): EventDetailsValues {
   return {
     title: "",
     summary: "",
@@ -80,7 +81,7 @@ export function newEventDetails(): EventDetailsValues {
     slug: "",
     subchoirs: [],
     freeEntry: false,
-    priceClasses: newPriceClasses(),
+    priceClasses: newPriceClasses(priceClassName),
     allowOnline: false,
     allowReservations: false,
   };
@@ -147,7 +148,7 @@ function parseCapacity(value: string) {
   return capacity <= 2_147_483_647 ? capacity : null;
 }
 
-export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
+export function eventDetailsFrom(event: OrganizerEvent, priceClassName = ""): EventDetailsValues {
   const currency = event.currency ?? newEventCurrency;
   return {
     title: event.title,
@@ -161,7 +162,7 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
     subchoirs: event.subchoirs,
     freeEntry: event.freeEntry,
     priceClasses: event.freeEntry
-      ? newPriceClasses()
+      ? newPriceClasses(priceClassName)
       : event.priceClasses.map(({ id, name, onlinePriceMinor, doorPriceMinor }) => ({
           id,
           name,
@@ -217,22 +218,6 @@ export type DraftProblem =
   | "priceInvalid"
   | "priceClassRequired"
   | "doorPriceInvalid";
-
-export const draftProblemMessages: Record<DraftProblem, string> = {
-  copyRequired: "A published Event needs a title, summary and body.",
-  slugInvalid: "Use lowercase letters, numbers and single hyphens, such as spring-concert.",
-  venueRequired: "Enter the venue.",
-  addressRequired: "Enter the street address.",
-  locationRequired: "A published Event needs a venue and an address.",
-  dateTimeIncomplete: "Choose both a date and a time.",
-  closesAfterStart: "Booking must close no later than the performance start.",
-  opensAfterClose: "Booking must open before it closes.",
-  capacityInvalid: "Enter a whole number of places.",
-  capacityBelowReserved: "Capacity can’t go below the Tickets already reserved.",
-  priceInvalid: "Enter an online price for each class. Use 0 for free admission.",
-  priceClassRequired: "Add at least one price class and give each class a name.",
-  doorPriceInvalid: "Leave the door price blank or enter a price higher than the online price.",
-};
 
 /** Checks the Event details the way the server will, so most problems show before a save. */
 export function validateEventDetails(

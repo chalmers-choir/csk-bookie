@@ -1,4 +1,5 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { useTranslations } from "~/shared/i18n/translations";
 import { useMutation } from "@tanstack/react-query";
 import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -12,7 +13,6 @@ import { Field, FieldLabel } from "~/shared/ui/field";
 import { Spinner } from "~/shared/ui/spinner";
 import {
   type DraftProblem,
-  draftProblemMessages,
   lockedPerformanceFields,
   newPerformance,
   type PerformanceField,
@@ -28,7 +28,6 @@ import {
   addPerformance,
   type PerformanceOutcome,
   type PerformanceProblem,
-  problemMessages,
   savePerformance,
 } from "./staff-events";
 
@@ -45,13 +44,13 @@ const staleProblems: SaveProblem[] = [
   "PERFORMANCE_CAPACITY_BELOW_RESERVED",
 ];
 
-const lockReasons: Partial<Record<PerformanceField, string>> = {
-  venue: "Fixed after the first booking.",
-  address: "Fixed after the first booking.",
-  startsAt: "Fixed after the first booking.",
-  capacity: "Fixed once the performance has started.",
-  bookingOpensAt: "Fixed once the performance has started.",
-  bookingClosesAt: "Fixed once the performance has started.",
+const lockReasons: Partial<Record<PerformanceField, "booked" | "started">> = {
+  venue: "booked",
+  address: "booked",
+  startsAt: "booked",
+  capacity: "started",
+  bookingOpensAt: "started",
+  bookingClosesAt: "started",
 };
 
 /**
@@ -76,6 +75,7 @@ export function PerformanceForm({
   onCancel?: () => void;
   onStale?: () => void;
 }) {
+  const t = useTranslations();
   const id = useId();
   const savedValues = performance ? performanceValuesFrom(performance) : defaults;
   const locked = lockedPerformanceFields(performance);
@@ -131,7 +131,10 @@ export function PerformanceForm({
       }
       const field = fieldForProblem[outcome.problem];
       if (field) {
-        setFieldProblems((current) => ({ ...current, [field]: problemMessages[outcome.problem] }));
+        setFieldProblems((current) => ({
+          ...current,
+          [field]: t(`EventProblems.${outcome.problem}`),
+        }));
         inputs.current[field]?.focus();
       } else {
         setProblem(outcome.problem);
@@ -155,7 +158,12 @@ export function PerformanceForm({
 
   function fieldError(name: PerformanceField, errors: unknown[]) {
     const clientProblem = errors[0] as DraftProblem | undefined;
-    return clientProblem ? draftProblemMessages[clientProblem] : fieldProblems[name];
+    return clientProblem ? t(`DraftProblems.${clientProblem}`) : fieldProblems[name];
+  }
+
+  function lockReason(name: PerformanceField) {
+    const reason = locked.has(name) && lockReasons[name];
+    return reason ? t(`PerformanceForm.locked.${reason}`) : undefined;
   }
 
   function touched(name: PerformanceField) {
@@ -183,7 +191,7 @@ export function PerformanceForm({
               touched(name);
             }}
             error={fieldError(name, field.state.meta.errors)}
-            lockReason={locked.has(name) ? lockReasons[name] : undefined}
+            lockReason={lockReason(name)}
             fieldRef={(element) => {
               inputs.current[name] = element;
             }}
@@ -210,7 +218,7 @@ export function PerformanceForm({
               touched(name);
             }}
             onBlur={field.handleBlur}
-            hint={locked.has(name) ? lockReasons[name] : !field.state.value && emptyHint}
+            hint={lockReason(name) ?? (!field.state.value && emptyHint)}
             error={fieldError(name, field.state.meta.errors)}
             disabled={locked.has(name)}
             clearLabel={clearLabel}
@@ -252,7 +260,7 @@ export function PerformanceForm({
                 htmlFor={`${id}-different-location`}
                 className="cursor-pointer"
               >
-                Different location
+                {t("PerformanceForm.differentLocation")}
               </FieldLabel>
             </Field>
           )}
@@ -279,9 +287,9 @@ export function PerformanceForm({
                       />
                     )}
                   </form.Subscribe>
-                  {text("venue", "Venue", { autoComplete: "off" })}
-                  {text("address", "Address", { autoComplete: "off" })}
-                  {text("directions", "Directions (optional)", {
+                  {text("venue", t("Location.venue"), { autoComplete: "off" })}
+                  {text("address", t("Location.address"), { autoComplete: "off" })}
+                  {text("directions", t("Location.directionsOptional"), {
                     kind: "multiline",
                     maxLength: 2000,
                   })}
@@ -291,12 +299,14 @@ export function PerformanceForm({
           )}
         </form.Subscribe>
       </div>
-      {dateTime("startsAt", "Starts")}
+      {dateTime("startsAt", t("PerformanceForm.starts"))}
       {!freeEntry && (
         <>
           <div className="max-w-48">
-            {text("capacity", "Seats", {
-              hint: performance ? `${performance.reservedTicketCount} reserved so far.` : undefined,
+            {text("capacity", t("PerformanceForm.seats"), {
+              hint: performance
+                ? t("PerformanceForm.reserved", { count: performance.reservedTicketCount })
+                : undefined,
               type: "number",
               inputMode: "numeric",
               min: performance?.reservedTicketCount ?? 0,
@@ -304,26 +314,26 @@ export function PerformanceForm({
             })}
           </div>
           <div className="grid gap-6 border-t pt-5">
-            {dateTime("bookingOpensAt", "Booking opens", {
+            {dateTime("bookingOpensAt", t("PerformanceForm.opens"), {
               emptyHint: (
                 <span className="inline-flex items-start gap-1.5">
                   <TriangleAlertIcon
                     aria-hidden="true"
                     className="mt-0.5 size-4 shrink-0 text-brass-foreground"
                   />
-                  Guests can book as soon as you publish.
+                  {t("PerformanceForm.opensHint")}
                 </span>
               ),
-              clearLabel: "Open on publish",
+              clearLabel: t("PerformanceForm.openOnPublish"),
             })}
-            {dateTime("bookingClosesAt", "Booking closes", {
+            {dateTime("bookingClosesAt", t("PerformanceForm.closes"), {
               emptyHint: (
                 <span className="inline-flex items-start gap-1.5">
                   <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  Booking closes when the performance starts.
+                  {t("PerformanceForm.closesHint")}
                 </span>
               ),
-              clearLabel: "Close at start",
+              clearLabel: t("PerformanceForm.closeAtStart"),
             })}
           </div>
         </>
@@ -332,7 +342,7 @@ export function PerformanceForm({
       <Reveal show={problem !== null}>
         {problem && (
           <Alert variant="destructive">
-            <AlertDescription>{problemMessages[problem]}</AlertDescription>
+            <AlertDescription>{t(`EventProblems.${problem}`)}</AlertDescription>
           </Alert>
         )}
       </Reveal>
@@ -341,11 +351,11 @@ export function PerformanceForm({
           {save.isPending && (
             <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
           )}
-          {performance ? "Save performance" : "Add performance"}
+          {performance ? t("PerformanceForm.save") : t("Performances.add")}
         </Button>
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={save.isPending}>
-            {performance ? "Close" : "Cancel"}
+            {performance ? t("Common.close") : t("Common.cancel")}
           </Button>
         )}
       </SaveBar>

@@ -22,6 +22,32 @@ Use route params for values that identify the screen, TanStack Query for server 
 
 [openapi-ts.config.ts](openapi-ts.config.ts) reads the root contract and generates `src/api/generated`. Change the API contract at the source and run `bun run generate:api` from the root when new types or operations are needed.
 
+## Languages
+
+The whole app is in Swedish and English, and starts in Swedish. A new text needs both languages in the same change.
+
+- **Staff pages** use [use-intl](https://next-intl.dev/docs/environments/core-library), as CSK Hub does. Texts are in [messages/sv.json](messages/sv.json) and [messages/en.json](messages/en.json), grouped by screen. Read them with `useTranslations` and `useLocale` from `~/shared/i18n/translations`. English is the shape TypeScript checks keys against, and a unit test checks that both files have the same keys and placeholders. Use ICU plurals instead of joining translated parts. The language switch in the header is remembered in the browser.
+- **Guest pages** take the language from the link (`?lang=en`), so a shared link opens in the same language. Their texts are in [src/shared/guest-locale.ts](src/shared/guest-locale.ts).
+
+The API answers with stable codes and never translates them. Map a code to a text in the feature, such as `EventProblems`.
+
+Use the same Swedish words for the terms in the [glossary](../../GLOSSARY.md):
+
+| English       | Swedish       |
+| ------------- | ------------- |
+| Event         | evenemang     |
+| Performance   | föreställning |
+| Booking       | bokning       |
+| Ticket        | biljett       |
+| Venue         | lokal         |
+| Location      | plats         |
+| Price class   | prisklass     |
+| Discount code | rabattkod     |
+| Check-in      | incheckning   |
+| Organizer     | arrangör      |
+| Door Staff    | dörrpersonal  |
+| Volunteer     | volontär      |
+
 ## Add shared UI
 
 The app uses shadcn's Base UI Luma style and the CSK color palette. Import shared primitives from `~/shared/ui/<component>`. Keep feature-specific layouts, copy and workflows in their feature modules. Style shared components through the theme tokens in [src/styles.css](src/styles.css).

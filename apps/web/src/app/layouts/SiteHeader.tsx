@@ -8,7 +8,7 @@ export function SiteHeader({
   navLabel,
   children,
 }: {
-  label: "Tickets" | "Staff";
+  label: string;
   home: Pick<LinkProps, "to" | "search">;
   navLabel: string;
   children: React.ReactNode;

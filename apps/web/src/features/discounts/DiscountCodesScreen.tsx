@@ -1,4 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -37,15 +38,14 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "~/shared/ui/em
 import { Field, FieldDescription, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 
-const problems: Record<string, string> = {
-  DISCOUNT_CODE_IN_USE: "That code is already used for this Event. Choose a different code.",
-  DISCOUNT_LIMIT_BELOW_USED: "The limit must cover tickets already confirmed or held.",
-  DISCOUNT_PRICE_CLASS_IN_USE:
-    "A code already uses this Price class. Add a new Price class for a different offer.",
-  DISCOUNT_NOT_FOUND: "This discount is no longer available. Reload the page and try again.",
-  INVALID_REQUEST:
-    "Check the fields. For an expiration, choose an unambiguous Stockholm date and time.",
-};
+/** Server answers an Organizer can act on. */
+const problems = [
+  "DISCOUNT_CODE_IN_USE",
+  "DISCOUNT_LIMIT_BELOW_USED",
+  "DISCOUNT_PRICE_CLASS_IN_USE",
+  "DISCOUNT_NOT_FOUND",
+  "INVALID_REQUEST",
+] as const;
 
 function discountQuery(eventId: string) {
   return {
@@ -53,7 +53,7 @@ function discountQuery(eventId: string) {
     retry: false,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const result = await listOrganizerDiscounts({ client, path: { eventId }, signal });
-      if (!result.data) throw new Error("Couldn’t load discount codes.");
+      if (!result.data) throw new Error("Could not load discount codes");
       return result.data;
     },
   };
@@ -64,13 +64,16 @@ function useDiscountChange<T>(
   action: (value: T) => Promise<{ data?: unknown; error?: { code: string } }>,
   onSaved: () => void,
 ) {
+  const t = useTranslations();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (value: T) => {
       const result = await action(value);
       if (!result.data)
         throw new Error(
-          problems[result.error?.code ?? ""] ?? "Couldn’t save the change. Try again.",
+          t(
+            `Discounts.problems.${problems.find((code) => code === result.error?.code) ?? "failed"}`,
+          ),
         );
       await queryClient.invalidateQueries({ queryKey: discountQuery(eventId).queryKey });
     },
@@ -94,17 +97,19 @@ export function DiscountCodesScreen({ eventId }: { eventId: string }) {
 }
 
 function DiscountSettings({ eventId }: { eventId: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const settings = useQuery(discountQuery(eventId));
   const [showClassForm, setShowClassForm] = useState(false);
   const [creatingFor, setCreatingFor] = useState<string>();
   const [editingClass, setEditingClass] = useState<string>();
-  if (settings.isPending) return <LoadingRows label="Loading discount codes…" />;
+  if (settings.isPending) return <LoadingRows label={t("Discounts.loading")} />;
   if (!settings.data)
     return (
       <div className="grid justify-items-start gap-2">
-        <p role="alert">Couldn’t load discount codes.</p>
+        <p role="alert">{t("Discounts.loadFailed")}</p>
         <Button variant="outline" onClick={() => void settings.refetch()}>
-          Try again
+          {t("Common.tryAgain")}
         </Button>
       </div>
     );
@@ -119,7 +124,7 @@ function DiscountSettings({ eventId }: { eventId: string }) {
         aria-expanded={showClassForm}
       >
         {!showClassForm && <PlusIcon aria-hidden="true" />}
-        {showClassForm ? "Cancel" : "Add discount"}
+        {showClassForm ? t("Common.cancel") : t("Discounts.add")}
       </Button>
       {showClassForm && (
         <PriceClassForm
@@ -134,7 +139,7 @@ function DiscountSettings({ eventId }: { eventId: string }) {
             <EmptyMedia variant="icon">
               <TicketPercentIcon aria-hidden="true" />
             </EmptyMedia>
-            <EmptyDescription>No discount codes yet.</EmptyDescription>
+            <EmptyDescription>{t("Discounts.none")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -148,7 +153,7 @@ function DiscountSettings({ eventId }: { eventId: string }) {
               <div className="flex min-w-0 items-baseline gap-2 text-sm">
                 <h2 className="font-semibold [overflow-wrap:anywhere]">{priceClass.name}</h2>
                 <p className="shrink-0 text-muted-foreground">
-                  {formatMoney("en", priceClass.priceMinor, currency)}
+                  {formatMoney(locale, priceClass.priceMinor, currency)}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -157,22 +162,22 @@ function DiscountSettings({ eventId }: { eventId: string }) {
                     size={editing ? "sm" : "icon-sm"}
                     variant="ghost"
                     aria-expanded={editing}
-                    aria-label={editing ? undefined : "Edit Price class"}
-                    title={editing ? undefined : "Edit Price class"}
+                    aria-label={editing ? undefined : t("Discounts.editClass")}
+                    title={editing ? undefined : t("Discounts.editClass")}
                     onClick={() => {
                       setEditingClass(editing ? undefined : priceClass.id);
                       setCreatingFor(undefined);
                     }}
                   >
-                    {editing ? "Cancel" : <PencilIcon aria-hidden="true" />}
+                    {editing ? t("Common.cancel") : <PencilIcon aria-hidden="true" />}
                   </Button>
                 )}
                 <Button
                   size="icon-sm"
                   variant="outline"
                   aria-expanded={creating}
-                  aria-label={creating ? "Close code form" : "Create code"}
-                  title={creating ? "Close code form" : "Create code"}
+                  aria-label={creating ? t("Discounts.closeForm") : t("Discounts.createCode")}
+                  title={creating ? t("Discounts.closeForm") : t("Discounts.createCode")}
                   onClick={() => {
                     setCreatingFor(creating ? undefined : priceClass.id);
                     setEditingClass(undefined);
@@ -218,6 +223,7 @@ function PriceClassForm({
   priceClass?: DiscountPriceClass;
   onSaved: () => void;
 }) {
+  const t = useTranslations();
   const id = useId();
   const [validation, setValidation] = useState<string>();
   const save = useDiscountChange(
@@ -238,7 +244,7 @@ function PriceClassForm({
     const name = String(form.get("name")).trim();
     const priceMinor = parsePrice(String(form.get("price")), currency);
     if (!name || priceMinor === null) {
-      setValidation("Enter a name and a valid ticket price. Use 0 for a free ticket.");
+      setValidation(t("Discounts.priceInvalid"));
       return;
     }
     setValidation(undefined);
@@ -249,18 +255,18 @@ function PriceClassForm({
     <form onSubmit={submit} className="grid gap-3 rounded-2xl border bg-card p-4 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Field>
-          <FieldLabel htmlFor={`${id}-name`}>Ticket name</FieldLabel>
+          <FieldLabel htmlFor={`${id}-name`}>{t("Discounts.ticketName")}</FieldLabel>
           <Input
             id={`${id}-name`}
             name="name"
             defaultValue={priceClass?.name}
-            placeholder="Friends"
+            placeholder={t("Discounts.ticketNameExample")}
             required
             maxLength={80}
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-price`}>Price in {currency}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-price`}>{t("Discounts.priceIn", { currency })}</FieldLabel>
           <Input
             id={`${id}-price`}
             name="price"
@@ -278,7 +284,7 @@ function PriceClassForm({
       )}
       <FormError error={save.error} />
       <Button type="submit" className="justify-self-start" disabled={save.isPending}>
-        {priceClass ? "Save Price class" : "Add discounted price"}
+        {priceClass ? t("Discounts.saveClass") : t("Discounts.addClass")}
       </Button>
     </form>
   );
@@ -295,6 +301,7 @@ function CodeForm({
   code?: OrganizerDiscountCode;
   onSaved: () => void;
 }) {
+  const t = useTranslations();
   const id = useId();
   const [unlimited, setUnlimited] = useState(code?.ticketLimit === null);
   const [validation, setValidation] = useState<string>();
@@ -317,14 +324,14 @@ function CodeForm({
     const ticketLimit = unlimited ? null : Number(form.get("limit"));
     const text = code?.code ?? String(form.get("code") ?? "").trim();
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(text)) {
-      setValidation("Use letters, numbers, hyphens or underscores for the code.");
+      setValidation(t("Discounts.codeInvalid"));
       return;
     }
     if (
       ticketLimit !== null &&
       (!Number.isInteger(ticketLimit) || ticketLimit < 1 || ticketLimit > 2_147_483_647)
     ) {
-      setValidation("Enter a positive whole-number ticket limit or choose Unlimited usage.");
+      setValidation(t("Discounts.limitInvalid"));
       return;
     }
     setValidation(undefined);
@@ -341,7 +348,7 @@ function CodeForm({
     <form onSubmit={submit} className="grid gap-3 rounded-xl border bg-background p-4">
       {!code && (
         <Field>
-          <FieldLabel htmlFor={`${id}-code`}>Code</FieldLabel>
+          <FieldLabel htmlFor={`${id}-code`}>{t("Discounts.code")}</FieldLabel>
           <Input
             id={`${id}-code`}
             name="code"
@@ -350,16 +357,16 @@ function CodeForm({
             required
             maxLength={64}
           />
-          <FieldDescription>Use letters, numbers, hyphens or underscores.</FieldDescription>
+          <FieldDescription>{t("Discounts.codeHint")}</FieldDescription>
         </Field>
       )}
       <Field>
-        <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
+        <FieldLabel htmlFor={`${id}-note`}>{t("Discounts.note")}</FieldLabel>
         <Input id={`${id}-note`} name="note" defaultValue={code?.note ?? ""} maxLength={1000} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field>
-          <FieldLabel htmlFor={`${id}-limit`}>Ticket limit</FieldLabel>
+          <FieldLabel htmlFor={`${id}-limit`}>{t("Discounts.limit")}</FieldLabel>
           <Input
             id={`${id}-limit`}
             name="limit"
@@ -377,25 +384,23 @@ function CodeForm({
               checked={unlimited}
               onCheckedChange={setUnlimited}
             />
-            <span id={`${id}-unlimited`}>Unlimited usage</span>
+            <span id={`${id}-unlimited`}>{t("Discounts.unlimitedUsage")}</span>
           </label>
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-expires`}>Expiration</FieldLabel>
+          <FieldLabel htmlFor={`${id}-expires`}>{t("Discounts.expiration")}</FieldLabel>
           <Input
             id={`${id}-expires`}
             name="expires"
             type="datetime-local"
             defaultValue={code?.expiresAtLocal ?? ""}
           />
-          <FieldDescription>Optional</FieldDescription>
+          <FieldDescription>{t("Discounts.optional")}</FieldDescription>
         </Field>
       </div>
       {unlimited && (
         <Alert>
-          <AlertDescription>
-            Anyone with this code can keep using it while seats are available.
-          </AlertDescription>
+          <AlertDescription>{t("Discounts.unlimitedWarning")}</AlertDescription>
         </Alert>
       )}
       {validation && (
@@ -405,13 +410,14 @@ function CodeForm({
       )}
       <FormError error={save.error} />
       <Button type="submit" className="justify-self-start" disabled={save.isPending}>
-        {code ? "Save changes" : "Create discount code"}
+        {code ? t("Discounts.saveCode") : t("Discounts.createDiscountCode")}
       </Button>
     </form>
   );
 }
 
 function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCode }) {
+  const t = useTranslations();
   const [editing, setEditing] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const isDisabled = code.state === "disabled";
@@ -432,8 +438,8 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
         <div className="flex min-w-0 flex-auto items-center gap-1">
           <span
             role="img"
-            aria-label={`Code is ${code.state}`}
-            title={`Code is ${code.state}`}
+            aria-label={t(`Discounts.state.${code.state}`)}
+            title={t(`Discounts.state.${code.state}`)}
             className={`mr-1 size-2 shrink-0 rounded-full ${code.state === "active" ? "bg-success" : "bg-destructive"}`}
           />
           <h3 className="truncate font-mono text-sm font-semibold" title={code.code}>
@@ -443,12 +449,12 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
             variant="ghost"
             size="icon-sm"
             className="shrink-0"
-            aria-label={`Copy code ${code.code}`}
-            title="Copy code"
+            aria-label={t("Discounts.copyNamed", { code: code.code })}
+            title={t("Discounts.copy")}
             onClick={() => {
               navigator.clipboard.writeText(code.code).then(
-                () => setCopyStatus("Code copied."),
-                () => setCopyStatus("Couldn’t copy. Select the code text to copy it."),
+                () => setCopyStatus(t("Discounts.copied")),
+                () => setCopyStatus(t("Discounts.copyFailed")),
               );
             }}
           >
@@ -469,10 +475,10 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
             size={editing ? "sm" : "icon-sm"}
             onClick={() => setEditing(!editing)}
             aria-expanded={editing}
-            aria-label={editing ? undefined : "Edit"}
-            title={editing ? undefined : "Edit"}
+            aria-label={editing ? undefined : t("Common.edit")}
+            title={editing ? undefined : t("Common.edit")}
           >
-            {editing ? "Cancel" : <PencilIcon aria-hidden="true" />}
+            {editing ? t("Common.cancel") : <PencilIcon aria-hidden="true" />}
           </Button>
           <DiscountCodeStatistics code={code} />
           <Button
@@ -480,8 +486,8 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
             className={isDisabled ? "bg-success/10 text-success hover:bg-success/20" : undefined}
             size="icon-sm"
             disabled={updateDisabled.isPending}
-            aria-label={isDisabled ? "Enable" : "Disable"}
-            title={isDisabled ? "Enable" : "Disable"}
+            aria-label={isDisabled ? t("Discounts.enable") : t("Discounts.disable")}
+            title={isDisabled ? t("Discounts.enable") : t("Discounts.disable")}
             onClick={() => updateDisabled.mutate(!isDisabled)}
           >
             {isDisabled ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
@@ -507,12 +513,14 @@ function CodeRow({ eventId, code }: { eventId: string; code: OrganizerDiscountCo
 }
 
 function DiscountCodeStatistics({ code }: { code: OrganizerDiscountCode }) {
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <Dialog.Root>
       <Dialog.Trigger
         render={<Button variant="outline" size="icon-sm" />}
-        aria-label="Statistics"
-        title="Statistics"
+        aria-label={t("Discounts.statistics")}
+        title={t("Discounts.statistics")}
       >
         <ChartColumnIcon aria-hidden="true" />
       </Dialog.Trigger>
@@ -521,44 +529,58 @@ function DiscountCodeStatistics({ code }: { code: OrganizerDiscountCode }) {
         <Dialog.Popup className="fixed inset-x-4 top-1/2 z-50 mx-auto grid max-h-[calc(100dvh_-_2rem)] max-w-lg -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl bg-popover p-5 text-popover-foreground shadow-xl outline-none sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <Dialog.Title className="text-lg font-semibold">Statistics</Dialog.Title>
+              <Dialog.Title className="text-lg font-semibold">
+                {t("Discounts.statistics")}
+              </Dialog.Title>
               <Dialog.Description className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                Discount code <span className="font-mono">{code.code}</span>
+                {t.rich("Discounts.statisticsFor", {
+                  code: code.code,
+                  mono: (chunks) => <span className="font-mono">{chunks}</span>,
+                })}
               </Dialog.Description>
             </div>
             <Dialog.Close
               render={<Button variant="ghost" size="icon-sm" />}
-              aria-label="Close statistics"
+              aria-label={t("Discounts.closeStatistics")}
             >
               <XIcon aria-hidden="true" />
             </Dialog.Close>
           </div>
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div>
-              <dt className="text-muted-foreground">Used</dt>
+              <dt className="text-muted-foreground">{t("Discounts.used")}</dt>
               <dd>{code.confirmed}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Remaining</dt>
-              <dd>{code.remaining ?? "Unlimited"}</dd>
+              <dt className="text-muted-foreground">{t("Discounts.remaining")}</dt>
+              <dd>{code.remaining ?? t("Discounts.unlimited")}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Expires</dt>
-              <dd>{code.expiresAtLocal?.replace("T", " at ") ?? "-"}</dd>
+              <dt className="text-muted-foreground">{t("Discounts.expires")}</dt>
+              <dd>
+                {code.expiresAtLocal
+                  ? t("Discounts.expiresAt", {
+                      date: code.expiresAtLocal.slice(0, 10),
+                      time: code.expiresAtLocal.slice(11),
+                    })
+                  : "-"}
+              </dd>
             </div>
           </dl>
           <section className="grid gap-2 border-t pt-4 text-sm">
-            <h3 className="font-semibold">Bookings by performance</h3>
+            <h3 className="font-semibold">{t("Discounts.byPerformance")}</h3>
             {code.performances.length === 0 && (
-              <p className="text-muted-foreground">No performances yet.</p>
+              <p className="text-muted-foreground">{t("Discounts.noPerformances")}</p>
             )}
             <ul className="divide-y">
               {code.performances.map((show) => (
                 <li key={show.performanceId} className="py-2">
                   <p>
-                    {formatInEventTime(show.startsAt, show.timeZone)} · {show.venue}
+                    {formatInEventTime(locale, show.startsAt, show.timeZone)} · {show.venue}
                   </p>
-                  <p className="text-muted-foreground">{show.confirmed} used</p>
+                  <p className="text-muted-foreground">
+                    {t("Discounts.usedCount", { count: show.confirmed })}
+                  </p>
                   {show.bookings.length > 0 && (
                     <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
                       {show.bookings.map((booking) => (
@@ -570,7 +592,7 @@ function DiscountCodeStatistics({ code }: { code: OrganizerDiscountCode }) {
                           >
                             {booking.reference}
                           </Link>{" "}
-                          ({booking.quantity} discounted)
+                          ({t("Discounts.discountedCount", { count: booking.quantity })})
                         </li>
                       ))}
                     </ul>

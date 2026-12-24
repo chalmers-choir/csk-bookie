@@ -1,4 +1,5 @@
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
@@ -30,6 +31,8 @@ export function FindBookingScreen({
   eventId: string;
   isOrganizer: boolean;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const id = useId();
   const event = useDoorEvent(eventId);
   const { data: organizerEventId } = useQuery({
@@ -77,14 +80,18 @@ export function FindBookingScreen({
       <header className="grid gap-2 pt-4 sm:pt-6">
         {isOrganizer && organizerEventId ? (
           <BackLink
-            label="Performances"
+            label={t("Common.performances")}
             to="/staff/events/$eventId"
             params={{ eventId: organizerEventId }}
           />
         ) : (
-          <BackLink label={isOrganizer ? "All Events" : "Door"} to="/staff" search={{}} />
+          <BackLink
+            label={isOrganizer ? t("Common.allEvents") : t("Door.title")}
+            to="/staff"
+            search={{}}
+          />
         )}
-        <h1 className="display-title text-3xl sm:text-4xl">Find Booking</h1>
+        <h1 className="display-title text-3xl sm:text-4xl">{t("Door.findBooking")}</h1>
         {event.data && <DoorEventSummary event={event.data} />}
         {isOrganizer && (
           <a
@@ -92,13 +99,13 @@ export function FindBookingScreen({
             href={`/api/staff/performances/${eventId}/admission-list`}
             download
           >
-            Download the outage admission list
+            {t("Door.outageList")}
           </a>
         )}
       </header>
       <div role="search">
         <Field>
-          <FieldLabel htmlFor={`${id}-search`}>Booking reference or contact name</FieldLabel>
+          <FieldLabel htmlFor={`${id}-search`}>{t("Door.searchLabel")}</FieldLabel>
           <InputGroup className="h-11">
             <InputGroupAddon>
               <SearchIcon aria-hidden="true" />
@@ -124,7 +131,7 @@ export function FindBookingScreen({
                     searchInput.current?.focus();
                   }}
                 >
-                  Clear
+                  {t("Door.clear")}
                 </InputGroupButton>
               </InputGroupAddon>
             )}
@@ -134,7 +141,7 @@ export function FindBookingScreen({
 
       {(isDebouncing || (results.isPending && isFetching)) && (
         <p className="text-sm text-muted-foreground" role="status">
-          {term ? "Searching…" : "Loading Bookings…"}
+          {term ? t("Door.searching") : t("Door.loadingBookings")}
         </p>
       )}
       {bookings?.length === 0 && (
@@ -144,7 +151,7 @@ export function FindBookingScreen({
               <SearchXIcon />
             </EmptyMedia>
             <EmptyDescription>
-              {search ? `No Bookings match “${search}”.` : "No Bookings for this Event yet."}
+              {search ? t("Door.noMatch", { search }) : t("Door.noBookings")}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -177,12 +184,15 @@ export function FindBookingScreen({
                   </ItemTitle>
                   <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="tabular">
-                      {booking.checkedInCount} of {booking.ticketCount} checked in
+                      {t("Door.checkedInOf", {
+                        checkedIn: booking.checkedInCount,
+                        total: booking.ticketCount,
+                      })}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="sr-only"> </span>
                     <Badge variant={booking.payment.state === "due" ? "destructive" : "secondary"}>
-                      {paymentSummary(booking.payment)}
+                      {paymentSummary(t, locale, booking.payment)}
                     </Badge>
                   </ItemDescription>
                 </ItemContent>
@@ -197,7 +207,7 @@ export function FindBookingScreen({
       {!isDebouncing && isError && (
         <Alert variant="destructive">
           <AlertDescription>
-            Couldn’t load Bookings.{" "}
+            {t("Door.bookingsFailed")}{" "}
             <Button
               variant="link"
               className="h-auto p-0"
@@ -206,14 +216,14 @@ export function FindBookingScreen({
                 void (results.isFetchNextPageError ? fetchNextPage() : results.refetch())
               }
             >
-              Try again
+              {t("Common.tryAgain")}
             </Button>
           </AlertDescription>
         </Alert>
       )}
       {!isDebouncing && results.isFetchingNextPage && (
         <p className="text-sm text-muted-foreground" role="status">
-          Loading more Bookings…
+          {t("Door.loadingMore")}
         </p>
       )}
       {!isDebouncing && hasNextPage && <div ref={listEnd} className="h-px" aria-hidden="true" />}

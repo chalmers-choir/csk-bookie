@@ -24,11 +24,7 @@ async function pickDate(page: Page, label: string, month: number, day: number) {
     .getByRole("combobox", { name: /month/i })
     .selectOption({ label: months[month - 1] });
   const monthName = new Date(2000, month - 1).toLocaleString("en-US", { month: "long" });
-  await calendar
-    .getByRole("button", {
-      name: new RegExp(`${monthName} ${day}(st|nd|rd|th), ${performanceYear}`),
-    })
-    .click();
+  await calendar.getByRole("button", { name: `, ${day} ${monthName} ${performanceYear}` }).click();
   await expect(calendar).toHaveCount(0);
 }
 

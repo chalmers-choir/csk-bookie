@@ -4,8 +4,8 @@ import {
   validate,
   type Options,
 } from "@chalmers-choir/release-notes";
+import type { Locale } from "~/shared/locale";
 
-export type Locale = "en" | "sv";
 type Announcement = ReturnType<typeof getReleaseHistory>[number];
 export type Release = Omit<Announcement, "changes"> & {
   changes: { title: string; description: string; organizer?: boolean }[];

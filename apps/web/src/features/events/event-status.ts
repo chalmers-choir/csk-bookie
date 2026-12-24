@@ -1,36 +1,40 @@
 import type { OrganizerPerformance } from "~/api/generated/types.gen";
-import { formatInEventTime } from "~/shared/event-time";
 
 export type PerformanceTone = "draft" | "live" | "paused" | "held" | "full" | "over";
+export type PerformanceState =
+  | "draft"
+  | "unpublished"
+  | "started"
+  | "paused"
+  | "freeEntry"
+  | "onSale"
+  | "soldOut"
+  | "notOpenYet"
+  | "closed";
 
 /**
- * One label for where a Performance stands, the same on every Organizer screen. Draft and
+ * One state for where a Performance stands, the same on every Organizer screen. Draft and
  * published come first, then whether guests can book right now.
  */
 export function performanceStatus(show: OrganizerPerformance): {
-  label: string;
+  state: PerformanceState;
   tone: PerformanceTone;
 } {
   if (show.status === "draft") {
-    return { label: show.hasBeenPublished ? "Unpublished" : "Draft", tone: "draft" };
+    return { state: show.hasBeenPublished ? "unpublished" : "draft", tone: "draft" };
   }
-  if (show.started) return { label: "Started", tone: "over" };
-  if (show.bookingsPaused) return { label: "Paused", tone: "paused" };
+  if (show.started) return { state: "started", tone: "over" };
+  if (show.bookingsPaused) return { state: "paused", tone: "paused" };
   switch (show.bookingState) {
     case null:
-      return { label: "Free entry", tone: "live" };
+      return { state: "freeEntry", tone: "live" };
     case "open":
-      return { label: "On sale", tone: "live" };
+      return { state: "onSale", tone: "live" };
     case "sold_out":
-      return { label: "Sold out", tone: "full" };
+      return { state: "soldOut", tone: "full" };
     case "not_yet_open":
-      return {
-        label: show.bookingOpensAt
-          ? `Opens ${formatInEventTime(show.bookingOpensAt, show.timeZone)}`
-          : "Not open yet",
-        tone: "held",
-      };
+      return { state: "notOpenYet", tone: "held" };
     case "closed":
-      return { label: "Booking closed", tone: "over" };
+      return { state: "closed", tone: "over" };
   }
 }

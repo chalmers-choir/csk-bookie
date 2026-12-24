@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { FileImageIcon, ImageUpIcon, Trash2Icon } from "lucide-react";
 import { useRef } from "react";
 import type { OrganizerEvent } from "~/api/generated/types.gen";
@@ -8,7 +9,7 @@ import { Button } from "~/shared/ui/button";
 import { Spinner } from "~/shared/ui/spinner";
 import { acceptedImageTypes, prepareEventImage } from "./event-image-file";
 import { FormPanel, SaveBar } from "./form-fields";
-import { type ImageProblem, problemMessages, removePoster, uploadPoster } from "./staff-events";
+import { type ImageProblem, removePoster, uploadPoster } from "./staff-events";
 
 type PosterOutcome = { event: OrganizerEvent } | { problem: ImageProblem };
 
@@ -20,6 +21,7 @@ export function EventPosterPanel({
   event: OrganizerEvent;
   onSaved: (event: OrganizerEvent) => void;
 }) {
+  const t = useTranslations();
   const { poster } = event;
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -40,14 +42,11 @@ export function EventPosterPanel({
   const saved = change.isSuccess && !answered;
 
   return (
-    <FormPanel
-      title="Poster"
-      description="Shown whole on the guest page and the Choir website, beside the Event image. Choose a JPEG, PNG or WebP file, not a PDF. Repeat its details in the Event’s text, for guests who can’t read the poster."
-    >
+    <FormPanel title={t("Poster.title")} description={t("Poster.description")}>
       {poster ? (
         <img
           src={poster.url}
-          alt="Current poster"
+          alt={t("Poster.current")}
           width={poster.width}
           height={poster.height}
           className="h-auto w-full max-w-64 rounded-xl border"
@@ -55,7 +54,7 @@ export function EventPosterPanel({
       ) : (
         <div className="flex aspect-[1/1.414] w-full max-w-40 items-center justify-center rounded-xl border border-dashed text-muted-foreground">
           <FileImageIcon aria-hidden="true" className="size-8" />
-          <span className="sr-only">No poster yet</span>
+          <span className="sr-only">{t("Poster.none")}</span>
         </div>
       )}
       <input
@@ -64,7 +63,7 @@ export function EventPosterPanel({
         accept={acceptedImageTypes}
         className="sr-only"
         tabIndex={-1}
-        aria-label={poster ? "Choose a new poster" : "Choose a poster"}
+        aria-label={poster ? t("Poster.chooseNew") : t("Poster.choose")}
         onChange={(input) => {
           const chosen = input.target.files?.[0];
           input.target.value = "";
@@ -74,14 +73,14 @@ export function EventPosterPanel({
       <Reveal show={problem !== null}>
         {problem && (
           <Alert variant="destructive">
-            <AlertDescription>{problemMessages[problem]}</AlertDescription>
+            <AlertDescription>{t(`EventProblems.${problem}`)}</AlertDescription>
           </Alert>
         )}
       </Reveal>
       <SaveBar
         sticky={false}
         saved={saved}
-        savedLabel={change.variables ? "Poster uploaded." : "Poster removed."}
+        savedLabel={change.variables ? t("Poster.uploaded") : t("Poster.removed")}
       >
         <Button
           type="button"
@@ -94,7 +93,7 @@ export function EventPosterPanel({
           ) : (
             <ImageUpIcon aria-hidden="true" />
           )}
-          {poster ? "Replace poster" : "Upload poster"}
+          {poster ? t("Poster.replace") : t("Poster.upload")}
         </Button>
         {poster && (
           <Button
@@ -104,7 +103,7 @@ export function EventPosterPanel({
             onClick={() => change.mutate(null)}
           >
             <Trash2Icon aria-hidden="true" />
-            Remove poster
+            {t("Poster.remove")}
           </Button>
         )}
       </SaveBar>

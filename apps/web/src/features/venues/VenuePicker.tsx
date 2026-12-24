@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "~/shared/i18n/translations";
 import { Link } from "@tanstack/react-router";
 import type { Venue } from "~/api/generated/types.gen";
 import { Field, FieldDescription, FieldLabel } from "~/shared/ui/field";
@@ -23,12 +24,13 @@ export function VenuePicker({
   disabled?: boolean;
   onPick: (venue: Venue) => void;
 }) {
+  const t = useTranslations();
   const venues = useQuery(venuesQuery);
   const saved = venues.data ?? [];
   const current = saved.find((option) => option.name === venue && option.address === address);
   return (
     <Field data-disabled={disabled}>
-      <FieldLabel htmlFor={id}>Saved venue</FieldLabel>
+      <FieldLabel htmlFor={id}>{t("Venues.saved")}</FieldLabel>
       <NativeSelect
         id={id}
         className="w-full"
@@ -41,7 +43,7 @@ export function VenuePicker({
         }}
       >
         <NativeSelectOption value="">
-          {venues.isSuccess && saved.length === 0 ? "No saved venues" : "Choose a venue"}
+          {venues.isSuccess && saved.length === 0 ? t("Venues.noSaved") : t("Venues.choose")}
         </NativeSelectOption>
         {saved.map((option) => (
           <NativeSelectOption key={option.id} value={option.id}>
@@ -50,9 +52,9 @@ export function VenuePicker({
         ))}
       </NativeSelect>
       <FieldDescription id={`${id}-hint`}>
-        {venues.isError ? "Couldn’t load the saved venues. " : "Fills in the fields below. "}
+        {venues.isError ? t("Venues.savedFailed") : t("Venues.fillsIn")}{" "}
         <Link to="/staff/venues" target="_blank">
-          Manage venues
+          {t("Venues.manage")}
         </Link>
       </FieldDescription>
     </Field>

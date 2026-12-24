@@ -1,4 +1,5 @@
 import { formatMoney } from "~/shared/guest-locale";
+import { useLocale, useTranslations } from "~/shared/i18n/translations";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -43,6 +44,8 @@ type RetryOutcome = DoorOutcome | { kind: "other_staff" };
 
 /** Booking detail at the door: record payment, admit one verified Ticket and undo a check-in. */
 export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; bookingId: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const session = useQuery(staffSessionQuery);
@@ -127,12 +130,12 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
           return;
         case "other_staff":
           setUncertainDoorWrite(null);
-          setMessage("You signed in as someone else. Check the Booking before acting again.");
+          setMessage(t("Door.otherStaff"));
           void queryClient.invalidateQueries({ queryKey: bookingQuery.queryKey });
           return;
       }
       setUncertainDoorWrite(null);
-      setMessage(outcomeMessage(action, outcome, event.data?.timeZone ?? "UTC"));
+      setMessage(outcomeMessage(t, locale, action, outcome, event.data?.timeZone ?? "UTC"));
       applyOutcome(outcome);
     },
   });
@@ -141,17 +144,17 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
     return <DoorAccessEnded eventId={eventId} />;
   }
   if (booking.isPending || event.isPending) {
-    return <LoadingRows label="Loading Booking…" rows={3} />;
+    return <LoadingRows label={t("Door.loadingBooking")} rows={3} />;
   }
   if (booking.isError || event.isError) {
     return (
       <section className="mx-auto max-w-2xl pt-8">
-        <h1 className="display-title text-3xl">Booking</h1>
+        <h1 className="display-title text-3xl">{t("Door.booking")}</h1>
         <Alert className="mt-4" variant="destructive">
           <AlertDescription>
-            Couldn’t load the Booking.{" "}
+            {t("Door.bookingFailed")}{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => void booking.refetch()}>
-              Try again
+              {t("Common.tryAgain")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -161,7 +164,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
 
   const findBooking = (
     <BackLink
-      label="Find Booking"
+      label={t("Door.findBooking")}
       to="/staff/performances/$performanceId/bookings"
       params={{ performanceId: eventId }}
     />
@@ -170,15 +173,15 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
     return (
       <section className="mx-auto grid max-w-2xl gap-4 pt-4 sm:pt-6">
         {findBooking}
-        <h1 className="display-title text-3xl">Booking not found</h1>
+        <h1 className="display-title text-3xl">{t("Door.bookingNotFound")}</h1>
         <DoorEventSummary event={event.data} />
-        <p className="text-muted-foreground">This Booking isn’t part of the selected Event.</p>
+        <p className="text-muted-foreground">{t("Door.bookingNotFoundBody")}</p>
       </section>
     );
   }
 
   const { timeZone } = event.data;
-  const at = (iso: string) => formatInEventTime(iso, timeZone);
+  const at = (iso: string) => formatInEventTime(locale, iso, timeZone);
   const current = booking.data;
   const busy = write.isPending || blocking !== null;
   const paymentDue = current.payment.state === "due";
@@ -190,15 +193,15 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
         {findBooking}
         <DoorEventSummary event={event.data} />
         <h1 className="display-title text-3xl sm:text-4xl">
-          Booking{" "}
+          {t("Door.booking")}{" "}
           <span className="font-sans text-[0.8em] font-semibold tracking-[0.08em] text-brass-foreground tabular">
             {current.reference}
           </span>
         </h1>
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{current.contactName}</span> ·{" "}
-          {current.ticketCount} {current.ticketCount === 1 ? "Ticket" : "Tickets"} · {checkedIn} of{" "}
-          {current.ticketCount} checked in
+          {t("Door.ticketCount", { count: current.ticketCount })} ·{" "}
+          {t("Door.checkedInOf", { checkedIn, total: current.ticketCount })}
         </p>
       </header>
 
@@ -206,12 +209,8 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
         {blocking && (
           <Alert variant="destructive">
             <AlertDescription>
-              <p>{uncertainMessage(blocking.write)}</p>
-              <p>
-                {retryFailed
-                  ? "Still can’t reach Bookie. Check the connection, then try again."
-                  : "Try again to confirm it before doing anything else."}
-              </p>
+              <p>{uncertainMessage(t, blocking.write)}</p>
+              <p>{retryFailed ? t("Door.stillOffline") : t("Door.confirmFirst")}</p>
               {blocking.bookingId === bookingId ? (
                 <Button
                   className="mt-2"
@@ -219,14 +218,14 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                   disabled={write.isPending}
                   onClick={() => write.mutate({ action: blocking.write, retrying: true })}
                 >
-                  Try again
+                  {t("Common.tryAgain")}
                 </Button>
               ) : (
                 <Link
                   to="/staff/performances/$performanceId/bookings/$bookingId"
                   params={{ performanceId: eventId, bookingId: blocking.bookingId }}
                 >
-                  Open that Booking
+                  {t("Door.openThatBooking")}
                 </Link>
               )}
             </AlertDescription>
@@ -259,34 +258,33 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
             : "grid gap-3 rounded-2xl border bg-card p-4"
         }
       >
-        <SectionHeading id="door-payment">Payment</SectionHeading>
+        <SectionHeading id="door-payment">{t("Door.paymentTitle")}</SectionHeading>
         <ul className="text-sm">
           {current.lines.map(({ classId, name, quantity, unitPriceMinor }) => (
             <li key={classId}>
-              {quantity} × {name} · {formatMoney("en", unitPriceMinor, current.payment.currency)}
+              {quantity} × {name} · {formatMoney(locale, unitPriceMinor, current.payment.currency)}
             </li>
           ))}
         </ul>
         <p className="text-sm font-medium">
-          Total {formatMoney("en", current.payment.totalDueMinor, current.payment.currency)}
+          {t("Door.total", {
+            amount: formatMoney(locale, current.payment.totalDueMinor, current.payment.currency),
+          })}
         </p>
-        {current.payment.state === "not_required" && (
-          <p className="text-sm">Free admission. No payment due.</p>
-        )}
+        {current.payment.state === "not_required" && <p className="text-sm">{t("Door.free")}</p>}
         {current.payment.state === "paid" && (
           <p className="flex items-center gap-1.5 text-sm font-medium text-success">
-            Paid{current.payment.paidAt ? ` ${at(current.payment.paidAt)}` : ""}
+            {t("Door.payment.paid")}
+            {current.payment.paidAt && ` ${at(current.payment.paidAt)}`}
           </p>
         )}
         {paymentDue && (
           <>
             <div className="grid gap-0.5">
               <p className="text-lg font-semibold tabular">
-                {formatDue(current.payment)} due for the whole Booking.
+                {t("Door.dueForBooking", { amount: formatDue(locale, current.payment) })}
               </p>
-              <p className="text-sm text-muted-foreground">
-                Collect the payment outside Bookie, then record it.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("Door.collect")}</p>
             </div>
             <Button
               size="lg"
@@ -297,7 +295,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
               }
             >
               <WalletIcon aria-hidden="true" />
-              Record payment
+              {t("Door.recordPayment")}
             </Button>
           </>
         )}
@@ -308,12 +306,12 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
           id="door-tickets"
           description={
             <>
-              Verify the guest in person before checking in a Ticket.
-              {paymentDue && " Record the payment first."}
+              {t("Door.verify")}
+              {paymentDue && ` ${t("Door.recordFirst")}`}
             </>
           }
         >
-          Tickets
+          {t("Common.tickets")}
         </SectionHeading>
         <ul className="grid gap-2">
           {current.tickets.map((ticket) => {
@@ -358,14 +356,15 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                 </span>
                 <div className="grid min-w-0 flex-1 leading-tight">
                   <span className="text-sm font-medium">
-                    Ticket {ticket.number} of {current.ticketCount} · {ticket.priceClassName}
+                    {t("Door.ticketOf", { number: ticket.number, total: current.ticketCount })} ·{" "}
+                    {ticket.priceClassName}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {ticket.checkIn
-                      ? `Checked in ${at(ticket.checkIn.checkedInAt)}`
+                      ? t("Door.checkedInAt", { time: at(ticket.checkIn.checkedInAt) })
                       : ticket.voidedAt
-                        ? `Cancelled ${at(ticket.voidedAt)}. Don’t admit.`
-                        : "Not checked in"}
+                        ? t("Door.cancelledAt", { time: at(ticket.voidedAt) })
+                        : t("Door.notCheckedIn")}
                   </span>
                 </div>
                 {ticket.checkIn ? (
@@ -373,11 +372,11 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                     variant="ghost"
                     size="sm"
                     disabled={busy}
-                    aria-label={`Undo check-in for Ticket ${ticket.number}`}
+                    aria-label={t("Door.undoTicket", { number: ticket.number })}
                     onClick={() => setUndoTarget(ticket as CheckedInTicket)}
                   >
                     <Undo2Icon aria-hidden="true" />
-                    Undo check-in
+                    {t("Door.undo")}
                   </Button>
                 ) : ticket.voidedAt ? null : (
                   <Button
@@ -385,7 +384,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                     disabled={busy || paymentDue}
                     onClick={() => write.mutate({ action: newCheckIn(ticket), retrying: false })}
                   >
-                    Check in Ticket {ticket.number}
+                    {t("Door.checkIn", { number: ticket.number })}
                   </Button>
                 )}
               </motion.li>
@@ -410,16 +409,20 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
         <AlertDialogContent>
           {undoTarget && (
             <AlertDialogHeader>
-              <AlertDialogTitle>Undo check-in for Ticket {undoTarget.number}?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {t("Door.confirmUndo", { number: undoTarget.number })}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                Ticket {undoTarget.number} of {current.ticketCount} was checked in{" "}
-                {at(undoTarget.checkIn.checkedInAt)}. Undoing keeps that admission in the history.
-                The Ticket can be checked in again later.
+                {t("Door.confirmUndoBody", {
+                  number: undoTarget.number,
+                  total: current.ticketCount,
+                  time: at(undoTarget.checkIn.checkedInAt),
+                })}
               </AlertDialogDescription>
             </AlertDialogHeader>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("Common.cancel")}</AlertDialogCancel>
             <Button
               variant="destructive"
               onClick={() => {
@@ -427,7 +430,7 @@ export function DoorBookingScreen({ eventId, bookingId }: { eventId: string; boo
                 setUndoTarget(null);
               }}
             >
-              Undo check-in
+              {t("Door.undo")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
