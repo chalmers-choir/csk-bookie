@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/main.ts | pino-pretty --colorize --singleLine --ignore service,version,environment",
+    "dev": "PORT=${PORT:-3102} bun --watch src/main.ts | pino-pretty --colorize --singleLine --ignore service,version,environment",
     "start": "bun src/main.ts",
     "build": "bun build src/main.ts --target=bun --outdir=dist",
     "typecheck": "tsc --noEmit",

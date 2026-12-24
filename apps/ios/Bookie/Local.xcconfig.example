@@ -1,6 +1,6 @@
 // Copy to Bookie/Local.xcconfig, which Git ignores, then rebuild.
 // Escape `//` as `/$()/` because xcconfig treats it as a comment.
-BOOKIE_API_ORIGIN = http:/$()/your-mac-hostname.local:3000
+BOOKIE_API_ORIGIN = http:/$()/your-mac-hostname.local:3102
 
 // Optional when Xcode's automatic signing needs your team or a unique bundle ID.
 // DEVELOPMENT_TEAM = ABCDE12345

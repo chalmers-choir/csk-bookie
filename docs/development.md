@@ -4,13 +4,13 @@ Start with [Run it locally](../README.md#run-it-locally). This guide covers what
 
 ## Sign in as staff locally
 
-`.env.example` turns on local sign-in with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`, so the [staff sign-in page](http://127.0.0.1:5173/staff) offers:
+`.env.example` turns on local sign-in with `BOOKIE_LOCAL_STAFF_SIGN_IN=true`, so the [staff sign-in page](http://127.0.0.1:5174/staff) offers:
 
 - **Sign in as Organizer**, who can do everything.
 - **Sign in as Door Staff**, who works at the door of `winter-concert`.
 - **Sign in as ordinary member**, which shows what a CSK Hub account without access to Bookie sees. Nobody is signed in.
 
-`bun run db:seed` creates the first two. If your `.env` is older, add the setting and run the seed again. It works only with `NODE_ENV=development`, which `bun run dev` and `bun run db:seed` set, and the API refuses to start with it unless `DATABASE_URL` is the local database. Keep this mode on loopback or a trusted rehearsal network. Volunteer sign-in codes work in the same mode; CSK Hub sign-in needs the settings in the [deploy guide](../deploy/README.md#enable-csk-hub-sign-in).
+`bun run dev` creates the first two with `bun run db:seed`. If your `.env` is older, add the setting and restart. It works only with `NODE_ENV=development`, which `bun run dev` and `bun run db:seed` set, and the API refuses to start with it unless `DATABASE_URL` is the local database. Keep this mode on loopback or a trusted rehearsal network. Volunteer sign-in codes work in the same mode; CSK Hub sign-in needs the settings in the [deploy guide](../deploy/README.md#enable-csk-hub-sign-in).
 
 ## Demo data
 

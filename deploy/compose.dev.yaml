@@ -10,7 +10,7 @@ services:
     volumes:
       - dev-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U csk_bookie -d csk_bookie"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U csk_bookie -d csk_bookie"]
       interval: 2s
       timeout: 2s
       retries: 15
@@ -26,7 +26,8 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U csk_bookie_test_admin -d csk_bookie_test_control"]
+      test:
+        ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U csk_bookie_test_admin -d csk_bookie_test_control"]
       interval: 2s
       timeout: 2s
       retries: 15

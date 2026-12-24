@@ -5,7 +5,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "NODE_ENV=development bun --env-file=.env run --parallel --workspaces dev",
+    "dev": "docker compose -f deploy/compose.dev.yaml up -d --wait postgres mailpit && env -u DATABASE_URL bun run db:migrate && env -u DATABASE_URL bun run db:seed && env -u DATABASE_URL NODE_ENV=development bun --env-file=.env run --parallel --workspaces dev",
     "build": "bun run --workspaces build",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

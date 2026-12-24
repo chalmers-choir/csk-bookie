@@ -30,7 +30,7 @@ The staff resolver reads an opaque session from the same-origin HTTP-only cookie
 
 ## Configuration
 
-`DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. [.env.example](../../.env.example) has local values.
+`DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`, and port 3102 with `bun run dev`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. [.env.example](../../.env.example) has local values.
 
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
