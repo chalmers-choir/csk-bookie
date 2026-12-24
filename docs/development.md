@@ -84,4 +84,4 @@ Ordinary PRs need no release edits. To release, follow [CSK's release guide](htt
 
 After the merge, the shared workflow publishes the images and the GitHub Release once the checks pass, and csk-infra deploys them ([deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md)).
 
-Maintainers with write access can deploy a trusted PR to the [shared dev environment](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md) with a `/deploy` comment.
+Maintainers with write access can deploy a trusted PR, `main` or the latest stable release to [shared dev](https://github.com/chalmers-choir/.github/blob/main/docs/shared-dev.md) with a `/deploy` comment.
