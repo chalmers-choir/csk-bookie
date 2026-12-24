@@ -22,6 +22,12 @@ export interface PublicWeb {
   origin: string;
 }
 
+/** Staging and dev show made-up concerts, so search engines must not list them. */
+function isTestSite() {
+  const environment = process.env.ENVIRONMENT;
+  return environment !== undefined && environment !== "" && environment !== "production";
+}
+
 export function publicPages(events: PublicEventReadModel, { template, origin }: PublicWeb) {
   const pages = new Hono();
 
@@ -42,7 +48,7 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
   ) {
     c.header("Cache-Control", "no-store");
     c.header("Content-Security-Policy", contentSecurityPolicy);
-    if (privatePage || status === 404) c.header("X-Robots-Tag", "noindex");
+    if (privatePage || status === 404 || isTestSite()) c.header("X-Robots-Tag", "noindex");
     return c.html(renderDocument(template, language, head, content), status);
   }
 

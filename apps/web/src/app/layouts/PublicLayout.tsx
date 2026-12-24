@@ -3,6 +3,7 @@ import { LanguagesIcon } from "lucide-react";
 import { guestMessages, type GuestLocale, useDocumentLanguage } from "~/shared/guest-locale";
 import { buttonVariants } from "~/shared/ui/button";
 import { SiteHeader } from "./SiteHeader";
+import { SiteNotice } from "./SiteNotice";
 
 export function PublicLayout({ locale }: { locale: GuestLocale }) {
   useDocumentLanguage(locale);
@@ -10,6 +11,7 @@ export function PublicLayout({ locale }: { locale: GuestLocale }) {
 
   return (
     <>
+      <SiteNotice locale={locale} />
       <SiteHeader
         label="Tickets"
         home={{ to: "/", search: locale === "en" ? { lang: "en" } : {} }}
