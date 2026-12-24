@@ -19,11 +19,11 @@ export function SiteHeader({
         className="site-width flex h-(--header-height) items-center justify-between gap-4"
         aria-label={navLabel}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             {...(home as LinkProps)}
             aria-label={`CSK ${label}`}
-            className="group flex items-center gap-2 text-foreground no-underline"
+            className="group flex min-w-0 items-center gap-2 text-foreground no-underline"
           >
             <img
               src={`${import.meta.env.BASE_URL}bookie-icon-192.png`}
@@ -33,7 +33,7 @@ export function SiteHeader({
               className="shrink-0 rounded-md motion-safe:transition-transform motion-safe:group-hover:-rotate-3"
             />
             <span className="font-display text-base font-semibold tracking-tight">CSK</span>
-            <span className="text-sm font-medium text-muted-foreground">{label}</span>
+            <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
           </Link>
           <EnvironmentBadge />
         </div>
