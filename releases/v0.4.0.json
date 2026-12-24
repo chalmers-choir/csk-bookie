@@ -1,0 +1,48 @@
+{
+  "version": "0.4.0",
+  "date": "2026-12-24",
+  "locales": {
+    "sv": {
+      "summary": "Bookie finns nu på svenska, och du kan spara lokaler och lägga till en affisch på ett evenemang.",
+      "changes": [
+        {
+          "title": "Svenska och engelska",
+          "description": "Personalsidorna börjar på svenska. Byt språk högst upp på sidan, så minns webbläsaren ditt val."
+        },
+        {
+          "title": "Lokaler",
+          "description": "Arrangörer kan spara lokaler med adress och vägbeskrivning och välja en av dem för ett evenemang eller en föreställning. Evenemang som redan finns ändras inte när du ändrar en lokal."
+        },
+        {
+          "title": "Vägbeskrivning för gäster",
+          "description": "Gästerna ser hur de hittar till konserten på evenemangets sida."
+        },
+        {
+          "title": "Affischer",
+          "description": "Ladda upp en affisch på evenemanget. Den visas hel på gästernas sida och är skild från evenemangets bild. Skriv även affischens uppgifter i evenemangets text, så att alla kan läsa dem."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Bookie is now in Swedish too, and you can save venues and add a poster to an event.",
+      "changes": [
+        {
+          "title": "Swedish and English",
+          "description": "The staff pages start in Swedish. Switch language at the top of the page, and your browser remembers the choice."
+        },
+        {
+          "title": "Venues",
+          "description": "Organizers can save venues with an address and directions, and pick one for an event or a performance. Changing a venue doesn’t change events that already exist."
+        },
+        {
+          "title": "Directions for guests",
+          "description": "Guests see how to find the concert on the event’s page."
+        },
+        {
+          "title": "Posters",
+          "description": "Upload a poster to the event. Guests see all of it on the event’s page, and it is separate from the event’s image. Put the poster’s details in the event’s text too, so that everyone can read them."
+        }
+      ]
+    }
+  }
+}
