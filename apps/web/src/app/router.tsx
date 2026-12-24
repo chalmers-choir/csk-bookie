@@ -23,6 +23,7 @@ import { EventLayout } from "~/features/events/EventLayout";
 import { EventDetailsScreen, NewEventScreen } from "~/features/events/OrganizerEventScreen";
 import { PerformancesScreen } from "~/features/events/PerformancesScreen";
 import { doorEventsQuery } from "~/features/events/staff-events";
+import { VenuesScreen } from "~/features/venues/VenuesScreen";
 import { VolunteerAccessScreen } from "~/features/volunteer-access/VolunteerAccessScreen";
 import { guestLocaleFrom, parseGuestSearch } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
@@ -212,6 +213,14 @@ const staffNewEvent = createRoute({
   component: NewEventScreen,
 });
 
+const staffVenues = createRoute({
+  getParentRoute: () => staffRoute,
+  path: "venues",
+  beforeLoad: requireOrganizer,
+  errorComponent: StaffAccessError,
+  component: VenuesScreen,
+});
+
 /** One Event and everything under it. Organizer only. */
 const staffEvent = createRoute({
   getParentRoute: () => staffRoute,
@@ -323,6 +332,7 @@ const routeTree = rootRoute.addChildren([
     staffRoute.addChildren([
       staffHome,
       staffNewEvent,
+      staffVenues,
       staffEventPreview,
       staffEvent.addChildren([
         staffEventPerformances,

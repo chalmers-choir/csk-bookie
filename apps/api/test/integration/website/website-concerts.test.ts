@@ -144,7 +144,11 @@ test("the feed shows a ticketed Event with its published Performances and public
   const first = await addPerformance(event.id, "2027-04-02T19:00");
   const moved = await addPerformance(event.id, "2027-04-03T15:00", {
     capacity: 50,
-    locationOverride: { venue: "Kårhuset", address: "Chalmersplatsen 1, Göteborg" },
+    locationOverride: {
+      venue: "Kårhuset",
+      address: "Chalmersplatsen 1, Göteborg",
+      directions: "Ingång från torget.",
+    },
   });
   await addPerformance(event.id, "2027-04-04T15:00");
   await publish(first.id);
@@ -174,6 +178,7 @@ test("the feed shows a ticketed Event with its published Performances and public
       width: 30,
       height: 20,
     },
+    poster: null,
     subchoirs: ["mk", "kk"],
     freeEntry: false,
     currency: "SEK",
@@ -186,12 +191,16 @@ test("the feed shows a ticketed Event with its published Performances and public
       {
         startsAt: "2027-04-02T17:00:00.000Z",
         timeZone: "Europe/Stockholm",
-        location: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
+        location: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg", directions: null },
       },
       {
         startsAt: "2027-04-03T13:00:00.000Z",
         timeZone: "Europe/Stockholm",
-        location: { venue: "Kårhuset", address: "Chalmersplatsen 1, Göteborg" },
+        location: {
+          venue: "Kårhuset",
+          address: "Chalmersplatsen 1, Göteborg",
+          directions: "Ingång från torget.",
+        },
       },
     ],
   });

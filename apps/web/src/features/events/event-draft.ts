@@ -24,6 +24,8 @@ export interface EventDetailsValues {
   paymentNote: string;
   venue: string;
   address: string;
+  /** Optional. Blank means none. */
+  directions: string;
   slug: string;
   subchoirs: Subchoir[];
   freeEntry: boolean;
@@ -38,10 +40,11 @@ export interface EventDetailsValues {
  * means the server default applies.
  */
 export interface PerformanceValues {
-  /** Whether the Performance replaces the Event's Location with `venue` and `address`. */
+  /** Whether the Performance replaces the Event's Location with the fields below. */
   differentLocation: boolean;
   venue: string;
   address: string;
+  directions: string;
   timeZone: string;
   startsAt: string;
   bookingOpensAt: string;
@@ -73,6 +76,7 @@ export function newEventDetails(): EventDetailsValues {
     paymentNote: "",
     venue: "",
     address: "",
+    directions: "",
     slug: "",
     subchoirs: [],
     freeEntry: false,
@@ -86,6 +90,7 @@ export const newPerformance: PerformanceValues = {
   differentLocation: false,
   venue: "",
   address: "",
+  directions: "",
   timeZone: "Europe/Stockholm",
   startsAt: "",
   bookingOpensAt: "",
@@ -151,6 +156,7 @@ export function eventDetailsFrom(event: OrganizerEvent): EventDetailsValues {
     paymentNote: event.paymentNote ?? "",
     venue: event.venue,
     address: event.address,
+    directions: event.directions ?? "",
     slug: event.slug,
     subchoirs: event.subchoirs,
     freeEntry: event.freeEntry,
@@ -172,6 +178,7 @@ export function performanceValuesFrom(show: OrganizerPerformance): PerformanceVa
     differentLocation: show.locationOverride !== null,
     venue: show.locationOverride?.venue ?? "",
     address: show.locationOverride?.address ?? "",
+    directions: show.locationOverride?.directions ?? "",
     timeZone: show.schedule.timeZone,
     startsAt: show.schedule.startsAtLocal,
     bookingOpensAt: show.schedule.bookingOpensAtLocal ?? "",
@@ -303,6 +310,7 @@ function editableEventInput(values: EventDetailsValues, currency: string): Organ
     subchoirs: subchoirOrder.filter((code) => values.subchoirs.includes(code)),
     venue: values.venue.trim(),
     address: values.address.trim(),
+    directions: values.directions.trim() || null,
     freeEntry: values.freeEntry,
   };
   if (values.freeEntry) return copy;
@@ -334,7 +342,11 @@ export function performanceInput(values: PerformanceValues, freeEntry: boolean):
   };
   const place = {
     locationOverride: values.differentLocation
-      ? { venue: values.venue.trim(), address: values.address.trim() }
+      ? {
+          venue: values.venue.trim(),
+          address: values.address.trim(),
+          directions: values.directions.trim() || null,
+        }
       : null,
   };
   if (freeEntry) return { ...place, schedule };
@@ -356,10 +368,14 @@ function changedOnly<Body extends object>(next: Body, before: Body): Partial<Bod
 
 export function eventPatch(saved: OrganizerEvent, values: EventDetailsValues): OrganizerEventPatch {
   const currency = saved.currency ?? newEventCurrency;
-  return changedOnly<OrganizerEventPatch>(
-    editableEventInput(values, currency),
+  const next = editableEventInput(values, currency);
+  const patch = changedOnly<OrganizerEventPatch>(
+    next,
     editableEventInput(eventDetailsFrom(saved), currency),
   );
+  // The server drops directions it isn't sent when the Location changes.
+  if (patch.venue !== undefined || patch.address !== undefined) patch.directions = next.directions;
+  return patch;
 }
 
 export function performancePatch(

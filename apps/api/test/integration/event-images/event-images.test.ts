@@ -111,11 +111,12 @@ async function upload(
   name: string,
   fields: Record<string, string> = {},
   bytes?: Uint8Array<ArrayBuffer>,
+  kind: "image" | "poster" = "image",
 ) {
   const form = new FormData();
   form.set("file", new File([bytes ?? (await fixture(name))], name));
   for (const [field, value] of Object.entries(fields)) form.set(field, value);
-  return app.request(`${staffEvents}/${eventId}/image`, {
+  return app.request(`${staffEvents}/${eventId}/${kind}`, {
     method: "PUT",
     headers: organizerAuth,
     body: form,
@@ -358,4 +359,53 @@ test("only Organizers can change or read an Event image through the staff routes
     await expectError(await app.request(imagePath, { method }), 401, "STAFF_SESSION_REQUIRED");
   }
   await expectError(await app.request(`${imagePath}/some-version`), 401, "STAFF_SESSION_REQUIRED");
+});
+
+test("an Event has a poster beside its image, and each is replaced on its own", async () => {
+  const { event, performance } = await newShow();
+  const poster = (name: string) => upload(event.id, name, {}, undefined, "poster");
+  await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören" }));
+  const { image } = await updatedEvent(await send("GET", `${staffEvents}/${event.id}`));
+  const imageKey = storedKeys.at(-1)!;
+
+  const first = (await updatedEvent(await poster("photo.png"))).poster!;
+  const firstKey = storedKeys.at(-1)!;
+  expect(first).toEqual({
+    url: expect.stringMatching(new RegExp(`^/api/staff/events/${event.id}/poster/[\\w-]+$`)),
+    width: 30,
+    height: 20,
+  });
+  expect((await send("GET", first.url)).headers.get("content-type")).toBe("image/png");
+  await expectError(await app.request(first.url), 401, "STAFF_SESSION_REQUIRED");
+
+  const replaced = await updatedEvent(await poster("photo-lossy.webp"));
+  expect(replaced.image).toEqual(image);
+  expect(await storage.get(firstKey)).toBeNull();
+  const version = replaced.poster!.url.split("/").at(-1);
+  const publicUrl = `/api/events/${event.slug}/poster/${version}`;
+  await expectError(await app.request(publicUrl), 404, "EVENT_NOT_FOUND");
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+  expect((await app.request(publicUrl)).headers.get("content-type")).toBe("image/webp");
+  const guestEvent = publicEvent.parse(
+    await (await app.request(`/api/events/${event.slug}`)).json(),
+  );
+  expect(guestEvent.poster?.url).toBe(`http://localhost${publicUrl}`);
+
+  const before = storedKeys.length;
+  await expectError(await poster("too-wide.jpg"), 413, "IMAGE_TOO_LARGE");
+  expect(storedKeys.length).toBe(before);
+
+  const posterKey = storedKeys.at(-1)!;
+  const removed = await updatedEvent(await send("DELETE", `${staffEvents}/${event.id}/poster`));
+  expect(removed).toMatchObject({ poster: null, image });
+  expect(await storage.get(posterKey)).toBeNull();
+  expect(await storage.get(imageKey)).not.toBeNull();
+});
+
+test("a poster for a missing Event is refused and keeps no copy", async () => {
+  const missing = await upload(crypto.randomUUID(), "photo.png", {}, undefined, "poster");
+  await expectError(missing, 404, "EVENT_NOT_FOUND");
+  expect(await storage.get(storedKeys.at(-1)!)).toBeNull();
 });

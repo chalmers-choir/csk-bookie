@@ -5,8 +5,12 @@ CSK Bookie handles ticket reservations and admission for Chalmers Sångkör perf
 ## Language
 
 **Event**:
-A concert with a shared title, summary, body, image, Location, performing Subchoirs, public link, and ticket settings. A draft Event may have no Performances yet; guests see it once one of its Performances is published.
+A concert with a shared title, summary, body, image, Poster, Location, performing Subchoirs, public link, and ticket settings. A draft Event may have no Performances yet; guests see it once one of its Performances is published.
 _Avoid_: Concert (except on the Choir website)
+
+**Poster**:
+The finished poster for an Event, shown whole. It is separate from the Event's image, which is a photo that pages may crop.
+_Avoid_: Image (for the poster)
 
 **Free-entry Event**:
 An Event that guests attend without a Booking. It has no Price classes, capacity or Tickets.
@@ -17,7 +21,11 @@ A showing of an Event at a specific time and Location. A bookable Performance ha
 
 **Location**:
 The venue name and street address where a Performance takes place. An Event sets one Location, and a Performance may replace it with its own.
-_Avoid_: Venue (for the name and address together), place
+It can have directions that help guests find it.
+_Avoid_: place
+
+**Venue**:
+A saved place with a name, address and directions that Organizers pick a Location from. The Location copies the values, so changing or deleting a Venue leaves Events as they are.
 
 **Subchoir**:
 One of Chalmers Sångkör's three choirs: Kammarkören, Manskören or Damkören. An Event names the Subchoirs that perform in it.

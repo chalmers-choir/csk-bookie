@@ -4,9 +4,11 @@ This is the authoritative description of how Bookie behaves. The [glossary](../G
 
 ## Events and Performances
 
-An Event is a concert: title, texts, image, Location, Subchoirs, Price classes and one public link. A Performance is one showing of it, with its own time, capacity, booking window, publication, Booking pause and admission. Guests open the Event link and pick a Performance. A Free-entry Event has Performances but no Price classes, capacity or Bookings. Bookie is the only place concerts are written; the Choir website reads them from Bookie's feed ([ADR 0001](adr/0001-bookie-owns-choir-website-concerts.md)).
+An Event is a concert: title, texts, image, poster, Location, Subchoirs, Price classes and one public link. A Performance is one showing of it, with its own time, capacity, booking window, publication, Booking pause and admission. Guests open the Event link and pick a Performance. A Free-entry Event has Performances but no Price classes, capacity or Bookings. Bookie is the only place concerts are written; the Choir website reads them from Bookie's feed ([ADR 0001](adr/0001-bookie-owns-choir-website-concerts.md)).
 
-After a Performance's first Booking, its time and Location are fixed and it cannot be unpublished. Capacity can never go below what is reserved.
+Organizers keep a shared list of Venues and can fill in a Location from it. The values are copied: changing or deleting a Venue never changes an Event. Directions belong to the Location they were written for, so a Performance with its own Location doesn't show the Event's directions.
+
+After a Performance's first Booking, its time and Location are fixed and it cannot be unpublished. Its directions can still change. Capacity can never go below what is reserved.
 
 ## Reserving places
 

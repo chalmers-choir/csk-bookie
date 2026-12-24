@@ -10,6 +10,7 @@ import { Button } from "~/shared/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import { EventDetailsForm } from "./EventDetailsForm";
 import { EventImagePanel } from "./EventImagePanel";
+import { EventPosterPanel } from "./EventPosterPanel";
 import { useOrganizerEvent } from "./EventLayout";
 import { storeEvent } from "./staff-events";
 
@@ -91,6 +92,13 @@ export function EventDetailsScreen({ eventId }: { eventId: string }) {
           onSaved={(updated) => storeEvent(queryClient, updated)}
         />
       </div>
+      <div className="min-w-0 max-w-3xl">
+        <EventPosterPanel
+          key={event.data.id}
+          event={event.data}
+          onSaved={(updated) => storeEvent(queryClient, updated)}
+        />
+      </div>
     </div>
   );
 }
@@ -129,6 +137,29 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
             <dt className="font-medium">Performing subchoirs</dt>
             <dd className="text-muted-foreground">
               {event.subchoirs.length ? formatSubchoirs(event.subchoirs, "en") : "None named"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section className="grid gap-5 border-t pt-6">
+        <h2 className="text-xl font-semibold">Location</h2>
+        <dl className="grid gap-4 text-sm">
+          <div className="grid gap-1">
+            <dt className="font-medium">Venue</dt>
+            <dd className="text-muted-foreground [overflow-wrap:anywhere]">
+              {event.venue || "No venue"}
+              {event.address && (
+                <>
+                  <br />
+                  {event.address}
+                </>
+              )}
+            </dd>
+          </div>
+          <div className="grid gap-1">
+            <dt className="font-medium">Directions</dt>
+            <dd className="whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
+              {event.directions || "No directions"}
             </dd>
           </div>
         </dl>

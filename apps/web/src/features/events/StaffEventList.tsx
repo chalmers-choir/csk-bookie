@@ -1,7 +1,7 @@
 import { StaffPayments } from "~/features/bookings/StaffPayments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarPlusIcon, ChevronRightIcon, PlusIcon, TicketIcon } from "lucide-react";
+import { CalendarPlusIcon, ChevronRightIcon, MapPinIcon, PlusIcon, TicketIcon } from "lucide-react";
 import type { DoorPerformance, OrganizerEvent } from "~/api/generated/types.gen";
 import type { StaffSession } from "~/auth/staff-session";
 import { LoadingRows, PageHeader } from "~/shared/page";
@@ -37,10 +37,16 @@ function OrganizerEvents() {
       <PageHeader
         title="Events"
         actions={
-          <Link className={buttonVariants()} to="/staff/events/new">
-            <PlusIcon aria-hidden="true" />
-            New Event
-          </Link>
+          <>
+            <Link className={buttonVariants({ variant: "outline" })} to="/staff/venues">
+              <MapPinIcon aria-hidden="true" />
+              Venues
+            </Link>
+            <Link className={buttonVariants()} to="/staff/events/new">
+              <PlusIcon aria-hidden="true" />
+              New Event
+            </Link>
+          </>
         }
       />
       <StaffPayments />

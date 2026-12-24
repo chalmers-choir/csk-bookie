@@ -1,7 +1,16 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
-import { publicImageUrl, toEventImage } from "~/features/event-images/event-image";
-import { type Event, performanceLocation } from "~/features/events/performance";
+import {
+  publicImageUrl,
+  publicPosterUrl,
+  toEventImage,
+  toEventPoster,
+} from "~/features/event-images/event-image";
+import {
+  type Event,
+  performanceDirections,
+  performanceLocation,
+} from "~/features/events/performance";
 import { orderSubchoirs } from "~/features/events/subchoirs";
 import { events, performances } from "~/features/events/tables";
 import type { WebsiteConcert } from "./contracts";
@@ -16,6 +25,9 @@ function toWebsiteConcert(event: Event, origin: string): WebsiteConcert {
     image:
       event.image &&
       toEventImage(event.image, (version) => publicImageUrl(origin, event.slug, version)),
+    poster:
+      event.poster &&
+      toEventPoster(event.poster, (version) => publicPosterUrl(origin, event.slug, version)),
     subchoirs: orderSubchoirs(event.subchoirs),
     freeEntry: event.freeEntry,
     currency: event.currency,
@@ -54,7 +66,10 @@ export function createWebsiteConcerts(db: Database) {
         concert.performances.push({
           startsAt: performance.startsAt.toISOString(),
           timeZone: performance.timeZone,
-          location: performanceLocation(performance, event),
+          location: {
+            ...performanceLocation(performance, event),
+            directions: performanceDirections(performance, event),
+          },
         });
       }
       return Array.from(concerts.values());

@@ -16,6 +16,7 @@ import type { BookingLine } from "~/features/bookings/price";
 import type { PriceClass } from "~/features/events/price-classes";
 import { events, performances } from "~/features/events/tables";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
+import { venues } from "~/features/venues/tables";
 
 const { ENVIRONMENT, DATABASE_URL: databaseUrl } = process.env;
 if (ENVIRONMENT !== "development") {
@@ -35,9 +36,27 @@ function price(name: string, online: number, door: number | null = null): PriceC
   };
 }
 
+const annedalskyrkan = {
+  venue: "Annedalskyrkan",
+  address: "Övre Husargatan 21, Göteborg",
+  directions:
+    "Kyrkan ligger på en höjd vid Övre Husargatan.\nKom gärna i god tid, dörrarna öppnar 45 minuter före konserten.",
+};
+const vasaaulan = {
+  venue: "Vasaaulan",
+  address: "Hörsalsvägen 1, Göteborg",
+  directions: "Följ skyltarna mot Vasa från Hörsalsvägen.",
+};
+
+interface DemoLocation {
+  venue: string;
+  address: string;
+  directions: string;
+}
+
 interface DemoPerformance {
   /** A Location that replaces the Event's. */
-  locationOverride?: { venue: string; address: string };
+  locationOverride?: DemoLocation;
   /** Days from today. */
   day: number;
   /** Swedish time. */
@@ -55,8 +74,7 @@ interface DemoEvent {
   summary: string;
   body: string;
   paymentNote?: string;
-  venue: string;
-  address: string;
+  location: DemoLocation;
   priceClasses: PriceClass[];
   allowReservations: boolean;
   performances: DemoPerformance[];
@@ -84,8 +102,7 @@ const demoEvents: DemoEvent[] = [
     paymentNote: "Biljetter kan också köpas i dörren med Swish eller kontanter.",
     priceClasses: [price("Ordinarie", 150, 180), price("Student", 90, 110)],
     allowReservations: true,
-    venue: "Annedalskyrkan",
-    address: "Övre Husargatan 21, Göteborg",
+    location: annedalskyrkan,
     performances: [
       {
         day: 21,
@@ -115,7 +132,7 @@ const demoEvents: DemoEvent[] = [
         ],
       },
       {
-        locationOverride: { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" },
+        locationOverride: vasaaulan,
         day: 23,
         time: "17:00",
         capacity: 220,
@@ -149,6 +166,13 @@ try {
     );
   }
 
+  await db
+    .insert(venues)
+    .values(
+      [annedalskyrkan, vasaaulan].map(({ venue: name, ...location }) => ({ name, ...location })),
+    )
+    .onConflictDoNothing();
+
   for (const demo of demoEvents) {
     const [existing] = await db
       .select({ id: events.id })
@@ -168,8 +192,7 @@ try {
           summary: demo.summary,
           body: demo.body,
           paymentNote: demo.paymentNote ?? null,
-          venue: demo.venue,
-          address: demo.address,
+          ...demo.location,
           priceClasses: demo.priceClasses,
           allowReservations: demo.allowReservations,
           currency: "SEK",

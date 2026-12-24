@@ -43,6 +43,7 @@ Each feature under [apps/api/src/features](../apps/api/src/features/) owns its r
 | `ticket-delivery`                         | The mail worker, Ticket PDFs and resends                                               |
 | `door`                                    | Lookup, Door payment, Check-in and undo, and the outage admission list                 |
 | `audit`                                   | The audit trail of financial and privacy-sensitive actions                             |
+| `venues`                                  | The Organizers' list of saved Venues                                                   |
 | `website`, `public-pages`, `event-images` | The Choir website feed, server-rendered pages and images                               |
 
 `auth` owns staff identity, sessions and Door Staff grants. [runtime.ts](../apps/api/src/runtime.ts) wires features to configuration and starts the background work: the ticket mail worker and the [maintenance jobs](../apps/api/src/maintenance.ts) (payment reconciliation, delivery backlog check, retention). [main.ts](../apps/api/src/main.ts) connects to PostgreSQL and listens. `createApp` takes its dependencies as arguments, so tests and the contract exporter can assemble the app without a server.

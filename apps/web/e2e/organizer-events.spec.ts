@@ -53,7 +53,7 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page
     .getByLabel("Payment note")
     .fill("Biljetter kan också köpas i dörren med Swish eller kontanter.");
-  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Venue", { exact: true }).fill("Chalmers Kårhus");
   await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill(slug);
   await page.getByLabel("Online price (SEK)", { exact: true }).fill("120");
@@ -317,7 +317,7 @@ test("a location edit rejected by a first Booking resets the locked fields", asy
   await book(guest, 1);
 
   await differentLocation.check();
-  await page.getByLabel("Venue").fill("Another hall");
+  await page.getByLabel("Venue", { exact: true }).fill("Another hall");
   await page.getByLabel("Address").fill("Annan gata 1, Göteborg");
   await page.getByRole("button", { name: "Save performance" }).click();
   await expect(page.getByRole("alert")).toContainText("location are fixed");
@@ -390,7 +390,7 @@ test("publishes two Performances together and routes guests to the chosen show",
   await page.getByRole("button", { name: "Add performance" }).click();
   await expect(page.getByLabel("Seats")).toHaveValue("40");
   await page.getByRole("checkbox", { name: "Different location" }).check();
-  await page.getByLabel("Venue").fill("Second Hall");
+  await page.getByLabel("Venue", { exact: true }).fill("Second Hall");
   await page.getByLabel("Address").fill("Andra gatan 2, Göteborg");
   await pickDate(page, "Starts", 5, 18);
   await page.getByLabel("Starts time").fill("19:00");
@@ -523,7 +523,7 @@ test("a Free-entry Event publishes with its schedule and no booking path", async
   await page.getByLabel("Title").fill("Open rehearsal");
   await page.getByLabel("Summary").fill("Come and listen to us rehearse.");
   await page.getByLabel("Body").fill("We rehearse for the spring concert.");
-  await page.getByLabel("Venue").fill("Chalmers Kårhus");
+  await page.getByLabel("Venue", { exact: true }).fill("Chalmers Kårhus");
   await page.getByLabel("Address").fill("Götabergsgatan 17, Göteborg");
   await page.getByLabel("Link", { exact: true }).fill("org-open-rehearsal");
   await page.getByRole("checkbox", { name: "Free entry" }).check();
