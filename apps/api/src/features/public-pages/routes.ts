@@ -5,6 +5,18 @@ import { eventSlugPattern } from "~/features/events/contracts";
 import type { PublicEventReadModel } from "~/features/events/routes";
 import { eventContent, eventPath, homeDescription, pageMetadata, renderDocument } from "./document";
 
+/** Pages load everything from Bookie itself. React and the interface components set inline styles.
+ * There is no `form-action`: the staff sign-in form leads to CSK Hub, and browsers check redirects. */
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 export interface PublicWeb {
   template: string;
   origin: string;
@@ -29,6 +41,7 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
     } = {},
   ) {
     c.header("Cache-Control", "no-store");
+    c.header("Content-Security-Policy", contentSecurityPolicy);
     if (privatePage || status === 404) c.header("X-Robots-Tag", "noindex");
     return c.html(renderDocument(template, language, head, content), status);
   }

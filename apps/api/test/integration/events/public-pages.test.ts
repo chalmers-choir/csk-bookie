@@ -51,6 +51,7 @@ test("serves the published Event links in the initial Swedish home page", async 
   const response = await app.request("http://proxy.test/");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toContain("text/html");
+  expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
   const html = await response.text();
   expect(html).toContain('<html lang="sv">');
   expect(html).toContain('<link rel="canonical" href="https://tickets.example.test/" />');
