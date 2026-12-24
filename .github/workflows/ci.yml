@@ -11,4 +11,5 @@ jobs:
     with:
       integration: true
       e2e: true
+      audit: true
       playwright-directory: apps/web

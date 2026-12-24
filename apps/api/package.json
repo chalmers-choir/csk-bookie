@@ -23,7 +23,7 @@
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.22",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "4.13.19",
+    "hono": "4.13.26",
     "hono-rate-limiter": "0.5.4",
     "mollie-api-typescript": "1.12.49",
     "nodemailer": "10.3.1",

@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.3 AS dependencies
+FROM oven/bun:1.4.5 AS dependencies
 WORKDIR /app
 COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json

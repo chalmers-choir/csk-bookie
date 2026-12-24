@@ -10,7 +10,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",
-    "typecheck": "bun run --workspaces typecheck",
+    "typecheck": "tsc --noEmit -p scripts && bun run --workspaces typecheck",
     "generate:api": "bun run --cwd apps/api generate:openapi && bun run --cwd apps/web generate:client",
     "check:generated": "bun run generate:api && bun scripts/check-generated.ts",
     "db:generate": "bun run --cwd apps/api db:generate",
@@ -29,9 +29,10 @@
     "typescript": "5.9.3"
   },
   "overrides": {
+    "@hey-api/shared/semver": "7.8.6",
     "cross-spawn": "7.1.1",
     "esbuild": "0.28.1",
     "js-yaml": "4.3.2"
   },
-  "packageManager": "bun@1.4.3"
+  "packageManager": "bun@1.4.5"
 }
