@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   ci:
-    uses: chalmers-choir/.github/.github/workflows/app-ci.yml@5fce9f32f947c683c5c2eb51017e0c4283e4ccb6 # v2.1.0
+    uses: chalmers-choir/.github/.github/workflows/app-ci.yml@b23092f15a54b78122722c80341ec4268799610d # v2.2.0
     with:
       integration: true
       e2e: true

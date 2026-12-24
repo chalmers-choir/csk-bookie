@@ -1,10 +1,10 @@
 name: Release
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "release/[0-9]+.[0-9]+"]
     types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, "release/[0-9]+.[0-9]+"]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
     needs: checks
     if: >-
       !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success')
-    uses: chalmers-choir/.github/.github/workflows/app-release.yml@5fce9f32f947c683c5c2eb51017e0c4283e4ccb6 # v2.1.0
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@b23092f15a54b78122722c80341ec4268799610d # v2.2.0
     permissions:
       contents: write
       pull-requests: write
