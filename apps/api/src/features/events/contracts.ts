@@ -32,11 +32,22 @@ export const location = z.strictObject({
   address: z.string().trim().min(1).openapi({ example: "Hörsalsvägen 1, Göteborg" }),
 });
 
+export const directionsText = z.string().trim().max(2000);
+
+/** Directions as an Organizer enters them. Blank means none, which is stored as null. */
+export const directionsInput = directionsText
+  .nullable()
+  .optional()
+  .describe(
+    "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.",
+  );
+
 export const publicPerformance = z
   .strictObject({
     id: z.uuid(),
     venue: z.string().describe("The venue of the Performance's Location"),
     address: z.string().describe("The street address of the Performance's Location"),
+    directions: z.string().nullable().describe("How to find the Location, as entered"),
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
     bookingOpensAt: z.iso.datetime().nullable(),

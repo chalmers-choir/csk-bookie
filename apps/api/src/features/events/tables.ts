@@ -34,6 +34,8 @@ export const events = snakeCase.table(
     paymentNote: text(),
     venue: text().notNull().default(""),
     address: text().notNull().default(""),
+    /** How guests find the Location. Null when there is nothing to add. */
+    directions: text(),
     firstPublishedAt: timestamp({ withTimezone: true }),
     freeEntry: boolean().notNull().default(false),
     priceClasses: jsonb().$type<PriceClass[]>().notNull(),
@@ -70,6 +72,8 @@ export const performances = snakeCase.table(
     /** With `address`, a Location that replaces the Event's for this Performance. */
     venue: text(),
     address: text(),
+    /** Directions to the replacing Location. The Event's never apply to it. */
+    directions: text(),
     startsAt: timestamp({ withTimezone: true }).notNull(),
     timeZone: text().notNull(),
     capacity: integer(),
@@ -84,6 +88,10 @@ export const performances = snakeCase.table(
     check(
       "performances_location_override_complete",
       sql`(${table.venue} is null) = (${table.address} is null)`,
+    ),
+    check(
+      "performances_directions_need_location",
+      sql`${table.directions} is null or ${table.venue} is not null`,
     ),
     check("performances_capacity_nonnegative", sql`${table.capacity} >= 0`),
     check(

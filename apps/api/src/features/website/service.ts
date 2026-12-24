@@ -1,7 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "~/db/client";
 import { publicImageUrl, toEventImage } from "~/features/event-images/event-image";
-import { type Event, performanceLocation } from "~/features/events/performance";
+import {
+  type Event,
+  performanceDirections,
+  performanceLocation,
+} from "~/features/events/performance";
 import { orderSubchoirs } from "~/features/events/subchoirs";
 import { events, performances } from "~/features/events/tables";
 import type { WebsiteConcert } from "./contracts";
@@ -54,7 +58,10 @@ export function createWebsiteConcerts(db: Database) {
         concert.performances.push({
           startsAt: performance.startsAt.toISOString(),
           timeZone: performance.timeZone,
-          location: performanceLocation(performance, event),
+          location: {
+            ...performanceLocation(performance, event),
+            directions: performanceDirections(performance, event),
+          },
         });
       }
       return Array.from(concerts.values());

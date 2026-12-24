@@ -134,6 +134,29 @@ function EventDetailsSummary({ event }: { event: OrganizerEvent }) {
         </dl>
       </section>
       <section className="grid gap-5 border-t pt-6">
+        <h2 className="text-xl font-semibold">Location</h2>
+        <dl className="grid gap-4 text-sm">
+          <div className="grid gap-1">
+            <dt className="font-medium">Venue</dt>
+            <dd className="text-muted-foreground [overflow-wrap:anywhere]">
+              {event.venue || "No venue"}
+              {event.address && (
+                <>
+                  <br />
+                  {event.address}
+                </>
+              )}
+            </dd>
+          </div>
+          <div className="grid gap-1">
+            <dt className="font-medium">Directions</dt>
+            <dd className="whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
+              {event.directions || "No directions"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section className="grid gap-5 border-t pt-6">
         <h2 className="text-xl font-semibold">Tickets</h2>
         {event.currency === null ? (
           <p className="text-sm text-muted-foreground">

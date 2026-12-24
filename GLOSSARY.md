@@ -17,7 +17,11 @@ A showing of an Event at a specific time and Location. A bookable Performance ha
 
 **Location**:
 The venue name and street address where a Performance takes place. An Event sets one Location, and a Performance may replace it with its own.
-_Avoid_: Venue (for the name and address together), place
+It can have directions that help guests find it.
+_Avoid_: place
+
+**Venue**:
+A saved place with a name, address and directions that Organizers pick a Location from. The Location copies the values, so changing or deleting a Venue leaves Events as they are.
 
 **Subchoir**:
 One of Chalmers Sångkör's three choirs: Kammarkören, Manskören or Damkören. An Event names the Subchoirs that perform in it.

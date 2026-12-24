@@ -120,6 +120,7 @@ test("returns the Event with its published Performances in start order", async (
         id: publishedId,
         venue: "Concert Hall",
         address: "Testgatan 1, Göteborg",
+        directions: null,
         startsAt: "2027-02-12T18:00:00.000Z",
         timeZone: "Europe/Stockholm",
         bookingOpensAt: null,

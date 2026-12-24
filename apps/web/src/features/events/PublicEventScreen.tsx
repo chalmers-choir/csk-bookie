@@ -3,7 +3,7 @@ import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { bookingStateHeading, GuestBooking } from "~/features/bookings/GuestBooking";
 import { RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-react";
-import { EventDetails, GuestEventLayout } from "./EventDetails";
+import { Directions, EventDetails, GuestEventLayout } from "./EventDetails";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { PublicEvent } from "~/api/generated/types.gen";
@@ -103,6 +103,7 @@ export function PublicEventScreen({ slug, performance, locale }: EventScreenProp
               onSelect={() => setSwitchedEvent(event.slug)}
             />
           )}
+          <Directions performances={showPicker ? upcoming : [shown]} locale={locale} />
         </div>
       }
       ticket={

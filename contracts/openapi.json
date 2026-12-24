@@ -249,6 +249,11 @@
             "type": "string",
             "description": "The street address of the Performance's Location"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "description": "How to find the Location, as entered"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -287,6 +292,7 @@
           "id",
           "venue",
           "address",
+          "directions",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -472,11 +478,18 @@
             "type": "string",
             "minLength": 1,
             "example": "Hörsalsvägen 1, Göteborg"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How to find the Location, as plain text. Null when there is nothing to add."
           }
         },
         "required": [
           "venue",
-          "address"
+          "address",
+          "directions"
         ],
         "additionalProperties": false,
         "description": "The Event's Location, or the Performance's override"
@@ -1459,6 +1472,10 @@
           "address": {
             "type": "string"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true
+          },
           "image": {
             "type": "object",
             "nullable": true,
@@ -1555,6 +1572,7 @@
           "paymentNote",
           "venue",
           "address",
+          "directions",
           "image",
           "freeEntry",
           "priceClasses",
@@ -1592,11 +1610,16 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true
               }
             },
             "required": [
               "venue",
-              "address"
+              "address",
+              "directions"
             ],
             "additionalProperties": false
           },
@@ -1607,6 +1630,11 @@
           "address": {
             "type": "string",
             "description": "The address of the Performance's Location, after any override"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "description": "How guests find the Performance's Location, after any override"
           },
           "startsAt": {
             "type": "string",
@@ -1677,6 +1705,7 @@
           "locationOverride",
           "venue",
           "address",
+          "directions",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -1769,6 +1798,12 @@
             "type": "string",
             "description": "Required before a Performance is published"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
+          },
           "freeEntry": {
             "type": "boolean",
             "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
@@ -1838,6 +1873,12 @@
           "address": {
             "type": "string",
             "description": "Required before a Performance is published"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
           },
           "freeEntry": {
             "type": "boolean",
@@ -1911,6 +1952,12 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2000,
+                "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
               }
             },
             "required": [
@@ -1987,6 +2034,12 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2000,
+                "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
               }
             },
             "required": [
@@ -2043,6 +2096,61 @@
             "$ref": "#/components/schemas/FocalPoint"
           }
         },
+        "additionalProperties": false
+      },
+      "Venue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "directions"
+        ],
+        "additionalProperties": false
+      },
+      "VenueInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Vasaaulan"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Hörsalsvägen 1, Göteborg"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the way, as plain text. Null or blank for none."
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "directions"
+        ],
         "additionalProperties": false
       },
       "TicketDeliverySummary": {
@@ -9829,6 +9937,574 @@
                       "type": "string",
                       "enum": [
                         "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/venues": {
+      "get": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "listVenues",
+        "responses": {
+          "200": {
+            "description": "Venues by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Venue"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "createVenue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created Venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Venue has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NAME_IN_USE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/venues/{venueId}": {
+      "put": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "updateVenue",
+        "description": "Events that already use the Venue keep the values they copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "venueId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Venue unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Venue has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NAME_IN_USE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "deleteVenue",
+        "description": "Events that already use the Venue keep the values they copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "venueId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Venue unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NOT_FOUND"
                       ]
                     }
                   },

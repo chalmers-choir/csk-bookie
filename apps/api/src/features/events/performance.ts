@@ -28,6 +28,17 @@ export function performanceLocation(
   return locationOverride(performance) ?? { venue: event.venue, address: event.address };
 }
 
+/**
+ * How guests find the Performance's Location, or null when nobody wrote it. Kept out of
+ * `performanceLocation`, because directions may change after guests have booked.
+ */
+export function performanceDirections(
+  performance: PerformanceLocationFields & { directions: string | null },
+  event: Pick<Event, "directions">,
+) {
+  return locationOverride(performance) ? performance.directions : event.directions;
+}
+
 export const performanceSelection = { performance: performances, event: events };
 
 /** The Location columns of an Event, and of a Performance's override. */
@@ -69,7 +80,7 @@ export function withEvent({
 }
 
 export type EventWithPerformanceInput = Omit<typeof events.$inferInsert, "id"> &
-  Omit<typeof performances.$inferInsert, "id" | "eventId" | "venue" | "address"> & {
+  Omit<typeof performances.$inferInsert, "id" | "eventId" | "venue" | "address" | "directions"> & {
     locationOverride?: Location;
   };
 
@@ -91,6 +102,7 @@ export async function insertEventWithPerformance(
     subchoirs,
     venue,
     address,
+    directions,
     locationOverride,
     ...performance
   } = input;
@@ -105,6 +117,7 @@ export async function insertEventWithPerformance(
         paymentNote,
         venue,
         address,
+        directions,
         priceClasses,
         allowOnline,
         allowReservations,

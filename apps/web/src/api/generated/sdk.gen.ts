@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CancelBookingTicketsData, CancelBookingTicketsErrors, CancelBookingTicketsResponses, CheckBookingPaymentData, CheckBookingPaymentErrors, CheckBookingPaymentResponses, CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CorrectTicketRecipientData, CorrectTicketRecipientErrors, CorrectTicketRecipientResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePerformanceData, CreatePerformanceErrors, CreatePerformanceResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, DeletePerformanceData, DeletePerformanceErrors, DeletePerformanceResponses, DescribeEventImageData, DescribeEventImageErrors, DescribeEventImageResponses, ExportAdmissionListData, ExportAdmissionListErrors, ExportAdmissionListResponses, GetBookingFinanceData, GetBookingFinanceErrors, GetBookingFinanceResponses, GetCheckoutData, GetCheckoutErrors, GetCheckoutResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorPerformanceStatusData, GetDoorPerformanceStatusErrors, GetDoorPerformanceStatusResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventImageData, GetOrganizerEventImageErrors, GetOrganizerEventImageResponses, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventImageData, GetPublicEventImageErrors, GetPublicEventImageResponses, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorPerformancesData, ListDoorPerformancesErrors, ListDoorPerformancesResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, ListWebsiteConcertsData, ListWebsiteConcertsErrors, ListWebsiteConcertsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PausePerformanceBookingsData, PausePerformanceBookingsErrors, PausePerformanceBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishPerformanceData, PublishPerformanceErrors, PublishPerformanceResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, RefreshPaymentData, RefreshPaymentErrors, RefreshPaymentResponses, RemoveEventImageData, RemoveEventImageErrors, RemoveEventImageResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResolveBookingReviewData, ResolveBookingReviewErrors, ResolveBookingReviewResponses, ResolveCheckoutReviewData, ResolveCheckoutReviewErrors, ResolveCheckoutReviewResponses, ResumePerformanceBookingsData, ResumePerformanceBookingsErrors, ResumePerformanceBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartDemoPaymentData, StartDemoPaymentErrors, StartDemoPaymentResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishPerformanceData, UnpublishPerformanceErrors, UnpublishPerformanceResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses, UpdatePerformanceData, UpdatePerformanceErrors, UpdatePerformanceResponses, UploadEventImageData, UploadEventImageErrors, UploadEventImageResponses } from './types.gen';
+import type { CancelBookingTicketsData, CancelBookingTicketsErrors, CancelBookingTicketsResponses, CheckBookingPaymentData, CheckBookingPaymentErrors, CheckBookingPaymentResponses, CheckInTicketData, CheckInTicketErrors, CheckInTicketResponses, CorrectTicketRecipientData, CorrectTicketRecipientErrors, CorrectTicketRecipientResponses, CreateDiscountCodeData, CreateDiscountCodeErrors, CreateDiscountCodeResponses, CreateDiscountPriceClassData, CreateDiscountPriceClassErrors, CreateDiscountPriceClassResponses, CreateOrganizerEventData, CreateOrganizerEventErrors, CreateOrganizerEventResponses, CreatePerformanceData, CreatePerformanceErrors, CreatePerformanceResponses, CreatePublicBookingData, CreatePublicBookingErrors, CreatePublicBookingResponses, CreateVenueData, CreateVenueErrors, CreateVenueResponses, DeletePerformanceData, DeletePerformanceErrors, DeletePerformanceResponses, DeleteVenueData, DeleteVenueErrors, DeleteVenueResponses, DescribeEventImageData, DescribeEventImageErrors, DescribeEventImageResponses, ExportAdmissionListData, ExportAdmissionListErrors, ExportAdmissionListResponses, GetBookingFinanceData, GetBookingFinanceErrors, GetBookingFinanceResponses, GetCheckoutData, GetCheckoutErrors, GetCheckoutResponses, GetDoorBookingData, GetDoorBookingErrors, GetDoorBookingResponses, GetDoorPerformanceStatusData, GetDoorPerformanceStatusErrors, GetDoorPerformanceStatusResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHubSignInAvailabilityData, GetHubSignInAvailabilityResponses, GetOrganizerEventData, GetOrganizerEventErrors, GetOrganizerEventImageData, GetOrganizerEventImageErrors, GetOrganizerEventImageResponses, GetOrganizerEventResponses, GetPublicEventData, GetPublicEventErrors, GetPublicEventImageData, GetPublicEventImageErrors, GetPublicEventImageResponses, GetPublicEventResponses, GetStaffSessionData, GetStaffSessionErrors, GetStaffSessionResponses, GetTicketDeliveryData, GetTicketDeliveryErrors, GetTicketDeliveryResponses, IssueDoorStaffGrantData, IssueDoorStaffGrantErrors, IssueDoorStaffGrantResponses, ListDoorPerformancesData, ListDoorPerformancesErrors, ListDoorPerformancesResponses, ListDoorStaffGrantsData, ListDoorStaffGrantsErrors, ListDoorStaffGrantsResponses, ListOrganizerDiscountsData, ListOrganizerDiscountsErrors, ListOrganizerDiscountsResponses, ListOrganizerEventsData, ListOrganizerEventsErrors, ListOrganizerEventsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPublicEventsData, ListPublicEventsErrors, ListPublicEventsResponses, ListVenuesData, ListVenuesErrors, ListVenuesResponses, ListWebsiteConcertsData, ListWebsiteConcertsErrors, ListWebsiteConcertsResponses, LookUpDiscountData, LookUpDiscountErrors, LookUpDiscountResponses, PausePerformanceBookingsData, PausePerformanceBookingsErrors, PausePerformanceBookingsResponses, PreviewOrganizerEventData, PreviewOrganizerEventErrors, PreviewOrganizerEventResponses, PublishPerformanceData, PublishPerformanceErrors, PublishPerformanceResponses, PublishPerformancesData, PublishPerformancesErrors, PublishPerformancesResponses, RecordDoorPaymentData, RecordDoorPaymentErrors, RecordDoorPaymentResponses, RedeemHubSignInData, RedeemHubSignInErrors, RedeemHubSignInResponses, RefreshPaymentData, RefreshPaymentErrors, RefreshPaymentResponses, RemoveEventImageData, RemoveEventImageErrors, RemoveEventImageResponses, ResendTicketsData, ResendTicketsErrors, ResendTicketsResponses, ResolveBookingReviewData, ResolveBookingReviewErrors, ResolveBookingReviewResponses, ResolveCheckoutReviewData, ResolveCheckoutReviewErrors, ResolveCheckoutReviewResponses, ResumePerformanceBookingsData, ResumePerformanceBookingsErrors, ResumePerformanceBookingsResponses, RevokeDoorStaffGrantData, RevokeDoorStaffGrantErrors, RevokeDoorStaffGrantResponses, RotateDoorStaffGrantCodeData, RotateDoorStaffGrantCodeErrors, RotateDoorStaffGrantCodeResponses, SearchDoorBookingsData, SearchDoorBookingsErrors, SearchDoorBookingsResponses, SignInLocalStaffData, SignInLocalStaffErrors, SignInLocalStaffResponses, SignInVolunteerData, SignInVolunteerErrors, SignInVolunteerResponses, SignOutStaffData, SignOutStaffErrors, SignOutStaffResponses, StartCheckoutData, StartCheckoutErrors, StartCheckoutResponses, StartDemoPaymentData, StartDemoPaymentErrors, StartDemoPaymentResponses, UndoCheckInData, UndoCheckInErrors, UndoCheckInResponses, UnpublishPerformanceData, UnpublishPerformanceErrors, UnpublishPerformanceResponses, UpdateDiscountCodeData, UpdateDiscountCodeErrors, UpdateDiscountCodeResponses, UpdateDiscountPriceClassData, UpdateDiscountPriceClassErrors, UpdateDiscountPriceClassResponses, UpdateDoorStaffAssignmentsData, UpdateDoorStaffAssignmentsErrors, UpdateDoorStaffAssignmentsResponses, UpdateOrganizerEventData, UpdateOrganizerEventErrors, UpdateOrganizerEventResponses, UpdatePerformanceData, UpdatePerformanceErrors, UpdatePerformanceResponses, UpdateVenueData, UpdateVenueErrors, UpdateVenueResponses, UploadEventImageData, UploadEventImageErrors, UploadEventImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -485,6 +485,60 @@ export const getOrganizerEventImage = <ThrowOnError extends boolean = false>(opt
  * A published Event's image. Each version is immutable. Unpublished Events answer 404.
  */
 export const getPublicEventImage = <ThrowOnError extends boolean = false>(options: Options<GetPublicEventImageData, ThrowOnError>): RequestResult<GetPublicEventImageResponses, GetPublicEventImageErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEventImageResponses, GetPublicEventImageErrors, ThrowOnError>({ url: '/api/events/{slug}/image/{version}', ...options });
+
+export const listVenues = <ThrowOnError extends boolean = false>(options?: Options<ListVenuesData, ThrowOnError>): RequestResult<ListVenuesResponses, ListVenuesErrors, ThrowOnError> => (options?.client ?? client).get<ListVenuesResponses, ListVenuesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/venues',
+    ...options
+});
+
+export const createVenue = <ThrowOnError extends boolean = false>(options: Options<CreateVenueData, ThrowOnError>): RequestResult<CreateVenueResponses, CreateVenueErrors, ThrowOnError> => (options.client ?? client).post<CreateVenueResponses, CreateVenueErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/venues',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Events that already use the Venue keep the values they copied.
+ */
+export const deleteVenue = <ThrowOnError extends boolean = false>(options: Options<DeleteVenueData, ThrowOnError>): RequestResult<DeleteVenueResponses, DeleteVenueErrors, ThrowOnError> => (options.client ?? client).delete<DeleteVenueResponses, DeleteVenueErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/venues/{venueId}',
+    ...options
+});
+
+/**
+ * Events that already use the Venue keep the values they copied.
+ */
+export const updateVenue = <ThrowOnError extends boolean = false>(options: Options<UpdateVenueData, ThrowOnError>): RequestResult<UpdateVenueResponses, UpdateVenueErrors, ThrowOnError> => (options.client ?? client).put<UpdateVenueResponses, UpdateVenueErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'bookie_staff_session',
+            type: 'apiKey'
+        }],
+    url: '/api/staff/venues/{venueId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 export const getTicketDelivery = <ThrowOnError extends boolean = false>(options: Options<GetTicketDeliveryData, ThrowOnError>): RequestResult<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError> => (options.client ?? client).get<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

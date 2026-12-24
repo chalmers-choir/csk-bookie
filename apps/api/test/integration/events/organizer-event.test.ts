@@ -695,6 +695,65 @@ test("a Performance takes its Event's Location unless it overrides both venue an
   });
 });
 
+test("directions follow their own Location and can change after a Booking", async () => {
+  const { event, performance: own } = await newShow({
+    slug: "directed-concert",
+    directions: "  Take the stairs by the fountain.  ",
+  });
+  expect(own.directions).toBe("Take the stairs by the fountain.");
+  const elsewhere = { venue: "Vasaaulan", address: "Hörsalsvägen 1, Göteborg" };
+  const away = organizerPerformance.parse(
+    await (
+      await addPerformance(event.id, {
+        locationOverride: elsewhere,
+        schedule: { ...performanceInput.schedule, startsAtLocal: "2027-04-03T19:00" },
+      })
+    ).json(),
+  );
+  // The Event's directions lead somewhere else.
+  expect(away.directions).toBeNull();
+
+  await updated(await action(away.id, "publish"));
+  const [booking] = await database.db
+    .insert(bookings)
+    .values({
+      performanceId: away.id,
+      reference: "directed-booking",
+      bookerName: "Test Booking contact",
+      bookerEmail: "guest@example.test",
+      lines: [ordinaryLine(1, event.priceClasses[0]!.onlinePriceMinor)],
+      currency: event.currency!,
+    })
+    .returning();
+  await database.db.insert(tickets).values({
+    bookingId: booking!.id,
+    scanCode: "directed-ticket",
+    priceClassName: "Ordinary",
+    number: 1,
+  });
+  await expectError(
+    await editPerformance(away.id, { locationOverride: { ...elsewhere, venue: "Kårhuset" } }),
+    409,
+    "PERFORMANCE_LOCKED",
+  );
+  const directed = await updated(
+    await editPerformance(away.id, {
+      locationOverride: { ...elsewhere, directions: "Use the east door." },
+    }),
+  );
+  expect(directed.locationOverride).toEqual({ ...elsewhere, directions: "Use the east door." });
+  // A client that doesn't know about directions leaves them alone.
+  const resaved = await updated(await editPerformance(away.id, { locationOverride: elsewhere }));
+  expect(resaved.directions).toBe("Use the east door.");
+  const guestEvent = await (await app.request("/api/events/directed-concert")).json();
+  expect(guestEvent.performances).toMatchObject([{ directions: "Use the east door." }]);
+
+  const retitled = await updatedEvent(await editEvent(event.id, { title: "New title" }));
+  expect(retitled.directions).toBe("Take the stairs by the fountain.");
+  const moved = await updatedEvent(await editEvent(event.id, { venue: "Stora salen" }));
+  expect(moved.directions).toBeNull();
+});
+
 test("publishing needs the Event's Location and an override needs both fields", async () => {
   const { event, performance } = await newShow({
     slug: "unplaced-concert",

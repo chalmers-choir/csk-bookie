@@ -8,7 +8,7 @@ import { Ticket, TicketTear } from "~/shared/ticket";
 import { buttonVariants } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { bookingStateHeading } from "~/features/bookings/GuestBooking";
-import { EventDetails, GuestEventLayout } from "./EventDetails";
+import { Directions, EventDetails, GuestEventLayout } from "./EventDetails";
 import { guestPerformance } from "./guest-performance";
 import { GuestEventSkeleton } from "./PublicEventScreen";
 import { organizerEventPreviewQuery, organizerEventQuery } from "./staff-events";
@@ -115,7 +115,10 @@ export function EventPreviewScreen({ eventId, locale }: { eventId: string; local
           }
           programme={
             shown ? (
-              <EventDetails event={guestPerformance(event, shown)} locale={locale} />
+              <div className="grid gap-8">
+                <EventDetails event={guestPerformance(event, shown)} locale={locale} />
+                <Directions performances={[shown]} locale={locale} />
+              </div>
             ) : (
               <p className="rounded-xl border bg-card p-4">
                 This Event has no performances yet. Add one to see the full guest page.

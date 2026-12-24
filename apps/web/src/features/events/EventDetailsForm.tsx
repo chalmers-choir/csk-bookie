@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { OrganizerEvent } from "~/api/generated/types.gen";
+import { VenuePicker } from "~/features/venues/VenuePicker";
 import { Reveal } from "~/shared/motion";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -145,7 +146,15 @@ export function EventDetailsForm({
   }
 
   function text(
-    name: "title" | "summary" | "body" | "paymentNote" | "venue" | "address" | "slug",
+    name:
+      | "title"
+      | "summary"
+      | "body"
+      | "paymentNote"
+      | "venue"
+      | "address"
+      | "directions"
+      | "slug",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -248,11 +257,30 @@ export function EventDetailsForm({
           Location
         </h2>
         <div className="grid max-w-md gap-5">
+          <form.Subscribe selector={({ values }) => [values.venue, values.address] as const}>
+            {([venue, address]) => (
+              <VenuePicker
+                id={`${id}-saved-venue`}
+                venue={venue}
+                address={address}
+                onPick={(picked) => {
+                  form.setFieldValue("venue", picked.name);
+                  form.setFieldValue("address", picked.address);
+                  form.setFieldValue("directions", picked.directions ?? "");
+                }}
+              />
+            )}
+          </form.Subscribe>
           {text("venue", "Venue", {
             autoComplete: "off",
             hint: "Every performance takes place here unless you give it a different location.",
           })}
           {text("address", "Address", { autoComplete: "off" })}
+          {text("directions", "Directions (optional)", {
+            kind: "multiline",
+            maxLength: 2000,
+            hint: "How guests find the way. Shown as you write it, whichever language the guest reads.",
+          })}
         </div>
       </section>
 

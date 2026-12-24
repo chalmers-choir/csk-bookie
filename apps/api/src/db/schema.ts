@@ -13,4 +13,5 @@ export { doorCommandReceipts, ticketCheckIns } from "~/features/door/tables";
 export { events, performances, performanceStatus } from "~/features/events/tables";
 export { ticketDeliveries } from "~/features/ticket-delivery/tables";
 export { discountCodes, discountPriceClasses } from "~/features/discounts/tables";
+export { venues } from "~/features/venues/tables";
 export { imageFiles } from "~/features/event-images/storage";

@@ -3,6 +3,7 @@ import { internalError, invalidRequest } from "~/errors";
 import { optionalEventImage } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import {
+  directionsInput,
   eventNotFound,
   eventSlugPattern,
   location,
@@ -56,6 +57,7 @@ const eventFields = z.strictObject({
     .describe("How else guests can pay. An empty note is stored as null."),
   venue: z.string().trim().optional().describe("Required before a Performance is published"),
   address: z.string().trim().optional().describe("Required before a Performance is published"),
+  directions: directionsInput,
   freeEntry: z
     .boolean()
     .optional()
@@ -79,6 +81,7 @@ export const organizerEventPatch = eventFields.partial().openapi("OrganizerEvent
 export const performanceInput = z
   .strictObject({
     locationOverride: location
+      .extend({ directions: directionsInput })
       .nullable()
       .optional()
       .describe("A Location that replaces the Event's. Null or absent uses the Event's."),
@@ -94,9 +97,13 @@ export const organizerPerformance = z
   .strictObject({
     id: z.uuid(),
     eventId: z.uuid(),
-    locationOverride: location.nullable(),
+    locationOverride: location.extend({ directions: z.string().nullable() }).nullable(),
     venue: z.string().describe("The venue of the Performance's Location, after any override"),
     address: z.string().describe("The address of the Performance's Location, after any override"),
+    directions: z
+      .string()
+      .nullable()
+      .describe("How guests find the Performance's Location, after any override"),
     startsAt: z.iso.datetime(),
     timeZone: z.string(),
     bookingOpensAt: z.iso.datetime().nullable(),
@@ -123,6 +130,7 @@ export const organizerEvent = z
     paymentNote: z.string().nullable(),
     venue: z.string(),
     address: z.string(),
+    directions: z.string().nullable(),
     image: optionalEventImage,
     freeEntry: z.boolean(),
     priceClasses: z.array(priceClasses.element),

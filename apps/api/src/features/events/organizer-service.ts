@@ -19,7 +19,13 @@ import type {
   PerformanceInput,
   PerformancePatch,
 } from "./organizer-contracts";
-import { type Event, locationOverride, performanceLocation } from "./performance";
+import {
+  type Event,
+  type Location,
+  locationOverride,
+  performanceDirections,
+  performanceLocation,
+} from "./performance";
 import { performanceCommittedAndHeldTicketCount, performanceHasBookings } from "./reservations";
 import { formatEventSchedule, parseEventSchedule } from "./schedule";
 import { findEventPreview, isShownToGuests } from "./service";
@@ -55,11 +61,13 @@ function toOrganizerPerformance(
   event: Event,
   now: Date,
 ): OrganizerPerformance {
+  const override = locationOverride(performance);
   return {
     id: performance.id,
     eventId: performance.eventId,
-    locationOverride: locationOverride(performance),
+    locationOverride: override && { ...override, directions: performance.directions },
     ...performanceLocation(performance, event),
+    directions: performanceDirections(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
@@ -86,6 +94,7 @@ function toOrganizerEvent(event: Event, shows: PerformanceState[], now: Date): O
     paymentNote: event.paymentNote,
     venue: event.venue,
     address: event.address,
+    directions: event.directions,
     image:
       event.image && toEventImage(event.image, (version) => organizerImagePath(event.id, version)),
     freeEntry: event.freeEntry,
@@ -111,6 +120,23 @@ function withPaymentNote<Input extends { paymentNote?: string | null }>(input: I
   return input.paymentNote === undefined
     ? input
     : { ...input, paymentNote: input.paymentNote || null };
+}
+
+function sameLocation(a: Location | null, b: Location | null) {
+  return a?.venue === b?.venue && a?.address === b?.address;
+}
+
+/**
+ * The directions to store. A client that leaves them out keeps the current ones, unless the
+ * Location changed, because they lead to the old one.
+ */
+function nextDirections(
+  requested: string | null | undefined,
+  current: string | null,
+  locationChanged: boolean,
+) {
+  if (requested !== undefined) return requested || null;
+  return locationChanged ? null : current;
 }
 
 function hasEventLocation({ venue, address }: Pick<Event, "venue" | "address">) {
@@ -193,9 +219,7 @@ function decidePerformanceUpdate(
   const startsAtChanged = times && times.startsAt.getTime() !== performance.startsAt.getTime();
   const timeZoneChanged = times && times.timeZone !== performance.timeZone;
   const current = locationOverride(performance);
-  const locationChanged =
-    override !== undefined &&
-    (override?.venue !== current?.venue || override?.address !== current?.address);
+  const locationChanged = override !== undefined && !sameLocation(override, current);
   const windowChanged =
     times &&
     (times.bookingOpensAt?.getTime() !== performance.bookingOpensAt?.getTime() ||
@@ -215,7 +239,16 @@ function decidePerformanceUpdate(
   if (capacityChanged && capacity !== undefined && capacity < reservedTicketCount) {
     return conflict("PERFORMANCE_CAPACITY_BELOW_RESERVED");
   }
-  const location = override === undefined ? {} : (override ?? { venue: null, address: null });
+  const location =
+    override === undefined
+      ? {}
+      : {
+          venue: override?.venue ?? null,
+          address: override?.address ?? null,
+          directions:
+            override &&
+            nextDirections(override.directions, performance.directions, locationChanged),
+        };
   return { changes: { ...location, capacity, ...times } };
 }
 
@@ -255,6 +288,7 @@ const websitePerformanceFields: (keyof PerformanceRow)[] = [
   "timeZone",
   "venue",
   "address",
+  "directions",
 ];
 
 /** The Event fields the Choir website shows. */
@@ -266,6 +300,7 @@ const websiteEventFields: (keyof Event)[] = [
   "paymentNote",
   "venue",
   "address",
+  "directions",
   "image",
   "subchoirs",
   "freeEntry",
@@ -418,7 +453,12 @@ export function createOrganizerEvents(
       try {
         const [event] = await db
           .insert(events)
-          .values({ ...withPaymentNote(input), ...settings, freeEntry })
+          .values({
+            ...withPaymentNote(input),
+            directions: input.directions || null,
+            ...settings,
+            freeEntry,
+          })
           .returning();
         if (!event) throw new Error("Event creation did not return a row");
         return { event: toOrganizerEvent(event, [], clock()) };
@@ -456,6 +496,11 @@ export function createOrganizerEvents(
               return conflict("EVENT_SLUG_OR_CURRENCY_LOCKED");
             }
             const next = { ...event, ...patch };
+            const directions = nextDirections(
+              patch.directions,
+              event.directions,
+              !sameLocation(next, event),
+            );
             if (event.firstPublishedAt && !hasEventCopy(next))
               return conflict("EVENT_COPY_REQUIRED");
             if (event.firstPublishedAt && !hasEventLocation(next)) {
@@ -487,7 +532,7 @@ export function createOrganizerEvents(
                 .where(eq(performances.eventId, id));
             }
             const changes = Object.fromEntries(
-              Object.entries({ ...patch, ...settings, freeEntry }).filter(
+              Object.entries({ ...patch, directions, ...settings, freeEntry }).filter(
                 ([, value]) => value !== undefined,
               ),
             );
@@ -524,7 +569,13 @@ export function createOrganizerEvents(
       if (!fitsEntry(event.freeEntry, { schedule, capacity }, true)) return invalidRequest;
       const [performance] = await db
         .insert(performances)
-        .values({ ...override, capacity, ...times, eventId })
+        .values({
+          ...override,
+          directions: override?.directions || null,
+          capacity,
+          ...times,
+          eventId,
+        })
         .returning();
       if (!performance) throw new Error("Performance creation did not return a row");
       return {

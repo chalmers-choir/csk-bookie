@@ -97,6 +97,10 @@ export type PublicPerformance = {
      * The street address of the Performance's Location
      */
     address: string;
+    /**
+     * How to find the Location, as entered
+     */
+    directions: string | null;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -175,6 +179,10 @@ export type WebsitePerformance = {
 export type WebsiteLocation = {
     venue: string;
     address: string;
+    /**
+     * How to find the Location, as plain text. Null when there is nothing to add.
+     */
+    directions: string | null;
 };
 
 export type PublicBookingConfirmation = {
@@ -419,6 +427,7 @@ export type OrganizerEvent = {
     paymentNote: string | null;
     venue: string;
     address: string;
+    directions: string | null;
     /**
      * The Event's image. Inline in each response, so that it can be null there.
      */
@@ -468,6 +477,7 @@ export type OrganizerPerformance = {
     locationOverride: {
         venue: string;
         address: string;
+        directions: string | null;
     } | null;
     /**
      * The venue of the Performance's Location, after any override
@@ -477,6 +487,10 @@ export type OrganizerPerformance = {
      * The address of the Performance's Location, after any override
      */
     address: string;
+    /**
+     * How guests find the Performance's Location, after any override
+     */
+    directions: string | null;
     startsAt: string;
     timeZone: string;
     bookingOpensAt: string | null;
@@ -536,6 +550,10 @@ export type OrganizerEventInput = {
      */
     address?: string;
     /**
+     * How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.
+     */
+    directions?: string | null;
+    /**
      * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
      */
     freeEntry?: boolean;
@@ -579,6 +597,10 @@ export type OrganizerEventPatch = {
      */
     address?: string;
     /**
+     * How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.
+     */
+    directions?: string | null;
+    /**
      * Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds.
      */
     freeEntry?: boolean;
@@ -609,6 +631,10 @@ export type PerformanceInput = {
     locationOverride?: {
         venue: string;
         address: string;
+        /**
+         * How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.
+         */
+        directions?: string | null;
     } | null;
     schedule: PerformanceScheduleInput;
     /**
@@ -637,6 +663,10 @@ export type PerformancePatch = {
     locationOverride?: {
         venue: string;
         address: string;
+        /**
+         * How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.
+         */
+        directions?: string | null;
     } | null;
     schedule?: PerformanceScheduleInput;
     /**
@@ -664,6 +694,22 @@ export type EventImageDescription = {
     alt?: string;
     credit?: string | null;
     focalPoint?: FocalPoint;
+};
+
+export type Venue = {
+    id: string;
+    name: string;
+    address: string;
+    directions: string | null;
+};
+
+export type VenueInput = {
+    name: string;
+    address: string;
+    /**
+     * How guests find the way, as plain text. Null or blank for none.
+     */
+    directions: string | null;
 };
 
 export type TicketDeliverySummary = {
@@ -3244,6 +3290,214 @@ export type GetPublicEventImageResponses = {
 };
 
 export type GetPublicEventImageResponse = GetPublicEventImageResponses[keyof GetPublicEventImageResponses];
+
+export type ListVenuesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staff/venues';
+};
+
+export type ListVenuesErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type ListVenuesError = ListVenuesErrors[keyof ListVenuesErrors];
+
+export type ListVenuesResponses = {
+    /**
+     * Venues by name
+     */
+    200: Array<Venue>;
+};
+
+export type ListVenuesResponse = ListVenuesResponses[keyof ListVenuesResponses];
+
+export type CreateVenueData = {
+    body: VenueInput;
+    path?: never;
+    query?: never;
+    url: '/api/staff/venues';
+};
+
+export type CreateVenueErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Another Venue has this name
+     */
+    409: {
+        code: 'VENUE_NAME_IN_USE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type CreateVenueError = CreateVenueErrors[keyof CreateVenueErrors];
+
+export type CreateVenueResponses = {
+    /**
+     * Created Venue
+     */
+    201: Venue;
+};
+
+export type CreateVenueResponse = CreateVenueResponses[keyof CreateVenueResponses];
+
+export type DeleteVenueData = {
+    body?: never;
+    path: {
+        venueId: string;
+    };
+    query?: never;
+    url: '/api/staff/venues/{venueId}';
+};
+
+export type DeleteVenueErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Venue unavailable
+     */
+    404: {
+        code: 'VENUE_NOT_FOUND';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type DeleteVenueError = DeleteVenueErrors[keyof DeleteVenueErrors];
+
+export type DeleteVenueResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteVenueResponse = DeleteVenueResponses[keyof DeleteVenueResponses];
+
+export type UpdateVenueData = {
+    body: VenueInput;
+    path: {
+        venueId: string;
+    };
+    query?: never;
+    url: '/api/staff/venues/{venueId}';
+};
+
+export type UpdateVenueErrors = {
+    /**
+     * Invalid request
+     */
+    400: {
+        code: 'INVALID_REQUEST';
+    };
+    /**
+     * No active staff session
+     */
+    401: {
+        code: 'STAFF_SESSION_REQUIRED';
+    };
+    /**
+     * Organizer role required
+     */
+    403: {
+        code: 'STAFF_ACCESS_DENIED';
+    };
+    /**
+     * Venue unavailable
+     */
+    404: {
+        code: 'VENUE_NOT_FOUND';
+    };
+    /**
+     * Another Venue has this name
+     */
+    409: {
+        code: 'VENUE_NAME_IN_USE';
+    };
+    /**
+     * The request failed
+     */
+    500: {
+        code: 'INTERNAL_ERROR';
+    };
+};
+
+export type UpdateVenueError = UpdateVenueErrors[keyof UpdateVenueErrors];
+
+export type UpdateVenueResponses = {
+    /**
+     * Updated Venue
+     */
+    200: Venue;
+};
+
+export type UpdateVenueResponse = UpdateVenueResponses[keyof UpdateVenueResponses];
 
 export type GetTicketDeliveryData = {
     body?: never;

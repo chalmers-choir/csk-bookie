@@ -7,7 +7,12 @@ import {
 } from "~/features/event-images/event-image";
 import { bookingStateOf } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
-import { type Event, locationSelection, performanceLocation } from "./performance";
+import {
+  type Event,
+  locationSelection,
+  performanceDirections,
+  performanceLocation,
+} from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
@@ -21,6 +26,7 @@ export function toPublicPerformance(
   return {
     id: performance.id,
     ...performanceLocation(performance, event),
+    directions: performanceDirections(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
