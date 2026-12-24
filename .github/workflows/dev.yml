@@ -23,7 +23,7 @@ jobs:
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.issue.pull_request && github.event.comment.body == '/deploy'))
-    uses: chalmers-choir/.github/.github/workflows/deploy-dev.yml@ca6388463b248eb422de172c7cfc13e53a90c4e9 # v2.3.0
+    uses: chalmers-choir/.github/.github/workflows/deploy-dev.yml@c965cd7e5ad112bf143f4475dd2b30fa216737fe # v2.3.0
     secrets:
       CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
