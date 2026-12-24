@@ -1,6 +1,7 @@
 import { CalendarDaysIcon, MapPinIcon, TicketIcon } from "lucide-react";
 import { motion } from "motion/react";
-import type { GuestPerformance } from "./guest-performance";
+import type { PublicEvent, PublicPerformance } from "~/api/generated/types.gen";
+import { type GuestPerformance, placesWithDirections } from "./guest-performance";
 import {
   formatEventDateTime,
   formatMoney,
@@ -163,6 +164,66 @@ export function EventDetails({
         {event.paymentNote && <p className="text-muted-foreground">{event.paymentNote}</p>}
       </motion.div>
     </article>
+  );
+}
+
+/** How to find each place the Performances are at, when an Organizer has written it. */
+export function Directions({
+  performances,
+  locale,
+}: {
+  performances: PublicPerformance[];
+  locale: GuestLocale;
+}) {
+  const places = placesWithDirections(performances);
+  if (!places.length) return null;
+  return (
+    <motion.section
+      aria-labelledby="directions-heading"
+      className="grid max-w-[60ch] gap-3"
+      variants={programmeEntrance}
+      custom={3}
+    >
+      <h2 id="directions-heading" className="display-title text-3xl">
+        {guestMessages[locale].directions}
+      </h2>
+      {places.map(({ venue, directions }) => (
+        <div key={`${venue} ${directions}`} className="grid gap-1 leading-relaxed">
+          <h3 className="font-semibold">{venue}</h3>
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{directions}</p>
+        </div>
+      ))}
+    </motion.section>
+  );
+}
+
+/** The Event's poster, shown whole, with a link to it in full size. */
+export function Poster({
+  event: { poster, title },
+  locale,
+}: {
+  event: Pick<PublicEvent, "poster" | "title">;
+  locale: GuestLocale;
+}) {
+  if (!poster) return null;
+  return (
+    <motion.a
+      href={poster.url}
+      target="_blank"
+      rel="noreferrer"
+      className="block w-fit max-w-full"
+      variants={programmeEntrance}
+      custom={3}
+    >
+      <img
+        src={poster.url}
+        alt={guestMessages[locale].posterFor(title)}
+        width={poster.width}
+        height={poster.height}
+        loading="lazy"
+        className="h-auto w-full max-w-sm rounded-xl border"
+      />
+    </motion.a>
   );
 }
 

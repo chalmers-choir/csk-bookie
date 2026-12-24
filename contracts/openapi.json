@@ -119,6 +119,34 @@
             "additionalProperties": false,
             "description": "The Event's image. Inline in each response, so that it can be null there."
           },
+          "poster": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.",
+                "example": "https://bookie.chalmerssangkor.se/api/events/winter-concert/poster/Xq3v9sKd2mPa"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own."
+          },
           "freeEntry": {
             "type": "boolean",
             "description": "Guests attend without a Booking"
@@ -163,6 +191,7 @@
           "body",
           "paymentNote",
           "image",
+          "poster",
           "freeEntry",
           "priceClasses",
           "allowReservations",
@@ -249,6 +278,11 @@
             "type": "string",
             "description": "The street address of the Performance's Location"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "description": "How to find the Location, as entered"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -287,6 +321,7 @@
           "id",
           "venue",
           "address",
+          "directions",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -358,6 +393,34 @@
             ],
             "additionalProperties": false
           },
+          "poster": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.",
+                "example": "https://bookie.chalmerssangkor.se/api/events/winter-concert/poster/Xq3v9sKd2mPa"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own."
+          },
           "subchoirs": {
             "type": "array",
             "items": {
@@ -404,6 +467,7 @@
           "body",
           "paymentNote",
           "image",
+          "poster",
           "subchoirs",
           "freeEntry",
           "currency",
@@ -472,11 +536,18 @@
             "type": "string",
             "minLength": 1,
             "example": "Hörsalsvägen 1, Göteborg"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How to find the Location, as plain text. Null when there is nothing to add."
           }
         },
         "required": [
           "venue",
-          "address"
+          "address",
+          "directions"
         ],
         "additionalProperties": false,
         "description": "The Event's Location, or the Performance's override"
@@ -1459,6 +1530,10 @@
           "address": {
             "type": "string"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true
+          },
           "image": {
             "type": "object",
             "nullable": true,
@@ -1500,6 +1575,34 @@
             ],
             "additionalProperties": false,
             "description": "The Event's image. Inline in each response, so that it can be null there."
+          },
+          "poster": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A versioned URL on Bookie: absolute for guests, a staff path in the Organizer preview. A new poster gets a new URL.",
+                "example": "https://bookie.chalmerssangkor.se/api/events/winter-concert/poster/Xq3v9sKd2mPa"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            },
+            "required": [
+              "url",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "The Event's poster, shown whole. It repeats what the Event's copy says, so it has no alt text of its own."
           },
           "freeEntry": {
             "type": "boolean"
@@ -1555,7 +1658,9 @@
           "paymentNote",
           "venue",
           "address",
+          "directions",
           "image",
+          "poster",
           "freeEntry",
           "priceClasses",
           "allowOnline",
@@ -1592,11 +1697,16 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true
               }
             },
             "required": [
               "venue",
-              "address"
+              "address",
+              "directions"
             ],
             "additionalProperties": false
           },
@@ -1607,6 +1717,11 @@
           "address": {
             "type": "string",
             "description": "The address of the Performance's Location, after any override"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "description": "How guests find the Performance's Location, after any override"
           },
           "startsAt": {
             "type": "string",
@@ -1677,6 +1792,7 @@
           "locationOverride",
           "venue",
           "address",
+          "directions",
           "startsAt",
           "timeZone",
           "bookingOpensAt",
@@ -1769,6 +1885,12 @@
             "type": "string",
             "description": "Required before a Performance is published"
           },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
+          },
           "freeEntry": {
             "type": "boolean",
             "description": "Guests attend without a Booking. A Free-entry Event has no Price classes, reservations or currency. Switching is refused once the Event has Bookings or Seat holds."
@@ -1838,6 +1960,12 @@
           "address": {
             "type": "string",
             "description": "Required before a Performance is published"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
           },
           "freeEntry": {
             "type": "boolean",
@@ -1911,6 +2039,12 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2000,
+                "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
               }
             },
             "required": [
@@ -1987,6 +2121,12 @@
                 "type": "string",
                 "minLength": 1,
                 "example": "Hörsalsvägen 1, Göteborg"
+              },
+              "directions": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 2000,
+                "description": "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does."
               }
             },
             "required": [
@@ -2043,6 +2183,74 @@
             "$ref": "#/components/schemas/FocalPoint"
           }
         },
+        "additionalProperties": false
+      },
+      "EventPosterUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "A JPEG, PNG or WebP file of at most 1.5 MB and 2400 px on each side"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "Venue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "directions"
+        ],
+        "additionalProperties": false
+      },
+      "VenueInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Vasaaulan"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Hörsalsvägen 1, Göteborg"
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "How guests find the way, as plain text. Null or blank for none."
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "directions"
+        ],
         "additionalProperties": false
       },
       "TicketDeliverySummary": {
@@ -9829,6 +10037,1178 @@
                       "type": "string",
                       "enum": [
                         "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/poster": {
+      "put": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "uploadEventPoster",
+        "description": "Upload or replace the Event's poster. A new poster gets a new URL.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EventPosterUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or not a JPEG, PNG or WebP image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST",
+                        "IMAGE_UNSUPPORTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file or its dimensions are too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "IMAGE_TOO_LARGE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "removeEventPoster",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated Event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizerEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/events/{eventId}/poster/{version}": {
+      "get": {
+        "tags": [
+          "Organizer Events"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "getOrganizerEventPoster",
+        "description": "The Event's poster, also while the Event is a draft.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "eventId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$",
+              "example": "Xq3v9sKd2mPa"
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or image unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND",
+                        "EVENT_IMAGE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{slug}/poster/{version}": {
+      "get": {
+        "operationId": "getPublicEventPoster",
+        "description": "A published Event's poster. Each version is immutable. Unpublished Events answer 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "example": "winter-concert"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$",
+              "example": "Xq3v9sKd2mPa"
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image file",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or poster unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "EVENT_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/venues": {
+      "get": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "listVenues",
+        "responses": {
+          "200": {
+            "description": "Venues by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Venue"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "createVenue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created Venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Venue has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NAME_IN_USE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/venues/{venueId}": {
+      "put": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "updateVenue",
+        "description": "Events that already use the Venue keep the values they copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "venueId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Venue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Venue unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NOT_FOUND"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Venue has this name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NAME_IN_USE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Venues"
+        ],
+        "security": [
+          {
+            "staffBearer": []
+          },
+          {
+            "staffCookie": []
+          }
+        ],
+        "operationId": "deleteVenue",
+        "description": "Events that already use the Venue keep the values they copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "venueId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_REQUEST"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_SESSION_REQUIRED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Organizer role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "STAFF_ACCESS_DENIED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Venue unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "VENUE_NOT_FOUND"
                       ]
                     }
                   },

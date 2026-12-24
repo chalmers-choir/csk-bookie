@@ -2,7 +2,7 @@
 
 Bookie is the only place concerts are written. The Choir website keeps no concert data. It reads published Events from a public Bookie feed and caches them. When an Organizer changes something the site shows, Bookie calls the website to revalidate that cache. Ownership sits with the system that already holds the Events, the Performances and the Organizer role, so a concert never has two copies that can drift apart.
 
-To make this work, Bookie also stores the website's presentation of an Event: summary, body, image, Location, performing Subchoirs and payment note. It also has Free-entry Events, so concerts without tickets live in Bookie too.
+To make this work, Bookie also stores the website's presentation of an Event: summary, body, image, poster, Location, performing Subchoirs and payment note. It also has Free-entry Events, so concerts without tickets live in Bookie too.
 
 ## Considered options
 

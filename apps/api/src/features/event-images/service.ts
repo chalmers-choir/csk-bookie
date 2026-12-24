@@ -5,7 +5,12 @@ import type { Database } from "~/db/client";
 import { isShownToGuests } from "~/features/events/service";
 import { createWebsiteChangeNotice } from "~/features/events/website-change";
 import { events, performances } from "~/features/events/tables";
-import { type EventImageRecord, type FocalPoint, lacksAltText } from "./event-image";
+import {
+  type EventImageRecord,
+  type EventPosterRecord,
+  type FocalPoint,
+  lacksAltText,
+} from "./event-image";
 import { inspectImage, stripMetadata } from "./image-file";
 import type { ImageStorage, StoredImageFile } from "./storage";
 
@@ -33,6 +38,12 @@ export interface ImageDescription {
   focalPoint?: FocalPoint;
 }
 
+/** A committed change, with the storage key of the file it replaced. */
+interface FileChange {
+  changed: true;
+  replaced?: string;
+}
+
 function newVersion() {
   return randomBytes(9).toString("base64url");
 }
@@ -41,9 +52,22 @@ function credited(credit: string | null | undefined) {
   return credit?.trim() || null;
 }
 
+/** Checks an uploaded file and removes its metadata, or says why it can't be used. */
+function prepareFile(bytes: Uint8Array<ArrayBuffer>) {
+  if (bytes.length > maxImageBytes) return tooLarge;
+  const facts = inspectImage(bytes);
+  if (!facts) return unsupported;
+  const { width, height, contentType } = facts;
+  if (width > maxImageEdge || height > maxImageEdge) return tooLarge;
+  const stripped = stripMetadata(bytes, contentType);
+  if (!stripped) return unsupported;
+  const file: StoredImageFile = { bytes: stripped, contentType };
+  return { file, width, height };
+}
+
 /**
- * Upload, describe, remove and serve each Event's one image. Files go through `storage`; the
- * Event row keeps the description and the versioned URL.
+ * Upload, remove and serve each Event's one image and one poster, and describe the image. Files
+ * go through `storage`; the Event row keeps the description and the versioned URL.
  */
 export function createEventImages(
   db: Database,
@@ -81,39 +105,62 @@ export function createEventImages(
     );
   }
 
+  /** Writes the Event's next poster, and tells the Choir website if it shows the Event. */
+  async function changePoster(eventId: string, poster: EventPosterRecord | null) {
+    return noticeWebsiteChange((websiteChanged) =>
+      db.transaction(async (tx) => {
+        const [event] = await tx
+          .select({ poster: events.poster })
+          .from(events)
+          .where(eq(events.id, eventId))
+          .for("update");
+        if (!event) return missingEvent;
+        await tx.update(events).set({ poster }).where(eq(events.id, eventId));
+        if ((poster || event.poster) && (await isShownToGuests(tx, eventId))) websiteChanged();
+        return { ...changed, replaced: event.poster?.storageKey };
+      }),
+    );
+  }
+
+  /** Stores the file, points the Event at it, and deletes whichever file is then unused. */
+  async function replaceFile<
+    Failure extends typeof missingEvent | typeof missingImage | typeof altRequired,
+  >(
+    file: StoredImageFile,
+    change: (storageKey: string) => Promise<FileChange | Failure>,
+  ): Promise<typeof changed | Failure> {
+    const storageKey = await storage.put(file);
+    let result: FileChange | Failure | undefined;
+    try {
+      result = await change(storageKey);
+    } finally {
+      if (!result || !("changed" in result)) await forgetFile(storageKey);
+    }
+    if ("code" in result) return result;
+    await forgetFile(result.replaced);
+    return changed;
+  }
+
   async function forgetFile(key: string | undefined) {
     if (key) await storage.delete(key);
   }
 
   return {
     async upload(eventId: string, { bytes, alt, credit }: ImageUpload) {
-      if (bytes.length > maxImageBytes) return tooLarge;
-      const facts = inspectImage(bytes);
-      if (!facts) return unsupported;
-      if (facts.width > maxImageEdge || facts.height > maxImageEdge) return tooLarge;
-
-      const stripped = stripMetadata(bytes, facts.contentType);
-      if (!stripped) return unsupported;
-
-      const file: StoredImageFile = { bytes: stripped, contentType: facts.contentType };
-      const storageKey = await storage.put(file);
-      let result: Awaited<ReturnType<typeof changeImage>> | undefined;
-      try {
-        result = await changeImage(eventId, (current) => ({
+      const prepared = prepareFile(bytes);
+      if ("code" in prepared) return prepared;
+      const { file, width, height } = prepared;
+      return replaceFile(file, (storageKey) =>
+        changeImage(eventId, (current) => ({
           storageKey,
           version: newVersion(),
           alt: alt?.trim() ?? current?.alt ?? "",
           credit: credit === undefined ? (current?.credit ?? null) : credited(credit),
           focalPoint: centre,
-          width: facts.width,
-          height: facts.height,
-        }));
-      } finally {
-        if (!result || !("changed" in result)) await forgetFile(storageKey);
-      }
-      if (!("changed" in result)) return result;
-      await forgetFile(result.replaced);
-      return changed;
+          width,
+          height,
+        })),
+      );
     },
 
     async describe(eventId: string, { alt, credit, focalPoint }: ImageDescription) {
@@ -136,19 +183,35 @@ export function createEventImages(
       return changed;
     },
 
+    async uploadPoster(eventId: string, bytes: Uint8Array<ArrayBuffer>) {
+      const prepared = prepareFile(bytes);
+      if ("code" in prepared) return prepared;
+      const { file, width, height } = prepared;
+      return replaceFile<typeof missingEvent>(file, (storageKey) =>
+        changePoster(eventId, { storageKey, version: newVersion(), width, height }),
+      );
+    },
+
+    async removePoster(eventId: string) {
+      const result = await changePoster(eventId, null);
+      if (!("changed" in result)) return result;
+      await forgetFile(result.replaced);
+      return changed;
+    },
+
     /** The file for an Organizer, whether or not the Event is published. */
-    async readForOrganizer(eventId: string, version: string) {
+    async readForOrganizer(kind: "image" | "poster", eventId: string, version: string) {
       const [event] = await db
-        .select({ image: events.image })
+        .select({ image: events[kind] })
         .from(events)
         .where(eq(events.id, eventId));
       return event?.image?.version === version ? storage.get(event.image.storageKey) : null;
     },
 
     /** The file for guests, only while a Performance of its Event is published. */
-    async readPublished(slug: string, version: string) {
+    async readPublished(kind: "image" | "poster", slug: string, version: string) {
       const [event] = await db
-        .select({ image: events.image })
+        .select({ image: events[kind] })
         .from(events)
         .where(
           and(

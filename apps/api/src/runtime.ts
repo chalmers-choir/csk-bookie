@@ -31,6 +31,7 @@ import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
+import { createVenues } from "./features/venues/service";
 import { createWebsiteConcerts } from "./features/website/service";
 import {
   createWebsiteRevalidation,
@@ -127,6 +128,7 @@ export function createRuntime(
     discounts: createDiscounts(db),
     organizerEvents,
     eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
+    venues: createVenues(db),
     websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: readBookieOrigin(env),
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),

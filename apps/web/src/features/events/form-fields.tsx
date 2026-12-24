@@ -59,6 +59,7 @@ export function TextField({
           {...shared}
           ref={fieldRef}
           rows={5}
+          maxLength={inputProps.maxLength}
           onChange={(change) => onChange(change.target.value)}
         />
       ) : prefix ? (

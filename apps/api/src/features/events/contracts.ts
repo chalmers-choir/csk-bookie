@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError, invalidRequest } from "~/errors";
-import { optionalEventImage } from "~/features/event-images/event-image";
+import { optionalEventImage, optionalEventPoster } from "~/features/event-images/event-image";
 import { bookingStates } from "./booking-state";
 import { currencyCode, priceClass } from "./price-classes";
 import { subchoir } from "./subchoirs";
@@ -32,11 +32,22 @@ export const location = z.strictObject({
   address: z.string().trim().min(1).openapi({ example: "Hörsalsvägen 1, Göteborg" }),
 });
 
+export const directionsText = z.string().trim().max(2000);
+
+/** Directions as an Organizer enters them. Blank means none, which is stored as null. */
+export const directionsInput = directionsText
+  .nullable()
+  .optional()
+  .describe(
+    "How guests find the Location, as plain text. Null or blank for none. When left out, the current directions stay as long as the Location does.",
+  );
+
 export const publicPerformance = z
   .strictObject({
     id: z.uuid(),
     venue: z.string().describe("The venue of the Performance's Location"),
     address: z.string().describe("The street address of the Performance's Location"),
+    directions: z.string().nullable().describe("How to find the Location, as entered"),
     startsAt: z.iso.datetime(),
     timeZone: z.string().openapi({ example: "Europe/Stockholm" }),
     bookingOpensAt: z.iso.datetime().nullable(),
@@ -56,6 +67,7 @@ export const publicEvent = z
     body: z.string().describe("Plain-text paragraphs separated by blank lines"),
     paymentNote: z.string().nullable(),
     image: optionalEventImage,
+    poster: optionalEventPoster,
     freeEntry: z.boolean().describe("Guests attend without a Booking"),
     priceClasses: z.array(priceClass).describe("Empty for a Free-entry Event"),
     allowReservations: z.boolean(),

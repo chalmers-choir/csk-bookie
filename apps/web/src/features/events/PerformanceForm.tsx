@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { OrganizerPerformance } from "~/api/generated/types.gen";
+import { VenuePicker } from "~/features/venues/VenuePicker";
 import { Reveal } from "~/shared/motion";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -163,7 +164,7 @@ export function PerformanceForm({
   }
 
   function text(
-    name: "venue" | "address" | "capacity",
+    name: "venue" | "address" | "directions" | "capacity",
     label: string,
     options: Partial<React.ComponentProps<typeof TextField>> = {},
   ) {
@@ -261,8 +262,29 @@ export function PerformanceForm({
             <Reveal show={differentLocation}>
               {differentLocation && (
                 <div className="grid gap-4">
+                  <form.Subscribe
+                    selector={({ values }) => [values.venue, values.address] as const}
+                  >
+                    {([venue, address]) => (
+                      <VenuePicker
+                        id={`${id}-saved-venue`}
+                        venue={venue}
+                        address={address}
+                        disabled={locked.has("venue")}
+                        onPick={(picked) => {
+                          form.setFieldValue("venue", picked.name);
+                          form.setFieldValue("address", picked.address);
+                          form.setFieldValue("directions", picked.directions ?? "");
+                        }}
+                      />
+                    )}
+                  </form.Subscribe>
                   {text("venue", "Venue", { autoComplete: "off" })}
                   {text("address", "Address", { autoComplete: "off" })}
+                  {text("directions", "Directions (optional)", {
+                    kind: "multiline",
+                    maxLength: 2000,
+                  })}
                 </div>
               )}
             </Reveal>

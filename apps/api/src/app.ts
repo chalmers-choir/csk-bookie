@@ -29,6 +29,8 @@ import { registerEventRoutes, type PublicEventReadModel } from "./features/event
 import { publicPages, type PublicWeb } from "./features/public-pages/routes";
 import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-routes";
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
+import { registerVenueRoutes } from "./features/venues/routes";
+import type { Venues } from "./features/venues/service";
 import { registerWebsiteRoutes } from "./features/website/routes";
 import type { WebsiteConcerts } from "./features/website/service";
 
@@ -86,6 +88,7 @@ interface AppDependencies {
   onlineCheckout?: ReturnType<typeof createOnlineCheckout>;
   organizerEvents?: ReturnType<typeof createOrganizerEvents>;
   eventImages?: EventImages;
+  venues?: Venues;
   ticketDeliveries?: TicketDeliveries;
   discounts?: ReturnType<typeof createDiscounts>;
   door?: DoorServices;
@@ -112,6 +115,7 @@ export function createApp({
   onlineCheckout,
   organizerEvents,
   eventImages,
+  venues,
   ticketDeliveries,
   discounts,
   door,
@@ -187,6 +191,7 @@ export function createApp({
   });
   registerOrganizerEventRoutes(app, organizerEvents, resolveStaffActor);
   registerEventImageRoutes(app, eventImages, organizerEvents, resolveStaffActor);
+  registerVenueRoutes(app, venues, resolveStaffActor);
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);

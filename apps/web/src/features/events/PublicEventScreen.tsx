@@ -3,7 +3,7 @@ import { client } from "~/api/client";
 import { getPublicEvent } from "~/api/generated/sdk.gen";
 import { bookingStateHeading, GuestBooking } from "~/features/bookings/GuestBooking";
 import { RotateCwIcon, TicketXIcon, WifiOffIcon } from "lucide-react";
-import { EventDetails, GuestEventLayout } from "./EventDetails";
+import { Directions, EventDetails, GuestEventLayout, Poster } from "./EventDetails";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { PublicEvent } from "~/api/generated/types.gen";
@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "~/shared/ui/button";
 import { Skeleton } from "~/shared/ui/skeleton";
 import { formatEventDateTime, guestMessages, type GuestLocale } from "~/shared/guest-locale";
 import { ScreenMessage } from "~/shared/page";
+import { cn } from "~/shared/utils";
 
 interface EventScreenProps {
   slug: string;
@@ -103,6 +104,8 @@ export function PublicEventScreen({ slug, performance, locale }: EventScreenProp
               onSelect={() => setSwitchedEvent(event.slug)}
             />
           )}
+          <Directions performances={showPicker ? upcoming : [shown]} locale={locale} />
+          <Poster event={event} locale={locale} />
         </div>
       }
       ticket={
@@ -150,11 +153,10 @@ function PerformancePicker({
                 if (show.id !== selected) onSelect();
               }}
               aria-current={selected === show.id ? "true" : undefined}
-              className={buttonVariants({
-                variant: selected === show.id ? "default" : "outline",
-                className:
-                  "h-auto min-h-16 w-full flex-wrap justify-between gap-2 px-4 py-3 text-left whitespace-normal",
-              })}
+              className={cn(
+                buttonVariants({ variant: selected === show.id ? "default" : "outline" }),
+                "h-auto min-h-16 w-full flex-wrap justify-between gap-2 px-4 py-3 text-left whitespace-normal",
+              )}
             >
               <span>
                 <time className="block" dateTime={show.startsAt}>

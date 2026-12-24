@@ -2,12 +2,20 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "~/db/client";
 import {
   organizerImagePath,
+  organizerPosterPath,
   publicImageUrl,
+  publicPosterUrl,
   toEventImage,
+  toEventPoster,
 } from "~/features/event-images/event-image";
 import { bookingStateOf } from "./booking-state";
 import type { PublicEvent, PublicEventSummary, PublicPerformance } from "./contracts";
-import { type Event, locationSelection, performanceLocation } from "./performance";
+import {
+  type Event,
+  locationSelection,
+  performanceDirections,
+  performanceLocation,
+} from "./performance";
 import { performanceCommittedAndHeldTicketCount } from "./reservations";
 import { orderSubchoirs } from "./subchoirs";
 import { events, performances } from "./tables";
@@ -21,6 +29,7 @@ export function toPublicPerformance(
   return {
     id: performance.id,
     ...performanceLocation(performance, event),
+    directions: performanceDirections(performance, event),
     startsAt: performance.startsAt.toISOString(),
     timeZone: performance.timeZone,
     bookingOpensAt: performance.bookingOpensAt?.toISOString() ?? null,
@@ -34,7 +43,7 @@ export function toPublicEvent(
   event: Event,
   shows: Array<{ performance: typeof performances.$inferSelect; reservedTicketCount: number }>,
   now: Date,
-  imageUrl: (version: string) => string,
+  urls: { image: (version: string) => string; poster: (version: string) => string },
 ): PublicEvent {
   return {
     slug: event.slug,
@@ -42,7 +51,8 @@ export function toPublicEvent(
     summary: event.summary,
     body: event.body,
     paymentNote: event.paymentNote,
-    image: event.image && toEventImage(event.image, imageUrl),
+    image: event.image && toEventImage(event.image, urls.image),
+    poster: event.poster && toEventPoster(event.poster, urls.poster),
     freeEntry: event.freeEntry,
     priceClasses: event.priceClasses,
     allowReservations: event.allowReservations,
@@ -124,7 +134,7 @@ function readPerformances(db: Database, eventId: string, includeDrafts: boolean)
 
 /**
  * The published Event at `slug` with its published Performances in start order. `origin` is
- * Bookie's public origin, for the image URL.
+ * Bookie's public origin, for the image and poster URLs.
  */
 export async function findPublicEvent(
   db: Database,
@@ -135,9 +145,10 @@ export async function findPublicEvent(
   if (!event) return null;
   const shows = await readPerformances(db, event.id, false);
   if (shows.length === 0) return null;
-  const result = toPublicEvent(event, shows, now, (version) =>
-    publicImageUrl(origin, slug, version),
-  );
+  const result = toPublicEvent(event, shows, now, {
+    image: (version) => publicImageUrl(origin, slug, version),
+    poster: (version) => publicPosterUrl(origin, slug, version),
+  });
   return live && event.allowOnline && event.currency === "SEK"
     ? { ...result, mollieCheckout: true }
     : result;
@@ -145,7 +156,7 @@ export async function findPublicEvent(
 
 /**
  * The Event as guests would see it, draft Performances included, for the Organizer preview. A
- * draft's image is private, so the preview reads it from the staff route.
+ * draft's image and poster are private, so the preview reads them from the staff route.
  */
 export async function findEventPreview(
   db: Database,
@@ -155,5 +166,8 @@ export async function findEventPreview(
   const [event] = await db.select().from(events).where(eq(events.id, id));
   if (!event) return null;
   const shows = await readPerformances(db, id, true);
-  return toPublicEvent(event, shows, now, (version) => organizerImagePath(id, version));
+  return toPublicEvent(event, shows, now, {
+    image: (version) => organizerImagePath(id, version),
+    poster: (version) => organizerPosterPath(id, version),
+  });
 }

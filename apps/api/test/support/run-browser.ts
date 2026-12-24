@@ -18,6 +18,7 @@ import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "~/features/events/service";
 import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "~/features/ticket-delivery/worker";
+import { createVenues } from "~/features/venues/service";
 import { browserBookingEvents, browserEvent, insertEvent } from "./fixtures";
 import { createTestDatabase } from "./test-db";
 
@@ -91,6 +92,7 @@ async function startSite(template: string): Promise<Site> {
       discounts: createDiscounts(database.db),
       organizerEvents: createOrganizerEvents(database.db),
       eventImages: createEventImages(database.db, createPostgresImageStorage(database.db)),
+      venues: createVenues(database.db),
       ticketDeliveries: createTicketDeliveries(database.db, { onQueued: deliveryWorker.wake }),
       door: { lookup: createDoorLookup(database.db), commands: createDoorCommands(database.db) },
       resolveStaffActor: createStaffResolver(database.db),

@@ -183,13 +183,13 @@ async function addPerformance(eventId: string) {
   return organizerPerformance.parse(await added.json());
 }
 
-function uploadImage(eventId: string) {
+function uploadImage(eventId: string, kind: "image" | "poster" = "image") {
   return async () => {
     const form = new FormData();
     const file = Bun.file(new URL("../../fixtures/images/photo.png", import.meta.url));
     form.set("file", new File([await file.bytes()], "photo.png"));
-    form.set("alt", "Kören");
-    return app.request(`${staffEvents}/${eventId}/image`, {
+    if (kind === "image") form.set("alt", "Kören");
+    return app.request(`${staffEvents}/${eventId}/${kind}`, {
       method: "PUT",
       headers: organizerAuth,
       body: form,
@@ -229,6 +229,8 @@ test("each change the website shows calls it once, after the change commits", as
     send("PATCH", `${staffEvents}/${event.id}/image`, { credit: "Anna Foto" }),
   );
   await expectRevalidations(1, () => send("DELETE", `${staffEvents}/${event.id}/image`));
+  await expectRevalidations(1, uploadImage(event.id, "poster"));
+  await expectRevalidations(1, () => send("DELETE", `${staffEvents}/${event.id}/poster`));
   await expectRevalidations(0, () =>
     send("POST", `/api/staff/performances/${performance.id}/pause`),
   );

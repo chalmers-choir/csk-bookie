@@ -1,0 +1,220 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e802c89f-1f57-4d56-89f5-64c5f516ccb9",
+  "prevIds": ["d096b495-f52b-4979-b99a-2bfb1d43c599"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "venues"],
+      "writes": [
+        "s|tbl|public.venues",
+        "n|tbl|public.venues",
+        "e|tbl|public.venues",
+        "n|rel|public.venues",
+        "n|type|public.venues",
+        "n|rel|public.venues_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "directions"],
+      "writes": [
+        "s|col|public.events.directions",
+        "n|col|public.events.directions",
+        "e|col|public.events.directions"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "performances", "directions"],
+      "writes": [
+        "s|col|public.performances.directions",
+        "n|col|public.performances.directions",
+        "e|col|public.performances.directions"
+      ],
+      "reads": ["n|tbl|public.performances", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "venues", "venues_name_unique"],
+      "writes": [
+        "s|idx|public.venues_name_unique",
+        "n|idx|public.venues_name_unique",
+        "e|idx|public.venues_name_unique",
+        "n|rel|public.venues_name_unique"
+      ],
+      "reads": ["n|tbl|public.venues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "performances"],
+      "writes": [
+        "s|ck|public.performances.performances_directions_need_location",
+        "n|ck|public.performances.performances_directions_need_location",
+        "e|ck|public.performances.performances_directions_need_location",
+        "n|con|public.performances.performances_directions_need_location"
+      ],
+      "reads": [
+        "n|tbl|public.performances",
+        "n|sch|public",
+        "n|col|public.performances.directions",
+        "n|col|public.performances.venue"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "venues",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "directions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "directions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "directions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "venues_name_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "venues",
+        "name": "venues_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "performances",
+        "name": "performances_directions_need_location",
+        "value": "\"directions\" is null or \"venue\" is not null",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

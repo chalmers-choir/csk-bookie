@@ -1,14 +1,20 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { internalError } from "~/errors";
-import { focalPoint } from "~/features/event-images/event-image";
-import { location } from "~/features/events/contracts";
+import { focalPoint, optionalEventPoster } from "~/features/event-images/event-image";
+import { directionsText, location } from "~/features/events/contracts";
 import { currencyCode } from "~/features/events/price-classes";
 import { subchoir } from "~/features/events/subchoirs";
 
 const minorAmount = z.number().int().nonnegative();
 
-/** Bookie's one Location schema, named for the feed, where it is never null. */
-export const websiteLocation = location.openapi("WebsiteLocation");
+/** Bookie's Location and its directions, named for the feed, where it is never null. */
+export const websiteLocation = location
+  .extend({
+    directions: directionsText
+      .nullable()
+      .describe("How to find the Location, as plain text. Null when there is nothing to add."),
+  })
+  .openapi("WebsiteLocation");
 
 export const websitePrice = z
   .strictObject({
@@ -50,6 +56,7 @@ export const websiteConcert = z
         height: z.number().int().positive(),
       })
       .nullable(),
+    poster: optionalEventPoster,
     subchoirs: z
       .array(subchoir)
       .describe("Performing Subchoirs once each, in the Choir website's order"),
