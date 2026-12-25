@@ -138,7 +138,7 @@ export function SaveBar({
       className={cn(
         "z-10 flex flex-wrap items-center gap-3",
         sticky &&
-          "sticky bottom-0 -mx-4 border-t bg-background/85 px-4 py-3 backdrop-blur-md sm:mx-0 sm:px-0",
+          "sticky bottom-0 -mx-4 border-t bg-background/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:mx-0 sm:px-0",
       )}
     >
       {children}
