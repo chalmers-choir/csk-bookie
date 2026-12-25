@@ -7,13 +7,13 @@
   "theme_color": "#eceafb",
   "icons": [
     {
-      "src": "bookie-icon-192.png",
+      "src": "bookie-icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "bookie-icon-512.png",
+      "src": "bookie-icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
