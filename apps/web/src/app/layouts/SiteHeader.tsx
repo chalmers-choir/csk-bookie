@@ -14,7 +14,7 @@ export function SiteHeader({
   children: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+    <header className="sticky top-[env(safe-area-inset-top)] z-40 border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
       <nav
         className="site-width flex h-(--header-height) items-center justify-between gap-4"
         aria-label={navLabel}

@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Without viewport-fit=cover, iOS reports 0 for env(safe-area-inset-*), and iPhone's rounded corners cut off the save bar. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#eceafb" />
     <link rel="icon" type="image/png" sizes="32x32" href="/bookie-favicon.png" />
     <link rel="apple-touch-icon" href="/bookie-apple-touch-icon.png" />
