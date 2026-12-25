@@ -1,5 +1,5 @@
 name: Deploy to shared dev
-run-name: "Deploy ${{ inputs.version || format('from #{0}', github.event.issue.number) }} to dev"
+run-name: "Deploy ${{ inputs.pr && format('#{0}', inputs.pr) || inputs.version || format('from #{0}', github.event.issue.number) }} to dev"
 
 on:
   issue_comment:
@@ -11,6 +11,9 @@ on:
         type: choice
         options: [main, stable]
         default: main
+      pr:
+        description: Or the number of an open pull request, instead of the version above
+        type: string
 
 permissions:
   contents: read
@@ -28,5 +31,5 @@ jobs:
       CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
       app: ${{ github.event.repository.name }}
-      version: ${{ inputs.version }}
-      pr: ${{ format('{0}', github.event.issue.number) }}
+      version: ${{ inputs.pr && 'pull request' || inputs.version }}
+      pr: ${{ format('{0}', github.event.issue.number || inputs.pr) }}
