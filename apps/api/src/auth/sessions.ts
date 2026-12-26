@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { sessionDigest, sessionToken } from "@chalmers-choir/auth";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -19,14 +19,14 @@ export const organizerSessionLifetimeMs = 4 * 60 * 60 * 1000;
 
 /** Stored form of a staff credential. Raw tokens and codes are never persisted. */
 export function credentialDigest(credential: string) {
-  return createHash("sha256").update(credential).digest("hex");
+  return sessionDigest(credential);
 }
 
 export async function issueStaffSession(
   db: Database | Transaction,
   assignment: Pick<typeof staffSessions.$inferInsert, "actorId" | "grantId" | "expiresAt">,
 ) {
-  const token = randomBytes(32).toString("base64url");
+  const token = sessionToken();
   await db.insert(staffSessions).values({ ...assignment, tokenDigest: credentialDigest(token) });
   return token;
 }

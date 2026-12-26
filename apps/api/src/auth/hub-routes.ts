@@ -1,7 +1,7 @@
 import { log } from "~/log";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { isLoginTransaction, type LoginTransaction } from "@chalmers-choir/auth";
 import {
   hubAvailabilityRoute,
   hubCallbackPath,
@@ -15,7 +15,16 @@ import { setStaffSessionCookie } from "./sessions";
 type HubSignIn = ReturnType<typeof createHubSignIn>;
 type HubProblem = "denied" | "failed";
 
-const transactionAge = 600;
+type LoginCookie = LoginTransaction & { challenge?: string; prompt?: "none" };
+function isLoginCookie(value: unknown): value is LoginCookie {
+  if (!isLoginTransaction(value)) return false;
+  const data = value as LoginCookie;
+  return (
+    (data.challenge === undefined || hubCredential.safeParse(data.challenge).success) &&
+    (data.prompt === undefined || data.prompt === "none") &&
+    !(data.challenge && data.prompt)
+  );
+}
 const interactionErrors = new Set([
   "login_required",
   "consent_required",
@@ -58,8 +67,7 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
   });
 
   if (!hub) return;
-  const cookieName = hub.secure ? "__Host-bookie_hub" : "bookie_hub";
-  const cookie = { path: "/", httpOnly: true, sameSite: "Lax", secure: hub.secure } as const;
+  const cookies = hub.cookies;
 
   app.get(hubSignInPath, async (c) => {
     preventCaching(c);
@@ -69,66 +77,63 @@ export function registerHubRoutes(app: OpenAPIHono, hub?: HubSignIn) {
     const prompt = !native && c.req.query("prompt") === "none" ? "none" : undefined;
 
     try {
-      const { authorization, verifier, state, nonce } = await hub.begin(prompt);
-      const expires = Date.now() + transactionAge * 1000;
-      await setSignedCookie(
-        c,
-        cookieName,
-        [verifier, state, nonce, expires, challenge ?? "", prompt ?? ""].join("."),
-        hub.cookieSecret,
-        { ...cookie, maxAge: transactionAge },
-      );
+      const { authorization, transaction } = await hub.begin(prompt);
+      const value = cookies.seal("login", { ...transaction, challenge, prompt });
+      c.header("Set-Cookie", cookies.set("login", value), { append: true });
       return c.redirect(authorization.href, 303);
-    } catch (error) {
-      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
+    } catch {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed" });
       return failure(c, native);
     }
   });
 
   app.get(hubCallbackPath, async (c) => {
     preventCaching(c);
-    const signed = await getSignedCookie(c, hub.cookieSecret, cookieName);
-    deleteCookie(c, cookieName, cookie);
-    const [verifier, state, nonce, expires, challenge, prompt] = signed ? signed.split(".") : [];
+    const value = cookies.read("login", c.req.header("cookie"));
+    const transaction = cookies.open("login", value, isLoginCookie)?.data;
+    c.header("Set-Cookie", cookies.clear("login"), { append: true });
+    const challenge = transaction?.challenge;
     const native = Boolean(challenge);
-    if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
+    if (!transaction) {
       log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
       return failure(c, native);
     }
 
     const { search, searchParams } = new URL(c.req.url);
-    if (searchParams.get("state") !== state) {
+    if (
+      searchParams.getAll("state").length !== 1 ||
+      searchParams.get("state") !== transaction.state
+    ) {
       log.warn("auth.sign_in_failed", { method: "hub", reason: "state_mismatch" });
       return failure(c, native);
     }
     const error = searchParams.get("error");
     if (error !== null) {
-      if (prompt === "none" && interactionErrors.has(error)) {
+      if (transaction.prompt === "none" && interactionErrors.has(error)) {
         return c.redirect("/staff?hub=manual", 303);
       }
       log.warn("auth.sign_in_failed", {
         method: "hub",
         reason: "refused_by_hub",
-        hubError: error.slice(0, 50),
       });
       return failure(c, native);
     }
 
     try {
-      const actorId = await hub.finish(search, { verifier, state, nonce });
-      if (!actorId) {
+      const organizer = await hub.finish(search, transaction);
+      if (!organizer) {
         log.audit("auth.sign_in_denied", { method: "hub" });
         return failure(c, native, "denied");
       }
       if (challenge) {
-        const code = await hub.createHandoff(actorId, challenge);
+        const code = await hub.createHandoff(organizer, challenge);
         return c.redirect(`${nativeCallback}?code=${code}`, 303);
       }
-      const session = await hub.issueWebSession(actorId);
+      const session = await hub.issueWebSession(organizer);
       setStaffSessionCookie(c, session.token, session.expiresAt, hub.secure);
       return c.redirect("/staff", 303);
-    } catch (error) {
-      log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: error });
+    } catch {
+      log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed" });
       return failure(c, native);
     }
   });

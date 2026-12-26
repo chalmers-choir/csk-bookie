@@ -59,6 +59,7 @@ beforeAll(async () => {
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
+    COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
   });
   if (!settings) throw new Error("Missing test Hub settings");
   const { db } = database;
@@ -85,9 +86,10 @@ beforeAll(async () => {
       const form = new URLSearchParams(String(options.body));
       const code = form.get("code") ?? "";
       const params = authorizations.get(code);
-      if (!params) throw new Error("No test authorization for this code");
+      if (!params) return Response.json({ error: "invalid_grant" }, { status: 400 });
       expect(form.get("redirect_uri")).toBe(`${origin}${callbackPath}`);
       expect(challenge(form.get("code_verifier") ?? "")).toBe(params.get("code_challenge") ?? "");
+      authorizations.delete(code); // Hub authorization codes are single-use.
       return Response.json({
         access_token: code,
         token_type: "Bearer",
@@ -128,6 +130,7 @@ async function begin(code: string, options: { challenge?: string; silent?: boole
   expect(url.searchParams.get("prompt")).toBe(options.silent && !options.challenge ? "none" : null);
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   const cookie = start.headers.getSetCookie()[0] ?? "";
+  expect(cookie).toStartWith("__Host-csk-bookie_login=");
   expect(cookie).toContain("SameSite=Lax");
   expect(cookie).toContain("Secure");
   authorizations.set(code, url.searchParams);
@@ -149,6 +152,8 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
   expect(session).toContain("HttpOnly");
   expect(session).toContain("Secure");
   expect(session).toContain("SameSite=Strict");
+  expect(session).toContain("Path=/api/staff");
+  expect(session).toMatch(/Max-Age=1439\d|Max-Age=14400/);
   const sessionHeaders = { cookie: session?.split(";")[0] ?? "" };
   expect(
     await (await app.request("/api/staff/session", { headers: sessionHeaders })).json(),
@@ -159,13 +164,13 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
   expect((await app.request("/api/staff/session", { headers: sessionHeaders })).status).toBe(401);
 });
 
-test("rejects a pre-upgrade Hono transaction cookie without exchanging the authorization code", async () => {
+test("rejects a client-secret-signed transaction cookie without exchanging the authorization code", async () => {
   const { callback, cookie } = await begin("legacy-cookie");
   const separator = cookie.indexOf("=");
   const name = cookie.slice(0, separator);
   const signedValue = decodeURIComponent(cookie.slice(separator + 1));
   const value = signedValue.slice(0, signedValue.lastIndexOf("."));
-  // Hono 4 signed only the value. Hono 5 also binds the cookie name.
+  // The former cookie used the OIDC client secret rather than the dedicated cookie secret.
   const legacySignature = createHmac("sha256", clientSecret).update(value).digest("base64");
   const legacyCookie = `${name}=${encodeURIComponent(`${value}.${legacySignature}`)}`;
   const before = tokenRequests;
@@ -174,6 +179,20 @@ test("rejects a pre-upgrade Hono transaction cookie without exchanging the autho
   expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
   expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   expect(tokenRequests).toBe(before);
+});
+
+test("the provider rejects replay of a used authorization code", async () => {
+  const { callback, cookie } = await begin("provider-single-use");
+  const responses = await Promise.all([
+    app.request(callback, { headers: { cookie } }),
+    app.request(callback, { headers: { cookie } }),
+  ]);
+  expect(responses.map((response) => response.headers.get("location")).sort()).toEqual([
+    "/staff",
+    "/staff?hub=failed",
+  ]);
+  for (const response of responses)
+    expect(response.headers.getSetCookie()[0]).toContain("Max-Age=0");
 });
 
 test("a silent Hub check that requires interaction preserves manual staff sign-in", async () => {
@@ -254,16 +273,13 @@ test("logs why a sign-in failed, without the callback's code", async () => {
     expect(warn.mock.calls).toEqual([
       ["auth.sign_in_failed", { method: "hub", reason: "expired" }],
       ["auth.sign_in_failed", { method: "hub", reason: "state_mismatch" }],
-      [
-        "auth.sign_in_failed",
-        { method: "hub", reason: "refused_by_hub", hubError: "access_denied" },
-      ],
+      ["auth.sign_in_failed", { method: "hub", reason: "refused_by_hub" }],
     ]);
 
     const failing = await begin("wrong-subject");
     await app.request(failing.callback, { headers: { cookie: failing.cookie } });
     expect(error.mock.calls).toEqual([
-      ["auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: expect.any(Error) }],
+      ["auth.sign_in_failed", { method: "hub", reason: "exchange_failed" }],
     ]);
   } finally {
     warn.mockRestore();

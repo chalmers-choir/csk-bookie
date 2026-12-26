@@ -9,6 +9,7 @@ test("the website gets the ID of the request that changed the Event", async () =
     OIDC_ISSUER: "https://hub.example/api/auth",
     OIDC_CLIENT_ID: "bookie",
     OIDC_CLIENT_SECRET: "test-client-secret",
+    COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
     CHOIR_WEBSITE_URL: "https://website.example",
   };
   const sent: Array<string | null> = [];
