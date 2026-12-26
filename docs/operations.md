@@ -91,3 +91,7 @@ Before the doors open, an Organizer downloads **the outage admission list** from
 ## Guest data
 
 Retention runs daily (see [domain](domain.md#guest-data-retention)); the periods are environment variables. Exported admission lists and logs live outside Bookie, so delete lists after the concert. For a guest's request to see or delete their data, look the Booking up by reference and contact an Organizer with database access; Bookie has no self-service.
+
+## Hub sign-in during the Hono 5 upgrade
+
+An in-flight Hub sign-in started under Hono 4 may fail its callback after the upgrade because Hono 5 signs the cookie name as well as its value. Restart sign-in; the short-lived transaction cookie is cleared on failure. Existing staff sessions use opaque database-backed session tokens, not Hono signed cookies, and are unaffected by this signature-format change.

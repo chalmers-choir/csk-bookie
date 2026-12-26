@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "~/app";
 import { createHubSignIn, readHubConfig } from "~/auth/hub-sign-in";
 import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
@@ -157,6 +157,23 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
     (await app.request("/api/staff/sign-out", { method: "POST", headers: sessionHeaders })).status,
   ).toBe(204);
   expect((await app.request("/api/staff/session", { headers: sessionHeaders })).status).toBe(401);
+});
+
+test("rejects a pre-upgrade Hono transaction cookie without exchanging the authorization code", async () => {
+  const { callback, cookie } = await begin("legacy-cookie");
+  const separator = cookie.indexOf("=");
+  const name = cookie.slice(0, separator);
+  const signedValue = decodeURIComponent(cookie.slice(separator + 1));
+  const value = signedValue.slice(0, signedValue.lastIndexOf("."));
+  // Hono 4 signed only the value. Hono 5 also binds the cookie name.
+  const legacySignature = createHmac("sha256", clientSecret).update(value).digest("base64");
+  const legacyCookie = `${name}=${encodeURIComponent(`${value}.${legacySignature}`)}`;
+  const before = tokenRequests;
+  const response = await app.request(callback, { headers: { cookie: legacyCookie } });
+  expect(response.headers.get("location")).toBe("/staff?hub=failed");
+  expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
+  expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  expect(tokenRequests).toBe(before);
 });
 
 test("a silent Hub check that requires interaction preserves manual staff sign-in", async () => {

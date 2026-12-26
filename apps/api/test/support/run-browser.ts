@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
-import { serveStatic } from "hono/bun";
+import { serveStatic } from "@hono/bun";
 import { fileURLToPath } from "node:url";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";

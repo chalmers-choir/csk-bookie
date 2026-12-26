@@ -5,7 +5,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN bun install --frozen-lockfile --filter @csk-bookie/web
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY --from=dependencies /app ./
 COPY VERSION ./
