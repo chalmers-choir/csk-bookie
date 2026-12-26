@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5 AS dependencies
+FROM oven/bun:1.5.0 AS dependencies
 WORKDIR /app
 COPY package.json bun.lock tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
@@ -18,7 +18,7 @@ FROM dependencies AS build
 COPY apps/api apps/api
 RUN bun run --cwd apps/api build
 
-FROM oven/bun:1.4.5
+FROM oven/bun:1.5.0
 WORKDIR /app
 # The release's version (the shared release workflow passes it), reported on /api/health.
 ARG APP_VERSION=dev
