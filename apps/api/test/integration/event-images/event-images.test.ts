@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
+import { configuredImages, garageImages } from "~/features/event-images/garage";
 import { createEventImages } from "~/features/event-images/service";
 import { createPostgresImageStorage, type ImageStorage } from "~/features/event-images/storage";
 import { publicEvent } from "~/features/events/contracts";
@@ -24,6 +25,13 @@ let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
 let organizerAuth: Record<string, string>;
 let storage: ImageStorage;
+const useGarage = process.env.TEST_IMAGE_GARAGE === "1";
+async function expectRetired(id: string) {
+  if (useGarage) {
+    // Origins already return 404. Bytes stay available for paired recovery.
+    expect(await storage.get(id)).not.toBeNull();
+  } else expect(await storage.get(id)).toBeNull();
+}
 const storedKeys: string[] = [];
 let slugCount = 0;
 
@@ -32,11 +40,14 @@ beforeAll(async () => {
   const { db } = database;
   await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
   await seedLocalStaff(db);
-  const postgresStorage = createPostgresImageStorage(db);
+  if (useGarage) expect(process.env.S3_BUCKET).toMatch(/^fixture-[a-f0-9]{16}$/);
+  const provider = useGarage
+    ? garageImages(db, configuredImages({ ...process.env, ENVIRONMENT: "test" }))
+    : createPostgresImageStorage(db);
   storage = {
-    ...postgresStorage,
+    ...provider,
     async put(file) {
-      const key = await postgresStorage.put(file);
+      const key = await provider.put(file);
       storedKeys.push(key);
       return key;
     },
@@ -287,7 +298,7 @@ test("replacing or removing the image gives it a new URL and deletes the old fil
     credit: "Anna Foto",
     focalPoint: { x: 50, y: 50 },
   });
-  expect(await storage.get(firstKey)).toBeNull();
+  await expectRetired(firstKey);
   const firstVersion = first.url.split("/").at(-1);
   await expectError(
     await app.request(`/api/events/${event.slug}/image/${firstVersion}`),
@@ -301,7 +312,7 @@ test("replacing or removing the image gives it a new URL and deletes the old fil
   const replacedKey = storedKeys.at(-1)!;
   const removed = await updatedEvent(await send("DELETE", `${staffEvents}/${event.id}/image`));
   expect(removed.image).toBeNull();
-  expect(await storage.get(replacedKey)).toBeNull();
+  await expectRetired(replacedKey);
   await expectError(
     await app.request(`/api/events/${event.slug}/image/${replacedVersion}`),
     404,
@@ -348,7 +359,7 @@ test("a failed upload leaves no stored file behind", async () => {
     409,
     "EVENT_IMAGE_ALT_REQUIRED",
   );
-  expect(await storage.get(storedKeys.at(-1)!)).toBeNull();
+  await expectRetired(storedKeys.at(-1)!);
   expect(await storage.get(keep)).not.toBeNull();
 });
 
@@ -380,7 +391,7 @@ test("an Event has a poster beside its image, and each is replaced on its own", 
 
   const replaced = await updatedEvent(await poster("photo-lossy.webp"));
   expect(replaced.image).toEqual(image);
-  expect(await storage.get(firstKey)).toBeNull();
+  await expectRetired(firstKey);
   const version = replaced.poster!.url.split("/").at(-1);
   const publicUrl = `/api/events/${event.slug}/poster/${version}`;
   await expectError(await app.request(publicUrl), 404, "EVENT_NOT_FOUND");
@@ -400,12 +411,12 @@ test("an Event has a poster beside its image, and each is replaced on its own", 
   const posterKey = storedKeys.at(-1)!;
   const removed = await updatedEvent(await send("DELETE", `${staffEvents}/${event.id}/poster`));
   expect(removed).toMatchObject({ poster: null, image });
-  expect(await storage.get(posterKey)).toBeNull();
+  await expectRetired(posterKey);
   expect(await storage.get(imageKey)).not.toBeNull();
 });
 
 test("a poster for a missing Event is refused and keeps no copy", async () => {
   const missing = await upload(crypto.randomUUID(), "photo.png", {}, undefined, "poster");
   await expectError(missing, 404, "EVENT_NOT_FOUND");
-  expect(await storage.get(storedKeys.at(-1)!)).toBeNull();
+  await expectRetired(storedKeys.at(-1)!);
 });

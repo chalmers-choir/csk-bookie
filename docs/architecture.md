@@ -91,3 +91,6 @@ Never switch back to stale image_files. Do not delete source data in this operat
 For local verification use a disposable loopback TEST_DATABASE_URL and the
 [Garage wrapper](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md#disposable-tests)
 with `bun scripts/test-images.ts` from apps/api.
+Run the same wrapper with `env TEST_IMAGE_GARAGE=1 bun test test/integration/event-images test/integration/website`
+to exercise authenticated and public HTTP behavior against Garage. Without this switch the same
+suite checks the original provider.
