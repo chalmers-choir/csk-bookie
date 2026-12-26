@@ -14,7 +14,7 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/auth": "github:chalmers-choir/csk-shared#bb25bfdb2ef169dc6c3b96a7af2c8cda58af5e46",
+        "@chalmers-choir/auth": "0.1.1",
         "@chalmers-choir/logging": "0.3.0",
         "@chalmers-choir/maintenance": "0.3.0",
         "@chalmers-choir/storage": "0.1.0",
@@ -88,7 +88,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.6.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ=="],
 
-    "@chalmers-choir/auth": ["@chalmers-choir/auth@github:chalmers-choir/csk-shared#bb25bfd", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" } }, "chalmers-choir-csk-shared-bb25bfd", "sha512-mcczlfD4iuzN2s+kYrKWxpFRhAWVan5vmckfLdioZQGvJbkZVhXIdvL+G/VU6ugzKB6EnfVzfpZlZDrAXyy3UA=="],
+    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.1.1", "", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" } }, "sha512-vhgdn04vs2A9Q4JeTcNNo4rbp3yBe4BpIDaxOLpNkFEANoojrgerI4UNbR2qY2PrawgNnHIx8Ondvx1uNLRO2Q=="],
 
     "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-ZbkYzdwHoIZeLsy6TM/as+oqtnHL6CALit45y0deushtsMGf6YEqR4iMLp3gsZPCPuXEskZqqS8safWXEdaH0Q=="],
 

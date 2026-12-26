@@ -17,7 +17,7 @@
     "test:integration": "bun test ./test/integration/"
   },
   "dependencies": {
-    "@chalmers-choir/auth": "github:chalmers-choir/csk-shared#bb25bfdb2ef169dc6c3b96a7af2c8cda58af5e46",
+    "@chalmers-choir/auth": "0.1.1",
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
     "@chalmers-choir/storage": "0.1.0",
