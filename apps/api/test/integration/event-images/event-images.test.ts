@@ -420,3 +420,28 @@ test("a poster for a missing Event is refused and keeps no copy", async () => {
   await expectError(missing, 404, "EVENT_NOT_FOUND");
   await expectRetired(storedKeys.at(-1)!);
 });
+
+test("racing replacements preserve the winning version and only retire superseded images", async () => {
+  const { event, performance } = await newShow();
+  await updatedEvent(await upload(event.id, "photo.png", { alt: "Kören" }));
+  expect((await send("POST", `/api/staff/performances/${performance.id}/publish`)).status).toBe(
+    200,
+  );
+  const before = storedKeys.length;
+  const responses = await Promise.all([
+    upload(event.id, "photo.png"),
+    upload(event.id, "photo-lossy.webp"),
+  ]);
+  for (const response of responses) expect(response.status).toBe(200);
+  const current = publicEvent.parse(await (await app.request(`/api/events/${event.slug}`)).json());
+  const version = current.image!.url.split("/").at(-1);
+  expect((await app.request(`/api/events/${event.slug}/image/${version}`)).status).toBe(200);
+  expect(new Set(storedKeys.slice(before)).size).toBe(2);
+  if (useGarage) {
+    const { sql } = await import("drizzle-orm");
+    const rows = await database.db.execute(
+      sql`select state from image_objects where id in (${storedKeys[before]},${storedKeys[before + 1]}) order by state`,
+    );
+    expect(rows.map((row) => row.state)).toEqual(["live", "retired"]);
+  }
+});
