@@ -66,6 +66,10 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await page.getByLabel("Seats").fill(String(capacity));
   await page.getByRole("button", { name: "Add performance" }).click();
   await expect(performances(page)).toHaveCount(1);
+  // The animated add form can still be mounted when the new row is ready to edit.
+  await expect(
+    page.getByRole("heading", { name: /^Add (the first|a) performance$/, includeHidden: true }),
+  ).toHaveCount(0);
   await expect(performances(page).first()).toContainText("Draft");
   await expect(performances(page).first()).toContainText("Chalmers Kårhus");
 }

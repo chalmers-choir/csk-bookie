@@ -47,7 +47,7 @@ The harness reads `TEST_DATABASE_URL` and refuses anything but a server on this 
 
 ## Change the HTTP contract
 
-The API's route definitions are the single source of the contract. After changing one:
+The API's route definitions are the single source of the contract. Hey API needs the TypeScript 6 JavaScript compiler API, so the generator uses a separate frozen lockfile at `tools/openapi-client` while the applications use TypeScript 7. The generation command installs those dependencies automatically. After changing a route:
 
 1. Run `bun run generate:api`. It exports [contracts/openapi.json](../contracts/openapi.json) (OpenAPI 3.0.3) from the assembled app, without listening or connecting to PostgreSQL, and regenerates the [browser SDK](../apps/web/src/api/generated/).
 2. Run `bun run typecheck`. The web check covers the SDK and its callers.
