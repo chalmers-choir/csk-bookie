@@ -14,7 +14,7 @@ COPY releases-organizers releases-organizers
 COPY apps/web apps/web
 RUN npm run build --workspace @csk-bookie/web
 
-FROM caddy:2-alpine
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/web/dist /srv
 ARG APP_VERSION=dev
