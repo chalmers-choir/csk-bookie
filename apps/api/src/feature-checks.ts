@@ -10,6 +10,7 @@ import type { WebsiteConfig } from "./features/website/revalidation";
  */
 export function createFeatureChecks({
   database,
+  images,
   origin,
   hub,
   mail,
@@ -17,6 +18,7 @@ export function createFeatureChecks({
   website,
 }: {
   database: () => PromiseLike<unknown>;
+  images?: () => Promise<void>;
   origin?: string;
   hub?: HubConfig;
   mail?: SmtpSettings | null;
@@ -26,6 +28,7 @@ export function createFeatureChecks({
   const mollieKey = mollie?.liveKey ?? mollie?.testKey;
   return [
     { feature: "database", run: database },
+    ...(images ? [{ feature: "images", run: images }] : []),
     // Through the proxy and the web container, as a visitor would.
     {
       feature: "public-address",

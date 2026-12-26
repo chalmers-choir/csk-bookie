@@ -63,3 +63,31 @@ Each feature under [apps/api/src/features](../apps/api/src/features/) owns its r
 4. The [event route](../apps/api/src/features/events/routes.ts) reads the slug and the [service](../apps/api/src/features/events/service.ts) returns only published Events, projecting the declared fields. Draft and missing Events return the same 404.
 
 In production, PostgreSQL sits on an internal network. Releases apply migrations with a schema-owning role before the new API starts, and the API connects with a role that only has data access. See [deploy](../deploy/README.md).
+
+## Event image storage
+
+PostgreSQL remains the active provider until the controlled cutover. With `IMAGE_STORAGE=garage`
+the server validates the environment binding, keeps versioned URLs unchanged and writes immutable
+`event-images/<uuid>` objects. A pending row precedes each write. The Event transaction promotes
+the verified candidate and retires its predecessor. The independent image_cleanup job takes row
+locks, skips live references, retries failures and logs waiting and deleted counts. Alert on
+job.failed or sustained backlog. Pending uploads get a day and retired versions 90 days.
+Do not enable if paired restore windows plus lag exceed that retention.
+
+### Cutover
+
+First verify [paired recovery](https://github.com/chalmers-choir/csk-infra/issues/70) in isolation.
+Stop all API versions, image writers and cleanup. Keep them stopped through verification.
+Apply the schema normally. In a maintenance container from apps/api, with the intended database
+and scoped Garage binding, run `bun scripts/copy-images.ts --copy-quiesced` then
+`bun scripts/copy-images.ts --verify`. Investigate missing sources, orphans and any mismatch.
+The operation checks both reference types and never replaces an existing mismatched object.
+Rerun after interruption. Keep image_files intact. Start only Garage-enabled API instances,
+check the images feature and sample public and organizer reads before reopening writes.
+Before new writes, revert by restarting all instances in postgres mode. After new writes,
+keep Garage mode, stop writers and recover the matching pair plus verified later writes forward.
+Never switch back to stale image_files. Do not delete source data in this operation.
+
+For local verification use a disposable loopback TEST_DATABASE_URL and the
+[Garage wrapper](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md#disposable-tests)
+with `bun scripts/test-images.ts` from apps/api.
