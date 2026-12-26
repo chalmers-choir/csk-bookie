@@ -2,6 +2,7 @@ import { sessionDigest, sessionToken } from "@chalmers-choir/auth";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
+import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
 import { performances } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
@@ -12,9 +13,7 @@ import {
   staffSessions,
 } from "./tables";
 
-export const staffSessionCookie = "__Host-csk-bookie_session";
-export const localStaffSessionCookie = "csk-bookie_session";
-const cookieName = (secure: boolean) => (secure ? staffSessionCookie : localStaffSessionCookie);
+export const staffSessionCookie = "bookie_staff_session";
 export const volunteerGrantLifetimeMs = 6 * 60 * 60 * 1000;
 export const organizerSessionLifetimeMs = 4 * 60 * 60 * 1000;
 
@@ -25,45 +24,30 @@ export function credentialDigest(credential: string) {
 
 export async function issueStaffSession(
   db: Database | Transaction,
-  assignment: Pick<
-    typeof staffSessions.$inferInsert,
-    "actorId" | "grantId" | "expiresAt" | "hubSessionId" | "hubAuthenticatedAt"
-  >,
+  assignment: Pick<typeof staffSessions.$inferInsert, "actorId" | "grantId" | "expiresAt">,
 ) {
   const token = sessionToken();
   await db.insert(staffSessions).values({ ...assignment, tokenDigest: credentialDigest(token) });
   return token;
 }
 
-function presentedToken(headers: Headers, secure: boolean) {
+function presentedToken(headers: Headers) {
   const authorization = headers.get("authorization");
-  // Never accept a non-Host cookie on a deployment, or duplicate cookies.
-  const prefix = cookieName(secure) + "=";
-  const values = (headers.get("cookie") ?? "")
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part.startsWith(prefix));
   const token = authorization
     ? /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization)?.[1]
-    : values.length === 1
-      ? values[0]?.slice(prefix.length)
-      : undefined;
+    : parse(headers.get("cookie") ?? "", staffSessionCookie)[staffSessionCookie];
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
 }
 
 /** End the session presented in the request, if any. Credentials behind it stay usable. */
-export async function endStaffSession(
-  db: Database | Transaction,
-  headers: Headers,
-  secure = false,
-) {
-  const token = presentedToken(headers, secure);
+export async function endStaffSession(db: Database | Transaction, headers: Headers) {
+  const token = presentedToken(headers);
   if (token) {
     await db.delete(staffSessions).where(eq(staffSessions.tokenDigest, credentialDigest(token)));
   }
 }
 
-const cookieOptions = { path: "/", httpOnly: true, sameSite: "Lax" } as const;
+const cookieOptions = { path: "/api/staff", httpOnly: true, sameSite: "Strict" } as const;
 const maxCookieAgeSeconds = 400 * 24 * 60 * 60;
 
 /** The server-side session expiry stays authoritative; the cookie only tracks it. */
@@ -74,29 +58,26 @@ export function setStaffSessionCookie(
   secure = new URL(c.req.url).protocol === "https:",
 ) {
   const secondsLeft = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
-  setCookie(c, cookieName(secure), token, {
+  setCookie(c, staffSessionCookie, token, {
     ...cookieOptions,
     secure,
     maxAge: Math.min(maxCookieAgeSeconds, Math.max(0, secondsLeft)),
   });
 }
 
-export function clearStaffSessionCookie(
-  c: Context,
-  secure = new URL(c.req.url).protocol === "https:",
-) {
-  deleteCookie(c, cookieName(secure), { ...cookieOptions, secure });
+export function clearStaffSessionCookie(c: Context) {
+  deleteCookie(c, staffSessionCookie, {
+    ...cookieOptions,
+    secure: new URL(c.req.url).protocol === "https:",
+  });
 }
 
 export function createStaffResolver(
   db: Database,
-  {
-    now: clock = () => new Date(),
-    secureCookie = false,
-  }: { now?: () => Date; secureCookie?: boolean } = {},
+  { now: clock = () => new Date() }: { now?: () => Date } = {},
 ): ResolveStaffActor {
   return async (headers) => {
-    const token = presentedToken(headers, secureCookie);
+    const token = presentedToken(headers);
     if (!token) return null;
 
     const now = clock();

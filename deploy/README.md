@@ -36,18 +36,19 @@ Bookie requests `openid profile`. The Hub releases `https://chalmerssangkor.se/c
 
 Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `PUBLIC_HOST`.
 
-| Variable             | Value                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `APP_ORIGIN`         | The public Bookie origin, such as `https://tickets.example.org`.                                               |
-| `OIDC_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`. |
-| `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
-| `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
+| Variable             | Value                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_ORIGIN`         | The public Bookie origin, such as `https://tickets.example.org`.                                                               |
+| `OIDC_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`.                 |
+| `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                                 |
+| `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                                     |
+| `COOKIE_SECRET`      | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
 
-| `COOKIE_SECRET` | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
+Configure this secret before deploying the shared auth client. An in-progress Hub login will need to restart after the update; existing staff sessions, volunteer access and native bearer sessions remain unchanged. OIDC back-channel logout is deferred to separate work.
 
-Set the new cookie secret in every deployed environment before rolling out the shared auth client. Existing browser staff sessions and in-progress logins use different cookie names, so staff and Volunteers must sign in again in browsers. Existing native bearer sessions remain unchanged. The Bookie Organizer session stays at four hours until Hub back-channel logout and role-change revocation have been verified. Volunteer and local-development lifetimes are separate.
+The shared package uses its standard host-only login transaction cookie; Bookie deliberately retains the existing opaque staff session cookie scoped to `/api/staff` with `SameSite=Strict`, since Organizer and Volunteer staff use the same database-backed session mechanism. This avoids broadening cookie scope or changing volunteer sign-in and native bearer flows during adoption.
 
-The OpenID Connect back-channel logout receiver is `${APP_ORIGIN}/api/staff/hub/backchannel-logout`. Do not register this URL until Hub's logout-token producer is verified. It verifies Hub signatures and revokes only matching Hub staff sessions and pending native handoffs. Until both ends are enabled and tested, Hub eligibility is checked again at the next sign-in.
+The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
 
 ## Connect the Choir website
 

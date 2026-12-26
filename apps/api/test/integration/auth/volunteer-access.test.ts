@@ -134,8 +134,8 @@ async function cookie(code: string) {
   expect(response.status).toBe(200);
   const setCookie = response.headers.get("set-cookie") ?? "";
   expect(setCookie).toContain("HttpOnly");
-  expect(setCookie).toContain("SameSite=Lax");
-  expect(setCookie).toContain("Path=/;");
+  expect(setCookie).toContain("SameSite=Strict");
+  expect(setCookie).toContain("Path=/api/staff");
   expect(await response.json()).toEqual({ role: "door" });
   return { cookie: setCookie.split(";")[0]! };
 }

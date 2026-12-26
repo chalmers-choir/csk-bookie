@@ -147,7 +147,7 @@ test("issues an HTTP-only Organizer session with access across Events", async ()
   expect(await response.json()).toEqual({ role: "organizer" });
   const cookie = response.headers.get("set-cookie");
   expect(cookie).toContain("HttpOnly");
-  expect(cookie).toContain("SameSite=Lax");
+  expect(cookie).toContain("SameSite=Strict");
   const headers = { cookie: cookie?.split(";")[0] ?? "" };
 
   const session = await app.request("/api/staff/session", { headers });

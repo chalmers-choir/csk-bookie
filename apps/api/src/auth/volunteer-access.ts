@@ -82,10 +82,7 @@ type GrantRow = Awaited<ReturnType<typeof selectGrants>>[number];
  */
 export function createVolunteerAccess(
   db: Database | Transaction,
-  {
-    now = () => new Date(),
-    secureCookie = false,
-  }: { now?: () => Date; secureCookie?: boolean } = {},
+  { now = () => new Date() }: { now?: () => Date } = {},
 ) {
   async function assigned(db: Database | Transaction, grantId: string) {
     return db
@@ -307,7 +304,7 @@ export function createVolunteerAccess(
 
   /** End the presented staff session. The code stays usable until rotation, revocation or cutoff. */
   function signOut(headers: Headers) {
-    return endStaffSession(db, headers, secureCookie);
+    return endStaffSession(db, headers);
   }
 
   return { list, issue, updateAssignments, rotate, revoke, signIn, signOut };

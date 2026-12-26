@@ -9,7 +9,7 @@
       "staffCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__Host-csk-bookie_session"
+        "name": "bookie_staff_session"
       },
       "staffBearer": {
         "type": "http",

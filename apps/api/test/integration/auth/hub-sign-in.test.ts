@@ -2,15 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "~/app";
 import { createHubSignIn, readHubConfig } from "~/auth/hub-sign-in";
-import {
-  createStaffResolver,
-  issueStaffSession,
-  staffSessionCookie,
-  localStaffSessionCookie,
-} from "~/auth/sessions";
-import { staffActors, staffSessions, hubLogoutEvents } from "~/auth/tables";
-import { eq } from "drizzle-orm";
-import { logoutEventName } from "@chalmers-choir/auth";
+import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { log } from "~/log";
 import { createPublicBooking } from "~/features/bookings/public-service";
@@ -30,7 +22,6 @@ const kid = "integration-test";
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
 let tokenRequests = 0;
-let jwksUnavailable = false;
 const authorizations = new Map<string, URLSearchParams>();
 
 const userInfoClaims: Record<string, Record<string, unknown>> = {
@@ -43,7 +34,7 @@ function challenge(verifier: string) {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
-function idToken(params: URLSearchParams, sub: string, sid = "test-hub-session") {
+function idToken(params: URLSearchParams, sub: string) {
   const now = Math.floor(Date.now() / 1000);
   const body = [
     { alg: "EdDSA", kid },
@@ -54,7 +45,6 @@ function idToken(params: URLSearchParams, sub: string, sid = "test-hub-session")
       iat: now,
       exp: now + 300,
       nonce: params.get("nonce"),
-      sid,
     },
   ]
     .map((value) => Buffer.from(JSON.stringify(value)).toString("base64url"))
@@ -85,7 +75,6 @@ beforeAll(async () => {
       });
     }
     if (url === `${issuer}/jwks`) {
-      if (jwksUnavailable) return new Response(null, { status: 503 });
       return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid }] });
     }
     if (url === tokenEndpoint) {
@@ -97,32 +86,20 @@ beforeAll(async () => {
       const form = new URLSearchParams(String(options.body));
       const code = form.get("code") ?? "";
       const params = authorizations.get(code);
-      if (!params) throw new Error("No test authorization for this code");
+      if (!params) return Response.json({ error: "invalid_grant" }, { status: 400 });
       expect(form.get("redirect_uri")).toBe(`${origin}${callbackPath}`);
       expect(challenge(form.get("code_verifier") ?? "")).toBe(params.get("code_challenge") ?? "");
+      authorizations.delete(code); // Hub authorization codes are single-use.
       return Response.json({
         access_token: code,
         token_type: "Bearer",
-        id_token: idToken(
-          params,
-          code.startsWith("logout-") ? "logout-user" : "test-hub-user",
-          code.startsWith("logout-b")
-            ? "logout-session-b"
-            : code.startsWith("logout-")
-              ? "logout-session-a"
-              : "test-hub-session",
-        ),
+        id_token: idToken(params, "test-hub-user"),
       });
     }
     if (url === userInfoEndpoint) {
       const code = new Headers(options.headers).get("authorization")?.slice("Bearer ".length);
       return Response.json({
-        sub:
-          code === "wrong-subject"
-            ? "other-user"
-            : code?.startsWith("logout-")
-              ? "logout-user"
-              : "test-hub-user",
+        sub: code === "wrong-subject" ? "other-user" : "test-hub-user",
         name: "Test Organizer",
         ...(userInfoClaims[code ?? ""] ?? { [rolesClaim]: ["organizer"] }),
       });
@@ -131,8 +108,8 @@ beforeAll(async () => {
   });
   app = createApp({
     reserveBooking: createPublicBooking(db),
-    resolveStaffActor: createStaffResolver(db, { secureCookie: true }),
-    volunteerAccess: createVolunteerAccess(db, { secureCookie: true }),
+    resolveStaffActor: createStaffResolver(db),
+    volunteerAccess: createVolunteerAccess(db),
     hubSignIn,
   });
 }, 30_000);
@@ -174,30 +151,13 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
     .find((value) => value.startsWith(`${staffSessionCookie}=`));
   expect(session).toContain("HttpOnly");
   expect(session).toContain("Secure");
-  expect(session).toContain("SameSite=Lax");
-  expect(session).toContain("Path=/");
+  expect(session).toContain("SameSite=Strict");
+  expect(session).toContain("Path=/api/staff");
   expect(session).toMatch(/Max-Age=1439\d|Max-Age=14400/);
   const sessionHeaders = { cookie: session?.split(";")[0] ?? "" };
   expect(
     await (await app.request("/api/staff/session", { headers: sessionHeaders })).json(),
   ).toMatchObject({ role: "organizer" });
-  // HTTPS deployments reject the local (not __Host-bound) name.
-  expect(
-    (
-      await app.request("/api/staff/session", {
-        headers: {
-          cookie: sessionHeaders.cookie.replace(staffSessionCookie, localStaffSessionCookie),
-        },
-      })
-    ).status,
-  ).toBe(401);
-  expect(
-    (
-      await app.request("/api/staff/session", {
-        headers: { cookie: sessionHeaders.cookie + "; " + sessionHeaders.cookie },
-      })
-    ).status,
-  ).toBe(401);
   expect(
     (await app.request("/api/staff/sign-out", { method: "POST", headers: sessionHeaders })).status,
   ).toBe(204);
@@ -219,6 +179,20 @@ test("rejects a client-secret-signed transaction cookie without exchanging the a
   expect(response.headers.get("set-cookie")).not.toContain(`${staffSessionCookie}=`);
   expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   expect(tokenRequests).toBe(before);
+});
+
+test("the provider rejects replay of a used authorization code", async () => {
+  const { callback, cookie } = await begin("provider-single-use");
+  const responses = await Promise.all([
+    app.request(callback, { headers: { cookie } }),
+    app.request(callback, { headers: { cookie } }),
+  ]);
+  expect(responses.map((response) => response.headers.get("location")).sort()).toEqual([
+    "/staff",
+    "/staff?hub=failed",
+  ]);
+  for (const response of responses)
+    expect(response.headers.getSetCookie()[0]).toContain("Max-Age=0");
 });
 
 test("a silent Hub check that requires interaction preserves manual staff sign-in", async () => {
@@ -311,132 +285,4 @@ test("logs why a sign-in failed, without the callback's code", async () => {
     warn.mockRestore();
     error.mockRestore();
   }
-});
-
-test("consumes one browser login transaction atomically even when the IdP permits re-exchange", async () => {
-  const { callback, cookie } = await begin("replay-transaction");
-  const before = tokenRequests;
-  const responses = await Promise.all([
-    app.request(callback, { headers: { cookie } }),
-    app.request(callback, { headers: { cookie } }),
-  ]);
-  expect(tokenRequests - before).toBe(1);
-  expect(responses.map((response) => response.headers.get("location")).sort()).toEqual([
-    "/staff",
-    "/staff?hub=failed",
-  ]);
-});
-
-test("valid logout revokes exactly matching Hub sessions and handoff; invalid tokens and replay do not revoke others", async () => {
-  async function browser(code: string) {
-    const { callback, cookie } = await begin(code);
-    const response = await app.request(callback, { headers: { cookie } });
-    const session = response.headers
-      .getSetCookie()
-      .find((value) => value.startsWith(staffSessionCookie + "="));
-    if (!session) throw Error("Expected session");
-    return { cookie: session.split(";")[0]! };
-  }
-  const a = await browser("logout-a-web");
-  const b = await browser("logout-b-web");
-  const verifier = "n".repeat(43);
-  const started = await begin("logout-a-native", { challenge: challenge(verifier) });
-  const handoff = new URL(
-    (await app.request(started.callback, { headers: { cookie: started.cookie } })).headers.get(
-      "location",
-    )!,
-  ).searchParams.get("code")!;
-  const [localActor] = await database.db
-    .insert(staffActors)
-    .values({
-      providerIssuer: "bookie:local-test",
-      providerSubject: "not-hub",
-      role: "organizer",
-    })
-    .returning({ id: staffActors.id });
-  const local = await issueStaffSession(database.db, {
-    actorId: localActor!.id,
-    expiresAt: new Date(Date.now() + 60000),
-  });
-  const localHeaders = { authorization: `Bearer ${local}` };
-  const status = async (headers: HeadersInit) =>
-    (await app.request("/api/staff/session", { headers })).status;
-  const now = Math.floor(Date.now() / 1000);
-  const claims = {
-    iss: issuer,
-    aud: clientId,
-    sub: "logout-user",
-    sid: "logout-session-a",
-    iat: now,
-    jti: "test-logout-jti",
-    events: { [logoutEventName]: {} },
-  };
-  const jwt = (overrides: Record<string, unknown> = {}) => {
-    const body = [
-      { alg: "EdDSA", kid },
-      { ...claims, ...overrides },
-    ]
-      .map((value) => Buffer.from(JSON.stringify(value)).toString("base64url"))
-      .join(".");
-    return (
-      body + "." + sign(null, new TextEncoder().encode(body), privateKey).toString("base64url")
-    );
-  };
-  const logout = (token: string) =>
-    app.request("/api/staff/hub/backchannel-logout", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ logout_token: token }),
-    });
-  jwksUnavailable = true;
-  try {
-    expect((await logout(jwt())).status).toBe(503);
-    expect(await status(a)).toBe(200);
-  } finally {
-    jwksUnavailable = false;
-  }
-  for (const token of [
-    jwt({ aud: "different-client" }),
-    jwt({ nonce: "not-a-logout" }),
-    jwt({ events: {} }),
-    jwt({ iat: now - 3600 }),
-    jwt({ sid: undefined, sub: undefined }),
-  ]) {
-    expect((await logout(token)).status).toBe(400);
-    expect(await status(a)).toBe(200);
-  }
-  const matchingSessions = await database.db
-    .select()
-    .from(staffSessions)
-    .where(eq(staffSessions.hubSessionId, "logout-session-a"));
-  expect(matchingSessions.every((session) => session.hubAuthenticatedAt instanceof Date)).toBe(
-    true,
-  );
-  expect((await logout(jwt())).status).toBe(200);
-  expect(await status(a)).toBe(401);
-  expect(await status(b)).toBe(200);
-  expect(await status(localHeaders)).toBe(200);
-  expect(
-    (
-      await app.request("/api/staff/hub/redeem", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: handoff, verifier }),
-      })
-    ).status,
-  ).toBe(401);
-  expect((await logout(jwt())).status).toBe(200);
-  expect(await status(b)).toBe(200);
-  expect(
-    (
-      await database.db
-        .select()
-        .from(hubLogoutEvents)
-        .where(eq(hubLogoutEvents.jti, "test-logout-jti"))
-    ).length,
-  ).toBe(1);
-  // Subject-only role change revokes the other Hub session without touching a local session.
-  expect((await logout(jwt({ sid: undefined, jti: "role-change-jti" }))).status).toBe(200);
-  expect(await status(b)).toBe(401);
-  expect(await status(localHeaders)).toBe(200);
 });
