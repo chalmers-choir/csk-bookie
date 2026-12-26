@@ -19,7 +19,7 @@
   "dependencies": {
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
-    "@hono/zod-openapi": "1.6.3",
+    "@hono/zod-openapi": "1.7.0",
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.22",
     "drizzle-orm": "1.0.0-rc.6",
