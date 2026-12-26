@@ -1,3 +1,4 @@
+import { configuredImages, garageImages, imageCleanup } from "./features/event-images/garage";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
@@ -58,6 +59,9 @@ export function createRuntime(
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env, hubConfig);
+  const objects = env.IMAGE_STORAGE === "garage" ? configuredImages(env) : undefined;
+  if (env.IMAGE_STORAGE && !objects && env.IMAGE_STORAGE !== "postgres")
+    throw Error("Invalid IMAGE_STORAGE");
   const { db, close } = connectDatabase(databaseUrl);
 
   const deliveryWorker = mailConfig
@@ -95,15 +99,27 @@ export function createRuntime(
     finance: bookingFinance,
   });
   const retention = createRetention(db, readRetentionPolicy(env));
-  const maintenance = enableTicketDelivery
-    ? createMaintenance([
-        ...(liveProvider
-          ? [{ name: "payment_reconciliation", everyMs: 10 * 60_000, run: reconciliation.run }]
-          : []),
-        deliveryBacklogJob(db),
-        { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
-      ])
-    : null;
+  const maintenance =
+    enableTicketDelivery || objects
+      ? createMaintenance([
+          ...(objects ? [imageCleanup(db, objects)] : []),
+          ...(enableTicketDelivery
+            ? [
+                ...(liveProvider
+                  ? [
+                      {
+                        name: "payment_reconciliation",
+                        everyMs: 10 * 60_000,
+                        run: reconciliation.run,
+                      },
+                    ]
+                  : []),
+                deliveryBacklogJob(db),
+                { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
+              ]
+            : []),
+        ])
+      : null;
   const checkDatabase = () => db.execute(sql`select 1`);
   const app = createApp({
     checkDatabase,
@@ -127,7 +143,11 @@ export function createRuntime(
     },
     discounts: createDiscounts(db),
     organizerEvents,
-    eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
+    eventImages: createEventImages(
+      db,
+      objects ? garageImages(db, objects) : createPostgresImageStorage(db),
+      { onWebsiteChange },
+    ),
     venues: createVenues(db),
     websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: readBookieOrigin(env),
@@ -157,6 +177,7 @@ export function createRuntime(
   }
   const featureChecks = createFeatureChecks({
     database: checkDatabase,
+    images: objects?.ready,
     origin: env.APP_ORIGIN,
     hub: hubConfig,
     mail: mailConfig,

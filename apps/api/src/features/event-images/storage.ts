@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { bytea, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { Database } from "~/db/client";
+import type { Transaction, Database } from "~/db/client";
 import type { ImageContentType } from "./image-file";
 
 export interface StoredImageFile {
@@ -13,6 +13,7 @@ export interface StoredImageFile {
  * storage replaces this file. Keys are internal and never leave Bookie.
  */
 export interface ImageStorage {
+  transition?(tx: Transaction, previous?: string, next?: string): Promise<void>;
   put(file: StoredImageFile): Promise<string>;
   get(key: string): Promise<StoredImageFile | null>;
   delete(key: string): Promise<void>;
@@ -48,3 +49,9 @@ export function createPostgresImageStorage(db: Database): ImageStorage {
     },
   };
 }
+
+export const imageObjects = snakeCase.table("image_objects", {
+  id: uuid().primaryKey(),
+  state: text().notNull(),
+  retireAt: timestamp({ withTimezone: true }),
+});

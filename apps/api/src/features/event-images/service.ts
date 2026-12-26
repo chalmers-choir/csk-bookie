@@ -96,6 +96,7 @@ export function createEventImages(
         const image = next(event.image);
         if (image && "code" in image) return image;
         if (event.firstPublishedAt && lacksAltText(image)) return altRequired;
+        await storage.transition?.(tx, event.image?.storageKey, image?.storageKey);
         await tx.update(events).set({ image }).where(eq(events.id, eventId));
         if (!isDeepStrictEqual(image, event.image) && (await isShownToGuests(tx, eventId))) {
           websiteChanged();
@@ -115,6 +116,7 @@ export function createEventImages(
           .where(eq(events.id, eventId))
           .for("update");
         if (!event) return missingEvent;
+        await storage.transition?.(tx, event.poster?.storageKey, poster?.storageKey);
         await tx.update(events).set({ poster }).where(eq(events.id, eventId));
         if ((poster || event.poster) && (await isShownToGuests(tx, eventId))) websiteChanged();
         return { ...changed, replaced: event.poster?.storageKey };
