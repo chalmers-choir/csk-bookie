@@ -1,4 +1,6 @@
 export {
+  hubLoginTransactions,
+  hubLogoutEvents,
   hubSignInCodes,
   staffActors,
   staffEventGrants,

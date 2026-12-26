@@ -52,7 +52,7 @@ export const getCheckout = <ThrowOnError extends boolean = false>(options: Optio
 export const listPayments = <ThrowOnError extends boolean = false>(options?: Options<ListPaymentsData, ThrowOnError>): RequestResult<ListPaymentsResponses, ListPaymentsErrors, ThrowOnError> => (options?.client ?? client).get<ListPaymentsResponses, ListPaymentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/payments',
@@ -62,7 +62,7 @@ export const listPayments = <ThrowOnError extends boolean = false>(options?: Opt
 export const startDemoPayment = <ThrowOnError extends boolean = false>(options: Options<StartDemoPaymentData, ThrowOnError>): RequestResult<StartDemoPaymentResponses, StartDemoPaymentErrors, ThrowOnError> => (options.client ?? client).post<StartDemoPaymentResponses, StartDemoPaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/payments/demo',
@@ -76,7 +76,7 @@ export const startDemoPayment = <ThrowOnError extends boolean = false>(options: 
 export const refreshPayment = <ThrowOnError extends boolean = false>(options: Options<RefreshPaymentData, ThrowOnError>): RequestResult<RefreshPaymentResponses, RefreshPaymentErrors, ThrowOnError> => (options.client ?? client).post<RefreshPaymentResponses, RefreshPaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/payments/{kind}/{id}/refresh',
@@ -89,7 +89,7 @@ export const refreshPayment = <ThrowOnError extends boolean = false>(options: Op
 export const resolveCheckoutReview = <ThrowOnError extends boolean = false>(options: Options<ResolveCheckoutReviewData, ThrowOnError>): RequestResult<ResolveCheckoutReviewResponses, ResolveCheckoutReviewErrors, ThrowOnError> => (options.client ?? client).post<ResolveCheckoutReviewResponses, ResolveCheckoutReviewErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/payments/live/{id}/resolve',
@@ -103,7 +103,7 @@ export const resolveCheckoutReview = <ThrowOnError extends boolean = false>(opti
 export const getBookingFinance = <ThrowOnError extends boolean = false>(options: Options<GetBookingFinanceData, ThrowOnError>): RequestResult<GetBookingFinanceResponses, GetBookingFinanceErrors, ThrowOnError> => (options.client ?? client).get<GetBookingFinanceResponses, GetBookingFinanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}',
@@ -116,7 +116,7 @@ export const getBookingFinance = <ThrowOnError extends boolean = false>(options:
 export const cancelBookingTickets = <ThrowOnError extends boolean = false>(options: Options<CancelBookingTicketsData, ThrowOnError>): RequestResult<CancelBookingTicketsResponses, CancelBookingTicketsErrors, ThrowOnError> => (options.client ?? client).post<CancelBookingTicketsResponses, CancelBookingTicketsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/cancellations',
@@ -133,7 +133,7 @@ export const cancelBookingTickets = <ThrowOnError extends boolean = false>(optio
 export const checkBookingPayment = <ThrowOnError extends boolean = false>(options: Options<CheckBookingPaymentData, ThrowOnError>): RequestResult<CheckBookingPaymentResponses, CheckBookingPaymentErrors, ThrowOnError> => (options.client ?? client).post<CheckBookingPaymentResponses, CheckBookingPaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/payment-check',
@@ -143,7 +143,7 @@ export const checkBookingPayment = <ThrowOnError extends boolean = false>(option
 export const resolveBookingReview = <ThrowOnError extends boolean = false>(options: Options<ResolveBookingReviewData, ThrowOnError>): RequestResult<ResolveBookingReviewResponses, ResolveBookingReviewErrors, ThrowOnError> => (options.client ?? client).post<ResolveBookingReviewResponses, ResolveBookingReviewErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/review/resolve',
@@ -168,7 +168,7 @@ export const redeemHubSignIn = <ThrowOnError extends boolean = false>(options: O
 export const getStaffSession = <ThrowOnError extends boolean = false>(options?: Options<GetStaffSessionData, ThrowOnError>): RequestResult<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetStaffSessionResponses, GetStaffSessionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/session',
@@ -193,7 +193,7 @@ export const signInVolunteer = <ThrowOnError extends boolean = false>(options: O
 export const signOutStaff = <ThrowOnError extends boolean = false>(options?: Options<SignOutStaffData, ThrowOnError>): RequestResult<SignOutStaffResponses, SignOutStaffErrors, ThrowOnError> => (options?.client ?? client).post<SignOutStaffResponses, SignOutStaffErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/sign-out',
@@ -203,7 +203,7 @@ export const signOutStaff = <ThrowOnError extends boolean = false>(options?: Opt
 export const listDoorStaffGrants = <ThrowOnError extends boolean = false>(options: Options<ListDoorStaffGrantsData, ThrowOnError>): RequestResult<ListDoorStaffGrantsResponses, ListDoorStaffGrantsErrors, ThrowOnError> => (options.client ?? client).get<ListDoorStaffGrantsResponses, ListDoorStaffGrantsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door-staff-grants',
@@ -216,7 +216,7 @@ export const listDoorStaffGrants = <ThrowOnError extends boolean = false>(option
 export const issueDoorStaffGrant = <ThrowOnError extends boolean = false>(options: Options<IssueDoorStaffGrantData, ThrowOnError>): RequestResult<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError> => (options.client ?? client).post<IssueDoorStaffGrantResponses, IssueDoorStaffGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door-staff-grants',
@@ -230,7 +230,7 @@ export const issueDoorStaffGrant = <ThrowOnError extends boolean = false>(option
 export const updateDoorStaffAssignments = <ThrowOnError extends boolean = false>(options: Options<UpdateDoorStaffAssignmentsData, ThrowOnError>): RequestResult<UpdateDoorStaffAssignmentsResponses, UpdateDoorStaffAssignmentsErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDoorStaffAssignmentsResponses, UpdateDoorStaffAssignmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door-staff-grants/{grantId}',
@@ -247,7 +247,7 @@ export const updateDoorStaffAssignments = <ThrowOnError extends boolean = false>
 export const rotateDoorStaffGrantCode = <ThrowOnError extends boolean = false>(options: Options<RotateDoorStaffGrantCodeData, ThrowOnError>): RequestResult<RotateDoorStaffGrantCodeResponses, RotateDoorStaffGrantCodeErrors, ThrowOnError> => (options.client ?? client).post<RotateDoorStaffGrantCodeResponses, RotateDoorStaffGrantCodeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door-staff-grants/{grantId}/rotate',
@@ -260,7 +260,7 @@ export const rotateDoorStaffGrantCode = <ThrowOnError extends boolean = false>(o
 export const revokeDoorStaffGrant = <ThrowOnError extends boolean = false>(options: Options<RevokeDoorStaffGrantData, ThrowOnError>): RequestResult<RevokeDoorStaffGrantResponses, RevokeDoorStaffGrantErrors, ThrowOnError> => (options.client ?? client).post<RevokeDoorStaffGrantResponses, RevokeDoorStaffGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door-staff-grants/{grantId}/revoke',
@@ -270,7 +270,7 @@ export const revokeDoorStaffGrant = <ThrowOnError extends boolean = false>(optio
 export const listOrganizerEvents = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizerEventsData, ThrowOnError>): RequestResult<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizerEventsResponses, ListOrganizerEventsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events',
@@ -280,7 +280,7 @@ export const listOrganizerEvents = <ThrowOnError extends boolean = false>(option
 export const createOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizerEventData, ThrowOnError>): RequestResult<CreateOrganizerEventResponses, CreateOrganizerEventErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizerEventResponses, CreateOrganizerEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events',
@@ -294,7 +294,7 @@ export const createOrganizerEvent = <ThrowOnError extends boolean = false>(optio
 export const getOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<GetOrganizerEventData, ThrowOnError>): RequestResult<GetOrganizerEventResponses, GetOrganizerEventErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizerEventResponses, GetOrganizerEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}',
@@ -304,7 +304,7 @@ export const getOrganizerEvent = <ThrowOnError extends boolean = false>(options:
 export const updateOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizerEventData, ThrowOnError>): RequestResult<UpdateOrganizerEventResponses, UpdateOrganizerEventErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizerEventResponses, UpdateOrganizerEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}',
@@ -318,7 +318,7 @@ export const updateOrganizerEvent = <ThrowOnError extends boolean = false>(optio
 export const previewOrganizerEvent = <ThrowOnError extends boolean = false>(options: Options<PreviewOrganizerEventData, ThrowOnError>): RequestResult<PreviewOrganizerEventResponses, PreviewOrganizerEventErrors, ThrowOnError> => (options.client ?? client).get<PreviewOrganizerEventResponses, PreviewOrganizerEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/preview',
@@ -331,7 +331,7 @@ export const previewOrganizerEvent = <ThrowOnError extends boolean = false>(opti
 export const publishPerformances = <ThrowOnError extends boolean = false>(options: Options<PublishPerformancesData, ThrowOnError>): RequestResult<PublishPerformancesResponses, PublishPerformancesErrors, ThrowOnError> => (options.client ?? client).post<PublishPerformancesResponses, PublishPerformancesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/publish',
@@ -345,7 +345,7 @@ export const publishPerformances = <ThrowOnError extends boolean = false>(option
 export const createPerformance = <ThrowOnError extends boolean = false>(options: Options<CreatePerformanceData, ThrowOnError>): RequestResult<CreatePerformanceResponses, CreatePerformanceErrors, ThrowOnError> => (options.client ?? client).post<CreatePerformanceResponses, CreatePerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/performances',
@@ -362,7 +362,7 @@ export const createPerformance = <ThrowOnError extends boolean = false>(options:
 export const deletePerformance = <ThrowOnError extends boolean = false>(options: Options<DeletePerformanceData, ThrowOnError>): RequestResult<DeletePerformanceResponses, DeletePerformanceErrors, ThrowOnError> => (options.client ?? client).delete<DeletePerformanceResponses, DeletePerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}',
@@ -372,7 +372,7 @@ export const deletePerformance = <ThrowOnError extends boolean = false>(options:
 export const updatePerformance = <ThrowOnError extends boolean = false>(options: Options<UpdatePerformanceData, ThrowOnError>): RequestResult<UpdatePerformanceResponses, UpdatePerformanceErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePerformanceResponses, UpdatePerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}',
@@ -386,7 +386,7 @@ export const updatePerformance = <ThrowOnError extends boolean = false>(options:
 export const publishPerformance = <ThrowOnError extends boolean = false>(options: Options<PublishPerformanceData, ThrowOnError>): RequestResult<PublishPerformanceResponses, PublishPerformanceErrors, ThrowOnError> => (options.client ?? client).post<PublishPerformanceResponses, PublishPerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/publish',
@@ -396,7 +396,7 @@ export const publishPerformance = <ThrowOnError extends boolean = false>(options
 export const unpublishPerformance = <ThrowOnError extends boolean = false>(options: Options<UnpublishPerformanceData, ThrowOnError>): RequestResult<UnpublishPerformanceResponses, UnpublishPerformanceErrors, ThrowOnError> => (options.client ?? client).post<UnpublishPerformanceResponses, UnpublishPerformanceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/unpublish',
@@ -406,7 +406,7 @@ export const unpublishPerformance = <ThrowOnError extends boolean = false>(optio
 export const pausePerformanceBookings = <ThrowOnError extends boolean = false>(options: Options<PausePerformanceBookingsData, ThrowOnError>): RequestResult<PausePerformanceBookingsResponses, PausePerformanceBookingsErrors, ThrowOnError> => (options.client ?? client).post<PausePerformanceBookingsResponses, PausePerformanceBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/pause',
@@ -416,7 +416,7 @@ export const pausePerformanceBookings = <ThrowOnError extends boolean = false>(o
 export const resumePerformanceBookings = <ThrowOnError extends boolean = false>(options: Options<ResumePerformanceBookingsData, ThrowOnError>): RequestResult<ResumePerformanceBookingsResponses, ResumePerformanceBookingsErrors, ThrowOnError> => (options.client ?? client).post<ResumePerformanceBookingsResponses, ResumePerformanceBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/resume',
@@ -426,7 +426,7 @@ export const resumePerformanceBookings = <ThrowOnError extends boolean = false>(
 export const removeEventImage = <ThrowOnError extends boolean = false>(options: Options<RemoveEventImageData, ThrowOnError>): RequestResult<RemoveEventImageResponses, RemoveEventImageErrors, ThrowOnError> => (options.client ?? client).delete<RemoveEventImageResponses, RemoveEventImageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/image',
@@ -439,7 +439,7 @@ export const removeEventImage = <ThrowOnError extends boolean = false>(options: 
 export const describeEventImage = <ThrowOnError extends boolean = false>(options: Options<DescribeEventImageData, ThrowOnError>): RequestResult<DescribeEventImageResponses, DescribeEventImageErrors, ThrowOnError> => (options.client ?? client).patch<DescribeEventImageResponses, DescribeEventImageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/image',
@@ -457,7 +457,7 @@ export const uploadEventImage = <ThrowOnError extends boolean = false>(options: 
     ...formDataBodySerializer,
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/image',
@@ -474,7 +474,7 @@ export const uploadEventImage = <ThrowOnError extends boolean = false>(options: 
 export const getOrganizerEventImage = <ThrowOnError extends boolean = false>(options: Options<GetOrganizerEventImageData, ThrowOnError>): RequestResult<GetOrganizerEventImageResponses, GetOrganizerEventImageErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizerEventImageResponses, GetOrganizerEventImageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/image/{version}',
@@ -489,7 +489,7 @@ export const getPublicEventImage = <ThrowOnError extends boolean = false>(option
 export const removeEventPoster = <ThrowOnError extends boolean = false>(options: Options<RemoveEventPosterData, ThrowOnError>): RequestResult<RemoveEventPosterResponses, RemoveEventPosterErrors, ThrowOnError> => (options.client ?? client).delete<RemoveEventPosterResponses, RemoveEventPosterErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/poster',
@@ -503,7 +503,7 @@ export const uploadEventPoster = <ThrowOnError extends boolean = false>(options:
     ...formDataBodySerializer,
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/poster',
@@ -520,7 +520,7 @@ export const uploadEventPoster = <ThrowOnError extends boolean = false>(options:
 export const getOrganizerEventPoster = <ThrowOnError extends boolean = false>(options: Options<GetOrganizerEventPosterData, ThrowOnError>): RequestResult<GetOrganizerEventPosterResponses, GetOrganizerEventPosterErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizerEventPosterResponses, GetOrganizerEventPosterErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/events/{eventId}/poster/{version}',
@@ -535,7 +535,7 @@ export const getPublicEventPoster = <ThrowOnError extends boolean = false>(optio
 export const listVenues = <ThrowOnError extends boolean = false>(options?: Options<ListVenuesData, ThrowOnError>): RequestResult<ListVenuesResponses, ListVenuesErrors, ThrowOnError> => (options?.client ?? client).get<ListVenuesResponses, ListVenuesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/venues',
@@ -545,7 +545,7 @@ export const listVenues = <ThrowOnError extends boolean = false>(options?: Optio
 export const createVenue = <ThrowOnError extends boolean = false>(options: Options<CreateVenueData, ThrowOnError>): RequestResult<CreateVenueResponses, CreateVenueErrors, ThrowOnError> => (options.client ?? client).post<CreateVenueResponses, CreateVenueErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/venues',
@@ -562,7 +562,7 @@ export const createVenue = <ThrowOnError extends boolean = false>(options: Optio
 export const deleteVenue = <ThrowOnError extends boolean = false>(options: Options<DeleteVenueData, ThrowOnError>): RequestResult<DeleteVenueResponses, DeleteVenueErrors, ThrowOnError> => (options.client ?? client).delete<DeleteVenueResponses, DeleteVenueErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/venues/{venueId}',
@@ -575,7 +575,7 @@ export const deleteVenue = <ThrowOnError extends boolean = false>(options: Optio
 export const updateVenue = <ThrowOnError extends boolean = false>(options: Options<UpdateVenueData, ThrowOnError>): RequestResult<UpdateVenueResponses, UpdateVenueErrors, ThrowOnError> => (options.client ?? client).put<UpdateVenueResponses, UpdateVenueErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/venues/{venueId}',
@@ -589,7 +589,7 @@ export const updateVenue = <ThrowOnError extends boolean = false>(options: Optio
 export const getTicketDelivery = <ThrowOnError extends boolean = false>(options: Options<GetTicketDeliveryData, ThrowOnError>): RequestResult<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError> => (options.client ?? client).get<GetTicketDeliveryResponses, GetTicketDeliveryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/ticket-delivery',
@@ -602,7 +602,7 @@ export const getTicketDelivery = <ThrowOnError extends boolean = false>(options:
 export const resendTickets = <ThrowOnError extends boolean = false>(options: Options<ResendTicketsData, ThrowOnError>): RequestResult<ResendTicketsResponses, ResendTicketsErrors, ThrowOnError> => (options.client ?? client).post<ResendTicketsResponses, ResendTicketsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/ticket-delivery/resend',
@@ -615,7 +615,7 @@ export const resendTickets = <ThrowOnError extends boolean = false>(options: Opt
 export const correctTicketRecipient = <ThrowOnError extends boolean = false>(options: Options<CorrectTicketRecipientData, ThrowOnError>): RequestResult<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError> => (options.client ?? client).post<CorrectTicketRecipientResponses, CorrectTicketRecipientErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/bookings/{bookingId}/ticket-delivery/recipient',
@@ -679,7 +679,7 @@ export const updateDiscountPriceClass = <ThrowOnError extends boolean = false>(o
 export const listDoorPerformances = <ThrowOnError extends boolean = false>(options?: Options<ListDoorPerformancesData, ThrowOnError>): RequestResult<ListDoorPerformancesResponses, ListDoorPerformancesErrors, ThrowOnError> => (options?.client ?? client).get<ListDoorPerformancesResponses, ListDoorPerformancesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/door/performances',
@@ -692,7 +692,7 @@ export const listDoorPerformances = <ThrowOnError extends boolean = false>(optio
 export const getDoorPerformanceStatus = <ThrowOnError extends boolean = false>(options: Options<GetDoorPerformanceStatusData, ThrowOnError>): RequestResult<GetDoorPerformanceStatusResponses, GetDoorPerformanceStatusErrors, ThrowOnError> => (options.client ?? client).get<GetDoorPerformanceStatusResponses, GetDoorPerformanceStatusErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/door-status',
@@ -705,7 +705,7 @@ export const getDoorPerformanceStatus = <ThrowOnError extends boolean = false>(o
 export const searchDoorBookings = <ThrowOnError extends boolean = false>(options: Options<SearchDoorBookingsData, ThrowOnError>): RequestResult<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError> => (options.client ?? client).get<SearchDoorBookingsResponses, SearchDoorBookingsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/bookings',
@@ -715,7 +715,7 @@ export const searchDoorBookings = <ThrowOnError extends boolean = false>(options
 export const getDoorBooking = <ThrowOnError extends boolean = false>(options: Options<GetDoorBookingData, ThrowOnError>): RequestResult<GetDoorBookingResponses, GetDoorBookingErrors, ThrowOnError> => (options.client ?? client).get<GetDoorBookingResponses, GetDoorBookingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/bookings/{bookingId}',
@@ -728,7 +728,7 @@ export const getDoorBooking = <ThrowOnError extends boolean = false>(options: Op
 export const recordDoorPayment = <ThrowOnError extends boolean = false>(options: Options<RecordDoorPaymentData, ThrowOnError>): RequestResult<RecordDoorPaymentResponses, RecordDoorPaymentErrors, ThrowOnError> => (options.client ?? client).put<RecordDoorPaymentResponses, RecordDoorPaymentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/bookings/{bookingId}/door-payment',
@@ -741,7 +741,7 @@ export const recordDoorPayment = <ThrowOnError extends boolean = false>(options:
 export const checkInTicket = <ThrowOnError extends boolean = false>(options: Options<CheckInTicketData, ThrowOnError>): RequestResult<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError> => (options.client ?? client).post<CheckInTicketResponses, CheckInTicketErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/check-ins',
@@ -758,7 +758,7 @@ export const checkInTicket = <ThrowOnError extends boolean = false>(options: Opt
 export const undoCheckIn = <ThrowOnError extends boolean = false>(options: Options<UndoCheckInData, ThrowOnError>): RequestResult<UndoCheckInResponses, UndoCheckInErrors, ThrowOnError> => (options.client ?? client).post<UndoCheckInResponses, UndoCheckInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/check-ins/{checkInId}/undo',
@@ -771,7 +771,7 @@ export const undoCheckIn = <ThrowOnError extends boolean = false>(options: Optio
 export const exportAdmissionList = <ThrowOnError extends boolean = false>(options: Options<ExportAdmissionListData, ThrowOnError>): RequestResult<ExportAdmissionListResponses, ExportAdmissionListErrors, ThrowOnError> => (options.client ?? client).get<ExportAdmissionListResponses, ExportAdmissionListErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
-            name: 'bookie_staff_session',
+            name: '__Host-csk-bookie_session',
             type: 'apiKey'
         }],
     url: '/api/staff/performances/{performanceId}/admission-list',

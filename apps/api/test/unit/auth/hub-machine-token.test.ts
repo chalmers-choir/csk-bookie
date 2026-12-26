@@ -13,6 +13,7 @@ function hubToken(expiresIn: number | undefined) {
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: "bookie",
     OIDC_CLIENT_SECRET: "test-client-secret",
+    COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
     APP_ORIGIN: "https://bookie.example",
   })!;
   const token = createHubMachineToken(

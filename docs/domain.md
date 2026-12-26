@@ -59,7 +59,7 @@ Door routes check the Staff Actor and the Performance on every request: Organize
 
 ## Staff access
 
-An Organizer signs in with CSK Hub when Hub releases the `organizer` Bookie role, and the session lasts four hours. Door Staff sign in with a Volunteer sign-in code an Organizer issued for selected Performances of one Event. The code is shown once and stored as a digest. One session per grant: a new sign-in ends the previous one. Rotating replaces the code and ends the session, and revoking ends both. Access to each Performance stops six hours after it starts, and the code and session stop working after the last one. Ten failed sign-ins per client address in ten minutes return 429. Calls between CSK apps use Hub client credentials ([ADR 0002](adr/0002-service-calls-use-hub-client-credentials.md)).
+An Organizer signs in with CSK Hub when Hub releases the `organizer` Bookie role, and the session lasts four hours until Hub back-channel logout is verified. Door Staff sign in with a Volunteer sign-in code an Organizer issued for selected Performances of one Event. The code is shown once and stored as a digest. One session per grant: a new sign-in ends the previous one. Rotating replaces the code and ends the session, and revoking ends both. Access to each Performance stops six hours after it starts, and the code and session stop working after the last one. Ten failed sign-ins per client address in ten minutes return 429. Calls between CSK apps use Hub client credentials ([ADR 0002](adr/0002-service-calls-use-hub-client-credentials.md)).
 
 ## Abuse limits
 

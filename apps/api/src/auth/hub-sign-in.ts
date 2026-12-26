@@ -1,5 +1,14 @@
-import { randomBytes } from "node:crypto";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
+import {
+  createAuthCookies,
+  createHubDiscovery as sharedDiscovery,
+  createHubSignIn as sharedSignIn,
+  remoteLogoutVerifier,
+  sessionToken,
+  type HubConfig,
+  type HubIdentity,
+  type LoginTransaction,
+} from "@chalmers-choir/auth";
 import { and, eq, gt, lte } from "drizzle-orm";
 import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
@@ -7,136 +16,66 @@ import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
 import { log } from "~/log";
 import { credentialDigest, issueStaffSession, organizerSessionLifetimeMs } from "./sessions";
-import { hubSignInCodes, staffActors } from "./tables";
+import { hubLoginTransactions, hubSignInCodes, staffActors } from "./tables";
+import { hubIdentityRevoked, lockHub, revokeHubSessions } from "./hub-logout";
+
+export { readHubConfig, type HubConfig } from "@chalmers-choir/auth";
 
 const handoffMs = 90 * 1000;
+type VerifiedOrganizer = { actorId: string; identity: HubIdentity; authenticatedAt: Date };
 
-/**
- * Hub sign-in for staff. Off while any setting is missing, so a stack can start
- * before Bookie has a Hub client. A setting that is present but invalid stops the API.
- */
-export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, APP_ORIGIN } = env;
-  const issuer = OIDC_ISSUER ? URL.parse(OIDC_ISSUER) : null;
-  const origin = APP_ORIGIN ? URL.parse(APP_ORIGIN) : null;
-  const localOrigin =
-    env.NODE_ENV === "development" &&
-    origin?.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
-  if (
-    OIDC_ISSUER &&
-    (!issuer ||
-      issuer.protocol !== "https:" ||
-      issuer.username ||
-      issuer.password ||
-      issuer.search ||
-      issuer.hash)
-  )
-    throw new Error("Invalid OIDC_ISSUER");
-  if (
-    APP_ORIGIN &&
-    (!origin ||
-      (origin.protocol !== "https:" && !localOrigin) ||
-      origin.href !== origin.origin + "/")
-  )
-    throw new Error("Invalid APP_ORIGIN");
-  if (!issuer || !origin || !OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET)
-    return undefined;
-  return {
-    issuer,
-    expectedIssuer: OIDC_ISSUER,
-    origin,
-    clientId: OIDC_CLIENT_ID,
-    clientSecret: OIDC_CLIENT_SECRET,
-  };
-}
-
-export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
-
-/**
- * CSK Hub's server metadata for Bookie's client, fetched once and fetched again after a failure.
- * `fetchHub` replaces `fetch` for discovery and every later Hub request, for tests.
- */
+/** Share the provider's verified discovery with both the staff and machine token flows. */
 export function createHubDiscovery(
   settings: HubConfig,
   fetchHub = fetchWithRequestId as oidc.CustomFetch,
 ) {
-  let discovery: Promise<oidc.Configuration> | undefined;
-  return function discover() {
-    discovery ??= oidc
-      .discovery(
-        settings.issuer,
-        settings.clientId,
-        { token_endpoint_auth_method: "client_secret_basic" },
-        oidc.ClientSecretBasic(settings.clientSecret),
-        {
-          timeout: 10,
-          execute: [oidc.enableNonRepudiationChecks],
-          [oidc.customFetch]: fetchHub,
-        },
-      )
-      .then((config) => {
-        if (config.serverMetadata().issuer !== settings.expectedIssuer) {
-          throw new Error("CSK Hub discovery issuer mismatch");
-        }
-        return config;
-      })
-      .catch((error: unknown) => {
-        discovery = undefined;
-        throw error;
-      });
-    return discovery;
-  };
+  return sharedDiscovery(settings, fetchHub);
 }
 
 export function createHubSignIn(
   db: Database,
   settings: HubConfig,
-  fetchDiscoveryAndTokens?: oidc.CustomFetch,
+  fetchHub = fetchWithRequestId as oidc.CustomFetch,
 ) {
-  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
-  const discover = createHubDiscovery(settings, fetchDiscoveryAndTokens);
-
-  async function begin(prompt?: "none") {
-    const config = await discover();
-    const verifier = oidc.randomPKCECodeVerifier();
-    const state = oidc.randomState();
-    const nonce = oidc.randomNonce();
-    const authorization = oidc.buildAuthorizationUrl(config, {
-      redirect_uri: redirectUri,
-      scope: "openid profile",
-      ...(prompt ? { prompt } : {}),
-      code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
-      code_challenge_method: "S256",
-      state,
-      nonce,
-    });
-    return { authorization, verifier, state, nonce };
-  }
+  const cookies = createAuthCookies({
+    origin: settings.origin,
+    cookieSecret: settings.cookieSecret,
+    repository: "csk-bookie",
+  });
+  const hub = sharedSignIn(settings, {
+    callbackPath: hubCallbackPath,
+    fetchHub,
+    async consumeLogin(digest, expiresAt) {
+      return db.transaction(async (tx) => {
+        await tx
+          .delete(hubLoginTransactions)
+          .where(lte(hubLoginTransactions.expiresAt, new Date()));
+        const [consumed] = await tx
+          .insert(hubLoginTransactions)
+          .values({ digest, expiresAt: new Date(expiresAt) })
+          .onConflictDoNothing()
+          .returning({ digest: hubLoginTransactions.digest });
+        return Boolean(consumed);
+      });
+    },
+  });
 
   async function finish(
     search: string,
-    transaction: { verifier: string; state: string; nonce: string },
-  ) {
-    const callback = new URL(redirectUri);
-    callback.search = search;
-    const config = await discover();
-    const tokens = await oidc.authorizationCodeGrant(config, callback, {
-      pkceCodeVerifier: transaction.verifier,
-      expectedState: transaction.state,
-      expectedNonce: transaction.nonce,
-    });
-    const claims = tokens.claims();
-    if (!claims?.sub) throw new Error("Missing Hub subject");
-    const profile = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
-    if (!hasBookieOrganizerRole(profile)) return null;
+    transaction: LoginTransaction,
+  ): Promise<VerifiedOrganizer | null> {
+    const { identity, claims, profile } = await hub.finish(search, transaction);
+    if (!profile || !hasBookieOrganizerRole(profile)) return null;
+    if (typeof claims.iat !== "number" || !Number.isSafeInteger(claims.iat))
+      throw Error("Missing Hub issuance claims");
+    const authenticatedAt = new Date(claims.iat * 1000);
     const displayName = typeof profile.name === "string" ? profile.name.trim() || null : null;
 
     const [actor] = await db
       .insert(staffActors)
       .values({
-        providerIssuer: claims.iss,
-        providerSubject: claims.sub,
+        providerIssuer: identity.issuer,
+        providerSubject: identity.subject,
         role: "organizer",
         displayName,
       })
@@ -146,34 +85,59 @@ export function createHubSignIn(
       })
       .returning({ id: staffActors.id });
     if (!actor) throw new Error("Could not save Hub staff identity");
-    return actor.id;
+    return { actorId: actor.id, identity, authenticatedAt };
   }
 
-  async function issueSession(connection: Database | Transaction, actorId: string) {
+  // Existing four-hour privileges remain the maximum until Hub revocation is verified on DEV/staging.
+  async function issueSession(connection: Transaction, organizer: VerifiedOrganizer) {
+    if (
+      await hubIdentityRevoked(connection, {
+        ...organizer.identity,
+        authenticatedAt: organizer.authenticatedAt,
+      })
+    )
+      return null;
     const expiresAt = new Date(Date.now() + organizerSessionLifetimeMs);
-    const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
-    log.audit("auth.signed_in", { method: "hub", actorId });
+    const token = await issueStaffSession(connection, {
+      actorId: organizer.actorId,
+      grantId: null,
+      expiresAt,
+      hubSessionId: organizer.identity.sid,
+      hubAuthenticatedAt: organizer.authenticatedAt,
+    });
+    log.audit("auth.signed_in", { method: "hub" });
     return { token, expiresAt };
   }
 
-  async function createHandoff(actorId: string, challenge: string) {
-    const code = randomBytes(32).toString("base64url");
+  async function createHandoff(organizer: VerifiedOrganizer, challenge: string) {
+    const code = sessionToken();
     const now = new Date();
-    await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
+      await lockHub(tx, organizer.identity.issuer);
+      if (
+        await hubIdentityRevoked(tx, {
+          ...organizer.identity,
+          authenticatedAt: organizer.authenticatedAt,
+        })
+      )
+        return null;
       await tx.delete(hubSignInCodes).where(lte(hubSignInCodes.expiresAt, now));
       await tx.insert(hubSignInCodes).values({
         digest: credentialDigest(code),
-        actorId,
+        actorId: organizer.actorId,
         challenge,
+        hubSessionId: organizer.identity.sid,
+        hubAuthenticatedAt: organizer.authenticatedAt,
         expiresAt: new Date(now.getTime() + handoffMs),
       });
+      return code;
     });
-    return code;
   }
 
   async function redeem(code: string, verifier: string) {
     const challenge = await oidc.calculatePKCECodeChallenge(verifier);
     return db.transaction(async (tx) => {
+      await lockHub(tx, settings.expectedIssuer);
       const [handoff] = await tx
         .delete(hubSignInCodes)
         .where(
@@ -183,26 +147,74 @@ export function createHubSignIn(
             gt(hubSignInCodes.expiresAt, new Date()),
           ),
         )
-        .returning({ actorId: hubSignInCodes.actorId });
-      if (!handoff) return null;
-      return issueSession(tx, handoff.actorId);
+        .returning({
+          actorId: hubSignInCodes.actorId,
+          sid: hubSignInCodes.hubSessionId,
+          authenticatedAt: hubSignInCodes.hubAuthenticatedAt,
+        });
+      if (!handoff?.authenticatedAt) return null;
+      const [actor] = await tx
+        .select({ subject: staffActors.providerSubject })
+        .from(staffActors)
+        .where(
+          and(
+            eq(staffActors.id, handoff.actorId),
+            eq(staffActors.providerIssuer, settings.expectedIssuer),
+            eq(staffActors.role, "organizer"),
+          ),
+        );
+      if (!actor) return null;
+      return issueSession(tx, {
+        actorId: handoff.actorId,
+        authenticatedAt: handoff.authenticatedAt,
+        identity: {
+          issuer: settings.expectedIssuer,
+          subject: actor.subject,
+          ...(handoff.sid ? { sid: handoff.sid } : {}),
+        },
+      });
     });
   }
 
+  let verifier: ReturnType<typeof remoteLogoutVerifier> | undefined;
+  async function verifyLogout(token: string) {
+    if (!verifier) {
+      const metadata = (await hub.discover()).serverMetadata();
+      if (!metadata.jwks_uri) throw Error("Missing Hub JWKS");
+      verifier = remoteLogoutVerifier(
+        settings,
+        metadata.jwks_uri,
+        metadata.id_token_signing_alg_values_supported ?? ["RS256"],
+        fetchHub as typeof fetch,
+      );
+    }
+    return verifier(token);
+  }
+
   return {
-    begin,
+    begin: hub.begin,
     finish,
-    issueWebSession: (actorId: string) => issueSession(db, actorId),
+    cookies,
+    issueWebSession: (organizer: VerifiedOrganizer) =>
+      db.transaction(async (tx) => {
+        await lockHub(tx, organizer.identity.issuer);
+        return issueSession(tx, organizer);
+      }),
     createHandoff,
     redeem,
+    verifyLogout,
+    revoke: (event: Awaited<ReturnType<typeof verifyLogout>>) => revokeHubSessions(db, event),
     secure: settings.origin.protocol === "https:",
-    cookieSecret: settings.clientSecret,
   };
 }
 
 export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN"].filter(
-    (name) => !env[name],
-  );
+  const missing = [
+    "OIDC_ISSUER",
+    "OIDC_CLIENT_ID",
+    "OIDC_CLIENT_SECRET",
+    "APP_ORIGIN",
+    "COOKIE_SECRET",
+  ].filter((name) => !env[name]);
   return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }

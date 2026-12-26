@@ -43,7 +43,11 @@ Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `P
 | `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                 |
 | `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                     |
 
-The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
+| `COOKIE_SECRET` | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
+
+Set the new cookie secret in every deployed environment before rolling out the shared auth client. Existing browser staff sessions and in-progress logins use different cookie names, so staff and Volunteers must sign in again in browsers. Existing native bearer sessions remain unchanged. The Bookie Organizer session stays at four hours until Hub back-channel logout and role-change revocation have been verified. Volunteer and local-development lifetimes are separate.
+
+The OpenID Connect back-channel logout receiver is `${APP_ORIGIN}/api/staff/hub/backchannel-logout`. Do not register this URL until Hub's logout-token producer is verified. It verifies Hub signatures and revokes only matching Hub staff sessions and pending native handoffs. Until both ends are enabled and tested, Hub eligibility is checked again at the next sign-in.
 
 ## Connect the Choir website
 

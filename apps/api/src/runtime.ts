@@ -160,10 +160,14 @@ export function createRuntime(
     bookingFinance,
     publicLimits: env.PUBLIC_RATE_LIMITS === "off" ? undefined : defaultPublicLimits,
     hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
-    resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
+    resolveStaffActor: enableStaff
+      ? createStaffResolver(db, { secureCookie: hubConfig?.origin.protocol === "https:" })
+      : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
     webProxy: env.BOOKIE_WEB_PROXY,
-    volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
+    volunteerAccess: enableStaff
+      ? createVolunteerAccess(db, { secureCookie: hubConfig?.origin.protocol === "https:" })
+      : undefined,
   });
 
   if (env.NODE_ENV !== "production") {

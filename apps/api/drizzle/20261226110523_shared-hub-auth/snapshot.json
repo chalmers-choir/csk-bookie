@@ -1,0 +1,387 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "36eb3b93-b23a-48c5-8d1d-84ad04d6ec92",
+  "prevIds": ["464bb33e-2c9b-4562-ab49-5385178e4236"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "hub_login_transactions"],
+      "writes": [
+        "s|tbl|public.hub_login_transactions",
+        "n|tbl|public.hub_login_transactions",
+        "e|tbl|public.hub_login_transactions",
+        "n|rel|public.hub_login_transactions",
+        "n|type|public.hub_login_transactions",
+        "n|rel|public.hub_login_transactions_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "hub_logout_events"],
+      "writes": [
+        "s|tbl|public.hub_logout_events",
+        "n|tbl|public.hub_logout_events",
+        "e|tbl|public.hub_logout_events",
+        "n|rel|public.hub_logout_events",
+        "n|type|public.hub_logout_events",
+        "n|rel|public.hub_logout_events_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "hub_sign_in_codes", "hub_session_id"],
+      "writes": [
+        "s|col|public.hub_sign_in_codes.hub_session_id",
+        "n|col|public.hub_sign_in_codes.hub_session_id",
+        "e|col|public.hub_sign_in_codes.hub_session_id"
+      ],
+      "reads": ["n|tbl|public.hub_sign_in_codes", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "hub_sign_in_codes", "hub_authenticated_at"],
+      "writes": [
+        "s|col|public.hub_sign_in_codes.hub_authenticated_at",
+        "n|col|public.hub_sign_in_codes.hub_authenticated_at",
+        "e|col|public.hub_sign_in_codes.hub_authenticated_at"
+      ],
+      "reads": ["n|tbl|public.hub_sign_in_codes", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "staff_sessions", "hub_session_id"],
+      "writes": [
+        "s|col|public.staff_sessions.hub_session_id",
+        "n|col|public.staff_sessions.hub_session_id",
+        "e|col|public.staff_sessions.hub_session_id"
+      ],
+      "reads": ["n|tbl|public.staff_sessions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "staff_sessions", "hub_authenticated_at"],
+      "writes": [
+        "s|col|public.staff_sessions.hub_authenticated_at",
+        "n|col|public.staff_sessions.hub_authenticated_at",
+        "e|col|public.staff_sessions.hub_authenticated_at"
+      ],
+      "reads": ["n|tbl|public.staff_sessions", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "hub_login_transactions",
+        "hub_login_transactions_expiry_idx"
+      ],
+      "writes": [
+        "s|idx|public.hub_login_transactions_expiry_idx",
+        "n|idx|public.hub_login_transactions_expiry_idx",
+        "e|idx|public.hub_login_transactions_expiry_idx",
+        "n|rel|public.hub_login_transactions_expiry_idx"
+      ],
+      "reads": [
+        "n|tbl|public.hub_login_transactions",
+        "n|sch|public",
+        "n|col|public.hub_login_transactions.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "hub_logout_events",
+        "hub_logout_events_issuer_issued_idx"
+      ],
+      "writes": [
+        "s|idx|public.hub_logout_events_issuer_issued_idx",
+        "n|idx|public.hub_logout_events_issuer_issued_idx",
+        "e|idx|public.hub_logout_events_issuer_issued_idx",
+        "n|rel|public.hub_logout_events_issuer_issued_idx"
+      ],
+      "reads": [
+        "n|tbl|public.hub_logout_events",
+        "n|sch|public",
+        "n|col|public.hub_logout_events.issuer",
+        "n|col|public.hub_logout_events.issued_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "hub_login_transactions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "hub_logout_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_login_transactions",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_login_transactions",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "issuer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "jti",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "hub_session_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "issued_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "hub_session_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_sign_in_codes",
+        "name": "hub_authenticated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "hub_session_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "staff_sessions",
+        "name": "hub_authenticated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_login_transactions",
+        "name": "hub_login_transactions_expiry_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "hub_logout_events_issuer_issued_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issuer",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issued_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_logout_events",
+        "name": "hub_logout_events_pkey",
+        "columns": ["issuer", "jti"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hub_login_transactions",
+        "name": "hub_login_transactions_pkey",
+        "columns": ["digest"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

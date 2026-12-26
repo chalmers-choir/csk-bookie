@@ -87,6 +87,7 @@ beforeAll(async () => {
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
+    COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
     CHOIR_WEBSITE_URL: websiteUrl,
   };
   const hub = readHubConfig(env)!;
@@ -369,6 +370,7 @@ test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", 
       OIDC_ISSUER: issuer,
       OIDC_CLIENT_ID: clientId,
       OIDC_CLIENT_SECRET: clientSecret,
+      COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
       APP_ORIGIN: "https://bookie.example",
     }),
   ).toEqual({

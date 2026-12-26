@@ -68,6 +68,9 @@ export const staffSessions = snakeCase.table(
       .references(() => staffActors.id),
     grantId: uuid().references(() => staffEventGrants.id),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+    // Hub provider issuer/subject are on the Staff Actor. Only Hub Organizer sessions have these.
+    hubSessionId: text(),
+    hubAuthenticatedAt: timestamp({ withTimezone: true }),
   },
   (table) => [index("staff_sessions_grant_idx").on(table.grantId)],
 );
@@ -81,7 +84,35 @@ export const hubSignInCodes = snakeCase.table(
       .notNull()
       .references(() => staffActors.id),
     challenge: text().notNull(),
+    hubSessionId: text(),
+    hubAuthenticatedAt: timestamp({ withTimezone: true }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [index("hub_sign_in_codes_expires_at_idx").on(table.expiresAt)],
+);
+
+// Consume the signed OIDC login transaction exactly once, including across API processes.
+export const hubLoginTransactions = snakeCase.table(
+  "hub_login_transactions",
+  {
+    digest: text().primaryKey(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index("hub_login_transactions_expiry_idx").on(table.expiresAt)],
+);
+
+// Keep revocation cutoffs for delayed/replayed callbacks and handoffs as well as existing sessions.
+export const hubLogoutEvents = snakeCase.table(
+  "hub_logout_events",
+  {
+    issuer: text().notNull(),
+    jti: text().notNull(),
+    subject: text(),
+    hubSessionId: text(),
+    issuedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issuer, table.jti] }),
+    index("hub_logout_events_issuer_issued_idx").on(table.issuer, table.issuedAt),
+  ],
 );

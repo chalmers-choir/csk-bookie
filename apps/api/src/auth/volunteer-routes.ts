@@ -95,7 +95,8 @@ export function registerVolunteerRoutes(
   app.openapi(staffSignOutRoute, async (c) => {
     c.header("Cache-Control", "no-store");
     await volunteerAccess.signOut(c.req.raw.headers);
-    clearStaffSessionCookie(c);
+    clearStaffSessionCookie(c, secureCookie);
+    log.audit("auth.signed_out", { method: "staff" });
     return c.body(null, 204);
   });
 
