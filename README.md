@@ -11,7 +11,7 @@ Bookie sells tickets for Chalmers Sångkör concerts and admits guests at the do
 
 ## Run it locally
 
-Use Bun 1.4.5, Node 22.12 or later on the Node 22 line, and Docker Compose v2.
+Use Bun 1.5.0, Node 22.12 or later on the Node 22 line, and Docker Compose v2.
 
 ```sh
 bun install --frozen-lockfile
