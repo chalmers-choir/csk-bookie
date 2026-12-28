@@ -1,3 +1,4 @@
+import { applicationStorage } from "@chalmers-choir/storage";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
@@ -22,7 +23,7 @@ import { createPaymentReconciliation } from "./features/payments/reconciliation"
 import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
-import { configuredImages, eventFiles } from "./features/event-images/storage";
+import { eventFiles } from "./features/event-images/storage";
 import { log } from "./log";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
@@ -59,7 +60,7 @@ export function createRuntime(
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env, hubConfig);
-  const objects = configuredImages(env);
+  const objects = applicationStorage("csk-bookie", env, { local: "optional" });
   const { db, close } = connectDatabase(databaseUrl);
   const files = objects ? eventFiles(db, objects) : undefined;
 
@@ -191,5 +192,5 @@ export function createRuntime(
     mollie,
     website,
   });
-  return { app, close, deliveryWorker, maintenance, featureChecks };
+  return { app, close, deliveryWorker, maintenance, featureChecks, imagesEnabled: Boolean(files) };
 }

@@ -1,4 +1,4 @@
-import { memoryStorage, storage } from "@chalmers-choir/storage";
+import { applicationStorage, memoryStorage } from "@chalmers-choir/storage";
 
 export function testImageStorage() {
   if (process.env.TEST_IMAGE_GARAGE !== "1") return memoryStorage();
@@ -7,5 +7,9 @@ export function testImageStorage() {
     !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.S3_ENDPOINT ?? "")
   )
     throw Error("Requires disposable Garage");
-  return storage(process.env);
+  return applicationStorage(
+    "csk-bookie",
+    { ...process.env, ENVIRONMENT: "test", NODE_ENV: "test", APP_ORIGIN: "" },
+    { local: "required" },
+  );
 }

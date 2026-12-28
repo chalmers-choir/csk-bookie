@@ -10,11 +10,14 @@ logCrashes(log);
 
 const { env } = process;
 const templatePath = env.WEB_HTML_FILE;
-const { app, close, deliveryWorker, maintenance, featureChecks } = createRuntime(env, {
-  enableTicketDelivery: true,
-  web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
-});
-const features = featureReport(env, Boolean(templatePath));
+const { app, close, deliveryWorker, maintenance, featureChecks, imagesEnabled } = createRuntime(
+  env,
+  {
+    enableTicketDelivery: true,
+    web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
+  },
+);
+const features = featureReport(env, Boolean(templatePath), imagesEnabled);
 const server = Bun.serve({
   hostname: env.API_HOST ?? "127.0.0.1",
   port: Number(env.PORT || 3000),
