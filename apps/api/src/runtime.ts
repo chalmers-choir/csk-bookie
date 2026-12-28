@@ -1,4 +1,4 @@
-import { configuredImages, garageImages, imageCleanup } from "./features/event-images/garage";
+import { applicationStorage } from "@chalmers-choir/storage";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
@@ -23,7 +23,8 @@ import { createPaymentReconciliation } from "./features/payments/reconciliation"
 import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
-import { createPostgresImageStorage } from "./features/event-images/storage";
+import { eventFiles } from "./features/event-images/storage";
+import { log } from "./log";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readBookieOrigin } from "./features/public-pages/config";
@@ -59,10 +60,9 @@ export function createRuntime(
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env, hubConfig);
-  const objects = env.IMAGE_STORAGE === "garage" ? configuredImages(env) : undefined;
-  if (env.IMAGE_STORAGE && !objects && env.IMAGE_STORAGE !== "postgres")
-    throw Error("Invalid IMAGE_STORAGE");
+  const objects = applicationStorage("csk-bookie", env, { local: "optional" });
   const { db, close } = connectDatabase(databaseUrl);
+  const files = objects ? eventFiles(db, objects) : undefined;
 
   const deliveryWorker = mailConfig
     ? createTicketDeliveryWorker(db, {
@@ -100,9 +100,21 @@ export function createRuntime(
   });
   const retention = createRetention(db, readRetentionPolicy(env));
   const maintenance =
-    enableTicketDelivery || objects
+    enableTicketDelivery || files
       ? createMaintenance([
-          ...(objects ? [imageCleanup(db, objects)] : []),
+          ...(files
+            ? [
+                {
+                  name: "image_cleanup",
+                  everyMs: 60 * 60_000,
+                  async run() {
+                    const result = await files.cleanup();
+                    if (result.failed) log.error("image.cleanup_failed", result);
+                    return result;
+                  },
+                },
+              ]
+            : []),
           ...(enableTicketDelivery
             ? [
                 ...(liveProvider
@@ -143,11 +155,7 @@ export function createRuntime(
     },
     discounts: createDiscounts(db),
     organizerEvents,
-    eventImages: createEventImages(
-      db,
-      objects ? garageImages(db, objects) : createPostgresImageStorage(db),
-      { onWebsiteChange },
-    ),
+    eventImages: files ? createEventImages(db, files, { onWebsiteChange }) : undefined,
     venues: createVenues(db),
     websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: readBookieOrigin(env),
@@ -177,12 +185,12 @@ export function createRuntime(
   }
   const featureChecks = createFeatureChecks({
     database: checkDatabase,
-    images: objects?.ready,
+    images: files?.check,
     origin: env.APP_ORIGIN,
     hub: hubConfig,
     mail: mailConfig,
     mollie,
     website,
   });
-  return { app, close, deliveryWorker, maintenance, featureChecks };
+  return { app, close, deliveryWorker, maintenance, featureChecks, imagesEnabled: Boolean(files) };
 }

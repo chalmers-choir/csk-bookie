@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import type { ImageContentType } from "./image-file";
 
 const percent = z.number().min(0).max(100);
 
@@ -52,9 +53,9 @@ export type EventPoster = z.infer<typeof eventPoster>;
 export type EventImage = z.infer<typeof eventImage>;
 export type FocalPoint = z.infer<typeof focalPoint>;
 
-/** The Event's poster as stored on the Event row. `storageKey` stays inside Bookie. */
+/** The Event's poster metadata as stored on the Event row. */
 export interface EventPosterRecord {
-  storageKey: string;
+  contentType: ImageContentType;
   version: string;
   width: number;
   height: number;

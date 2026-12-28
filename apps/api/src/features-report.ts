@@ -1,7 +1,7 @@
 import { hubStatus, readHubConfig } from "./auth/hub-sign-in";
 import { ticketMailStatus } from "./features/ticket-delivery/config";
 
-export function featureReport(env: NodeJS.ProcessEnv, web: boolean) {
+export function featureReport(env: NodeJS.ProcessEnv, web: boolean, images: boolean) {
   function checkout(label: string, key: string) {
     const missing = [key, "MOLLIE_RETURN_ORIGIN", "MOLLIE_WEBHOOK_ORIGIN"].filter(
       (name) => !env[name]?.trim(),
@@ -12,6 +12,7 @@ export function featureReport(env: NodeJS.ProcessEnv, web: boolean) {
   }
   return [
     "✓ Database",
+    images ? "✓ Event images" : "✗ Event images missing Garage settings",
     web ? "✓ Public pages" : "✗ Public pages missing WEB_HTML_FILE",
     hubStatus(env),
     !env.CHOIR_WEBSITE_URL

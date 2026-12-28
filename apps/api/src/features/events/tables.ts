@@ -1,3 +1,4 @@
+import { storedFiles } from "@chalmers-choir/storage/files";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -44,7 +45,9 @@ export const events = snakeCase.table(
     currency: text(),
     subchoirs: text().$type<Subchoir>().array().notNull().default([]),
     image: jsonb().$type<EventImageRecord>(),
+    imageFileId: uuid().references(() => storedFiles.liveId),
     poster: jsonb().$type<EventPosterRecord>(),
+    posterFileId: uuid().references(() => storedFiles.liveId),
   },
   (table) => [
     check("events_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
@@ -54,6 +57,11 @@ export const events = snakeCase.table(
       sql`case when ${table.freeEntry}
         then ${table.currency} is null and ${table.priceClasses} = '[]'::jsonb and not ${table.allowReservations}
         else ${table.currency} is not null and jsonb_array_length(${table.priceClasses}) > 0 end`,
+    ),
+    check("events_image_reference", sql`(${table.image} is null) = (${table.imageFileId} is null)`),
+    check(
+      "events_poster_reference",
+      sql`(${table.poster} is null) = (${table.posterFileId} is null)`,
     ),
     check("events_subchoir_codes", sql`${table.subchoirs} <@ array['mk', 'dk', 'kk']`),
   ],

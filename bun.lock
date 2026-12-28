@@ -17,7 +17,7 @@
         "@chalmers-choir/auth": "0.1.1",
         "@chalmers-choir/logging": "0.3.0",
         "@chalmers-choir/maintenance": "0.3.0",
-        "@chalmers-choir/storage": "0.1.0",
+        "@chalmers-choir/storage": "0.3.0",
         "@hono/zod-openapi": "1.7.0",
         "@js-temporal/polyfill": "^0.5.1",
         "@scalar/hono-api-reference": "0.12.34",
@@ -96,7 +96,7 @@
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 
-    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.1.0", "", {}, "sha512-ODFFIMYGqJtNeHbf2O6elrfBeJyz6ojmMZTppjBbP0hqul9GBTezTTEW5r6aVxdzJrSPfPAtSYGugr4lUbIvxw=="],
+    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.3.0", "", { "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-AucDloOeXjbkEplR108DFuWkkBg7GiU/Vod0qkAToLVTVWaz1wo3pZZccF//IodYxXIo6jqeo2+5EqhjOHKmAA=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 

@@ -7,6 +7,7 @@ flowchart LR
     Browser["Browser · React SPA"] -->|"Generated SDK · /api/*"| Proxy["Vite dev proxy / Caddy"]
     Proxy --> API["API · Bun / Hono"]
     API -->|"Drizzle · postgres.js"| PG["PostgreSQL 17"]
+    API --> Garage["Private Garage bucket"]
     API --> Mollie["Mollie"]
     API --> SMTP["SMTP"]
     API --> Hub["CSK Hub"]
@@ -66,31 +67,16 @@ In production, PostgreSQL sits on an internal network. Releases apply migrations
 
 ## Event image storage
 
-PostgreSQL remains the active provider until the controlled cutover. With `IMAGE_STORAGE=garage`
-the server validates the environment binding, keeps versioned URLs unchanged and writes immutable
-`event-images/<uuid>` objects. A pending row precedes each write. The Event transaction promotes
-the verified candidate and retires its predecessor. The independent image_cleanup job takes row
-locks, skips live references, retries failures and logs waiting and deleted counts. Alert on
-job.failed or sustained backlog. Pending uploads get a day and retired versions 90 days.
-Do not enable if paired restore windows plus lag exceed that retention.
+Bookie keeps image and poster metadata on the Event row. Each slot has a foreign key to the
+shared `storage_file.live_id`; bytes are private in Garage under `files/<uuid>`. The
+[@chalmers-choir/storage](https://github.com/chalmers-choir/csk-shared/tree/main/packages/storage)
+package owns verified writes, durable pending files and delayed deletion. The Event transaction
+locks its row, attaches the verified file, and retires the previous file after clearing its
+reference. Describing an image does not replace its bytes or version. API routes still enforce
+publication and Organizer access, and the Choir website continues to use versioned Bookie URLs.
 
-### Cutover
-
-First verify [paired recovery](https://github.com/chalmers-choir/csk-infra/issues/70) in isolation.
-Stop all API versions, image writers and cleanup. Keep them stopped through verification.
-Apply the schema normally. In a maintenance container from apps/api, with the intended database
-and scoped Garage binding, run `bun scripts/copy-images.ts --copy-quiesced` then
-`bun scripts/copy-images.ts --verify`. Investigate missing sources, orphans and any mismatch.
-The operation checks both reference types and never replaces an existing mismatched object.
-Rerun after interruption. Keep image_files intact. Start only Garage-enabled API instances,
-check the images feature and sample public and organizer reads before reopening writes.
-Before new writes, revert by restarting all instances in postgres mode. After new writes,
-keep Garage mode, stop writers and recover the matching pair plus verified later writes forward.
-Never switch back to stale image_files. Do not delete source data in this operation.
-
-For local verification use a disposable loopback TEST_DATABASE_URL and the
-[Garage wrapper](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md#disposable-tests)
-with `bun scripts/test-images.ts` from apps/api.
-Run the same wrapper with `env TEST_IMAGE_GARAGE=1 bun test test/integration/event-images test/integration/website`
-to exercise authenticated and public HTTP behavior against Garage. Without this switch the same
-suite checks the original provider.
+The existing maintenance scheduler calls the shared cleanup hourly, independently of payments
+and ticket emails. Pending uploads have a one-day deadline; replaced and removed files are
+retained for 90 days. Keep the paired restore window within that retention. See
+[operations](operations.md#event-images) for recovery and [development](development.md#storage-tests)
+for testing.

@@ -1,3 +1,4 @@
+import { testImageStorage } from "../../support/image-storage";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { z } from "@hono/zod-openapi";
 import { createApp } from "~/app";
@@ -6,7 +7,7 @@ import { createStaffResolver } from "~/auth/sessions";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createEventImages } from "~/features/event-images/service";
-import { createPostgresImageStorage } from "~/features/event-images/storage";
+import { eventFiles } from "~/features/event-images/storage";
 import {
   organizerEvent,
   organizerPerformance,
@@ -36,7 +37,7 @@ beforeAll(async () => {
   app = createApp({
     reserveBooking: createPublicBooking(db, clock),
     organizerEvents: createOrganizerEvents(db, { clock }),
-    eventImages: createEventImages(db, createPostgresImageStorage(db)),
+    eventImages: createEventImages(db, eventFiles(db, testImageStorage())),
     discounts: createDiscounts(db),
     websiteConcerts: createWebsiteConcerts(db),
     publicOrigin: bookieOrigin,

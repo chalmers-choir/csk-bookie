@@ -1,3 +1,4 @@
+import { testImageStorage } from "../../support/image-storage";
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { createApp } from "~/app";
 import { createHubMachineToken } from "~/auth/hub-machine-token";
@@ -7,7 +8,7 @@ import { createStaffResolver } from "~/auth/sessions";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createDiscounts } from "~/features/discounts/service";
 import { createEventImages } from "~/features/event-images/service";
-import { createPostgresImageStorage } from "~/features/event-images/storage";
+import { eventFiles } from "~/features/event-images/storage";
 import { organizerEvent, organizerPerformance } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import {
@@ -107,7 +108,7 @@ beforeAll(async () => {
   app = createApp({
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents,
-    eventImages: createEventImages(db, createPostgresImageStorage(db), { onWebsiteChange }),
+    eventImages: createEventImages(db, eventFiles(db, testImageStorage()), { onWebsiteChange }),
     discounts: createDiscounts(db),
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
