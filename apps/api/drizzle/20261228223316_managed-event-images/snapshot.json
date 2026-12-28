@@ -1,0 +1,420 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "65388087-8249-478d-9145-ef9f6f37e794",
+  "prevIds": ["464bb33e-2c9b-4562-ab49-5385178e4236"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "storage_file"],
+      "writes": [
+        "s|tbl|public.storage_file",
+        "n|tbl|public.storage_file",
+        "e|tbl|public.storage_file",
+        "n|rel|public.storage_file",
+        "n|type|public.storage_file",
+        "n|rel|public.storage_file_pkey",
+        "n|rel|public.storage_file_live_id_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "image_files"],
+      "writes": [
+        "s|tbl|public.image_files",
+        "n|tbl|public.image_files",
+        "e|tbl|public.image_files",
+        "n|rel|public.image_files",
+        "n|type|public.image_files"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "image_objects"],
+      "writes": [
+        "s|tbl|public.image_objects",
+        "n|tbl|public.image_objects",
+        "e|tbl|public.image_objects",
+        "n|rel|public.image_objects",
+        "n|type|public.image_objects"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "image_file_id"],
+      "writes": [
+        "s|col|public.events.image_file_id",
+        "n|col|public.events.image_file_id",
+        "e|col|public.events.image_file_id"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "poster_file_id"],
+      "writes": [
+        "s|col|public.events.poster_file_id",
+        "n|col|public.events.poster_file_id",
+        "e|col|public.events.poster_file_id"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "storage_file", "storage_file_due"],
+      "writes": [
+        "s|idx|public.storage_file_due",
+        "n|idx|public.storage_file_due",
+        "e|idx|public.storage_file_due",
+        "n|rel|public.storage_file_due"
+      ],
+      "reads": [
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|public.storage_file.delete_after"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|fk|public.events.events_image_file_id_storage_file_live_id_fkey",
+        "n|fk|public.events.events_image_file_id_storage_file_live_id_fkey",
+        "e|fk|public.events.events_image_file_id_storage_file_live_id_fkey",
+        "n|con|public.events.events_image_file_id_storage_file_live_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|public.events.image_file_id",
+        "n|col|public.storage_file.live_id",
+        "e|uniqueness|public.storage_file.live_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|fk|public.events.events_poster_file_id_storage_file_live_id_fkey",
+        "n|fk|public.events.events_poster_file_id_storage_file_live_id_fkey",
+        "e|fk|public.events.events_poster_file_id_storage_file_live_id_fkey",
+        "n|con|public.events.events_poster_file_id_storage_file_live_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|public.events.poster_file_id",
+        "n|col|public.storage_file.live_id",
+        "e|uniqueness|public.storage_file.live_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_image_reference",
+        "n|ck|public.events.events_image_reference",
+        "e|ck|public.events.events_image_reference",
+        "n|con|public.events.events_image_reference"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.image",
+        "n|col|public.events.image_file_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "events"],
+      "writes": [
+        "s|ck|public.events.events_poster_reference",
+        "n|ck|public.events.events_poster_reference",
+        "e|ck|public.events.events_poster_reference",
+        "n|con|public.events.events_poster_reference"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.poster",
+        "n|col|public.events.poster_file_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "storage_file",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "image_file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "poster_file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "delete_after",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "live_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "case when delete_after is null then id end",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "retry_after",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "delete_after",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"delete_after\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_image_file_id_storage_file_live_id_fkey",
+        "nameExplicit": false,
+        "columns": ["image_file_id"],
+        "schemaTo": "public",
+        "tableTo": "storage_file",
+        "columnsTo": ["live_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_poster_file_id_storage_file_live_id_fkey",
+        "nameExplicit": false,
+        "columns": ["poster_file_id"],
+        "schemaTo": "public",
+        "tableTo": "storage_file",
+        "columnsTo": ["live_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_live_id_key",
+        "nameExplicit": false,
+        "columns": ["live_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_image_reference",
+        "value": "(\"image\" is null) = (\"image_file_id\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_poster_reference",
+        "value": "(\"poster\" is null) = (\"poster_file_id\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"image_files\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"image_objects\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_files\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_files\",\"content_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_files\",\"bytes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_files\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_objects\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_objects\",\"state\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"image_objects\",\"retire_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"image_files\",\"image_files_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"image_objects\",\"image_objects_pkey\"]"
+    }
+  ]
+}

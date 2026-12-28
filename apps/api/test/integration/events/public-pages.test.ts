@@ -1,3 +1,5 @@
+import { memoryStorage } from "@chalmers-choir/storage";
+import { eventFiles } from "~/features/event-images/storage";
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { readFileSync } from "node:fs";
@@ -180,20 +182,28 @@ test("shares a published Event's own image with its alt text", async () => {
     venue: "Konserthuset",
     status: "published",
   });
-  await db
-    .update(events)
-    .set({
-      image: {
-        storageKey: "00000000-0000-4000-8000-000000000000",
-        version: "v1abc",
-        alt: "Kören på scen",
-        credit: null,
-        focalPoint: { x: 50, y: 50 },
-        width: 1200,
-        height: 800,
-      },
-    })
-    .where(eq(events.id, show.eventId));
+  const fileId = await eventFiles(db, memoryStorage()).save(
+    new Uint8Array([1, 2, 3]),
+    "image/png",
+    async (tx, fileId) => {
+      await tx
+        .update(events)
+        .set({
+          imageFileId: fileId,
+          image: {
+            contentType: "image/png",
+            version: "v1abc",
+            alt: "Kören på scen",
+            credit: null,
+            focalPoint: { x: 50, y: 50 },
+            width: 1200,
+            height: 800,
+          },
+        })
+        .where(eq(events.id, show.eventId));
+      return fileId;
+    },
+  );
 
   const html = await (await app.request("/events/pictured-concert")).text();
   expect(html).toContain(
@@ -201,5 +211,5 @@ test("shares a published Event's own image with its alt text", async () => {
   );
   expect(html).toContain('<meta property="og:image:alt" content="Kören på scen" />');
   expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
-  expect(html).not.toContain("00000000-0000-4000-8000-000000000000");
+  expect(html).not.toContain(fileId);
 });

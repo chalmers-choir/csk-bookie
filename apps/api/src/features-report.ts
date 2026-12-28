@@ -12,6 +12,7 @@ export function featureReport(env: NodeJS.ProcessEnv, web: boolean) {
   }
   return [
     "✓ Database",
+    env.S3_ENDPOINT ? "✓ Event images" : "✗ Event images missing Garage settings",
     web ? "✓ Public pages" : "✗ Public pages missing WEB_HTML_FILE",
     hubStatus(env),
     !env.CHOIR_WEBSITE_URL

@@ -5,7 +5,7 @@ Runbooks for the people running a sale or a concert night. The [domain guide](do
 ## Check the system
 
 - `GET /api/health` returns 200 `{"status":"ok","version":…,"environment":…}` when the API and its database answer, and 503 `unavailable` when the database does not. It is the readiness check csk-infra uses after a deploy.
-- Every 5 minutes, a deployed Bookie also checks its public address, Hub sign-in, the mail server, Mollie and the website and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
+- Every 5 minutes, a deployed Bookie also checks its storage, public address, Hub sign-in, the mail server, Mollie and the website and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
 - In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `APP_ORIGIN`; check that it is the stack you mean.
 - The API logs each feature that is off and which settings it is missing at start-up.
 
@@ -22,6 +22,7 @@ The API writes one JSON object per line, with the event in `msg`. Route these ev
 | `ticket_delivery.needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
 | `ticket_delivery.backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
 | `website.revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
+| `image.cleanup_failed`              | Garage could not remove a retired file                     | [Event images](#event-images)                           |
 | `app.crashed`                       | The API stopped on an unexpected error                     | Read the error; Docker starts the API again             |
 | `request.failed`                    | An unexpected 500                                          | Read the error in the log line                          |
 
@@ -30,6 +31,20 @@ Every audited action is also logged as `audit` with its kind and `"audit": true`
 Bookings, ticket emails, finished jobs and changes to Events and volunteer access are logged as `info`, with IDs and never guest details.
 
 Each request is logged as `request.completed`. Its `requestId` is on every line logged while handling it and in the response's `X-Request-ID`. `LOG_LEVEL` sets how much is logged; see the [logging package](https://github.com/chalmers-choir/csk-shared/tree/main/packages/logging#configuration).
+
+## Event images
+
+Each deployed environment has its own private Bookie bucket and key, following the
+[storage runbook](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md).
+After a rollout, upload, replace and remove an image and a poster on a test Event and check its
+Organizer preview and published URLs. A storage feature check detects failed access, missing
+sampled live objects or overdue cleanup. The cleanup job retries failures on subsequent runs.
+
+Back up Bookie's PostgreSQL database (including `storage_file` and the Event references) and the
+Garage bucket at a matching recovery point; never restore one independently. Retention is 90
+days for retired files. Confirm the restore window fits that period. After an incompatible
+database migration, recover forward or restore a tested matching backup rather than running
+an incompatible earlier API image.
 
 ## Before taking payments
 

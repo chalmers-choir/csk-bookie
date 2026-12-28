@@ -45,6 +45,22 @@ bun run test:e2e
 
 The harness reads `TEST_DATABASE_URL` and refuses anything but a server on this machine. `.env.example` names the one that Compose starts. Each run creates a unique database, applies the committed migrations, loads fixtures and drops the database at teardown. Browser tests build the web app, start Hono and exercise the generated client over HTTP. Up to four run at once, each Playwright worker with a server and database of its own, so a test can't rely on data from another test. They sign in with the development fixtures, so `test:e2e` makes a development build. CI uses PostgreSQL 17, like production.
 
+## Storage tests
+
+The database and browser tests inject in-memory object storage while exercising the same
+managed file lifecycle. Run the image and website integration tests with a disposable,
+loopback Garage node as well; the storage CI job does this on each pull request.
+
+Put Garage 2.6.0 on PATH, set the local `TEST_DATABASE_URL`, and run from `apps/api`:
+
+```sh
+python3 /path/to/csk-infra/scripts/garage-test.py env TEST_IMAGE_GARAGE=1 bun test test/integration/event-images test/integration/website
+```
+
+The wrapper provisions two isolated buckets and keys and removes them on exit. Never use
+deployed credentials. For manual local uploads, configure all five `S3_*` settings against a
+local Garage instance and scoped bucket. With none set, local Bookie runs without media routes.
+
 ## Change the HTTP contract
 
 The API's route definitions are the single source of the contract. Hey API needs the TypeScript 6 JavaScript compiler API, so the generator uses a separate frozen lockfile at `tools/openapi-client` while the applications use TypeScript 7. The generation command installs those dependencies automatically. After changing a route:

@@ -14,4 +14,4 @@ export { events, performances, performanceStatus } from "~/features/events/table
 export { ticketDeliveries } from "~/features/ticket-delivery/tables";
 export { discountCodes, discountPriceClasses } from "~/features/discounts/tables";
 export { venues } from "~/features/venues/tables";
-export { imageFiles, imageObjects } from "~/features/event-images/storage";
+export { storedFiles } from "@chalmers-choir/storage/files";

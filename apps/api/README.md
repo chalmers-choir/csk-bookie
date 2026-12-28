@@ -30,12 +30,13 @@ The staff resolver reads an opaque session from the same-origin HTTP-only cookie
 
 ## Configuration
 
-`DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`, and port 3102 with `bun run dev`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. [.env.example](../../.env.example) has local values.
+`DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`, and port 3102 with `bun run dev`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. Event images and posters require S3 storage on deployed stacks; local development may omit storage. [.env.example](../../.env.example) has local values.
 
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
 | Feature              | Settings                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Event images         | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (all required on deployed stacks)          |
 | Ticket mail          | `EMAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `TICKET_SUPPORT_EMAIL`; `SMTP_USERNAME` and `SMTP_PASSWORD` together |
 | Online payments      | `MOLLIE_LIVE_API_KEY`, `MOLLIE_RETURN_ORIGIN` (guest web origin), `MOLLIE_WEBHOOK_ORIGIN` (public API origin)                  |
 | Organizer demo       | `MOLLIE_TEST_API_KEY`, with the same origins                                                                                   |
