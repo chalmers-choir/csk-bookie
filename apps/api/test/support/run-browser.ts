@@ -74,7 +74,7 @@ async function startSite(template: string): Promise<Site> {
     // deliveries move from Queued to Accepted.
     const deliveryWorker = createTicketDeliveryWorker(database.db, {
       send: async () => {},
-      mail: { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" },
+      mail: { supportEmail: "help@example.test" },
       pollIntervalMs: 500,
     });
     const reserveBooking = createPublicBooking(database.db);

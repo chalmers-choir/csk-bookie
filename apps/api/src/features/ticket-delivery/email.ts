@@ -11,12 +11,10 @@ import {
 import { renderTicketPdf } from "./ticket-pdf";
 
 export interface TicketMailSettings {
-  from: string;
   supportEmail: string;
 }
 
 export interface TicketEmail {
-  from: string;
   replyTo: string;
   to: string;
   subject: string;
@@ -103,7 +101,6 @@ export async function composeTicketEmail(
   );
 
   return {
-    from: settings.from,
     replyTo: settings.supportEmail,
     to: recipient.email,
     subject: copy.subject(event.title),

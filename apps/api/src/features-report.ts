@@ -1,8 +1,12 @@
-import { ticketMailStatus } from "./features/ticket-delivery/config";
-
 export function featureReport(
   env: NodeJS.ProcessEnv,
-  { web, images, hub, website }: { web: boolean; images: boolean; hub: string; website: boolean },
+  {
+    web,
+    images,
+    hub,
+    website,
+    ticketMail,
+  }: { ticketMail: boolean; web: boolean; images: boolean; hub: string; website: boolean },
 ) {
   function checkout(label: string, key: string) {
     const missing = [key, "MOLLIE_RETURN_ORIGIN", "MOLLIE_WEBHOOK_ORIGIN"].filter(
@@ -22,7 +26,11 @@ export function featureReport(
       : website
         ? "✓ Website revalidation"
         : "✗ Website revalidation needs Hub sign-in",
-    ticketMailStatus(env),
+    ticketMail
+      ? "✓ Ticket mail"
+      : !env.TICKET_SUPPORT_EMAIL?.trim()
+        ? "✗ Ticket mail missing TICKET_SUPPORT_EMAIL (deliveries queue)"
+        : "✗ Ticket mail disabled (deliveries queue)",
     checkout("test", "MOLLIE_TEST_API_KEY"),
     checkout("live", "MOLLIE_LIVE_API_KEY"),
   ];

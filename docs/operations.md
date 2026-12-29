@@ -87,9 +87,9 @@ Open the Booking from Find Booking as an Organizer. Under **Payment and cancella
 On the Booking page under **Ticket delivery**:
 
 - **Needs attention** with an address category: the address is probably wrong. Confirm the right address with the guest, using the reference and name, then use **Correct the address** and choose the reason. Bookie sends the Tickets to it with new QR codes, so the ones already sent stop working, and audits the change.
-- **Needs attention** with a server category: check the SMTP settings and the Gmail app password, then **Resend**.
+- **Needs attention** with a server category: check the SMTP settings and the relay credentials, then **Resend**.
 - **Accepted but the guest has nothing:** ask them to check spam, then resend. Accepted only means the mail server took it.
-- **Backlog alert:** SMTP is down or not configured, or `EMAIL_MODE` is not `smtp`. Deliveries stay queued and go out once it works again; nothing is lost.
+- **Backlog alert:** Check the relay, `TICKET_SUPPORT_EMAIL` and `EMAIL_MODE`. Disabled delivery leaves tickets queued. After repeated failures check for deliveries needing attention.
 
 Locally, every message lands in Mailpit.
 

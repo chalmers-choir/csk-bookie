@@ -45,7 +45,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | Retention            | `CHECKOUT_CONTACT_RETENTION_DAYS` (30), `GUEST_DATA_RETENTION_DAYS` (30)                                                       |
 | Local staff sign-in  | `BOOKIE_LOCAL_STAFF_SIGN_IN=true` with `NODE_ENV=development`, which `bun run dev` sets                                        |
 
-Mollie origins have no path, credentials or query string, and live checkout needs HTTPS and the production deployment. Gmail SMTP uses `smtp.gmail.com`, port 587, the full account email and an app password; port 465 uses implicit TLS. Without SMTP, or with `EMAIL_MODE=log` (the default), deliveries stay queued until it is configured. Locally they go to Mailpit on port 1025.
+Mollie origins have no path, credentials or query string, and live checkout needs HTTPS and the production deployment. The [shared sender](https://github.com/chalmers-choir/csk-shared/tree/main/packages/mail) requires TLS. For local Mailpit, add `SMTP_TLS=plaintext` to existing local settings on port 1025. Incomplete SMTP settings stop startup in smtp mode. With `EMAIL_MODE=log` (the default) or without a support address, deliveries stay queued.
 
 Ticket PDFs use the built-in Helvetica font, which covers Swedish and Western European text; other characters such as emoji print as `?`.
 
