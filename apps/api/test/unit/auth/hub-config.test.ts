@@ -1,27 +1,36 @@
 import { expect, test } from "bun:test";
-import { readHubConfig } from "~/auth/hub-sign-in";
+import { readBookieAuth } from "~/auth/hub-sign-in";
 
-const complete = {
-  OIDC_ISSUER: "https://hub.example/api/auth",
+const deployed = {
+  NODE_ENV: "production",
+  ENVIRONMENT: "staging",
+  APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
+  OIDC_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth",
   OIDC_CLIENT_ID: "bookie",
-  OIDC_CLIENT_SECRET: "secret",
+  OIDC_CLIENT_SECRET: "unit-test-client-secret",
   COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-  APP_ORIGIN: "https://bookie.example",
 };
 
-test("missing Hub settings turn Hub sign-in off instead of stopping the API", () => {
-  expect(readHubConfig({})).toBeUndefined();
-  expect(readHubConfig({ ...complete, OIDC_CLIENT_SECRET: "" })).toBeUndefined();
-  expect(readHubConfig({ ...complete, COOKIE_SECRET: "" })).toBeUndefined();
-  expect(readHubConfig({ OIDC_ISSUER: complete.OIDC_ISSUER })).toBeUndefined();
-  expect(readHubConfig(complete)?.clientId).toBe("bookie");
+test("Bookie runs public-only without Hub but fails startup for partial sign-in settings", () => {
+  expect(readBookieAuth({ NODE_ENV: "development" }).config).toBeUndefined();
+  expect(
+    readBookieAuth({
+      NODE_ENV: "production",
+      ENVIRONMENT: "staging",
+      APP_ORIGIN: deployed.APP_ORIGIN,
+    }).config,
+  ).toBeUndefined();
+  expect(() => readBookieAuth({ ...deployed, OIDC_CLIENT_SECRET: "" })).toThrow(
+    "OIDC_CLIENT_SECRET",
+  );
+  expect(() =>
+    readBookieAuth({ ...deployed, OIDC_ISSUER: "https://portal.chalmerssangkor.se/api/auth" }),
+  ).toThrow("OIDC_ISSUER");
 });
 
-test("an invalid Hub setting still stops the API", () => {
-  expect(() => readHubConfig({ ...complete, OIDC_ISSUER: "http://hub.example" })).toThrow();
-  expect(() => readHubConfig({ ...complete, COOKIE_SECRET: "short" })).toThrow();
-  const cookieSecret = "x".repeat(32);
-  expect(() =>
-    readHubConfig({ ...complete, COOKIE_SECRET: cookieSecret, OIDC_CLIENT_SECRET: cookieSecret }),
-  ).toThrow();
+test("Bookie's organizer policy is four hours, including shared cookies", () => {
+  const auth = readBookieAuth(deployed);
+  expect(auth.config?.clientId).toBe("bookie");
+  expect(auth.cookies?.sessionLifetimeMs).toBe(4 * 60 * 60 * 1000);
+  expect(auth.sessionLifetimeMs).toBe(4 * 60 * 60 * 1000);
 });

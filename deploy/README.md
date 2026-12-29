@@ -19,7 +19,7 @@ Compose sets `BOOKIE_WEB_PROXY=bookie-web-proxy` on the API, matching web’s pr
 alias. Only requests from that peer use the forwarded address for Volunteer sign-in limits.
 Without this setting or if resolution fails, the API limits by the connection address.
 
-Hub sign-in, website revalidation, ticket mail and Mollie stay off until [all of their settings are present](../apps/api/README.md#configuration).
+Hub sign-in is optional when all three OIDC settings are empty; incomplete or invalid Hub settings prevent startup. For other integrations, see [API configuration](../apps/api/README.md#configuration).
 
 This directory holds the image builds (`api.Dockerfile`, `web.Dockerfile`), the `Caddyfile` the web
 image serves, and `compose.dev.yaml` for local development.
@@ -38,13 +38,13 @@ Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `P
 
 | Variable             | Value                                                                                                                          |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `APP_ORIGIN`         | The public Bookie origin, such as `https://tickets.example.org`.                                                               |
-| `OIDC_ISSUER`        | The exact `issuer` value from the discovery document linked in Hub's OIDC client admin, including `/api/auth`.                 |
+| `APP_ORIGIN`         | The public Bookie origin, such as `https://bookie.chalmerssangkor.se` (production) or its `staging-` / `dev-` variants.        |
+| `OIDC_ISSUER`        | The matching Hub tier, e.g. `https://portal.chalmerssangkor.se/api/auth` in production.                                        |
 | `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                                 |
 | `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                                     |
 | `COOKIE_SECRET`      | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
 
-Configure this secret before deploying the shared auth client. An in-progress Hub login will need to restart after the update; existing staff sessions, volunteer access and native bearer sessions remain unchanged. OIDC back-channel logout is deferred to separate work.
+The shared auth package validates the app origin and issuer at startup. Local loopback development can omit Hub settings. Rotating the cookie secret invalidates in-progress Hub login transactions; existing staff sessions, volunteer access and native bearer sessions remain unchanged. OIDC back-channel logout is deferred to separate work.
 
 The shared package uses its standard host-only login transaction cookie; Bookie deliberately retains the existing opaque staff session cookie scoped to `/api/staff` with `SameSite=Strict`, since Organizer and Volunteer staff use the same database-backed session mechanism. This avoids broadening cookie scope or changing volunteer sign-in and native bearer flows during adoption.
 

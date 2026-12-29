@@ -1,5 +1,6 @@
 import * as oidc from "openid-client";
-import { createHubDiscovery, type HubConfig } from "./hub-sign-in";
+import type { HubConfig } from "@chalmers-choir/auth";
+import { createHubDiscovery } from "./hub-sign-in";
 
 /** A cached token is replaced this long before it expires, or halfway for a short-lived one. */
 const renewBeforeMs = 60 * 1000;

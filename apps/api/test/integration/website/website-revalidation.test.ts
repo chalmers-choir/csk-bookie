@@ -2,7 +2,7 @@ import { testImageStorage } from "../../support/image-storage";
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { createApp } from "~/app";
 import { createHubMachineToken } from "~/auth/hub-machine-token";
-import { readHubConfig } from "~/auth/hub-sign-in";
+import { readBookieAuth } from "~/auth/hub-sign-in";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import { createPublicBooking } from "~/features/bookings/public-service";
@@ -43,7 +43,7 @@ const websiteAnswers: Array<() => Response> = [];
 const scheduled: Promise<unknown>[] = [];
 
 function readWebsite(env: NodeJS.ProcessEnv) {
-  return readWebsiteConfig(env, readHubConfig(env));
+  return readWebsiteConfig(env, readBookieAuth(env).config);
 }
 
 async function stubFetch(
@@ -84,14 +84,16 @@ beforeAll(async () => {
   await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
   await seedLocalStaff(db);
   const env = {
-    APP_ORIGIN: "https://bookie.example",
+    NODE_ENV: "test",
+    ENVIRONMENT: "test",
+    APP_ORIGIN: "http://127.0.0.1:5174",
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
     CHOIR_WEBSITE_URL: websiteUrl,
   };
-  const hub = readHubConfig(env)!;
+  const hub = readBookieAuth(env).config!;
   const website = readWebsiteConfig(env, hub)!;
   const revalidation = createWebsiteRevalidation(website, {
     token: createHubMachineToken(
@@ -362,9 +364,9 @@ test("a failing website or CSK Hub never fails the Organizer's write", async () 
 });
 
 test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", () => {
-  expect(readWebsite({})).toBeUndefined();
+  expect(readWebsite({ NODE_ENV: "test" })).toBeUndefined();
   // Without Bookie's Hub client there is no token to call with, so the call is off.
-  expect(readWebsite({ CHOIR_WEBSITE_URL: websiteUrl })).toBeUndefined();
+  expect(readWebsite({ NODE_ENV: "test", CHOIR_WEBSITE_URL: websiteUrl })).toBeUndefined();
   expect(
     readWebsite({
       CHOIR_WEBSITE_URL: "https://website.example/",
@@ -372,7 +374,9 @@ test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", 
       OIDC_CLIENT_ID: clientId,
       OIDC_CLIENT_SECRET: clientSecret,
       COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-      APP_ORIGIN: "https://bookie.example",
+      NODE_ENV: "test",
+      ENVIRONMENT: "test",
+      APP_ORIGIN: "http://127.0.0.1:5174",
     }),
   ).toEqual({
     receiver,

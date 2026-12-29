@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "~/app";
-import { createHubSignIn, readHubConfig } from "~/auth/hub-sign-in";
+import { createRuntime } from "~/runtime";
+import { createHubSignIn, readBookieAuth } from "~/auth/hub-sign-in";
 import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { log } from "~/log";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { createTestDatabase } from "../../support/test-db";
 
-const origin = "https://bookie.example";
-const issuer = "https://hub.example/api/auth";
+const origin = "https://bookie.chalmerssangkor.se";
+const issuer = "https://portal.chalmerssangkor.se/api/auth";
 const clientId = "bookie";
 const clientSecret = "test-client-secret";
 const rolesClaim = "https://chalmerssangkor.se/claims/bookie-roles";
@@ -54,16 +55,18 @@ function idToken(params: URLSearchParams, sub: string) {
 
 beforeAll(async () => {
   database = await createTestDatabase();
-  const settings = readHubConfig({
+  const auth = readBookieAuth({
+    NODE_ENV: "production",
+    ENVIRONMENT: "production",
     APP_ORIGIN: origin,
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
   });
-  if (!settings) throw new Error("Missing test Hub settings");
+  if (!auth.config) throw new Error("Missing test Hub settings");
   const { db } = database;
-  const hubSignIn = createHubSignIn(db, settings, async (url, options) => {
+  const hubSignIn = createHubSignIn(db, auth, async (url, options) => {
     if (url === `${issuer}/.well-known/openid-configuration`) {
       return Response.json({
         issuer,
@@ -285,4 +288,34 @@ test("logs why a sign-in failed, without the callback's code", async () => {
     warn.mockRestore();
     error.mockRestore();
   }
+});
+
+test("the runtime keeps public APIs available when Hub is entirely unconfigured", async () => {
+  const staging = {
+    DATABASE_URL: database.url,
+    NODE_ENV: "production",
+    ENVIRONMENT: "staging",
+    APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
+    S3_ENDPOINT: "https://staging-s3.chalmerssangkor.se",
+    S3_REGION: "garage",
+    S3_BUCKET: "csk-bookie",
+    S3_ACCESS_KEY_ID: "fixture-key",
+    S3_SECRET_ACCESS_KEY: "fixture-secret",
+  };
+  for (const env of [
+    { DATABASE_URL: database.url, NODE_ENV: "test", ENVIRONMENT: "test" },
+    staging,
+  ]) {
+    const runtime = createRuntime(env);
+    try {
+      expect(runtime.features).toContain("✗ Hub sign-in disabled");
+      expect(await (await runtime.app.request("/api/staff/hub")).json()).toEqual({
+        enabled: false,
+      });
+      expect((await runtime.app.request("/api/events")).status).toBe(200);
+    } finally {
+      await runtime.close();
+    }
+  }
+  expect(() => createRuntime({ ...staging, OIDC_CLIENT_ID: "partial" })).toThrow("OIDC_ISSUER");
 });

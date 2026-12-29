@@ -1,5 +1,5 @@
 import { answers, type Check } from "@chalmers-choir/maintenance/checks";
-import type { HubConfig } from "./auth/hub-sign-in";
+import type { HubConfig } from "@chalmers-choir/auth";
 import type { MollieConfig } from "./features/payments/mollie";
 import { verifySmtp, type SmtpSettings } from "./features/ticket-delivery/mail-transport";
 import type { WebsiteConfig } from "./features/website/revalidation";
