@@ -3,6 +3,7 @@ import {
   createHubDiscovery as sharedDiscovery,
   sessionToken,
   type HubConfig,
+  type HubIdentity,
   type LoginTransaction,
 } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
@@ -12,7 +13,12 @@ import type { Database, Transaction } from "~/db/client";
 import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
 import { log } from "~/log";
-import { credentialDigest, issueStaffSession, organizerSessionLifetimeMs } from "./sessions";
+import {
+  credentialDigest,
+  issueStaffSession,
+  organizerSessionLifetimeMs,
+  staffSessionStore,
+} from "./sessions";
 import { hubSignInCodes, staffActors } from "./tables";
 
 const handoffMs = 90 * 1000;
@@ -41,7 +47,11 @@ export function createHubSignIn(
   fetchHub = fetchWithRequestId as oidc.CustomFetch,
 ) {
   const { cookies } = auth;
-  const hub = auth.signIn({ callbackPath: hubCallbackPath, fetchHub });
+  const hub = auth.signIn({
+    callbackPath: hubCallbackPath,
+    fetchHub,
+    consumeLogin: staffSessionStore(db).consumeLogin,
+  });
 
   async function finish(search: string, transaction: LoginTransaction) {
     const { identity, profile } = await hub.finish(search, transaction);
@@ -62,17 +72,26 @@ export function createHubSignIn(
       })
       .returning({ id: staffActors.id });
     if (!actor) throw new Error("Could not save Hub staff identity");
-    return actor.id;
+    return { actorId: actor.id, identity };
   }
 
-  async function issueSession(connection: Database | Transaction, actorId: string) {
+  type Organizer = { actorId: string; identity: HubIdentity };
+  async function issueSession(
+    connection: Database | Transaction,
+    { actorId, identity }: Organizer,
+  ) {
     const expiresAt = new Date(Date.now() + auth.sessionLifetimeMs);
-    const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
+    const token = await issueStaffSession(connection, {
+      actorId,
+      grantId: null,
+      expiresAt,
+      identity,
+    });
     log.audit("auth.signed_in", { method: "hub", actorId });
     return { token, expiresAt };
   }
 
-  async function createHandoff(actorId: string, challenge: string) {
+  async function createHandoff({ actorId, identity }: Organizer, challenge: string) {
     const code = sessionToken();
     const now = new Date();
     await db.transaction(async (tx) => {
@@ -81,6 +100,7 @@ export function createHubSignIn(
         digest: credentialDigest(code),
         actorId,
         challenge,
+        sid: identity.sid ?? null,
         expiresAt: new Date(now.getTime() + handoffMs),
       });
     });
@@ -99,16 +119,29 @@ export function createHubSignIn(
             gt(hubSignInCodes.expiresAt, new Date()),
           ),
         )
-        .returning({ actorId: hubSignInCodes.actorId });
+        .returning({ actorId: hubSignInCodes.actorId, sid: hubSignInCodes.sid });
       if (!handoff) return null;
-      return issueSession(tx, handoff.actorId);
+      // The actor holds the verified issuer and subject from the callback; keep the
+      // provider's session id on the one-time code until native redemption.
+      const [actor] = await tx
+        .select({
+          issuer: staffActors.providerIssuer,
+          subject: staffActors.providerSubject,
+        })
+        .from(staffActors)
+        .where(eq(staffActors.id, handoff.actorId));
+      if (!actor) return null;
+      return issueSession(tx, {
+        actorId: handoff.actorId,
+        identity: { ...actor, ...(handoff.sid ? { sid: handoff.sid } : {}) },
+      });
     });
   }
 
   return {
     begin: hub.begin,
     finish,
-    issueWebSession: (actorId: string) => issueSession(db, actorId),
+    issueWebSession: (organizer: Organizer) => issueSession(db, organizer),
     createHandoff,
     redeem,
     secure: auth.origin.protocol === "https:",

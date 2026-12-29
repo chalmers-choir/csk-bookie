@@ -3,7 +3,6 @@ export {
   staffActors,
   staffEventGrants,
   staffRole,
-  staffSessions,
   staffPerformanceAssignments,
 } from "~/auth/tables";
 export { bookings, tickets } from "~/features/bookings/tables";
@@ -15,3 +14,4 @@ export { ticketDeliveries } from "~/features/ticket-delivery/tables";
 export { discountCodes, discountPriceClasses } from "~/features/discounts/tables";
 export { venues } from "~/features/venues/tables";
 export { storedFiles } from "@chalmers-choir/storage/files";
+export { authSessions, consumedLogins, logoutEvents } from "@chalmers-choir/auth/db";

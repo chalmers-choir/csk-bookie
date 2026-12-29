@@ -6,7 +6,7 @@ import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readBookieAuth } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
-import { createStaffResolver } from "./auth/sessions";
+import { createStaffResolver, staffSessionStore } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
 import { createFeatureChecks } from "./feature-checks";
@@ -101,8 +101,9 @@ export function createRuntime(
   });
   const retention = createRetention(db, readRetentionPolicy(env));
   const maintenance =
-    enableTicketDelivery || files
+    enableTicketDelivery || files || enableStaff
       ? createMaintenance([
+          { name: "auth_cleanup", everyMs: 60 * 60_000, run: staffSessionStore(db).cleanup },
           ...(files
             ? [
                 {

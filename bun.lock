@@ -14,7 +14,7 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/auth": "0.2.0",
+        "@chalmers-choir/auth": "0.3.0",
         "@chalmers-choir/logging": "0.3.0",
         "@chalmers-choir/maintenance": "0.3.0",
         "@chalmers-choir/storage": "0.3.0",
@@ -88,7 +88,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.6.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ=="],
 
-    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.2.0", "", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" } }, "sha512-su8iFq257aSe6I1FxI9B4GxI6tfRj+Pa5nT3bhrXrgmMKC9Hq35kej7XQ8BHah/Fq9VUllzEEKRultDxC/SgJQ=="],
+    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.3.0", "", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-5qdC06H4JJ5y6kQbZjIlmsqxcYveWmPbYFgxF1aMrFmCx6XukNoNSmeEJdgoM1yf1bDNMuZjLGJ4gZOqkRzgKA=="],
 
     "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-ZbkYzdwHoIZeLsy6TM/as+oqtnHL6CALit45y0deushtsMGf6YEqR4iMLp3gsZPCPuXEskZqqS8safWXEdaH0Q=="],
 

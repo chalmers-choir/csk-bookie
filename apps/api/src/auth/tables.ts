@@ -59,19 +59,6 @@ export const staffPerformanceAssignments = snakeCase.table(
   (table) => [primaryKey({ columns: [table.grantId, table.performanceId] })],
 );
 
-export const staffSessions = snakeCase.table(
-  "staff_sessions",
-  {
-    tokenDigest: text().primaryKey(),
-    actorId: uuid()
-      .notNull()
-      .references(() => staffActors.id),
-    grantId: uuid().references(() => staffEventGrants.id),
-    expiresAt: timestamp({ withTimezone: true }).notNull(),
-  },
-  (table) => [index("staff_sessions_grant_idx").on(table.grantId)],
-);
-
 // A native callback carries only the code. The app holds the verifier that can redeem it.
 export const hubSignInCodes = snakeCase.table(
   "hub_sign_in_codes",
@@ -81,6 +68,7 @@ export const hubSignInCodes = snakeCase.table(
       .notNull()
       .references(() => staffActors.id),
     challenge: text().notNull(),
+    sid: text(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [index("hub_sign_in_codes_expires_at_idx").on(table.expiresAt)],

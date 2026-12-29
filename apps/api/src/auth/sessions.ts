@@ -1,17 +1,14 @@
-import { sessionDigest, sessionToken } from "@chalmers-choir/auth";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { sessionDigest, sessionToken, type HubIdentity } from "@chalmers-choir/auth";
+import { authSessions, postgresSessions } from "@chalmers-choir/auth/db";
+import { z } from "zod";
+import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
 import { performances } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
-import {
-  staffActors,
-  staffEventGrants,
-  staffPerformanceAssignments,
-  staffSessions,
-} from "./tables";
+import { staffActors, staffEventGrants, staffPerformanceAssignments } from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
 export const volunteerGrantLifetimeMs = 6 * 60 * 60 * 1000;
@@ -22,13 +19,40 @@ export function credentialDigest(credential: string) {
   return sessionDigest(credential);
 }
 
+const sessionData = z.strictObject({ actorId: z.uuid(), grantId: z.uuid().nullable() });
+type StaffSessionData = z.infer<typeof sessionData>;
+
+export function staffSessionStore(db: Database | Transaction, now = Date.now) {
+  return postgresSessions(
+    db,
+    (value): value is StaffSessionData => sessionData.safeParse(value).success,
+    now,
+  );
+}
+
 export async function issueStaffSession(
   db: Database | Transaction,
-  assignment: Pick<typeof staffSessions.$inferInsert, "actorId" | "grantId" | "expiresAt">,
+  assignment: {
+    actorId: string;
+    grantId?: string | null;
+    expiresAt: Date;
+    identity?: HubIdentity;
+  },
+  now = Date.now,
 ) {
   const token = sessionToken();
-  await db.insert(staffSessions).values({ ...assignment, tokenDigest: credentialDigest(token) });
+  await staffSessionStore(db, now).insert(credentialDigest(token), {
+    data: { actorId: assignment.actorId, grantId: assignment.grantId ?? null },
+    identity: assignment.identity,
+    issuedAt: now(),
+    expiresAt: assignment.expiresAt.getTime(),
+  });
   return token;
+}
+
+/** Grant changes lock the grant first, then revoke its shared sessions in the same transaction. */
+export async function deleteGrantSessions(db: Transaction, grantId: string) {
+  await db.delete(authSessions).where(sql`${authSessions.data}->>'grantId' = ${grantId}`);
 }
 
 function presentedToken(headers: Headers) {
@@ -43,7 +67,7 @@ function presentedToken(headers: Headers) {
 export async function endStaffSession(db: Database | Transaction, headers: Headers) {
   const token = presentedToken(headers);
   if (token) {
-    await db.delete(staffSessions).where(eq(staffSessions.tokenDigest, credentialDigest(token)));
+    await staffSessionStore(db).delete(credentialDigest(token));
   }
 }
 
@@ -76,48 +100,47 @@ export function createStaffResolver(
   db: Database,
   { now: clock = () => new Date() }: { now?: () => Date } = {},
 ): ResolveStaffActor {
+  const store = staffSessionStore(db, () => clock().getTime());
   return async (headers) => {
     const token = presentedToken(headers);
     if (!token) return null;
+    const digest = credentialDigest(token);
+    const session = await store.find(digest);
+    if (!session) return null;
 
+    // Session data only names Bookie's records. The live role, grant and performance
+    // assignments remain authoritative; a deleted actor or grant cannot grant access.
+    const { actorId, grantId } = session.data;
     const now = clock();
-    const [session] = await db
+    const [staff] = await db
       .select({
         id: staffActors.id,
         role: staffActors.role,
-        grantId: staffSessions.grantId,
-        // Door access to a Performance ends six hours after it starts.
         assigned: sql<string[]>`array(
           select staff_performance_assignments.performance_id
           from ${staffPerformanceAssignments}
           join ${performances} on performances.id = staff_performance_assignments.performance_id
-          where staff_performance_assignments.grant_id = staff_sessions.grant_id
+          where staff_performance_assignments.grant_id = ${staffEventGrants.id}
             and performances.starts_at > ${new Date(now.getTime() - volunteerGrantLifetimeMs).toISOString()}::timestamptz
           order by performances.starts_at, performances.id
         )`,
         grant: { id: staffEventGrants.id, revokedAt: staffEventGrants.revokedAt },
       })
-      .from(staffSessions)
-      .innerJoin(staffActors, eq(staffActors.id, staffSessions.actorId))
+      .from(staffActors)
+      // A code rotation or session deletion between the reads must not authorize it.
+      .innerJoin(authSessions, eq(authSessions.tokenDigest, digest))
       .leftJoin(
         staffEventGrants,
         and(
-          eq(staffEventGrants.id, staffSessions.grantId),
+          grantId ? eq(staffEventGrants.id, grantId) : sql`false`,
           eq(staffEventGrants.actorId, staffActors.id),
         ),
       )
-      .where(
-        and(
-          eq(staffSessions.tokenDigest, credentialDigest(token)),
-          gt(staffSessions.expiresAt, now),
-        ),
-      );
+      .where(eq(staffActors.id, actorId));
 
-    if (!session) return null;
-    if (session.role === "organizer" && !session.grantId) {
-      return { id: session.id, role: "organizer" };
-    }
-    if (!session.grant || session.grant.revokedAt || session.assigned.length === 0) return null;
-    return { id: session.id, role: "door", performanceIds: session.assigned };
+    if (!staff) return null;
+    if (staff.role === "organizer" && !grantId) return { id: staff.id, role: "organizer" };
+    if (!staff.grant || staff.grant.revokedAt || staff.assigned.length === 0) return null;
+    return { id: staff.id, role: "door", performanceIds: staff.assigned };
   };
 }
