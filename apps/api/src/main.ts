@@ -6,7 +6,8 @@ import { createRuntime } from "./runtime";
 import { cleanupImagesAtStartup } from "./features/event-images/storage";
 import { cleanupSessionsAtStartup } from "./auth/session-store";
 
-logCrashes(log);
+// Forward to the runtime logger after startup, but retain bootstrap logging for invalid config.
+logCrashes({ fatal: (...args) => log.fatal(...args) });
 
 const { env } = process;
 const templatePath = env.WEB_HTML_FILE;
@@ -22,6 +23,7 @@ const {
   sessionStore,
 } = createRuntime(env, {
   enableTicketDelivery: true,
+  initializeLogging: true,
   webTemplate: templatePath ? readFileSync(templatePath, "utf8") : undefined,
 });
 const server = Bun.serve({

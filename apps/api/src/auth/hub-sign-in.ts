@@ -7,6 +7,7 @@ import {
   type LoginTransaction,
 } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
+import { applicationRuntime, type ApplicationRuntime } from "@chalmers-choir/runtime";
 import { and, eq, gt, lte } from "drizzle-orm";
 import * as oidc from "openid-client";
 import type { Database, Transaction } from "~/db/client";
@@ -19,8 +20,11 @@ import { staffSessionStore } from "./session-store";
 
 const handoffMs = 90 * 1000;
 
-export function readBookieAuth(env: NodeJS.ProcessEnv) {
-  return applicationAuth("csk-bookie", env, {
+export function readBookieAuth(
+  env: NodeJS.ProcessEnv,
+  runtime: ApplicationRuntime = applicationRuntime("csk-bookie", env),
+) {
+  return applicationAuth(runtime, env, {
     hub: "optional",
     local: { hub: "optional" },
     sessionLifetimeMs: organizerSessionLifetimeMs,

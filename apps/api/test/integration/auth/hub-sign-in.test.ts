@@ -60,6 +60,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   const auth = readBookieAuth({
     NODE_ENV: "production",
+    APP_VERSION: "fixture",
     ENVIRONMENT: "production",
     APP_ORIGIN: origin,
     OIDC_ISSUER: issuer,

@@ -3,6 +3,7 @@ import { readBookieAuth } from "~/auth/hub-sign-in";
 
 const deployed = {
   NODE_ENV: "production",
+  APP_VERSION: "fixture",
   ENVIRONMENT: "staging",
   APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
   OIDC_ISSUER: "https://staging-portal.chalmerssangkor.se/api/auth",
@@ -16,6 +17,7 @@ test("Bookie runs public-only without Hub but fails startup for partial sign-in 
   expect(
     readBookieAuth({
       NODE_ENV: "production",
+      APP_VERSION: "fixture",
       ENVIRONMENT: "staging",
       APP_ORIGIN: deployed.APP_ORIGIN,
     }).config,

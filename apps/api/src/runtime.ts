@@ -1,5 +1,6 @@
 import { applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
+import { initializeRuntimeLogger } from "./log";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
@@ -45,9 +46,11 @@ export function createRuntime(
   env: NodeJS.ProcessEnv,
   {
     enableTicketDelivery = false,
+    initializeLogging = false,
     webTemplate,
   }: {
     enableTicketDelivery?: boolean;
+    initializeLogging?: boolean;
     webTemplate?: string;
   } = {},
 ) {
@@ -57,12 +60,13 @@ export function createRuntime(
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
   const enableLocalStaff = localStaffEnabled(env, databaseUrl);
-  const auth = readBookieAuth(env);
+  const auth = readBookieAuth(env, settings);
   const enableStaff = enableLocalStaff || Boolean(auth.config);
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
   const website = readWebsiteConfig(env, auth.config);
-  const objects = applicationStorage("csk-bookie", env, { local: "optional" });
+  const objects = applicationStorage("csk-bookie", env, { runtime: settings, local: "optional" });
+  if (initializeLogging) initializeRuntimeLogger(settings.public, env);
   const { db, close } = connectDatabase(databaseUrl);
   const files = objects ? eventFiles(db, objects) : undefined;
   const sessionStore = staffSessionStore(db);

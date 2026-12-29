@@ -17,12 +17,12 @@
     "test:integration": "bun test ./test/integration/"
   },
   "dependencies": {
-    "@chalmers-choir/auth": "0.3.0",
-    "@chalmers-choir/logging": "0.3.0",
+    "@chalmers-choir/auth": "0.3.1",
+    "@chalmers-choir/logging": "0.3.1",
     "@chalmers-choir/mail": "0.1.0",
     "@chalmers-choir/maintenance": "0.3.0",
     "@chalmers-choir/runtime": "0.1.0",
-    "@chalmers-choir/storage": "0.3.1",
+    "@chalmers-choir/storage": "0.3.2",
     "@hono/zod-openapi": "1.7.0",
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.34",
