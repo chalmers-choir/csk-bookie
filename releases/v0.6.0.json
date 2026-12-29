@@ -1,0 +1,24 @@
+{
+  "version": "0.6.0",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Improved reliability and operational monitoring.",
+      "changes": [
+        {
+          "title": "Reliability",
+          "description": "Maintainers can now check the status of Bookie’s services and image storage directly. Booking, ticket and staff workflows are unchanged."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Förbättrad driftsäkerhet och övervakning.",
+      "changes": [
+        {
+          "title": "Driftsäkerhet",
+          "description": "Webmästeriet kan nu kontrollera Bookies tjänster och bildlagring direkt. Flödena för bokning, biljetter och personal är oförändrade."
+        }
+      ]
+    }
+  }
+}
