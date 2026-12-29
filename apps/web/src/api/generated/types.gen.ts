@@ -1163,6 +1163,183 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type GetOpsFeatureHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ops/feature-health';
+};
+
+export type GetOpsFeatureHealthErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+};
+
+export type GetOpsFeatureHealthError = GetOpsFeatureHealthErrors[keyof GetOpsFeatureHealthErrors];
+
+export type GetOpsFeatureHealthResponses = {
+    /**
+     * Feature observations
+     */
+    200: {
+        runtime: {
+            appId: 'csk-bookie';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        checks: Array<{
+            feature: string;
+            checkedAt: string;
+            state: 'off';
+        } | {
+            feature: string;
+            checkedAt: string;
+            state: 'ok';
+            durationMs: number;
+        } | {
+            feature: string;
+            checkedAt: string;
+            state: 'failed';
+            durationMs: number;
+            reason: 'timeout' | 'error';
+        }>;
+    };
+};
+
+export type GetOpsFeatureHealthResponse = GetOpsFeatureHealthResponses[keyof GetOpsFeatureHealthResponses];
+
+export type GetOpsDiagnosticsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ops/diagnostics';
+};
+
+export type GetOpsDiagnosticsErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+};
+
+export type GetOpsDiagnosticsError = GetOpsDiagnosticsErrors[keyof GetOpsDiagnosticsErrors];
+
+export type GetOpsDiagnosticsResponses = {
+    /**
+     * Read-only diagnostics
+     */
+    200: {
+        runtime: {
+            appId: 'csk-bookie';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        diagnostics: Array<{
+            id: string;
+            label: string;
+            description: string;
+            effect: 'read';
+            environments: Array<'development' | 'staging' | 'production'>;
+            parameters: Array<string>;
+        }>;
+    };
+};
+
+export type GetOpsDiagnosticsResponse = GetOpsDiagnosticsResponses[keyof GetOpsDiagnosticsResponses];
+
+export type GetOpsDiagnosticData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/ops/diagnostics/{id}';
+};
+
+export type GetOpsDiagnosticErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Unknown diagnostic
+     */
+    404: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+};
+
+export type GetOpsDiagnosticError = GetOpsDiagnosticErrors[keyof GetOpsDiagnosticErrors];
+
+export type GetOpsDiagnosticResponses = {
+    /**
+     * Diagnostic observation
+     */
+    200: {
+        runtime: {
+            appId: 'csk-bookie';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        result: {
+            state: 'ok' | 'partial';
+            checkedAt: string;
+            values: {
+                [key: string]: number | boolean | unknown;
+            };
+        } | {
+            state: 'unavailable';
+            checkedAt: string;
+        };
+    };
+};
+
+export type GetOpsDiagnosticResponse = GetOpsDiagnosticResponses[keyof GetOpsDiagnosticResponses];
+
 export type ListPublicEventsData = {
     body?: never;
     path?: never;

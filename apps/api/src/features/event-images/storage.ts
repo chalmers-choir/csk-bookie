@@ -1,4 +1,4 @@
-import { type Storage } from "@chalmers-choir/storage";
+import type { Storage, Inventory } from "@chalmers-choir/storage";
 import { fileStorage } from "@chalmers-choir/storage/files";
 import type { Database } from "~/db/client";
 import { log } from "~/log";
@@ -9,7 +9,7 @@ export interface StoredImageFile {
   contentType: ImageContentType;
 }
 
-export function eventFiles(db: Database, objects: Storage) {
+export function eventFiles(db: Database, objects: Storage & Partial<Inventory>) {
   return fileStorage(db, objects, { retentionDays: 90 });
 }
 

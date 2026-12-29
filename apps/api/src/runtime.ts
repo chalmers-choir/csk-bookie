@@ -1,3 +1,4 @@
+import { createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
 import { initializeRuntimeLogger } from "./log";
@@ -12,7 +13,7 @@ import { createStaffResolver } from "./auth/sessions";
 import { staffSessionStore } from "./auth/session-store";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
-import { createFeatureChecks } from "./feature-checks";
+import { createFeatureChecks, protectMailVerification } from "./feature-checks";
 import { featureReport } from "./features-report";
 import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
 import { createOnlineCheckout } from "./features/payments/online-checkout";
@@ -28,6 +29,7 @@ import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
 import { eventFiles } from "./features/event-images/storage";
+import { createOpsReceiver } from "./features/ops/receiver";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { publicWebConfig } from "./features/public-pages/config";
@@ -124,7 +126,22 @@ export function createRuntime(
       ])
     : null;
   const checkDatabase = () => db.execute(sql`select 1`);
+  const mailVerification = protectMailVerification(mailConfig?.verify);
+  const featureChecks = createFeatureChecks({
+    database: checkDatabase,
+    images: files?.check,
+    origin: settings.origin,
+    hub: auth.config,
+    verifyMail: mailVerification.verify,
+    mollie,
+    website,
+  });
+  const featureCheckRunner = createCheckRunner(featureChecks);
+  const observeFeatureChecks = async () =>
+    mailVerification.preserveFailureObservation(await featureCheckRunner());
+  const ops = createOpsReceiver(settings, auth.config?.expectedIssuer, observeFeatureChecks, files);
   const app = createApp({
+    ops,
     checkDatabase,
     metadata: {
       version: settings.public.version,
@@ -179,15 +196,6 @@ export function createRuntime(
       }),
     );
   }
-  const featureChecks = createFeatureChecks({
-    database: checkDatabase,
-    images: files?.check,
-    origin: settings.origin,
-    hub: auth.config,
-    verifyMail: mailConfig?.verify,
-    mollie,
-    website,
-  });
   const features = featureReport(env, {
     web: Boolean(web),
     ticketMail: Boolean(mailConfig),
@@ -202,6 +210,7 @@ export function createRuntime(
     deliveryWorker,
     maintenance,
     featureChecks,
+    featureCheckRunner,
     features,
     files,
     sessionStore,

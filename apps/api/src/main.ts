@@ -17,7 +17,7 @@ const {
   close,
   deliveryWorker,
   maintenance,
-  featureChecks,
+  featureCheckRunner,
   features,
   files,
   sessionStore,
@@ -42,7 +42,7 @@ const startupCleanup = Promise.all([
 // Deployed stacks only: the health page in Grafana reads these.
 const stopChecks =
   settings.mode === "deployed"
-    ? reportChecks(featureChecks, (result) => log.info("feature.checked", result))
+    ? reportChecks(featureCheckRunner, (result) => log.info("feature.checked", result))
     : undefined;
 
 async function shutdown(signal: string) {
