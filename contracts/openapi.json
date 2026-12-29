@@ -3617,7 +3617,7 @@
                     "checks": {
                       "type": "array",
                       "items": {
-                        "oneOf": [
+                        "anyOf": [
                           {
                             "type": "object",
                             "properties": {
@@ -3689,6 +3689,42 @@
                                 "enum": [
                                   "timeout",
                                   "error"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state",
+                              "durationMs",
+                              "reason"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string",
+                                "enum": [
+                                  "website"
+                                ]
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed"
+                                ]
+                              },
+                              "durationMs": {
+                                "type": "number"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "http_4xx"
                                 ]
                               }
                             },

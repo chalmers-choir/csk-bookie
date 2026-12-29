@@ -3,6 +3,7 @@ import { CheckError, createCheckRunner } from "@chalmers-choir/maintenance/check
 import { diagnosticResult } from "@chalmers-choir/maintenance/diagnostics";
 import { applicationRuntime } from "@chalmers-choir/runtime";
 import { createApp } from "~/app";
+import { createFeatureReader } from "~/feature-checks";
 import type { EventFiles } from "~/features/event-images/storage";
 import { diagnosticReader } from "~/features/ops/diagnostics";
 import { createOpsReceiver } from "~/features/ops/receiver";
@@ -389,4 +390,58 @@ test("a deadline does not allow a second scan while the old provider is still st
   await Bun.sleep(1);
   expect((await read()).state).toBe("ok");
   expect(calls).toBe(2);
+});
+
+test("the production machine endpoint preserves only the safe website waiting classification", async () => {
+  const productionResource = "https://bookie.chalmerssangkor.se";
+  const productionIssuer = "https://portal.chalmerssangkor.se/api/auth";
+  const productionRuntime = applicationRuntime("csk-bookie", {
+    NODE_ENV: "production",
+    ENVIRONMENT: "production",
+    APP_ORIGIN: productionResource,
+    APP_VERSION: "1.2.3",
+  });
+  const checks = createFeatureReader(
+    [
+      {
+        feature: "website",
+        run: async () => {
+          throw new CheckError("http_404");
+        },
+      },
+      {
+        feature: "payments",
+        run: async () => {
+          throw new CheckError("http_403");
+        },
+      },
+    ],
+    { production: true },
+  );
+  const app = createApp({
+    reserveBooking: async () => {
+      throw Error("Unexpected booking");
+    },
+    ops: createOpsReceiver(productionRuntime, productionIssuer, checks, undefined, async (url) => {
+      if (url === productionIssuer + "/.well-known/openid-configuration")
+        return Response.json({ issuer: productionIssuer, jwks_uri: productionIssuer + "/keys" });
+      if (url === productionIssuer + "/keys") return Response.json({ keys: [jwk] });
+      throw Error("Unexpected fixture URL");
+    }),
+  });
+  const response = await app.request(productionResource + "/api/ops/feature-health", {
+    headers: { Authorization: await bearer({ iss: productionIssuer, aud: productionResource }) },
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  const body = await response.json();
+  expect(body).toMatchObject({
+    runtime: productionRuntime.public,
+    checks: [
+      { feature: "website", state: "failed", reason: "http_4xx" },
+      { feature: "payments", state: "failed", reason: "error" },
+    ],
+  });
+  expect(JSON.stringify(body)).not.toContain("http_404");
+  expect(JSON.stringify(body)).not.toContain("http_403");
 });

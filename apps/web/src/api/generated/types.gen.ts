@@ -1218,6 +1218,12 @@ export type GetOpsFeatureHealthResponses = {
             state: 'failed';
             durationMs: number;
             reason: 'timeout' | 'error';
+        } | {
+            feature: 'website';
+            checkedAt: string;
+            state: 'failed';
+            durationMs: number;
+            reason: 'http_4xx';
         }>;
     };
 };

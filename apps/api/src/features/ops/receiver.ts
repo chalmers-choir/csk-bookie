@@ -1,15 +1,15 @@
 import { createServiceVerifier } from "@chalmers-choir/api";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
-import type { ObservedCheckResult } from "@chalmers-choir/maintenance/checks";
 import type { DiagnosticEnvironment } from "@chalmers-choir/maintenance/diagnostics";
 import type { ApplicationRuntime, PublicRuntime } from "@chalmers-choir/runtime";
 import type { EventFiles } from "~/features/event-images/storage";
+import type { FeatureObservation } from "~/feature-checks";
 import { storageDiagnostics } from "./diagnostics";
 
 export type OpsReceiver = {
   runtime: PublicRuntime & { appId: "csk-bookie"; environment: DiagnosticEnvironment };
   verify: ReturnType<typeof createServiceVerifier>;
-  checks: () => Promise<ObservedCheckResult[]>;
+  checks: () => Promise<FeatureObservation[]>;
   diagnostics: ReturnType<typeof storageDiagnostics>;
 };
 

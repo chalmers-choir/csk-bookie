@@ -31,13 +31,19 @@ const runtime = z.object({
   version: z.string(),
 });
 const observation = z.object({ feature: z.string(), checkedAt: z.string() });
-const checkSchema = z.discriminatedUnion("state", [
+const checkSchema = z.union([
   observation.extend({ state: z.literal("off") }),
   observation.extend({ state: z.literal("ok"), durationMs: z.number() }),
   observation.extend({
     state: z.literal("failed"),
     durationMs: z.number(),
     reason: z.enum(["timeout", "error"]),
+  }),
+  observation.extend({
+    feature: z.literal("website"),
+    state: z.literal("failed"),
+    durationMs: z.number(),
+    reason: z.literal("http_4xx"),
   }),
 ]);
 const diagnosticsSchema = z.array(
