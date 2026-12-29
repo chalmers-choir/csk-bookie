@@ -1,12 +1,13 @@
+import { authSessions } from "@chalmers-choir/auth/db";
 import { ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createApp } from "~/app";
 import { log } from "~/log";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver, issueStaffSession } from "~/auth/sessions";
 import { authorizeStaff } from "~/auth/staff";
-import { staffActors, staffEventGrants, staffSessions } from "~/auth/tables";
+import { staffActors, staffEventGrants } from "~/auth/tables";
 import { createVolunteerAccess, volunteerGrantLifetimeMs } from "~/auth/volunteer-access";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
@@ -218,9 +219,10 @@ test("concurrent sign-ins with one code leave exactly one active session", async
   expect(statuses.filter((status) => status === 200)).toHaveLength(1);
   const sessions = await database.db
     .select()
-    .from(staffSessions)
-    .where(eq(staffSessions.grantId, grant.id));
+    .from(authSessions)
+    .where(sql`${authSessions.data}->>'grantId' = ${grant.id}`);
   expect(sessions).toHaveLength(1);
+  expect(sessions[0]).toMatchObject({ issuer: null, subject: null, sid: null });
 });
 
 test("the code and session stop working at the exact cutoff", async () => {
@@ -328,8 +330,8 @@ test("a sign-in racing revocation never leaves a usable session", async () => {
     }
     const sessions = await database.db
       .select()
-      .from(staffSessions)
-      .where(eq(staffSessions.grantId, grant.id));
+      .from(authSessions)
+      .where(sql`${authSessions.data}->>'grantId' = ${grant.id}`);
     expect(sessions).toHaveLength(0);
   }
 });

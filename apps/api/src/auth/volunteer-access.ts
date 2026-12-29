@@ -6,15 +6,11 @@ import { events, performances } from "~/features/events/tables";
 import {
   credentialDigest,
   endStaffSession,
+  deleteGrantSessions,
   issueStaffSession,
   volunteerGrantLifetimeMs,
 } from "./sessions";
-import {
-  staffActors,
-  staffEventGrants,
-  staffPerformanceAssignments,
-  staffSessions,
-} from "./tables";
+import { staffActors, staffEventGrants, staffPerformanceAssignments } from "./tables";
 
 const volunteerIssuer = "bookie:volunteer";
 const eventNotFound = { status: 404, code: "EVENT_NOT_FOUND" } as const;
@@ -249,7 +245,7 @@ export function createVolunteerAccess(
         .update(staffEventGrants)
         .set({ codeDigest: codeDigest(code) })
         .where(eq(staffEventGrants.id, grantId));
-      await tx.delete(staffSessions).where(eq(staffSessions.grantId, grantId));
+      await deleteGrantSessions(tx, grantId);
       return { status: 200 as const, grant: present(grant, performances), code };
     });
   }
@@ -266,7 +262,7 @@ export function createVolunteerAccess(
           .set({ revokedAt: grant.revokedAt })
           .where(eq(staffEventGrants.id, grantId));
       }
-      await tx.delete(staffSessions).where(eq(staffSessions.grantId, grantId));
+      await deleteGrantSessions(tx, grantId);
       return { status: 200 as const, grant: present(grant, await assigned(tx, grantId)) };
     });
   }
@@ -291,12 +287,16 @@ export function createVolunteerAccess(
       // The credential stays usable as assignments change. Each request checks the live cutoff.
       const sessionExpiresAt = new Date(expiresAt.getTime() + volunteerSessionBufferMs);
 
-      await tx.delete(staffSessions).where(eq(staffSessions.grantId, grant.id));
-      const token = await issueStaffSession(tx, {
-        actorId: grant.actorId,
-        grantId: grant.id,
-        expiresAt: sessionExpiresAt,
-      });
+      await deleteGrantSessions(tx, grant.id);
+      const token = await issueStaffSession(
+        tx,
+        {
+          actorId: grant.actorId,
+          grantId: grant.id,
+          expiresAt: sessionExpiresAt,
+        },
+        () => now().getTime(),
+      );
       log.audit("auth.signed_in", { method: "volunteer_code", actorId: grant.actorId });
       return { token, expiresAt: sessionExpiresAt };
     });

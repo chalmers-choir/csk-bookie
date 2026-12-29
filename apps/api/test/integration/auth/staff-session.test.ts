@@ -1,11 +1,17 @@
+import { authSessions } from "@chalmers-choir/auth/db";
 import { ordinaryLine } from "../../support/pricing-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { createApp } from "~/app";
 import { createLocalSignIn, localStaffEnabled, seedLocalStaff } from "~/auth/local-staff";
-import { createStaffResolver, issueStaffSession, staffSessionCookie } from "~/auth/sessions";
+import {
+  credentialDigest,
+  createStaffResolver,
+  issueStaffSession,
+  staffSessionCookie,
+} from "~/auth/sessions";
 import { authorizeStaff, type StaffRole } from "~/auth/staff";
-import { staffActors, staffEventGrants, staffSessions } from "~/auth/tables";
+import { staffActors, staffEventGrants } from "~/auth/tables";
 import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { ticketCheckIns } from "~/features/door/tables";
@@ -175,8 +181,13 @@ test("a Door Staff session is restricted to its Event even with a forged Organiz
     expect(await response.json()).toEqual({ code: "STAFF_ACCESS_DENIED" });
   }
 
-  const sessions = await database.db.select().from(staffSessions);
+  const sessions = await database.db.select().from(authSessions);
   expect(sessions.length).toBeGreaterThan(0);
+  expect(
+    sessions.every(
+      ({ issuer, subject, sid }) => issuer === null && subject === null && sid === null,
+    ),
+  ).toBe(true);
   expect(sessions.every(({ tokenDigest }) => /^[a-f0-9]{64}$/.test(tokenDigest))).toBe(true);
   expect(sessions.some(({ tokenDigest }) => headers.authorization.includes(tokenDigest))).toBe(
     false,
@@ -193,7 +204,12 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
   expect(await (await app.request(path, { headers: secondHeaders })).json()).toEqual({ actorId });
 
   const [organizer] = await db.select().from(staffActors).where(eq(staffActors.role, "organizer"));
-  const expired = await issueStaffSession(db, { actorId: organizer!.id, expiresAt: new Date() });
+  const issuedAt = Date.now() - 2000;
+  const expired = await issueStaffSession(
+    db,
+    { actorId: organizer!.id, expiresAt: new Date(issuedAt + 1000) },
+    () => issuedAt,
+  );
   expect(
     (await app.request("/test/organizer", { headers: { authorization: `Bearer ${expired}` } }))
       .status,
@@ -248,5 +264,25 @@ test("rechecks expiry and grant revocation and preserves the actor used for attr
       .update(staffEventGrants)
       .set({ revokedAt: null })
       .where(eq(staffEventGrants.actorId, actorId));
+  }
+});
+
+test("a malformed session payload or a missing Actor/incorrect grant cannot authorize staff", async () => {
+  const { db } = database;
+  const [door] = await db.select().from(staffActors).where(eq(staffActors.role, "door"));
+  const [organizer] = await db.select().from(staffActors).where(eq(staffActors.role, "organizer"));
+  const [grant] = await db
+    .select()
+    .from(staffEventGrants)
+    .where(eq(staffEventGrants.actorId, door!.id));
+  const headers = await bearerSession("organizer");
+  const digest = credentialDigest(headers.authorization.slice("Bearer ".length));
+  for (const data of [
+    { actorId: "not-a-uuid", grantId: null },
+    { actorId: crypto.randomUUID(), grantId: null },
+    { actorId: organizer!.id, grantId: grant!.id },
+  ]) {
+    await db.update(authSessions).set({ data }).where(eq(authSessions.tokenDigest, digest));
+    expect((await app.request("/api/staff/session", { headers })).status).toBe(401);
   }
 });

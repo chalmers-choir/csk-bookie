@@ -1,9 +1,11 @@
+import { authSessions, consumedLogins } from "@chalmers-choir/auth/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "~/app";
 import { createRuntime } from "~/runtime";
 import { createHubSignIn, readBookieAuth } from "~/auth/hub-sign-in";
-import { createStaffResolver, staffSessionCookie } from "~/auth/sessions";
+import { credentialDigest, createStaffResolver, staffSessionCookie } from "~/auth/sessions";
 import { createVolunteerAccess } from "~/auth/volunteer-access";
 import { log } from "~/log";
 import { createPublicBooking } from "~/features/bookings/public-service";
@@ -42,6 +44,7 @@ function idToken(params: URLSearchParams, sub: string) {
     {
       iss: issuer,
       sub,
+      sid: "hub-session",
       aud: clientId,
       iat: now,
       exp: now + 300,
@@ -158,6 +161,15 @@ test("issues a web Organizer cookie only after the Hub validates identity and ac
   expect(session).toContain("Path=/api/staff");
   expect(session).toMatch(/Max-Age=1439\d|Max-Age=14400/);
   const sessionHeaders = { cookie: session?.split(";")[0] ?? "" };
+  const token = sessionHeaders.cookie.slice(staffSessionCookie.length + 1);
+  const [stored] = await database.db
+    .select()
+    .from(authSessions)
+    .where(eq(authSessions.tokenDigest, credentialDigest(token)));
+  expect(stored).toMatchObject({ issuer, subject: "test-hub-user", sid: "hub-session" });
+  expect(stored!.expiresAt.getTime() - stored!.issuedAt.getTime()).toBeLessThanOrEqual(
+    4 * 60 * 60 * 1000,
+  );
   expect(
     await (await app.request("/api/staff/session", { headers: sessionHeaders })).json(),
   ).toMatchObject({ role: "organizer" });
@@ -184,8 +196,9 @@ test("rejects a client-secret-signed transaction cookie without exchanging the a
   expect(tokenRequests).toBe(before);
 });
 
-test("the provider rejects replay of a used authorization code", async () => {
+test("shared login consumption rejects concurrent replay before exchanging a second authorization code", async () => {
   const { callback, cookie } = await begin("provider-single-use");
+  const before = tokenRequests;
   const responses = await Promise.all([
     app.request(callback, { headers: { cookie } }),
     app.request(callback, { headers: { cookie } }),
@@ -194,8 +207,20 @@ test("the provider rejects replay of a used authorization code", async () => {
     "/staff",
     "/staff?hub=failed",
   ]);
+  expect(tokenRequests - before).toBe(1);
   for (const response of responses)
     expect(response.headers.getSetCookie()[0]).toContain("Max-Age=0");
+  const state = new URL(callback, origin).searchParams.get("state")!;
+  const [consumed] = await database.db
+    .select()
+    .from(consumedLogins)
+    .where(eq(consumedLogins.digest, credentialDigest(state)));
+  expect(consumed).toBeDefined();
+  const second = new URL(callback, origin);
+  second.searchParams.set("code", "another-code");
+  const replay = await app.request(second.pathname + second.search, { headers: { cookie } });
+  expect(replay.headers.get("location")).toBe("/staff?hub=failed");
+  expect(tokenRequests - before).toBe(1);
 });
 
 test("a silent Hub check that requires interaction preserves manual staff sign-in", async () => {
@@ -257,6 +282,14 @@ test("exchanges an app-bound callback once, even with concurrent redemption", as
   const issued = results.find((result) => result.ok);
   if (!issued) throw new Error("No native session issued");
   const { token } = await issued.json();
+  const [stored] = await database.db
+    .select()
+    .from(authSessions)
+    .where(eq(authSessions.tokenDigest, credentialDigest(token)));
+  expect(stored).toMatchObject({ issuer, subject: "test-hub-user", sid: "hub-session" });
+  expect(stored!.expiresAt.getTime() - stored!.issuedAt.getTime()).toBeLessThanOrEqual(
+    4 * 60 * 60 * 1000,
+  );
   const identity = await app.request("/api/staff/session", {
     headers: { authorization: `Bearer ${token}` },
   });

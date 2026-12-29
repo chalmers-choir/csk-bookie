@@ -44,11 +44,11 @@ Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `P
 | `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                                     |
 | `COOKIE_SECRET`      | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
 
-The shared auth package validates the app origin and issuer at startup. Local loopback development can omit Hub settings. Rotating the cookie secret invalidates in-progress Hub login transactions; existing staff sessions, volunteer access and native bearer sessions remain unchanged. OIDC back-channel logout is deferred to separate work.
+The shared auth package validates the app origin and issuer at startup. Local loopback development can omit Hub settings. Rotating the cookie secret invalidates in-progress Hub login transactions; existing staff sessions use opaque tokens and native and Volunteer flows keep their existing access rules. OIDC back-channel logout is deferred to separate work.
 
 The shared package uses its standard host-only login transaction cookie; Bookie deliberately retains the existing opaque staff session cookie scoped to `/api/staff` with `SameSite=Strict`, since Organizer and Volunteer staff use the same database-backed session mechanism. This avoids broadening cookie scope or changing volunteer sign-in and native bearer flows during adoption.
 
-The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in.
+The Bookie Organizer session lasts four hours. Hub checks current eligibility again at the next sign-in. Session tokens are stored as digests in the shared auth tables, with verified Hub issuer, subject and session ID (if provided). Volunteer and local sessions have no Hub identity; live grant and Performance checks still govern access.
 
 ## Connect the Choir website
 
