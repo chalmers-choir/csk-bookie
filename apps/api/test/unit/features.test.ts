@@ -10,7 +10,12 @@ test("disabled integrations explain dependencies without printing settings", () 
     SMTP_PASSWORD: "private",
     MOLLIE_TEST_API_KEY: "test_private",
   };
-  const report = featureReport(env, true, false).join("\n");
+  const report = featureReport(env, {
+    web: true,
+    images: false,
+    hub: "✗ Hub sign-in disabled",
+    website: false,
+  }).join("\n");
   expect(report).toContain("needs Hub sign-in");
   expect(report).toContain("SMTP_USERNAME");
   expect(report).toContain("MOLLIE_RETURN_ORIGIN");
@@ -20,8 +25,13 @@ test("disabled integrations explain dependencies without printing settings", () 
 });
 
 test("event image status reflects the configured storage client", () => {
-  expect(featureReport({}, true, true)).toContain("✓ Event images");
-  expect(featureReport({ S3_ENDPOINT: "unused" }, true, false)).toContain(
-    "✗ Event images missing Garage settings",
-  );
+  expect(
+    featureReport({}, { web: true, images: true, hub: "✓ Hub sign-in", website: true }),
+  ).toContain("✓ Event images");
+  expect(
+    featureReport(
+      { S3_ENDPOINT: "unused" },
+      { web: true, images: false, hub: "✗ Hub sign-in disabled", website: false },
+    ),
+  ).toContain("✗ Event images missing Garage settings");
 });

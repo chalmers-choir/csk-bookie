@@ -1,7 +1,6 @@
 import {
-  createAuthCookies,
+  applicationAuth,
   createHubDiscovery as sharedDiscovery,
-  createHubSignIn as sharedSignIn,
   sessionToken,
   type HubConfig,
   type LoginTransaction,
@@ -18,7 +17,15 @@ import { hubSignInCodes, staffActors } from "./tables";
 
 const handoffMs = 90 * 1000;
 
-export { readHubConfig, type HubConfig } from "@chalmers-choir/auth";
+export function readBookieAuth(env: NodeJS.ProcessEnv) {
+  return applicationAuth("csk-bookie", env, {
+    hub: "optional",
+    local: { hub: "optional" },
+    sessionLifetimeMs: organizerSessionLifetimeMs,
+  });
+}
+
+type EnabledAuth = Extract<ReturnType<typeof readBookieAuth>, { config: HubConfig }>;
 
 /** Shared verified provider discovery, also used for Bookie's machine token flow. */
 export function createHubDiscovery(
@@ -30,15 +37,11 @@ export function createHubDiscovery(
 
 export function createHubSignIn(
   db: Database,
-  settings: HubConfig,
+  auth: EnabledAuth,
   fetchHub = fetchWithRequestId as oidc.CustomFetch,
 ) {
-  const cookies = createAuthCookies({
-    origin: settings.origin,
-    cookieSecret: settings.cookieSecret,
-    repository: "csk-bookie",
-  });
-  const hub = sharedSignIn(settings, { callbackPath: hubCallbackPath, fetchHub });
+  const { cookies } = auth;
+  const hub = auth.signIn({ callbackPath: hubCallbackPath, fetchHub });
 
   async function finish(search: string, transaction: LoginTransaction) {
     const { identity, profile } = await hub.finish(search, transaction);
@@ -63,7 +66,7 @@ export function createHubSignIn(
   }
 
   async function issueSession(connection: Database | Transaction, actorId: string) {
-    const expiresAt = new Date(Date.now() + organizerSessionLifetimeMs);
+    const expiresAt = new Date(Date.now() + auth.sessionLifetimeMs);
     const token = await issueStaffSession(connection, { actorId, grantId: null, expiresAt });
     log.audit("auth.signed_in", { method: "hub", actorId });
     return { token, expiresAt };
@@ -108,18 +111,7 @@ export function createHubSignIn(
     issueWebSession: (actorId: string) => issueSession(db, actorId),
     createHandoff,
     redeem,
-    secure: settings.origin.protocol === "https:",
+    secure: auth.origin.protocol === "https:",
     cookies,
   };
-}
-
-export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = [
-    "OIDC_ISSUER",
-    "OIDC_CLIENT_ID",
-    "OIDC_CLIENT_SECRET",
-    "APP_ORIGIN",
-    "COOKIE_SECRET",
-  ].filter((name) => !env[name]);
-  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
 }

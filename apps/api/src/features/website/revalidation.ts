@@ -1,7 +1,7 @@
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { log } from "~/log";
 import type { MachineToken } from "~/auth/hub-machine-token";
-import { readHubConfig } from "~/auth/hub-sign-in";
+import type { HubConfig } from "@chalmers-choir/auth";
 
 /** The CSK Hub scope that lets Bookie ask the Choir website to revalidate its concerts. */
 export const websiteRevalidateScope = "api:website.revalidate";
@@ -14,7 +14,7 @@ const requestTimeoutMs = 10 * 1000;
  * `CHOIR_WEBSITE_URL`, which turns the call off. The call needs Bookie's CSK Hub client, and is
  * off without one.
  */
-export function readWebsiteConfig(env: NodeJS.ProcessEnv, hub: ReturnType<typeof readHubConfig>) {
+export function readWebsiteConfig(env: NodeJS.ProcessEnv, hub: HubConfig | undefined) {
   const { CHOIR_WEBSITE_URL } = env;
   if (!CHOIR_WEBSITE_URL) return undefined;
   const url = new URL(CHOIR_WEBSITE_URL);

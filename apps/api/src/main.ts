@@ -1,7 +1,6 @@
 import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { log } from "./log";
-import { featureReport } from "./features-report";
 import { readFileSync } from "node:fs";
 import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
@@ -10,14 +9,10 @@ logCrashes(log);
 
 const { env } = process;
 const templatePath = env.WEB_HTML_FILE;
-const { app, close, deliveryWorker, maintenance, featureChecks, imagesEnabled } = createRuntime(
-  env,
-  {
-    enableTicketDelivery: true,
-    web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
-  },
-);
-const features = featureReport(env, Boolean(templatePath), imagesEnabled);
+const { app, close, deliveryWorker, maintenance, featureChecks, features } = createRuntime(env, {
+  enableTicketDelivery: true,
+  web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
+});
 const server = Bun.serve({
   hostname: env.API_HOST ?? "127.0.0.1",
   port: Number(env.PORT || 3000),

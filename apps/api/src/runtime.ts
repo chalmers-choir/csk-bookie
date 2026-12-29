@@ -4,12 +4,13 @@ import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
-import { createHubSignIn, readHubConfig } from "./auth/hub-sign-in";
+import { createHubSignIn, readBookieAuth } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
 import { createFeatureChecks } from "./feature-checks";
+import { featureReport } from "./features-report";
 import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
 import { createOnlineCheckout } from "./features/payments/online-checkout";
 import { createPublicBooking } from "./features/bookings/public-service";
@@ -55,11 +56,11 @@ export function createRuntime(
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
   const enableLocalStaff = localStaffEnabled(env, databaseUrl);
-  const hubConfig = readHubConfig(env);
-  const enableStaff = enableLocalStaff || Boolean(hubConfig);
+  const auth = readBookieAuth(env);
+  const enableStaff = enableLocalStaff || Boolean(auth.config);
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
-  const website = readWebsiteConfig(env, hubConfig);
+  const website = readWebsiteConfig(env, auth.config);
   const objects = applicationStorage("csk-bookie", env, { local: "optional" });
   const { db, close } = connectDatabase(databaseUrl);
   const files = objects ? eventFiles(db, objects) : undefined;
@@ -167,7 +168,7 @@ export function createRuntime(
     },
     bookingFinance,
     publicLimits: env.PUBLIC_RATE_LIMITS === "off" ? undefined : defaultPublicLimits,
-    hubSignIn: hubConfig ? createHubSignIn(db, hubConfig) : undefined,
+    hubSignIn: auth.config ? createHubSignIn(db, auth) : undefined,
     resolveStaffActor: enableStaff ? createStaffResolver(db) : undefined,
     localSignIn: enableLocalStaff ? createLocalSignIn(db) : undefined,
     webProxy: env.BOOKIE_WEB_PROXY,
@@ -187,10 +188,16 @@ export function createRuntime(
     database: checkDatabase,
     images: files?.check,
     origin: env.APP_ORIGIN,
-    hub: hubConfig,
+    hub: auth.config,
     mail: mailConfig,
     mollie,
     website,
   });
-  return { app, close, deliveryWorker, maintenance, featureChecks, imagesEnabled: Boolean(files) };
+  const features = featureReport(env, {
+    web: Boolean(web),
+    images: Boolean(files),
+    hub: auth.status,
+    website: Boolean(website),
+  });
+  return { app, close, deliveryWorker, maintenance, featureChecks, features };
 }

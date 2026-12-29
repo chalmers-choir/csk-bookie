@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHubMachineToken } from "~/auth/hub-machine-token";
-import { readHubConfig } from "~/auth/hub-sign-in";
+import { readBookieAuth } from "~/auth/hub-sign-in";
 
 const issuer = "https://hub.example/api/auth";
 const tokenEndpoint = `${issuer}/oauth2/token`;
@@ -9,13 +9,15 @@ const tokenEndpoint = `${issuer}/oauth2/token`;
 function hubToken(expiresIn: number | undefined) {
   let clock = 1_000_000;
   let issued = 0;
-  const hub = readHubConfig({
+  const hub = readBookieAuth({
+    NODE_ENV: "test",
+    ENVIRONMENT: "test",
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: "bookie",
     OIDC_CLIENT_SECRET: "test-client-secret",
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-    APP_ORIGIN: "https://bookie.example",
-  })!;
+    APP_ORIGIN: "http://127.0.0.1:5174",
+  }).config!;
   const token = createHubMachineToken(
     hub,
     { scope: "api:website.revalidate", resource: "https://website.example" },
