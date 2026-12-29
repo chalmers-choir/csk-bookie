@@ -30,7 +30,11 @@ const runtime = z.object({
   environment: z.enum(environments),
   version: z.string(),
 });
-const observation = z.object({ feature: z.string(), checkedAt: z.string() });
+const observation = z.object({
+  feature: z.string(),
+  checkedAt: z.string(),
+  reuseMs: z.number().int().nonnegative().optional(),
+});
 const checkSchema = z.union([
   observation.extend({ state: z.literal("off") }),
   observation.extend({ state: z.literal("ok"), durationMs: z.number() }),

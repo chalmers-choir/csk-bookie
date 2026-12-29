@@ -1,11 +1,13 @@
 import { MailError } from "@chalmers-choir/mail";
 import { expect, test } from "bun:test";
-import { CheckError, createCheckRunner, runChecks } from "@chalmers-choir/maintenance/checks";
 import {
-  createFeatureChecks,
-  createFeatureReader,
-  protectMailVerification,
-} from "~/feature-checks";
+  CheckError,
+  checkReuseMs,
+  createCheckRunner,
+  runChecks,
+  smtpCheckPolicy,
+} from "@chalmers-choir/maintenance/checks";
+import { createFeatureChecks, createFeatureReader } from "~/feature-checks";
 
 test("features without settings are turned off", async () => {
   expect(await runChecks(createFeatureChecks({ database: async () => {} }))).toEqual([
@@ -13,6 +15,19 @@ test("features without settings are turned off", async () => {
     ...["public-address", "hub-sign-in", "email", "payments", "website"].map((feature) => ({
       feature,
       state: "off" as const,
+    })),
+  ]);
+});
+
+test("ordinary and disabled features declare their actual observation reuse", async () => {
+  const checks = createFeatureChecks({ database: async () => {} });
+  const read = createCheckRunner(checks);
+  expect(await read()).toMatchObject([
+    { feature: "database", state: "ok", reuseMs: checkReuseMs },
+    ...["public-address", "hub-sign-in", "email", "payments", "website"].map((feature) => ({
+      feature,
+      state: "off",
+      reuseMs: 0,
     })),
   ]);
 });
@@ -32,14 +47,13 @@ test("the email check reports the shared verification failure safely", async () 
 test("failed SMTP checks respect the existing retry interval and preserve observation time", async () => {
   let now = Date.parse("2026-12-29T00:00:00Z");
   let attempts = 0;
-  const mail = protectMailVerification(
-    async () => {
+  const checks = createFeatureChecks({
+    database: async () => {},
+    verifyMail: async () => {
       attempts++;
       if (attempts < 2) throw new MailError("authentication");
     },
-    { now: () => now, monotonic: () => now },
-  );
-  const checks = createFeatureChecks({ database: async () => {}, verifyMail: mail.verify });
+  });
   const runner = createCheckRunner(
     checks.filter((check) => check.feature === "email"),
     {
@@ -47,22 +61,26 @@ test("failed SMTP checks respect the existing retry interval and preserve observ
       monotonicNow: () => now,
     },
   );
-  const observe = async () => mail.preserveFailureObservation(await runner());
-  const first = (await observe())[0];
+  const first = (await runner())[0];
   expect(first).toMatchObject({
     state: "failed",
     reason: "error",
     checkedAt: new Date(now).toISOString(),
+    reuseMs: smtpCheckPolicy.failureReuseMs,
   });
   now += 30_000;
-  expect((await observe())[0]).toMatchObject({ state: "failed", checkedAt: first?.checkedAt });
+  expect((await runner())[0]).toEqual(first);
   expect(attempts).toBe(1);
   now += 270_000;
-  const recovered = (await observe())[0];
-  expect(recovered).toMatchObject({ state: "ok", checkedAt: new Date(now).toISOString() });
+  const recovered = (await runner())[0];
+  expect(recovered).toMatchObject({
+    state: "ok",
+    checkedAt: new Date(now).toISOString(),
+    reuseMs: smtpCheckPolicy.reuseMs,
+  });
   expect(attempts).toBe(2);
   now += 30_000;
-  expect((await observe())[0]).toEqual(recovered);
+  expect((await runner())[0]).toEqual(recovered);
   expect(attempts).toBe(2);
 });
 
@@ -70,34 +88,29 @@ test("timed-out SMTP checks also retain the retry cooldown", async () => {
   let now = Date.parse("2026-12-29T00:00:00Z");
   let attempts = 0;
   const work = Promise.withResolvers<void>();
-  const mail = protectMailVerification(
-    async () => {
+  const checks = createFeatureChecks({
+    database: async () => {},
+    verifyMail: async () => {
       attempts++;
       await work.promise;
     },
-    { now: () => now, monotonic: () => now },
-  );
-  const checks = createFeatureChecks({ database: async () => {}, verifyMail: mail.verify });
+  });
   const email = checks.find((check) => check.feature === "email")!;
   const runner = createCheckRunner([{ ...email, timeoutMs: 5 }], {
     now: () => now,
     monotonicNow: () => now,
   });
-  const observe = async () => mail.preserveFailureObservation(await runner());
-  const first = (await observe())[0];
+  const first = (await runner())[0];
   expect(first).toMatchObject({
     state: "failed",
     reason: "timeout",
     checkedAt: new Date(now).toISOString(),
+    reuseMs: smtpCheckPolicy.failureReuseMs,
   });
   work.resolve();
   await Bun.sleep(1);
   now += 30_000;
-  expect((await observe())[0]).toMatchObject({
-    state: "failed",
-    reason: "timeout",
-    checkedAt: first?.checkedAt,
-  });
+  expect((await runner())[0]).toEqual(first);
   expect(attempts).toBe(1);
 });
 

@@ -12,11 +12,7 @@ import { createStaffResolver } from "./auth/sessions";
 import { staffSessionStore } from "./auth/session-store";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
-import {
-  createFeatureChecks,
-  createFeatureReader,
-  protectMailVerification,
-} from "./feature-checks";
+import { createFeatureChecks, createFeatureReader } from "./feature-checks";
 import { featureReport } from "./features-report";
 import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
 import { createOnlineCheckout } from "./features/payments/online-checkout";
@@ -129,19 +125,17 @@ export function createRuntime(
       ])
     : null;
   const checkDatabase = () => db.execute(sql`select 1`);
-  const mailVerification = protectMailVerification(mailConfig?.verify);
   const featureChecks = createFeatureChecks({
     database: checkDatabase,
     images: files?.check,
     origin: settings.origin,
     hub: auth.config,
-    verifyMail: mailVerification.verify,
+    verifyMail: mailConfig?.verify,
     mollie,
     website,
   });
   const observeFeatureChecks = createFeatureReader(featureChecks, {
     production: settings.public.environment === "production",
-    preserveMailObservation: mailVerification.preserveFailureObservation,
   });
   const ops = createOpsReceiver(settings, auth.config?.expectedIssuer, observeFeatureChecks, files);
   const app = createApp({
