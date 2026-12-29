@@ -16,7 +16,8 @@ export function eventFiles(db: Database, objects: Storage) {
 export type EventFiles = ReturnType<typeof eventFiles>;
 
 /** One best-effort pass after the API begins listening. Never fail application startup. */
-export async function cleanupImagesAtStartup(files: Pick<EventFiles, "cleanup">) {
+export async function cleanupImagesAtStartup(files: Pick<EventFiles, "cleanup"> | undefined) {
+  if (!files) return;
   try {
     const result = await files.cleanup();
     if (result.failed) log.error("image.cleanup_failed", result);

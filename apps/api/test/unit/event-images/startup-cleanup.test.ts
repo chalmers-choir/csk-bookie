@@ -6,6 +6,9 @@ test("startup cleanup reports only counts and never rejects when storage fails",
   const error = spyOn(log, "error").mockImplementation(() => {});
   const info = spyOn(log, "info").mockImplementation(() => {});
   try {
+    await cleanupImagesAtStartup(undefined);
+    expect(error.mock.calls).toHaveLength(0);
+    expect(info.mock.calls).toHaveLength(0);
     let calls = 0;
     await cleanupImagesAtStartup({
       async cleanup() {

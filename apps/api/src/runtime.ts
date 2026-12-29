@@ -24,7 +24,7 @@ import { createPaymentReconciliation } from "./features/payments/reconciliation"
 import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
-import { cleanupImagesAtStartup, eventFiles } from "./features/event-images/storage";
+import { eventFiles } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readBookieOrigin } from "./features/public-pages/config";
@@ -193,6 +193,6 @@ export function createRuntime(
     maintenance,
     featureChecks,
     features,
-    cleanupImages: files ? () => cleanupImagesAtStartup(files) : undefined,
+    files,
   };
 }
