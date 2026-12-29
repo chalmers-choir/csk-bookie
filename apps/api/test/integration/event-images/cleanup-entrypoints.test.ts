@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { storedFiles } from "@chalmers-choir/storage/files";
 import { eq, inArray } from "drizzle-orm";
 import { createTestDatabase } from "../../support/test-db";
+import { freePort } from "../../support/free-port";
 import { testImageStorage } from "../../support/image-storage";
 
 const api = fileURLToPath(new URL("../../../", import.meta.url));
@@ -21,7 +22,7 @@ test.skipIf(process.env.TEST_IMAGE_GARAGE !== "1")(
       ENVIRONMENT: "test",
       APP_ORIGIN: "http://127.0.0.1",
       DATABASE_URL: database.url,
-      PORT: "0",
+      PORT: await freePort(),
       EMAIL_MODE: "log",
       S3_ENDPOINT: process.env.S3_ENDPOINT,
       S3_REGION: process.env.S3_REGION,

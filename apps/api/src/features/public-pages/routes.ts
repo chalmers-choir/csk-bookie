@@ -1,3 +1,4 @@
+import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { type Context, Hono } from "hono";
 import { html } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
@@ -23,15 +24,18 @@ export interface PublicWeb {
 }
 
 /** Staging and dev show made-up concerts, so search engines must not list them. */
-function isTestSite() {
-  const environment = process.env.ENVIRONMENT;
-  return environment !== undefined && environment !== "" && environment !== "production";
+function isTestSite(environment: PublicRuntime["environment"] | undefined) {
+  return environment !== undefined && environment !== "production";
 }
 
 /** Bookie has no real concerts yet. When it opens for guests, remove this and the notice in the web app's `SiteNotice`. */
 const notOpenYet = true;
 
-export function publicPages(events: PublicEventReadModel, { template, origin }: PublicWeb) {
+export function publicPages(
+  events: PublicEventReadModel,
+  { template, origin }: PublicWeb,
+  environment?: PublicRuntime["environment"],
+) {
   const pages = new Hono();
 
   function document(
@@ -51,7 +55,7 @@ export function publicPages(events: PublicEventReadModel, { template, origin }: 
   ) {
     c.header("Cache-Control", "no-store");
     c.header("Content-Security-Policy", contentSecurityPolicy);
-    if (privatePage || status === 404 || notOpenYet || isTestSite()) {
+    if (privatePage || status === 404 || notOpenYet || isTestSite(environment)) {
       c.header("X-Robots-Tag", "noindex");
     }
     return c.html(renderDocument(template, language, head, content), status);

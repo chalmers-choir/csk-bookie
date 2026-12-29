@@ -329,6 +329,7 @@ test("the runtime keeps public APIs available when Hub is entirely unconfigured"
     NODE_ENV: "production",
     ENVIRONMENT: "staging",
     APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
+    APP_VERSION: "0.5.0",
     S3_ENDPOINT: "https://staging-s3.chalmerssangkor.se",
     S3_REGION: "garage",
     S3_BUCKET: "csk-bookie",

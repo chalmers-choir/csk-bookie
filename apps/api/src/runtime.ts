@@ -1,3 +1,4 @@
+import { applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
@@ -28,8 +29,7 @@ import { createEventImages } from "./features/event-images/service";
 import { eventFiles } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
-import { readBookieOrigin } from "./features/public-pages/config";
-import type { PublicWeb } from "./features/public-pages/routes";
+import { publicWebConfig } from "./features/public-pages/config";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
@@ -45,12 +45,14 @@ export function createRuntime(
   env: NodeJS.ProcessEnv,
   {
     enableTicketDelivery = false,
-    web,
+    webTemplate,
   }: {
     enableTicketDelivery?: boolean;
-    web?: PublicWeb;
+    webTemplate?: string;
   } = {},
 ) {
+  const settings = applicationRuntime("csk-bookie", env);
+  const web = webTemplate !== undefined ? publicWebConfig(settings.origin, webTemplate) : undefined;
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
@@ -120,6 +122,11 @@ export function createRuntime(
   const checkDatabase = () => db.execute(sql`select 1`);
   const app = createApp({
     checkDatabase,
+    metadata: {
+      version: settings.public.version,
+      // Preserve the omitted tier for local callers that do not set ENVIRONMENT.
+      environment: env.ENVIRONMENT ? settings.public.environment : undefined,
+    },
     web,
     events: {
       list: () => listPublicEvents(db),
@@ -143,7 +150,7 @@ export function createRuntime(
     eventImages: files ? createEventImages(db, files, { onWebsiteChange }) : undefined,
     venues: createVenues(db),
     websiteConcerts: createWebsiteConcerts(db),
-    publicOrigin: readBookieOrigin(env),
+    publicOrigin: settings.origin,
     ticketDeliveries: createTicketDeliveries(db, { onQueued: wakeDeliveryWorker }),
     door: {
       lookup: createDoorLookup(db),
@@ -159,7 +166,7 @@ export function createRuntime(
     volunteerAccess: enableStaff ? createVolunteerAccess(db) : undefined,
   });
 
-  if (env.NODE_ENV !== "production") {
+  if (settings.mode !== "deployed") {
     app.route(
       "/api/docs",
       Scalar.serve({
@@ -171,7 +178,7 @@ export function createRuntime(
   const featureChecks = createFeatureChecks({
     database: checkDatabase,
     images: files?.check,
-    origin: env.APP_ORIGIN,
+    origin: settings.origin,
     hub: auth.config,
     verifyMail: mailConfig?.verify,
     mollie,
@@ -186,6 +193,7 @@ export function createRuntime(
   });
   return {
     app,
+    settings,
     close,
     deliveryWorker,
     maintenance,

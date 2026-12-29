@@ -1,6 +1,7 @@
 import { memoryStorage } from "@chalmers-choir/storage";
 import { eventFiles } from "~/features/event-images/storage";
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { eq } from "drizzle-orm";
 import { readFileSync } from "node:fs";
 import { createApp } from "~/app";
@@ -35,7 +36,14 @@ beforeAll(async () => {
     status: "draft",
   });
   draftId = draft.id;
-  app = createApp({
+  app = appWithEnvironment();
+}, 30_000);
+
+function appWithEnvironment(environment?: PublicRuntime["environment"]) {
+  if (!database) throw new Error("Test database is not ready");
+  const { db } = database;
+  return createApp({
+    metadata: { version: "dev", environment },
     events: {
       list: () => listPublicEvents(db),
       get: (slug, origin) => findPublicEvent(db, { slug }, { origin }),
@@ -43,17 +51,10 @@ beforeAll(async () => {
     reserveBooking: createPublicBooking(db),
     web: { template, origin: "https://tickets.example.test" },
   });
-}, 30_000);
+}
 
 afterAll(async () => {
   await database?.close();
-});
-
-const originalEnvironment = process.env.ENVIRONMENT;
-
-afterEach(() => {
-  if (originalEnvironment === undefined) delete process.env.ENVIRONMENT;
-  else process.env.ENVIRONMENT = originalEnvironment;
 });
 
 test("serves the published Event links in the initial Swedish home page", async () => {
@@ -137,14 +138,17 @@ test.each([
   ["production", "noindex"],
   ["staging", "noindex"],
   ["development", "noindex"],
-])("in %s, tells search engines about public pages with %p", async (environment, expected) => {
-  process.env.ENVIRONMENT = environment;
-  for (const path of ["/", "/events/winter-concert"]) {
-    const response = await app.request(path);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("X-Robots-Tag")).toBe(expected);
-  }
-});
+] as const)(
+  "in %s, tells search engines about public pages with %p",
+  async (environment, expected) => {
+    const app = appWithEnvironment(environment);
+    for (const path of ["/", "/events/winter-concert"]) {
+      const response = await app.request(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("X-Robots-Tag")).toBe(expected);
+    }
+  },
+);
 
 test("sitemap follows publication changes and robots.txt allows public pages", async () => {
   const readSitemap = async () => {

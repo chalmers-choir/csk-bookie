@@ -2,7 +2,6 @@ import { logCrashes } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { log } from "./log";
 import { readFileSync } from "node:fs";
-import { publicWebConfig } from "./features/public-pages/config";
 import { createRuntime } from "./runtime";
 import { cleanupImagesAtStartup } from "./features/event-images/storage";
 import { cleanupSessionsAtStartup } from "./auth/session-store";
@@ -11,14 +10,23 @@ logCrashes(log);
 
 const { env } = process;
 const templatePath = env.WEB_HTML_FILE;
-const { app, close, deliveryWorker, maintenance, featureChecks, features, files, sessionStore } =
-  createRuntime(env, {
-    enableTicketDelivery: true,
-    web: templatePath ? publicWebConfig(env, readFileSync(templatePath, "utf8")) : undefined,
-  });
+const {
+  app,
+  settings,
+  close,
+  deliveryWorker,
+  maintenance,
+  featureChecks,
+  features,
+  files,
+  sessionStore,
+} = createRuntime(env, {
+  enableTicketDelivery: true,
+  webTemplate: templatePath ? readFileSync(templatePath, "utf8") : undefined,
+});
 const server = Bun.serve({
   hostname: env.API_HOST ?? "127.0.0.1",
-  port: Number(env.PORT || 3000),
+  port: settings.port ?? 3000,
   fetch: app.fetch,
 });
 
@@ -31,7 +39,7 @@ const startupCleanup = Promise.all([
 ]);
 // Deployed stacks only: the health page in Grafana reads these.
 const stopChecks =
-  env.NODE_ENV === "production"
+  settings.mode === "deployed"
     ? reportChecks(featureChecks, (result) => log.info("feature.checked", result))
     : undefined;
 

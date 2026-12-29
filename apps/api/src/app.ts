@@ -1,4 +1,5 @@
 import { requestLogger } from "@chalmers-choir/logging/hono";
+import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { log } from "./log";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
@@ -81,6 +82,7 @@ const healthRoute = createRoute({
 interface AppDependencies {
   /** Rejects when the database doesn't answer. */
   checkDatabase?: () => Promise<unknown>;
+  metadata?: Pick<PublicRuntime, "version"> & Partial<Pick<PublicRuntime, "environment">>;
   events?: PublicEventReadModel;
   web?: PublicWeb;
   reserveBooking: ReturnType<typeof createPublicBooking>;
@@ -108,6 +110,7 @@ interface AppDependencies {
 
 export function createApp({
   checkDatabase = async () => {},
+  metadata = { version: "dev" },
   events = { list: async () => [], get: async () => null },
   web,
   reserveBooking,
@@ -163,8 +166,7 @@ export function createApp({
   });
 
   app.openapi(healthRoute, async (c) => {
-    const version = process.env.APP_VERSION ?? "dev";
-    const environment = environments.find((name) => name === process.env.ENVIRONMENT);
+    const { version, environment } = metadata;
     c.header("Cache-Control", "no-store");
     try {
       await withTimeout(checkDatabase(), healthTimeoutMs);
@@ -195,6 +197,6 @@ export function createApp({
   registerTicketDeliveryRoutes(app, ticketDeliveries, resolveStaffActor);
   registerDiscountRoutes(app, discounts, resolveStaffActor);
   registerDoorRoutes(app, door, resolveStaffActor);
-  if (web) app.route("/", publicPages(events, web));
+  if (web) app.route("/", publicPages(events, web, metadata.environment));
   return app;
 }

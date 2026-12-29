@@ -4,6 +4,7 @@ import { authSessions, consumedLogins, logoutEvents } from "@chalmers-choir/auth
 import { eq } from "drizzle-orm";
 import { credentialDigest } from "~/auth/sessions";
 import { createTestDatabase } from "../../support/test-db";
+import { freePort } from "../../support/free-port";
 
 const api = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -16,7 +17,7 @@ test("API startup cleans expired authentication records once even without Hub, a
     ENVIRONMENT: "test",
     APP_ORIGIN: "http://127.0.0.1",
     DATABASE_URL: database.url,
-    PORT: "0",
+    PORT: await freePort(),
     EMAIL_MODE: "log",
   };
   async function seed(expiresAt: Date) {
