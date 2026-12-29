@@ -38,6 +38,9 @@ test("startup shares validated metadata with health, canonical links and feature
         const health = await runtime.app.request("/api/health");
         expect(health.status).toBe(200);
         expect(await health.json()).toEqual({ status: "ok", version: "0.5.0", environment: tier });
+        const diagnostics = await runtime.app.request("/api/ops/feature-health");
+        expect(diagnostics.status).toBe(401);
+        expect(diagnostics.headers.get("Cache-Control")).toBe("no-store");
         const homepage = await runtime.app.request("/");
         expect(homepage.status).toBe(200);
         expect(await homepage.text()).toContain(`<link rel="canonical" href="${origin}/" />`);
@@ -82,6 +85,7 @@ test("startup shares validated metadata with health, canonical links and feature
           runtime.featureChecks.find((check) => check.feature === "public-address")?.run,
         ).toBeUndefined();
         expect(runtime.files).toBeUndefined();
+        expect((await runtime.app.request("/api/ops/feature-health")).status).toBe(503);
       } finally {
         await runtime.close();
       }

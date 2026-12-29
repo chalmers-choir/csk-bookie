@@ -32,6 +32,8 @@ import { registerTicketDeliveryRoutes } from "./features/ticket-delivery/staff-r
 import type { TicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { registerVenueRoutes } from "./features/venues/routes";
 import type { Venues } from "./features/venues/service";
+import type { OpsReceiver } from "./features/ops/receiver";
+import { opsRoutes } from "./features/ops/routes";
 import { registerWebsiteRoutes } from "./features/website/routes";
 import type { WebsiteConcerts } from "./features/website/service";
 
@@ -104,6 +106,8 @@ interface AppDependencies {
   /** Bookie's public origin, for absolute links in responses read by other apps. */
   publicOrigin?: string;
   bookingFinance?: BookingFinance;
+  /** Read-only machine diagnostics, separate from staff access. */
+  ops?: OpsReceiver;
   /** Rate limits for public booking routes. Off unless given. */
   publicLimits?: PublicLimits;
 }
@@ -132,6 +136,7 @@ export function createApp({
   publicOrigin,
   bookingFinance,
   publicLimits,
+  ops,
 }: AppDependencies) {
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -176,6 +181,7 @@ export function createApp({
     }
     return c.json({ status: "ok" as const, version, environment }, 200);
   });
+  app.route("/api/ops", opsRoutes(ops));
   registerEventRoutes(app, events, publicOrigin);
   registerWebsiteRoutes(app, websiteConcerts, publicOrigin);
   registerPublicBookingRoutes(app, reserveBooking);
