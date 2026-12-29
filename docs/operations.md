@@ -8,6 +8,7 @@ Runbooks for the people running a sale or a concert night. The [domain guide](do
 - Every 5 minutes, a deployed Bookie also checks its storage, public address, Hub sign-in, the mail server, Mollie and the website and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
 - In Portainer, open a console in `api` and run `bun cli.ts` for a menu, or `bun cli.ts health` and `bun cli.ts db check` (exit 1 on failure). `bun cli.ts db migration-help` explains the separate migration job. The banner shows `APP_ORIGIN`; check that it is the stack you mean.
 - The API logs each feature that is off and which settings it is missing at start-up.
+- Expired authentication records are cleaned once after API startup. Expired credentials are rejected regardless of whether cleanup has run. If `auth.cleanup_failed` appears, run `bun cli.ts auth cleanup --yes` in the correct API container.
 
 ## Alerts
 
