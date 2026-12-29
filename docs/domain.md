@@ -17,7 +17,7 @@ A Booking reserves Tickets for one Performance. Its lines snapshot each Price cl
 The reserved count of a Performance is its confirmed Tickets plus active Seat holds. A Void Ticket stops counting, unless it was checked in before it was voided.
 
 - **Door reservation.** The guest reserves and pays at the door. Door reservations follow their own Event setting.
-- **Online checkout.** An Organizer opts a ticketed SEK Event into Mollie, and the live key must be set. A positive total takes a Seat hold for up to 15 minutes, never past the Performance start, and redirects to Mollie. A zero total confirms directly. One email address may hold at most three unpaid checkouts per Performance at a time.
+- **Online checkout.** An Organizer opts a ticketed SEK Event into Mollie, and a live key must be set in the production deployment. A positive total takes a Seat hold for up to 15 minutes, never past the Performance start, and redirects to Mollie. A zero total confirms directly. One email address may hold at most three unpaid checkouts per Performance at a time.
 - **Discount codes** unlock one Code-only Price class. A code's limit is shared across the Event's Performances and counts confirmed Tickets and active holds, minus places released by cancellations and refunds.
 
 ## Payment confirmation

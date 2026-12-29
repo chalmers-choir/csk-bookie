@@ -62,7 +62,7 @@ After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEB
 
 ## Enable online payments
 
-Set the variables in the [API configuration](../apps/api/README.md#configuration) and follow [Before taking payments](../docs/operations.md#before-taking-payments). csk-infra's stack passes the optional Mollie keys through and sets both Mollie origins to `https://${PUBLIC_HOST}`.
+Set the variables in the [API configuration](../apps/api/README.md#configuration) and follow [Before taking payments](../docs/operations.md#before-taking-payments). csk-infra's stack passes the optional Mollie keys through and sets both Mollie origins to `https://${PUBLIC_HOST}`. A live key is allowed only with `ENVIRONMENT=production` and `NODE_ENV=production`; the API refuses to start if a live key is set elsewhere. Use the test key for Organizer demos in DEV or staging.
 
 ## Release images
 

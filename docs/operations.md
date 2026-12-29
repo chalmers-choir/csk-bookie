@@ -57,7 +57,7 @@ an incompatible earlier API image.
    WHERE NOT c.live;
    ```
 
-3. Set the Mollie variables (see [deploy](../deploy/README.md#enable-online-payments)) only in the production secret store. Verify Hub Organizer access, SMTP and the support address, and that `/api/mollie/webhook/` and `/api/mollie/demo/` reach the API without a login page.
+3. Set the live Mollie key only in the production secret store (see [deploy](../deploy/README.md#enable-online-payments)). The test key may also be configured for demos in non-production environments. Verify Hub Organizer access, SMTP and the support address, and that `/api/mollie/webhook/` and `/api/mollie/demo/` reach the API without a login page.
 4. In **Staff → Online payments**, run the demo with several quantities and outcomes. Each should show its status and **Webhook received**; a manual check alone only proves Bookie can reach Mollie.
 5. After merchant activation, turn on online payment for one SEK Event and make a real purchase. Check the guest total, one Booking, one email, valid QR codes, paid status at the door and the payment ID in Mollie. Repeat with a Discount code and with door reservations if offered. Then make a refund from the Booking page and check it in Mollie.
 
