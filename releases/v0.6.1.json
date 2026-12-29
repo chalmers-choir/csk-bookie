@@ -1,0 +1,24 @@
+{
+  "version": "0.6.1",
+  "date": "2026-12-29",
+  "locales": {
+    "en": {
+      "summary": "Improved operational monitoring.",
+      "changes": [
+        {
+          "title": "Monitoring",
+          "description": "CSK Ops now requests Bookie’s feature-health checks centrally instead of Bookie running periodic checks itself. Booking, ticketing and staff workflows are unchanged."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Förbättrad driftövervakning.",
+      "changes": [
+        {
+          "title": "Driftövervakning",
+          "description": "CSK Ops hämtar nu Bookies funktionsstatus centralt i stället för att Bookie själv kör regelbundna kontroller. Flödena för bokning, biljetter och personal är oförändrade."
+        }
+      ]
+    }
+  }
+}
