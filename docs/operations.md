@@ -22,7 +22,7 @@ The API writes one JSON object per line, with the event in `msg`. Route these ev
 | `ticket_delivery.needs_attention`   | An email failed for good                                   | [Ticket delivery](#fix-ticket-delivery)                 |
 | `ticket_delivery.backlog`           | Deliveries queued for over 15 minutes                      | [Ticket delivery](#fix-ticket-delivery)                 |
 | `website.revalidation_failed`       | The Choir website did not refresh; it catches up on expiry | [Deploy](../deploy/README.md#connect-the-choir-website) |
-| `image.cleanup_failed`              | Garage could not remove a retired file                     | [Event images](#event-images)                           |
+| `image.cleanup_failed`              | Expired image cleanup did not complete                     | [Event images](#event-images)                           |
 | `app.crashed`                       | The API stopped on an unexpected error                     | Read the error; Docker starts the API again             |
 | `request.failed`                    | An unexpected 500                                          | Read the error in the log line                          |
 
@@ -37,8 +37,10 @@ Each request is logged as `request.completed`. Its `requestId` is on every line 
 Each deployed environment has its own private Bookie bucket and key, following the
 [storage runbook](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md).
 After a rollout, upload, replace and remove an image and a poster on a test Event and check its
-Organizer preview and published URLs. A storage feature check detects failed access, missing
-sampled live objects or overdue cleanup. The cleanup job retries failures on subsequent runs.
+Organizer preview and published URLs. A storage feature check detects failed access and missing
+sampled live objects. Expired pending and retired files are cleaned once after API startup; a
+cleanup failure does not stop the API. Check `image.cleanup_failed` in the logs, and in the
+correct API container rerun `bun cli.ts storage cleanup --yes` after the retry delay when needed.
 
 Back up Bookie's PostgreSQL database (including `storage_file` and the Event references) and the
 Garage bucket at a matching recovery point; never restore one independently. Retention is 90

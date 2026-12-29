@@ -75,8 +75,9 @@ locks its row, attaches the verified file, and retires the previous file after c
 reference. Describing an image does not replace its bytes or version. API routes still enforce
 publication and Organizer access, and the Choir website continues to use versioned Bookie URLs.
 
-The existing maintenance scheduler calls the shared cleanup hourly, independently of payments
-and ticket emails. Pending uploads have a one-day deadline; replaced and removed files are
-retained for 90 days. Keep the paired restore window within that retention. See
+The API runs one best-effort shared cleanup pass after listening at startup, independently of
+payments and ticket emails. Maintainers can run it manually through the maintenance CLI.
+Pending uploads have a one-day deadline; replaced and removed files are retained for at least
+90 days. Keep the paired restore window within that retention. See
 [operations](operations.md#event-images) for recovery and [development](development.md#storage-tests)
 for testing.

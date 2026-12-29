@@ -20,7 +20,7 @@
     "@chalmers-choir/auth": "0.3.0",
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/maintenance": "0.3.0",
-    "@chalmers-choir/storage": "0.3.0",
+    "@chalmers-choir/storage": "github:chalmers-choir/csk-shared#63aa8cf14d453c1bd0e2c0c560e7e6b5cd4e9a81",
     "@hono/zod-openapi": "1.7.0",
     "@js-temporal/polyfill": "^0.5.1",
     "@scalar/hono-api-reference": "0.12.34",

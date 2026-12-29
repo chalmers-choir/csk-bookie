@@ -1,5 +1,8 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { applicationStorage } from "@chalmers-choir/storage";
+import { connectDatabase } from "./src/db/client";
+import { eventFiles } from "./src/features/event-images/storage";
 
 const { env } = process;
 
@@ -36,6 +39,21 @@ function migrations() {
   );
 }
 
+async function cleanupStorage() {
+  const url = env.DATABASE_URL;
+  if (!url) throw new Error("Database is not configured");
+  const objects = applicationStorage("csk-bookie", env, { local: "optional" });
+  if (!objects) throw new Error("Storage is not configured");
+  const { db, close } = connectDatabase(url);
+  try {
+    const result = await eventFiles(db, objects).cleanup();
+    console.log(`Deleted ${result.deleted} expired files; ${result.failed} failed.`);
+    return result.failed ? 1 : 0;
+  } finally {
+    await close();
+  }
+}
+
 const commands: Command[] = [
   { group: "Diagnostics", id: "health", label: "Check API health", effect: "read", run: health },
   { group: "Database", id: "db check", label: "Check table access", effect: "read", run: database },
@@ -45,6 +63,14 @@ const commands: Command[] = [
     label: "Show migration instructions",
     effect: "read",
     run: migrations,
+  },
+  {
+    group: "Storage",
+    id: "storage cleanup",
+    label: "Clean expired image files",
+    effect: "write",
+    change: "Delete expired pending and retired image objects",
+    run: cleanupStorage,
   },
 ];
 

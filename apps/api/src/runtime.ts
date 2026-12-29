@@ -24,8 +24,7 @@ import { createPaymentReconciliation } from "./features/payments/reconciliation"
 import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
-import { eventFiles } from "./features/event-images/storage";
-import { log } from "./log";
+import { cleanupImagesAtStartup, eventFiles } from "./features/event-images/storage";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readBookieOrigin } from "./features/public-pages/config";
@@ -104,19 +103,6 @@ export function createRuntime(
     enableTicketDelivery || files || enableStaff
       ? createMaintenance([
           { name: "auth_cleanup", everyMs: 60 * 60_000, run: staffSessionStore(db).cleanup },
-          ...(files
-            ? [
-                {
-                  name: "image_cleanup",
-                  everyMs: 60 * 60_000,
-                  async run() {
-                    const result = await files.cleanup();
-                    if (result.failed) log.error("image.cleanup_failed", result);
-                    return result;
-                  },
-                },
-              ]
-            : []),
           ...(enableTicketDelivery
             ? [
                 ...(liveProvider
@@ -200,5 +186,13 @@ export function createRuntime(
     hub: auth.status,
     website: Boolean(website),
   });
-  return { app, close, deliveryWorker, maintenance, featureChecks, features };
+  return {
+    app,
+    close,
+    deliveryWorker,
+    maintenance,
+    featureChecks,
+    features,
+    cleanupImages: files ? () => cleanupImagesAtStartup(files) : undefined,
+  };
 }
