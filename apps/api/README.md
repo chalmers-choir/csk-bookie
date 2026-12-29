@@ -32,6 +32,8 @@ The staff resolver reads an opaque session from the same-origin HTTP-only cookie
 
 `DATABASE_URL` is required. `API_HOST` and `PORT` change the listener (default `127.0.0.1:3000`, and port 3102 with `bun run dev`). Each optional feature stays off, with a log line naming what is missing, until all its settings are present. A present but invalid setting stops the API. Event images and posters require S3 storage on deployed stacks; local development may omit storage. [.env.example](../../.env.example) has local values.
 
+The server validates common runtime settings with `@chalmers-choir/runtime` before connecting to the database. Deployed builds require `NODE_ENV=production`, their exact tier-specific `APP_ORIGIN` and a non-empty image version. Local runs use `NODE_ENV=development` with an optional loopback origin; tests set `NODE_ENV=test`. The listener port is a decimal integer from 1 through 65535.
+
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
 | Feature              | Settings                                                                                                                       |

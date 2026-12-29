@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "PORT=${PORT:-3102} bun --watch src/main.ts | pino-pretty --colorize --singleLine --ignore service,version,environment",
+    "dev": "NODE_ENV=development PORT=${PORT:-3102} bun --watch src/main.ts | pino-pretty --colorize --singleLine --ignore service,version,environment",
     "start": "bun src/main.ts",
     "build": "bun build src/main.ts --target=bun --outdir=dist",
     "typecheck": "tsc --noEmit",
@@ -21,6 +21,7 @@
     "@chalmers-choir/logging": "0.3.0",
     "@chalmers-choir/mail": "0.1.0",
     "@chalmers-choir/maintenance": "0.3.0",
+    "@chalmers-choir/runtime": "0.1.0",
     "@chalmers-choir/storage": "0.3.1",
     "@hono/zod-openapi": "1.7.0",
     "@js-temporal/polyfill": "^0.5.1",
