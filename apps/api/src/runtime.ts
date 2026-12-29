@@ -6,7 +6,8 @@ import { createApp, openApiConfig } from "./app";
 import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readBookieAuth } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
-import { createStaffResolver, staffSessionStore } from "./auth/sessions";
+import { createStaffResolver } from "./auth/sessions";
+import { staffSessionStore } from "./auth/session-store";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
 import { createFeatureChecks } from "./feature-checks";
@@ -25,7 +26,6 @@ import { createMaintenance, deliveryBacklogJob } from "./maintenance";
 import { defaultPublicLimits } from "./public-limits";
 import { createEventImages } from "./features/event-images/service";
 import { eventFiles } from "./features/event-images/storage";
-import { log } from "./log";
 import { createOrganizerEvents } from "./features/events/organizer-service";
 import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readBookieOrigin } from "./features/public-pages/config";
@@ -64,6 +64,7 @@ export function createRuntime(
   const objects = applicationStorage("csk-bookie", env, { local: "optional" });
   const { db, close } = connectDatabase(databaseUrl);
   const files = objects ? eventFiles(db, objects) : undefined;
+  const sessionStore = staffSessionStore(db);
 
   const deliveryWorker = mailConfig
     ? createTicketDeliveryWorker(db, {
@@ -100,40 +101,21 @@ export function createRuntime(
     finance: bookingFinance,
   });
   const retention = createRetention(db, readRetentionPolicy(env));
-  const maintenance =
-    enableTicketDelivery || files || enableStaff
-      ? createMaintenance([
-          { name: "auth_cleanup", everyMs: 60 * 60_000, run: staffSessionStore(db).cleanup },
-          ...(files
-            ? [
-                {
-                  name: "image_cleanup",
-                  everyMs: 60 * 60_000,
-                  async run() {
-                    const result = await files.cleanup();
-                    if (result.failed) log.error("image.cleanup_failed", result);
-                    return result;
-                  },
-                },
-              ]
-            : []),
-          ...(enableTicketDelivery
-            ? [
-                ...(liveProvider
-                  ? [
-                      {
-                        name: "payment_reconciliation",
-                        everyMs: 10 * 60_000,
-                        run: reconciliation.run,
-                      },
-                    ]
-                  : []),
-                deliveryBacklogJob(db),
-                { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
-              ]
-            : []),
-        ])
-      : null;
+  const maintenance = enableTicketDelivery
+    ? createMaintenance([
+        ...(liveProvider
+          ? [
+              {
+                name: "payment_reconciliation",
+                everyMs: 10 * 60_000,
+                run: reconciliation.run,
+              },
+            ]
+          : []),
+        deliveryBacklogJob(db),
+        { name: "guest_data_retention", everyMs: 24 * 60 * 60_000, run: retention.run },
+      ])
+    : null;
   const checkDatabase = () => db.execute(sql`select 1`);
   const app = createApp({
     checkDatabase,
@@ -200,5 +182,14 @@ export function createRuntime(
     hub: auth.status,
     website: Boolean(website),
   });
-  return { app, close, deliveryWorker, maintenance, featureChecks, features };
+  return {
+    app,
+    close,
+    deliveryWorker,
+    maintenance,
+    featureChecks,
+    features,
+    files,
+    sessionStore,
+  };
 }

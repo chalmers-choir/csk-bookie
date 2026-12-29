@@ -13,13 +13,9 @@ import type { Database, Transaction } from "~/db/client";
 import { hasBookieOrganizerRole } from "./bookie-roles";
 import { hubCallbackPath } from "./hub-contracts";
 import { log } from "~/log";
-import {
-  credentialDigest,
-  issueStaffSession,
-  organizerSessionLifetimeMs,
-  staffSessionStore,
-} from "./sessions";
+import { credentialDigest, issueStaffSession, organizerSessionLifetimeMs } from "./sessions";
 import { hubSignInCodes, staffActors } from "./tables";
+import { staffSessionStore } from "./session-store";
 
 const handoffMs = 90 * 1000;
 

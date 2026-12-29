@@ -1,6 +1,5 @@
 import { sessionDigest, sessionToken, type HubIdentity } from "@chalmers-choir/auth";
-import { authSessions, postgresSessions } from "@chalmers-choir/auth/db";
-import { z } from "zod";
+import { authSessions } from "@chalmers-choir/auth/db";
 import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -8,6 +7,7 @@ import { parse } from "hono/utils/cookie";
 import type { Database, Transaction } from "~/db/client";
 import { performances } from "~/features/events/tables";
 import type { ResolveStaffActor } from "./staff";
+import { staffSessionStore } from "./session-store";
 import { staffActors, staffEventGrants, staffPerformanceAssignments } from "./tables";
 
 export const staffSessionCookie = "bookie_staff_session";
@@ -17,17 +17,6 @@ export const organizerSessionLifetimeMs = 4 * 60 * 60 * 1000;
 /** Stored form of a staff credential. Raw tokens and codes are never persisted. */
 export function credentialDigest(credential: string) {
   return sessionDigest(credential);
-}
-
-const sessionData = z.strictObject({ actorId: z.uuid(), grantId: z.uuid().nullable() });
-type StaffSessionData = z.infer<typeof sessionData>;
-
-export function staffSessionStore(db: Database | Transaction, now = Date.now) {
-  return postgresSessions(
-    db,
-    (value): value is StaffSessionData => sessionData.safeParse(value).success,
-    now,
-  );
 }
 
 export async function issueStaffSession(
