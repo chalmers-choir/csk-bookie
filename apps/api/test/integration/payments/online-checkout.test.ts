@@ -290,7 +290,7 @@ test("a verified payment issues one Booking, one set of Tickets and one initial 
 
   const sent: string[] = [];
   const worker = createTicketDeliveryWorker(db, {
-    mail: { from: "tickets@example.com", supportEmail: "support@example.com" },
+    mail: { supportEmail: "support@example.com" },
     async send(email) {
       sent.push(email.to);
     },

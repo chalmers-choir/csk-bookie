@@ -1,7 +1,7 @@
-import { answers, type Check } from "@chalmers-choir/maintenance/checks";
+import { MailError } from "@chalmers-choir/mail";
+import { answers, CheckError, type Check } from "@chalmers-choir/maintenance/checks";
 import type { HubConfig } from "@chalmers-choir/auth";
 import type { MollieConfig } from "./features/payments/mollie";
-import { verifySmtp, type SmtpSettings } from "./features/ticket-delivery/mail-transport";
 import type { WebsiteConfig } from "./features/website/revalidation";
 
 /**
@@ -13,7 +13,7 @@ export function createFeatureChecks({
   images,
   origin,
   hub,
-  mail,
+  verifyMail,
   mollie,
   website,
 }: {
@@ -21,7 +21,7 @@ export function createFeatureChecks({
   images?: () => Promise<void>;
   origin?: string;
   hub?: HubConfig;
-  mail?: SmtpSettings | null;
+  verifyMail?: () => Promise<void>;
   mollie?: MollieConfig;
   website?: WebsiteConfig;
 }): Check[] {
@@ -43,7 +43,16 @@ export function createFeatureChecks({
       timeoutMs: 20_000,
       // Signing in to the mail server too often can get the account blocked.
       reuseMs: 30 * 60_000,
-      run: mail ? () => verifySmtp(mail) : undefined,
+      run:
+        verifyMail &&
+        (async () => {
+          try {
+            await verifyMail();
+          } catch (error) {
+            if (error instanceof MailError) throw new CheckError(error.category);
+            throw error;
+          }
+        }),
     },
     {
       feature: "payments",

@@ -31,7 +31,6 @@ import { findPublicEvent, listPublicEvents } from "./features/events/service";
 import { readBookieOrigin } from "./features/public-pages/config";
 import type { PublicWeb } from "./features/public-pages/routes";
 import { readTicketMailConfig } from "./features/ticket-delivery/config";
-import { createSmtpTicketEmailSender } from "./features/ticket-delivery/mail-transport";
 import { createTicketDeliveries } from "./features/ticket-delivery/staff-service";
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
 import { createVenues } from "./features/venues/service";
@@ -68,8 +67,10 @@ export function createRuntime(
 
   const deliveryWorker = mailConfig
     ? createTicketDeliveryWorker(db, {
-        send: createSmtpTicketEmailSender(mailConfig),
-        mail: mailConfig,
+        send: async (email) => {
+          await mailConfig.send(email);
+        },
+        mail: { supportEmail: mailConfig.supportEmail },
       })
     : null;
   const wakeDeliveryWorker = () => deliveryWorker?.wake();
@@ -172,12 +173,13 @@ export function createRuntime(
     images: files?.check,
     origin: env.APP_ORIGIN,
     hub: auth.config,
-    mail: mailConfig,
+    verifyMail: mailConfig?.verify,
     mollie,
     website,
   });
   const features = featureReport(env, {
     web: Boolean(web),
+    ticketMail: Boolean(mailConfig),
     images: Boolean(files),
     hub: auth.status,
     website: Boolean(website),

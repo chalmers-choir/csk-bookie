@@ -13,7 +13,7 @@ import { createPublicBooking } from "~/features/bookings/public-service";
 import { bookings, tickets } from "~/features/bookings/tables";
 import { performances } from "~/features/events/tables";
 import type { TicketEmail } from "~/features/ticket-delivery/email";
-import { TicketDeliveryError } from "~/features/ticket-delivery/mail-transport";
+import { MailError } from "@chalmers-choir/mail";
 import { ticketDeliverySummary } from "~/features/ticket-delivery/staff-contracts";
 import { createTicketDeliveries } from "~/features/ticket-delivery/staff-service";
 import { ticketDeliveries } from "~/features/ticket-delivery/tables";
@@ -25,7 +25,7 @@ import { createTestDatabase } from "../../support/test-db";
 import { expectedQr, readTicketPdf } from "../../support/ticket-pdf";
 
 const start = new Date("2027-02-12T12:00:00Z");
-const mail = { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" };
+const mail = { supportEmail: "help@example.test" };
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let otherConnection: ReturnType<typeof database.connect>;
@@ -349,7 +349,7 @@ test("a send failure after commit leaves the Booking confirmed and needs attenti
   await drain();
   const { booking, tickets: issued } = await book(2);
   const { worker, outbox } = workerFor(database.db, {
-    fail: () => new TicketDeliveryError("recipient_rejected", false),
+    fail: () => new MailError("recipient_rejected"),
   });
 
   await worker.runDue();
@@ -368,8 +368,7 @@ test("retries transient failures with backoff and stops at the attempt budget", 
   const recovered = await book(1);
   let failures = 1;
   const flaky = workerFor(database.db, {
-    fail: () =>
-      failures-- > 0 ? Object.assign(new Error("down"), { code: "ECONNECTION" }) : undefined,
+    fail: () => (failures-- > 0 ? new MailError("connection") : undefined),
   });
 
   await flaky.worker.runDue();
@@ -395,7 +394,7 @@ test("retries transient failures with backoff and stops at the attempt budget", 
   const exhausted = await book(1);
   const down = workerFor(database.db, {
     maxAttempts: 2,
-    fail: () => Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }),
+    fail: () => new MailError("timeout"),
   });
   await down.worker.runDue();
   now = new Date(now.getTime() + 30_000);
@@ -652,7 +651,7 @@ test("a correction replaces a waiting retry with a prompt delivery to the new ad
   await drain();
   const { booking } = await book(1);
   await workerFor(database.db, {
-    fail: () => new TicketDeliveryError("connection", true),
+    fail: () => new MailError("connection"),
   }).worker.runDue();
 
   const corrected = await correct(booking.id, "right@example.com");

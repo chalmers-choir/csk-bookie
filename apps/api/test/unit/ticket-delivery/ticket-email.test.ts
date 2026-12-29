@@ -5,7 +5,7 @@ import { composeTicketEmail } from "~/features/ticket-delivery/email";
 import { renderTicketPdf } from "~/features/ticket-delivery/ticket-pdf";
 import { expectedQr, plainSpaces, readTicketPdf } from "../../support/ticket-pdf";
 
-const settings = { from: "CSK Bookie <bookie@example.test>", supportEmail: "help@example.test" };
+const settings = { supportEmail: "help@example.test" };
 
 function content(overrides: Partial<TicketDeliveryContent> = {}): TicketDeliveryContent {
   return {
@@ -84,7 +84,6 @@ test("composes one Swedish email with a separate PDF per Ticket", async () => {
   const email = await composeTicketEmail(content(), settings);
 
   expect(email).toMatchObject({
-    from: settings.from,
     replyTo: settings.supportEmail,
     to: "ada@example.com",
     subject: "Dina biljetter till Vårkonsert",

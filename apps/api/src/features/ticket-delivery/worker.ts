@@ -1,3 +1,4 @@
+import { MailError } from "@chalmers-choir/mail";
 import { log } from "~/log";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -7,12 +8,25 @@ import { onlineCheckouts } from "~/features/payments/tables";
 import { performanceEventJoin, performanceLocation } from "~/features/events/performance";
 import { events, performances } from "~/features/events/tables";
 import type { TicketDeliveryContent } from "./copy";
-import { composeTicketEmail, type TicketMailSettings } from "./email";
-import { classifySmtpError, type SendTicketEmail, TicketDeliveryError } from "./mail-transport";
-import { ticketDeliveries } from "./tables";
+import { composeTicketEmail, type TicketEmail, type TicketMailSettings } from "./email";
+import { ticketDeliveries, type TicketDeliveryErrorCategory } from "./tables";
+
+class RenderingError extends Error {}
+
+function deliveryFailure(error: unknown): {
+  category: TicketDeliveryErrorCategory;
+  transient: boolean;
+} {
+  if (error instanceof RenderingError) return { category: "rendering", transient: false };
+  if (!(error instanceof MailError)) return { category: "unknown", transient: true };
+  return {
+    category: error.category === "invalid_message" ? "message_rejected" : error.category,
+    transient: error.transient,
+  };
+}
 
 export interface TicketDeliveryWorkerOptions {
-  send: SendTicketEmail;
+  send: (email: TicketEmail) => Promise<void>;
   mail: TicketMailSettings;
   /** Defaults to PostgreSQL time, which also stamps new deliveries, so host clock skew cannot hide them. */
   clock?: () => Date;
@@ -177,12 +191,12 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
     }
     try {
       const content = await loadTicketDeliveryContent(db, claim.bookingId);
-      const email = await composeTicketEmail(content, mail).catch((error: unknown) => {
-        throw new TicketDeliveryError("rendering", false, { err: error });
+      const email = await composeTicketEmail(content, mail).catch(() => {
+        throw new RenderingError();
       });
       await send(email);
     } catch (error) {
-      const failure = classifySmtpError(error);
+      const failure = deliveryFailure(error);
       const retry = failure.transient && claim.attempts < maxAttempts;
       // needs_attention is an alert: an Organizer must resend or correct the address.
       log[retry ? "warn" : "error"](
@@ -192,8 +206,6 @@ export function createTicketDeliveryWorker(db: Database, options: TicketDelivery
           bookingId: claim.bookingId,
           attempt: claim.attempts,
           category: failure.category,
-          // The mail sender wraps its own errors. Anything else is ours, such as a database error.
-          ...(error instanceof TicketDeliveryError ? error.details : { err: error }),
         },
       );
       await settle(claim, {
