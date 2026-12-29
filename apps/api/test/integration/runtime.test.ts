@@ -21,6 +21,10 @@ test("startup shares validated metadata with health, canonical links and feature
         APP_VERSION: "0.5.0",
         DATABASE_URL: database.url,
         BOOKIE_LOCAL_STAFF_SIGN_IN: "true",
+        OIDC_ISSUER: `https://${prefix}portal.chalmerssangkor.se/api/auth`,
+        OIDC_CLIENT_ID: "fixture",
+        OIDC_CLIENT_SECRET: "fixture-client-secret",
+        COOKIE_SECRET: "fixture-cookie-secret".repeat(2),
         S3_ENDPOINT: `https://${prefix}s3.chalmerssangkor.se`,
         S3_REGION: "garage",
         S3_BUCKET: "csk-bookie",
@@ -45,10 +49,20 @@ test("startup shares validated metadata with health, canonical links and feature
           runtime.featureChecks.find((check) => check.feature === "public-address")?.run,
         ).toBeDefined();
         expect(runtime.features).toContain("✓ Event images");
+        expect(runtime.features).toContain("✓ Hub sign-in");
+        expect(await (await runtime.app.request("/api/staff/hub")).json()).toEqual({
+          enabled: true,
+        });
       } finally {
         await runtime.close();
       }
       expect(() => createRuntime({ ...env, S3_BUCKET: "fixture-invalid" })).toThrow("S3_BUCKET");
+      expect(() => createRuntime({ ...env, S3_ENDPOINT: "http://127.0.0.1:3900" })).toThrow(
+        "S3_ENDPOINT",
+      );
+      expect(() =>
+        createRuntime({ ...env, OIDC_ISSUER: "https://foreign.example/api/auth" }),
+      ).toThrow("OIDC_ISSUER");
     }
 
     for (const NODE_ENV of ["development", "test"]) {
@@ -71,6 +85,30 @@ test("startup shares validated metadata with health, canonical links and feature
       } finally {
         await runtime.close();
       }
+    }
+    const local = createRuntime({
+      NODE_ENV: "test",
+      APP_ORIGIN: "http://127.0.0.1:5174",
+      DATABASE_URL: database.url,
+      S3_ENDPOINT: "http://127.0.0.1:3900",
+      S3_REGION: "garage",
+      S3_BUCKET: "fixture-local",
+      S3_ACCESS_KEY_ID: "fixture-key",
+      S3_SECRET_ACCESS_KEY: "fixture-secret",
+      OIDC_ISSUER: "https://test-hub.example.test/api/auth",
+      OIDC_CLIENT_ID: "fixture",
+      OIDC_CLIENT_SECRET: "fixture-client-secret",
+      COOKIE_SECRET: "fixture-cookie-secret".repeat(2),
+    });
+    try {
+      expect(local.settings.mode).toBe("test");
+      expect(local.files).toBeDefined();
+      expect(await (await local.app.request("/api/staff/hub")).json()).toEqual({ enabled: true });
+      expect((await local.app.request("/api/staff/dev/sign-in", { method: "POST" })).status).toBe(
+        404,
+      );
+    } finally {
+      await local.close();
     }
   } finally {
     await database.close();

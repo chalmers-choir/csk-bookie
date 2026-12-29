@@ -14,12 +14,12 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/auth": "0.3.0",
-        "@chalmers-choir/logging": "0.3.0",
+        "@chalmers-choir/auth": "0.3.1",
+        "@chalmers-choir/logging": "0.3.1",
         "@chalmers-choir/mail": "0.1.0",
         "@chalmers-choir/maintenance": "0.3.0",
         "@chalmers-choir/runtime": "0.1.0",
-        "@chalmers-choir/storage": "0.3.1",
+        "@chalmers-choir/storage": "0.3.2",
         "@hono/zod-openapi": "1.7.0",
         "@js-temporal/polyfill": "^0.5.1",
         "@scalar/hono-api-reference": "0.12.34",
@@ -88,9 +88,9 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.6.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ=="],
 
-    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.3.0", "", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-5qdC06H4JJ5y6kQbZjIlmsqxcYveWmPbYFgxF1aMrFmCx6XukNoNSmeEJdgoM1yf1bDNMuZjLGJ4gZOqkRzgKA=="],
+    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.3.1", "", { "dependencies": { "@chalmers-choir/runtime": "0.1.0", "jose": "6.3.1", "openid-client": "6.9.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-8lrXljIz9Rwy4aw/MBJ3evSEUClRJRBHtm8WbDrsoG7adGNcX3bk0ethg5Uhbr/1qIpUlzt2zlCzSvIG5rXaQg=="],
 
-    "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.0", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-ZbkYzdwHoIZeLsy6TM/as+oqtnHL6CALit45y0deushtsMGf6YEqR4iMLp3gsZPCPuXEskZqqS8safWXEdaH0Q=="],
+    "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.1", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-dmdyCMuG+n2b4Yp2UEezR9LOf7mg5I+wVBEj3A6V/hx/V7pjKCVBtXdk9xV7+uLdGZMHYagQu6oGuWxdFlKv0Q=="],
 
     "@chalmers-choir/mail": ["@chalmers-choir/mail@0.1.0", "", { "dependencies": { "nodemailer": "11.3.0" } }, "sha512-tq4daB29d/D8eEDHIWcuJKehaWYsN+WVV4+MOiFjytXzVXLUoCrWMq0XiI8viDlKe5ndBEC5k0lwphpNfxtVlQ=="],
 
@@ -100,7 +100,7 @@
 
     "@chalmers-choir/runtime": ["@chalmers-choir/runtime@0.1.0", "", {}, "sha512-LEm8AbvVbwLepjb2vW7JfeZv9l77tGXxYnJYt9cHAvgCom3L//Af79s6zIqtG8UbU1OzDyCrwglEE0qaYrzuWg=="],
 
-    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.3.1", "", { "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-3wXG4FdJksBvMAUOWxPjAADM+agFrQxSfYDhVjzRYXnCDkcIMjlEmW4SWCvflg/QKHXZ5bg3fS3JaZ88WZ2GTw=="],
+    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.3.2", "", { "dependencies": { "@chalmers-choir/runtime": "0.1.0" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-V8dv91NXvXyAmQ6cddp7Jgr0HzqtfUu4GyHRplCsLtjKLVFbR/g4glNNNGSlj6fCS77GJq0/gAANEBanwa9CQQ=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
