@@ -265,9 +265,15 @@ test("observes existing feature checks and returns only explicit read-only descr
   expect(feature.body).toMatchObject({
     runtime: runtime.public,
     checks: [
-      { feature: "database", state: "ok", checkedAt: expect.any(String) },
-      { feature: "images", state: "off", checkedAt: expect.any(String) },
-      { feature: "hub-sign-in", state: "failed", reason: "error", checkedAt: expect.any(String) },
+      { feature: "database", state: "ok", checkedAt: expect.any(String), reuseMs: 60_000 },
+      { feature: "images", state: "off", checkedAt: expect.any(String), reuseMs: 0 },
+      {
+        feature: "hub-sign-in",
+        state: "failed",
+        reason: "error",
+        checkedAt: expect.any(String),
+        reuseMs: 0,
+      },
     ],
   });
   expect(JSON.stringify(feature.body)).not.toContain("private-provider-reason");
@@ -438,8 +444,8 @@ test("the production machine endpoint preserves only the safe website waiting cl
   expect(body).toMatchObject({
     runtime: productionRuntime.public,
     checks: [
-      { feature: "website", state: "failed", reason: "http_4xx" },
-      { feature: "payments", state: "failed", reason: "error" },
+      { feature: "website", state: "failed", reason: "http_4xx", reuseMs: 0 },
+      { feature: "payments", state: "failed", reason: "error", reuseMs: 0 },
     ],
   });
   expect(JSON.stringify(body)).not.toContain("http_404");

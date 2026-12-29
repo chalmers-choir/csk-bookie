@@ -18,7 +18,7 @@
         "@chalmers-choir/auth": "0.3.1",
         "@chalmers-choir/logging": "0.3.1",
         "@chalmers-choir/mail": "0.1.0",
-        "@chalmers-choir/maintenance": "0.4.0",
+        "@chalmers-choir/maintenance": "0.4.1",
         "@chalmers-choir/runtime": "0.1.0",
         "@chalmers-choir/storage": "0.4.0",
         "@hono/zod-openapi": "1.7.0",
@@ -97,7 +97,7 @@
 
     "@chalmers-choir/mail": ["@chalmers-choir/mail@0.1.0", "", { "dependencies": { "nodemailer": "11.3.0" } }, "sha512-tq4daB29d/D8eEDHIWcuJKehaWYsN+WVV4+MOiFjytXzVXLUoCrWMq0XiI8viDlKe5ndBEC5k0lwphpNfxtVlQ=="],
 
-    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.4.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-BdWmrXCb7gBMADwQP9+wMT52efjMzr/DaamY904rxuFtN3/cje8cxt1jgdQgjAdjc/ApZXcxBTkFkJ59bqqGGw=="],
+    "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.4.1", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-8rui1rSoHOOAPzeKOcY3CuujkKg02cKoh+tCAoTb9MgIAbjQcNgyPu9WDFfzGq0Jb0y4DAWdCje7RkYgstpqNA=="],
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 

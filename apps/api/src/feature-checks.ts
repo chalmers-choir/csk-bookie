@@ -2,63 +2,15 @@ import { MailError } from "@chalmers-choir/mail";
 import {
   answers,
   CheckError,
+  checkReuseMs,
   createCheckRunner,
+  smtpCheckPolicy,
   type Check,
   type ObservedCheckResult,
 } from "@chalmers-choir/maintenance/checks";
 import type { HubConfig } from "@chalmers-choir/auth";
 import type { MollieConfig } from "./features/payments/mollie";
 import type { WebsiteConfig } from "./features/website/revalidation";
-
-const reuseMs = 15_000;
-const mailFailureRetryMs = 5 * 60_000;
-
-/** A failed SMTP login must not be retried at the pace of the Ops dashboard.
- * Keep the original failure for the existing five-minute retry interval, including timeouts.
- * The shared runner still owns successful reuse and single-flight work. */
-export function protectMailVerification(
-  verifyMail?: () => Promise<void>,
-  clock = { now: Date.now, monotonic: () => performance.now() },
-) {
-  let failure:
-    | { error: unknown; checkedAt: string; durationMs: number; retryAt: number }
-    | undefined;
-  const rememberFailure = (error: unknown, startedAt: number) => {
-    failure = {
-      error,
-      checkedAt: new Date(clock.now()).toISOString(),
-      durationMs: Math.round(clock.monotonic() - startedAt),
-      retryAt: clock.monotonic() + mailFailureRetryMs,
-    };
-  };
-
-  return {
-    verify:
-      verifyMail &&
-      (async (signal: AbortSignal) => {
-        if (failure && clock.monotonic() < failure.retryAt) throw failure.error;
-        failure = undefined;
-        const startedAt = clock.monotonic();
-        const rememberTimeout = () => rememberFailure(new CheckError("timeout"), startedAt);
-        signal.addEventListener("abort", rememberTimeout, { once: true });
-        try {
-          await verifyMail();
-        } catch (error) {
-          if (!signal.aborted) rememberFailure(error, startedAt);
-          throw error;
-        } finally {
-          signal.removeEventListener("abort", rememberTimeout);
-        }
-      }),
-    // A cached failure is an earlier observation, not a newly attempted SMTP login.
-    preserveFailureObservation: (observations: ObservedCheckResult[]) =>
-      observations.map((result) =>
-        result.feature === "email" && result.state === "failed" && failure
-          ? { ...result, checkedAt: failure.checkedAt, durationMs: failure.durationMs }
-          : result,
-      ),
-  };
-}
 
 /**
  * Whether Bookie can use what its features need, for the Ops feature-health API. Never sends an
@@ -83,24 +35,23 @@ export function createFeatureChecks({
 }): Check[] {
   const mollieKey = mollie?.liveKey ?? mollie?.testKey;
   return [
-    { feature: "database", run: database, reuseMs },
-    ...(images ? [{ feature: "images", run: images, reuseMs }] : []),
+    { feature: "database", run: database, reuseMs: checkReuseMs },
+    ...(images ? [{ feature: "images", run: images, reuseMs: checkReuseMs }] : []),
     // Through the proxy and the web container, as a visitor would.
     {
       feature: "public-address",
-      reuseMs,
+      reuseMs: checkReuseMs,
       run: origin ? answers(new URL("/api/health", origin)) : undefined,
     },
     {
       feature: "hub-sign-in",
-      reuseMs,
+      reuseMs: checkReuseMs,
       run: hub && answers(`${hub.expectedIssuer}/.well-known/openid-configuration`),
     },
     {
       feature: "email",
       timeoutMs: 20_000,
-      // Signing in to the mail server too often can get the account blocked.
-      reuseMs: 30 * 60_000,
+      ...smtpCheckPolicy,
       run:
         verifyMail &&
         (async (signal) => {
@@ -114,7 +65,7 @@ export function createFeatureChecks({
     },
     {
       feature: "payments",
-      reuseMs,
+      reuseMs: checkReuseMs,
       run: mollieKey
         ? answers("https://api.mollie.com/v2/methods", {
             headers: { authorization: `Bearer ${mollieKey}` },
@@ -124,7 +75,7 @@ export function createFeatureChecks({
     {
       feature: "website",
       run: website && answers(new URL("/api/health", website.resource)),
-      reuseMs,
+      reuseMs: checkReuseMs,
     },
   ];
 }
@@ -137,6 +88,7 @@ export type FeatureObservation =
       state: "failed";
       checkedAt: string;
       durationMs: number;
+      reuseMs?: number;
       reason: "http_4xx";
     };
 
@@ -144,13 +96,7 @@ export type FeatureObservation =
  * one response so a later website probe cannot change the classification of an earlier one. */
 export function createFeatureReader(
   checks: readonly Check[],
-  {
-    production,
-    preserveMailObservation = (results) => results,
-  }: {
-    production: boolean;
-    preserveMailObservation?: (results: ObservedCheckResult[]) => ObservedCheckResult[];
-  },
+  { production }: { production: boolean },
 ) {
   let websiteReturned4xx = false;
   const runner = createCheckRunner(
@@ -177,7 +123,6 @@ export function createFeatureReader(
   let pending: Promise<FeatureObservation[]> | undefined;
   return () =>
     (pending ??= runner()
-      .then(preserveMailObservation)
       .then((results) =>
         results.map((result): FeatureObservation =>
           result.feature === "website" &&
