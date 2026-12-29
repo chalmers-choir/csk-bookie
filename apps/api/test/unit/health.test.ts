@@ -20,6 +20,19 @@ test("health reports ok with the image's version and environment once the databa
   expect(await response.json()).toEqual({ status: "ok", version: "1.2.3", environment: "staging" });
 });
 
+test("health omits an obsolete deployment tier", async () => {
+  process.env.APP_VERSION = "1.2.3";
+  process.env.ENVIRONMENT = "preview";
+  try {
+    expect(await (await appWith(async () => {}).request("/api/health")).json()).toEqual({
+      status: "ok",
+      version: "1.2.3",
+    });
+  } finally {
+    delete process.env.ENVIRONMENT;
+  }
+});
+
 test("health answers 503 when the database doesn't", async () => {
   process.env.APP_VERSION = "1.2.3";
   delete process.env.ENVIRONMENT;

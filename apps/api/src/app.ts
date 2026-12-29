@@ -42,7 +42,7 @@ export const openApiConfig = {
 // The health check every CSK app serves. version is the release the image was built from, so
 // csk-infra's post-deploy check can wait for a new one. The web app reads environment to decide
 // whether to announce prereleases.
-const environments = ["development", "test", "preview", "staging", "production"] as const;
+const environments = ["development", "test", "staging", "production"] as const;
 const healthSchema = z.object({
   status: z.enum(["ok", "unavailable"]),
   version: z.string(),
