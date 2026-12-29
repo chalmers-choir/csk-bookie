@@ -1,4 +1,3 @@
-import { createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
 import { initializeRuntimeLogger } from "./log";
@@ -13,7 +12,11 @@ import { createStaffResolver } from "./auth/sessions";
 import { staffSessionStore } from "./auth/session-store";
 import { createVolunteerAccess } from "./auth/volunteer-access";
 import { connectDatabase } from "./db/client";
-import { createFeatureChecks, protectMailVerification } from "./feature-checks";
+import {
+  createFeatureChecks,
+  createFeatureReader,
+  protectMailVerification,
+} from "./feature-checks";
 import { featureReport } from "./features-report";
 import { createMollieProvider, readMollieConfig } from "./features/payments/mollie";
 import { createOnlineCheckout } from "./features/payments/online-checkout";
@@ -136,9 +139,10 @@ export function createRuntime(
     mollie,
     website,
   });
-  const featureCheckRunner = createCheckRunner(featureChecks);
-  const observeFeatureChecks = async () =>
-    mailVerification.preserveFailureObservation(await featureCheckRunner());
+  const observeFeatureChecks = createFeatureReader(featureChecks, {
+    production: settings.public.environment === "production",
+    preserveMailObservation: mailVerification.preserveFailureObservation,
+  });
   const ops = createOpsReceiver(settings, auth.config?.expectedIssuer, observeFeatureChecks, files);
   const app = createApp({
     ops,
@@ -210,7 +214,6 @@ export function createRuntime(
     deliveryWorker,
     maintenance,
     featureChecks,
-    featureCheckRunner,
     features,
     files,
     sessionStore,

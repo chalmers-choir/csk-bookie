@@ -2,6 +2,7 @@ import { MailError } from "@chalmers-choir/mail";
 import {
   answers,
   CheckError,
+  createCheckRunner,
   type Check,
   type ObservedCheckResult,
 } from "@chalmers-choir/maintenance/checks";
@@ -60,7 +61,7 @@ export function protectMailVerification(
 }
 
 /**
- * Whether Bookie can use what its features need, for the health page in Grafana. Never sends an
+ * Whether Bookie can use what its features need, for the Ops feature-health API. Never sends an
  * email or creates a payment. A feature without its settings is reported as turned off.
  */
 export function createFeatureChecks({
@@ -126,4 +127,68 @@ export function createFeatureChecks({
       reuseMs,
     },
   ];
+}
+
+/** Preserve the one safe, expected domain-cutover status without exposing provider details. */
+export type FeatureObservation =
+  | ObservedCheckResult
+  | {
+      feature: "website";
+      state: "failed";
+      checkedAt: string;
+      durationMs: number;
+      reason: "http_4xx";
+    };
+
+/** No periodic work: Ops requests observations through this reader. Concurrent callers share
+ * one response so a later website probe cannot change the classification of an earlier one. */
+export function createFeatureReader(
+  checks: readonly Check[],
+  {
+    production,
+    preserveMailObservation = (results) => results,
+  }: {
+    production: boolean;
+    preserveMailObservation?: (results: ObservedCheckResult[]) => ObservedCheckResult[];
+  },
+) {
+  let websiteReturned4xx = false;
+  const runner = createCheckRunner(
+    checks.map((check) => {
+      const run = check.run;
+      if (!production || check.feature !== "website" || !run) return check;
+      return {
+        ...check,
+        async run(signal: AbortSignal) {
+          websiteReturned4xx = false;
+          try {
+            await run(signal);
+          } catch (error) {
+            websiteReturned4xx =
+              !signal.aborted &&
+              error instanceof CheckError &&
+              /^http_4[0-9]{2}$/.test(error.reason);
+            throw error;
+          }
+        },
+      };
+    }),
+  );
+  let pending: Promise<FeatureObservation[]> | undefined;
+  return () =>
+    (pending ??= runner()
+      .then(preserveMailObservation)
+      .then((results) =>
+        results.map((result): FeatureObservation =>
+          result.feature === "website" &&
+          result.state === "failed" &&
+          result.reason === "error" &&
+          websiteReturned4xx
+            ? { ...result, feature: "website", reason: "http_4xx" }
+            : result,
+        ),
+      )
+      .finally(() => {
+        pending = undefined;
+      }));
 }
