@@ -1,6 +1,4 @@
-import { createServiceClient } from "@chalmers-choir/api";
-import { applicationRuntime } from "@chalmers-choir/runtime";
-import { fetchWithRequestId } from "@chalmers-choir/logging";
+import type { createServiceClient } from "@chalmers-choir/api";
 import { log } from "~/log";
 
 /** The CSK Hub scope that lets Bookie ask the Choir website to revalidate its concerts. */
@@ -9,38 +7,6 @@ export const websiteRevalidateScope = "api:website.revalidate";
 // Website uses canonical trailing-slash URLs; the shared client never follows redirects.
 const receiverPath = "/api/revalidate/concerts/";
 const requestTimeoutMs = 10 * 1000;
-
-/** Revalidation uses the common Hub issuer and its own service-only credential pair. */
-export function readWebsiteConfig(env: NodeJS.ProcessEnv) {
-  const { CHOIR_WEBSITE_URL, OIDC_ISSUER, API_CLIENT_ID, API_CLIENT_SECRET } = env;
-  if (!CHOIR_WEBSITE_URL) return undefined;
-  const url = URL.parse(CHOIR_WEBSITE_URL);
-  if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/`)
-    throw new Error("CHOIR_WEBSITE_URL must be an HTTPS origin without a path");
-
-  if (!OIDC_ISSUER || !API_CLIENT_ID?.trim() || !API_CLIENT_SECRET?.trim()) return undefined;
-  if (API_CLIENT_ID.trim() !== API_CLIENT_ID || API_CLIENT_SECRET.trim() !== API_CLIENT_SECRET)
-    throw new Error("Invalid Service Client credentials");
-  if (env.NODE_ENV === "production") {
-    // Use our runtime's canonical tier-to-origin contract, not a second hostname table.
-    applicationRuntime("chalmers-sangkor", { ...env, APP_ORIGIN: url.origin });
-    const issuer = URL.parse(OIDC_ISSUER);
-    if (!issuer || OIDC_ISSUER !== `${issuer.origin}/api/auth`)
-      throw new Error("Invalid OIDC_ISSUER");
-    applicationRuntime("csk-hub", { ...env, APP_ORIGIN: issuer.origin });
-  }
-  if (API_CLIENT_ID === env.OIDC_CLIENT_ID || API_CLIENT_SECRET === env.OIDC_CLIENT_SECRET)
-    throw new Error("Website revalidation requires separate Service Client credentials");
-  return {
-    issuer: OIDC_ISSUER,
-    resource: url.origin,
-    scope: websiteRevalidateScope,
-    clientId: API_CLIENT_ID,
-    clientSecret: API_CLIENT_SECRET,
-  };
-}
-
-export type WebsiteConfig = NonNullable<ReturnType<typeof readWebsiteConfig>>;
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,19 +17,15 @@ function wait(ms: number) {
  * the Organizer request. The website's own cache expires if all attempts fail.
  */
 export function createWebsiteRevalidation(
-  website: WebsiteConfig,
+  client: ReturnType<typeof createServiceClient>,
   {
-    fetch = fetchWithRequestId,
     schedule = (task) => void task,
     retryDelaysMs = [1000, 5000],
   }: {
-    fetch?: (url: string, init: RequestInit) => Promise<Response>;
     schedule?: (task: Promise<unknown>) => void;
     retryDelaysMs?: number[];
   } = {},
 ) {
-  const client = createServiceClient(website, { fetch });
-
   async function revalidate() {
     for (let attempt = 0; ; attempt++) {
       let status: number | undefined;

@@ -1,5 +1,7 @@
 import { testImageStorage } from "../../support/image-storage";
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
+import { applicationApi } from "@chalmers-choir/api";
+import { applicationRuntime } from "@chalmers-choir/runtime";
 import { createApp } from "~/app";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
@@ -9,11 +11,7 @@ import { createEventImages } from "~/features/event-images/service";
 import { eventFiles } from "~/features/event-images/storage";
 import { organizerEvent, organizerPerformance } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import {
-  createWebsiteRevalidation,
-  readWebsiteConfig,
-  websiteRevalidateScope,
-} from "~/features/website/revalidation";
+import { createWebsiteRevalidation, websiteRevalidateScope } from "~/features/website/revalidation";
 import { log } from "~/log";
 import { createWebsiteConcerts } from "~/features/website/service";
 import { websiteConcert, type WebsiteConcert } from "~/features/website/contracts";
@@ -21,11 +19,11 @@ import { insertEvent } from "../../support/fixtures";
 import { ordinaryPrice } from "../../support/pricing-fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
-const issuer = "https://hub.example/api/auth";
+const issuer = "https://staging-portal.chalmerssangkor.se/api/auth";
 const tokenEndpoint = `${issuer}/oauth2/token`;
 const clientId = "bookie-service";
 const clientSecret = "fixture-service-secret";
-const websiteUrl = "https://website.example";
+const websiteUrl = "https://staging.chalmerssangkor.se";
 const receiver = `${websiteUrl}/api/revalidate/concerts/`;
 const staffEvents = "/api/staff/events";
 const now = new Date("2027-04-01T12:00:00Z");
@@ -87,20 +85,21 @@ beforeAll(async () => {
   await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
   await seedLocalStaff(db);
   const env = {
-    NODE_ENV: "test",
-    ENVIRONMENT: "test",
-    APP_ORIGIN: "http://127.0.0.1:5174",
-    OIDC_ISSUER: issuer,
+    NODE_ENV: "production",
+    ENVIRONMENT: "staging",
+    APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
+    APP_VERSION: "0.7.0",
     OIDC_CLIENT_ID: "bookie-login",
     OIDC_CLIENT_SECRET: "fixture-login-secret",
     API_CLIENT_ID: clientId,
     API_CLIENT_SECRET: clientSecret,
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-    CHOIR_WEBSITE_URL: websiteUrl,
   };
-  const website = readWebsiteConfig(env)!;
+  const website = applicationApi(applicationRuntime("csk-bookie", env), { env }).client(
+    { target: "chalmers-sangkor", scope: websiteRevalidateScope },
+    { fetch: stubFetch },
+  )!;
   const revalidation = createWebsiteRevalidation(website, {
-    fetch: stubFetch,
     schedule: (task) => scheduled.push(task),
     retryDelaysMs: [0, 0],
   });
@@ -389,34 +388,4 @@ test("a failing website or CSK Hub never fails the Organizer's write", async () 
   } finally {
     errors.mockRestore();
   }
-});
-
-test("without the target or dedicated service credentials website revalidation is off", () => {
-  expect(readWebsiteConfig({ NODE_ENV: "test" })).toBeUndefined();
-  expect(
-    readWebsiteConfig({
-      NODE_ENV: "test",
-      CHOIR_WEBSITE_URL: websiteUrl,
-      OIDC_ISSUER: issuer,
-      OIDC_CLIENT_ID: "bookie-login",
-      OIDC_CLIENT_SECRET: "fixture-login-secret",
-    }),
-  ).toBeUndefined();
-  expect(
-    readWebsiteConfig({
-      CHOIR_WEBSITE_URL: "https://website.example/",
-      OIDC_ISSUER: issuer,
-      API_CLIENT_ID: clientId,
-      API_CLIENT_SECRET: clientSecret,
-      NODE_ENV: "test",
-      ENVIRONMENT: "test",
-      APP_ORIGIN: "http://127.0.0.1:5174",
-    }),
-  ).toEqual({
-    issuer,
-    resource: websiteUrl,
-    scope: websiteRevalidateScope,
-    clientId,
-    clientSecret,
-  });
 });

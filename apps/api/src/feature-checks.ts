@@ -10,7 +10,6 @@ import {
 } from "@chalmers-choir/maintenance/checks";
 import type { HubConfig } from "@chalmers-choir/auth";
 import type { MollieConfig } from "./features/payments/mollie";
-import type { WebsiteConfig } from "./features/website/revalidation";
 
 /**
  * Whether Bookie can use what its features need, for the Ops feature-health API. Never sends an
@@ -23,7 +22,7 @@ export function createFeatureChecks({
   hub,
   verifyMail,
   mollie,
-  website,
+  websiteOrigin,
 }: {
   database: () => PromiseLike<unknown>;
   images?: () => Promise<void>;
@@ -31,7 +30,7 @@ export function createFeatureChecks({
   hub?: HubConfig;
   verifyMail?: (signal: AbortSignal) => Promise<void>;
   mollie?: MollieConfig;
-  website?: WebsiteConfig;
+  websiteOrigin?: string;
 }): Check[] {
   const mollieKey = mollie?.liveKey ?? mollie?.testKey;
   return [
@@ -74,7 +73,7 @@ export function createFeatureChecks({
     },
     {
       feature: "website",
-      run: website && answers(new URL("/api/health", website.resource)),
+      run: websiteOrigin ? answers(new URL("/api/health", websiteOrigin)) : undefined,
       reuseMs: checkReuseMs,
     },
   ];

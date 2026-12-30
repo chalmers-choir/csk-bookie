@@ -19,7 +19,7 @@ Compose sets `BOOKIE_WEB_PROXY=bookie-web-proxy` on the API, matching web’s pr
 alias. Only requests from that peer use the forwarded address for Volunteer sign-in limits.
 Without this setting or if resolution fails, the API limits by the connection address.
 
-Hub sign-in is optional when all three OIDC settings are empty; incomplete or invalid Hub settings prevent startup. For other integrations, see [API configuration](../apps/api/README.md#configuration).
+Hub sign-in is optional when both Login Client credentials are empty; incomplete or invalid settings prevent startup. For other integrations, see [API configuration](../apps/api/README.md#configuration).
 
 This directory holds the image builds (`api.Dockerfile`, `web.Dockerfile`), the `Caddyfile` the web
 image serves, and `compose.dev.yaml` for local development.
@@ -39,12 +39,11 @@ Hub sign-in needs these values. In csk-infra's stack, `APP_ORIGIN` comes from `P
 | Variable             | Value                                                                                                                          |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `APP_ORIGIN`         | The public Bookie origin, such as `https://bookie.chalmerssangkor.se` (production) or its `staging-` / `dev-` variants.        |
-| `OIDC_ISSUER`        | The matching Hub tier, e.g. `https://portal.chalmerssangkor.se/api/auth` in production.                                        |
 | `OIDC_CLIENT_ID`     | The Bookie client ID from Hub.                                                                                                 |
 | `OIDC_CLIENT_SECRET` | The Bookie client secret from Hub, stored on the API host.                                                                     |
 | `COOKIE_SECRET`      | A separate random secret of at least 32 characters (for example `openssl rand -base64 32`). Never reuse the Hub client secret. |
 
-The shared auth package validates the app origin and issuer at startup. Local loopback development can omit Hub settings. Rotating the cookie secret invalidates in-progress Hub login transactions; existing staff sessions use opaque tokens and native and Volunteer flows keep their existing access rules. OIDC back-channel logout is deferred to separate work.
+The shared auth package derives the issuer from the deployed tier and validates the app origin. Local loopback development can omit Hub settings; set `HUB_ISSUER` explicitly if testing a real Hub sign-in. Rotating the cookie secret invalidates in-progress Hub login transactions; existing staff sessions use opaque tokens and native and Volunteer flows keep their existing access rules. OIDC back-channel logout is deferred to separate work.
 
 The shared package uses its standard host-only login transaction cookie; Bookie deliberately retains the existing opaque staff session cookie scoped to `/api/staff` with `SameSite=Strict`, since Organizer and Volunteer staff use the same database-backed session mechanism. This avoids broadening cookie scope or changing volunteer sign-in and native bearer flows during adoption.
 
@@ -54,14 +53,13 @@ The Bookie Organizer session lasts four hours. Hub checks current eligibility ag
 
 The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `APP_ORIGIN`.
 
-After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts/`. The call uses the shared API client and is best effort: Bookie retries a website 5xx at most twice, never an authorization or configuration failure, and logs only a safe status or reason, and the website's cache still expires normally. The public feed remains independent.
+After an Organizer change that the website shows, Bookie calls `POST /api/revalidate/concerts/` on the same-tier website. The call uses the shared API client and is best effort: Bookie retries a website 5xx at most twice, never an authorization or configuration failure, and logs only a safe status or reason, and the website's cache still expires normally. The public feed remains independent.
 
-1. In the existing same-tier Hub Admin UI, remove the machine grant from Bookie's Login Client before deploying the Hub release that requires separate Login and Service Clients. Keep its client ID, secret, redirect URIs and sign-in claims unchanged. Automatic website refresh may be temporarily unavailable; Organizer sign-in and the public concert feed are unaffected.
-2. Deploy the website's shared service-token verifier. Register the website's HTTPS origin as an API resource with the scope `api:website.revalidate`, and create a separate Bookie Service Client with only that scope. Use csk-infra's service-client wizard for the Bookie settings. The public `OIDC_ISSUER` remains common to both clients.
-3. Set `CHOIR_WEBSITE_URL` to the exact same-tier website origin, without a path, and set `API_CLIENT_ID` and `API_CLIENT_SECRET` to the new Service Client credentials. Deploy Bookie. In DEV, use the corresponding split Hub demo seed and configuration after database resets.
-4. Verify Organizer sign-in, a successful 204 revalidation and a published synthetic Concert change becoming visible on the website. The production website verification must wait until the domain switch is complete.
+1. Register the same-tier website origin as a Hub API resource with `api:website.revalidate`, and create a separate Bookie Service Client with only that scope. Use csk-infra's service-client wizard to configure `API_CLIENT_ID` and `API_CLIENT_SECRET`. The shared packages derive the Hub issuer and website destination from the deployment tier.
+2. Deploy Bookie. In DEV, use the corresponding split Hub demo seed and configuration after database resets.
+3. Verify Organizer sign-in, a successful 204 revalidation and a published synthetic Concert change becoming visible on the website. The production website verification must wait until the domain switch is complete.
 
-Leave the target or the credential pair unset to disable notifications; do not reuse Login Client credentials or send tokens across tiers.
+Leave both Service Client credentials unset to disable notifications. Local development does not call the website.
 
 ## Enable online payments
 

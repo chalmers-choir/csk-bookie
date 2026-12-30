@@ -21,10 +21,11 @@ test("startup shares validated metadata with health, canonical links and feature
         APP_VERSION: "0.5.0",
         DATABASE_URL: database.url,
         BOOKIE_LOCAL_STAFF_SIGN_IN: "true",
-        OIDC_ISSUER: `https://${prefix}portal.chalmerssangkor.se/api/auth`,
         OIDC_CLIENT_ID: "fixture",
         OIDC_CLIENT_SECRET: "fixture-client-secret",
         COOKIE_SECRET: "fixture-cookie-secret".repeat(2),
+        API_CLIENT_ID: "fixture-service",
+        API_CLIENT_SECRET: "fixture-service-secret",
         S3_ENDPOINT: `https://${prefix}s3.chalmerssangkor.se`,
         S3_REGION: "garage",
         S3_BUCKET: "csk-bookie",
@@ -53,12 +54,14 @@ test("startup shares validated metadata with health, canonical links and feature
         ).toBeDefined();
         expect(runtime.features).toContain("✓ Event images");
         expect(runtime.features).toContain("✓ Hub sign-in");
+        expect(runtime.features).toContain("✓ Website revalidation");
         expect(await (await runtime.app.request("/api/staff/hub")).json()).toEqual({
           enabled: true,
         });
       } finally {
         await runtime.close();
       }
+      expect(() => createRuntime({ ...env, API_CLIENT_SECRET: "" })).toThrow("API_CLIENT_SECRET");
       expect(() => createRuntime({ ...env, S3_BUCKET: "fixture-invalid" })).toThrow("S3_BUCKET");
       expect(() => createRuntime({ ...env, S3_ENDPOINT: "http://127.0.0.1:3900" })).toThrow(
         "S3_ENDPOINT",
@@ -99,7 +102,7 @@ test("startup shares validated metadata with health, canonical links and feature
       S3_BUCKET: "fixture-local",
       S3_ACCESS_KEY_ID: "fixture-key",
       S3_SECRET_ACCESS_KEY: "fixture-secret",
-      OIDC_ISSUER: "https://test-hub.example.test/api/auth",
+      HUB_ISSUER: "https://test-hub.example.test/api/auth",
       OIDC_CLIENT_ID: "fixture",
       OIDC_CLIENT_SECRET: "fixture-client-secret",
       COOKIE_SECRET: "fixture-cookie-secret".repeat(2),

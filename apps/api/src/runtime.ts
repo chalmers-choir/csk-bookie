@@ -1,4 +1,6 @@
-import { applicationRuntime } from "@chalmers-choir/runtime";
+import { applicationApi } from "@chalmers-choir/api";
+import { fetchWithRequestId } from "@chalmers-choir/logging";
+import { applicationOrigin, applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
 import { initializeRuntimeLogger } from "./log";
 import { sql } from "drizzle-orm";
@@ -36,7 +38,7 @@ import { createTicketDeliveries } from "./features/ticket-delivery/staff-service
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
 import { createVenues } from "./features/venues/service";
 import { createWebsiteConcerts } from "./features/website/service";
-import { createWebsiteRevalidation, readWebsiteConfig } from "./features/website/revalidation";
+import { createWebsiteRevalidation, websiteRevalidateScope } from "./features/website/revalidation";
 
 export function createRuntime(
   env: NodeJS.ProcessEnv,
@@ -60,7 +62,11 @@ export function createRuntime(
   const enableStaff = enableLocalStaff || Boolean(auth.config);
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
-  const website = readWebsiteConfig(env);
+  const api = applicationApi(settings, { env, local: {} });
+  const website = api.client(
+    { target: "chalmers-sangkor", scope: websiteRevalidateScope },
+    { fetch: fetchWithRequestId },
+  );
   const objects = applicationStorage("csk-bookie", env, { runtime: settings, local: "optional" });
   if (initializeLogging) initializeRuntimeLogger(settings.public, env);
   const { db, close } = connectDatabase(databaseUrl);
@@ -120,12 +126,15 @@ export function createRuntime(
     hub: auth.config,
     verifyMail: mailConfig?.verify,
     mollie,
-    website,
+    websiteOrigin:
+      website && settings.mode === "deployed"
+        ? applicationOrigin("chalmers-sangkor", settings.environment)
+        : undefined,
   });
   const observeFeatureChecks = createFeatureReader(featureChecks, {
     production: settings.public.environment === "production",
   });
-  const ops = createOpsReceiver(settings, auth.config?.expectedIssuer, observeFeatureChecks, files);
+  const ops = createOpsReceiver(settings, api, observeFeatureChecks, files);
   const app = createApp({
     ops,
     checkDatabase,

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { applicationApi } from "@chalmers-choir/api";
 import { CheckError, createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import type { RemoteCommandAudit } from "@chalmers-choir/maintenance/commands";
 import { diagnosticResult } from "@chalmers-choir/maintenance/diagnostics";
@@ -9,7 +10,7 @@ import type { EventFiles } from "~/features/event-images/storage";
 import { diagnosticReader } from "~/features/ops/diagnostics";
 import { createOpsReceiver, storageCleanupScope } from "~/features/ops/receiver";
 
-import { resource, issuer, clientId, runtime, jwk, bearer, provider } from "../support/ops-service";
+import { resource, clientId, runtime, jwk, bearer, provider } from "../support/ops-service";
 
 const database = {
   cutoff: "2026-12-29T00:00:00Z",
@@ -62,7 +63,7 @@ function fixture({
   ]);
   const ops = createOpsReceiver(
     runtime,
-    issuer,
+    applicationApi(runtime, { env: {} }),
     checks,
     {
       cleanup,
@@ -133,16 +134,22 @@ test("disabled Ops routes fail closed even for an authenticated Organizer", asyn
     body: { code: "diagnostics_disabled" },
   });
   expect(staffCalls).toBe(0);
-  expect(createOpsReceiver(runtime, undefined, createCheckRunner([]))).toBeUndefined();
+  expect(
+    createOpsReceiver(runtime, applicationApi(runtime, { env: {} }), createCheckRunner([])),
+  ).toBeDefined();
   const wrongApp = applicationRuntime("klokkylen", {
     NODE_ENV: "production",
     ENVIRONMENT: "staging",
     APP_ORIGIN: "https://staging-klokkylen.chalmerssangkor.se",
     APP_VERSION: "1.2.3",
   });
-  expect(createOpsReceiver(wrongApp, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(
+    createOpsReceiver(wrongApp, applicationApi(wrongApp, { env: {} }), createCheckRunner([])),
+  ).toBeUndefined();
   const local = applicationRuntime("csk-bookie", { NODE_ENV: "development" });
-  expect(createOpsReceiver(local, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(
+    createOpsReceiver(local, applicationApi(local, { env: {} }), createCheckRunner([])),
+  ).toBeUndefined();
 });
 
 test("verifies the machine bearer for every endpoint, not a browser cookie or delegated user", async () => {
@@ -380,12 +387,18 @@ test("the production machine endpoint preserves only the safe website waiting cl
     reserveBooking: async () => {
       throw Error("Unexpected booking");
     },
-    ops: createOpsReceiver(productionRuntime, productionIssuer, checks, undefined, async (url) => {
-      if (url === productionIssuer + "/.well-known/openid-configuration")
-        return Response.json({ issuer: productionIssuer, jwks_uri: productionIssuer + "/keys" });
-      if (url === productionIssuer + "/keys") return Response.json({ keys: [jwk] });
-      throw Error("Unexpected fixture URL");
-    }),
+    ops: createOpsReceiver(
+      productionRuntime,
+      applicationApi(productionRuntime, { env: {} }),
+      checks,
+      undefined,
+      async (url) => {
+        if (url === productionIssuer + "/.well-known/openid-configuration")
+          return Response.json({ issuer: productionIssuer, jwks_uri: productionIssuer + "/keys" });
+        if (url === productionIssuer + "/keys") return Response.json({ keys: [jwk] });
+        throw Error("Unexpected fixture URL");
+      },
+    ),
   });
   const response = await app.request(productionResource + "/api/ops/feature-health", {
     headers: { Authorization: await bearer({ iss: productionIssuer, aud: productionResource }) },

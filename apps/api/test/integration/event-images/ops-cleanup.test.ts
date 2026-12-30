@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { applicationApi } from "@chalmers-choir/api";
 import { createHash } from "node:crypto";
 import { memoryStorage } from "@chalmers-choir/storage";
 import { storedFiles } from "@chalmers-choir/storage/files";
@@ -6,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { createApp } from "~/app";
 import { eventFiles } from "~/features/event-images/storage";
 import { createOpsReceiver, storageCleanupScope } from "~/features/ops/receiver";
-import { bearer, issuer, provider, resource, runtime } from "../../support/ops-service";
+import { bearer, provider, resource, runtime } from "../../support/ops-service";
 import { createTestDatabase } from "../../support/test-db";
 
 test("remote cleanup deletes only eligible managed files and reports failed claims", async () => {
@@ -48,7 +49,13 @@ test("remote cleanup deletes only eligible managed files and reports failed clai
       reserveBooking: async () => {
         throw Error("Unexpected booking");
       },
-      ops: createOpsReceiver(runtime, issuer, async () => [], files, provider),
+      ops: createOpsReceiver(
+        runtime,
+        applicationApi(runtime, { env: {} }),
+        async () => [],
+        files,
+        provider,
+      ),
     });
     const input = {
       requestId: crypto.randomUUID(),

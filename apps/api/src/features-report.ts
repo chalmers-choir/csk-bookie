@@ -16,19 +16,12 @@ export function featureReport(
       ? `✗ Mollie (${label}) missing ${missing.join(", ")}`
       : `✓ Mollie (${label})`;
   }
-  const missingWebsite = ["OIDC_ISSUER", "API_CLIENT_ID", "API_CLIENT_SECRET"].filter(
-    (name) => !env[name]?.trim(),
-  );
   return [
     "✓ Database",
     images ? "✓ Event images" : "✗ Event images missing Garage settings",
     web ? "✓ Public pages" : "✗ Public pages missing WEB_HTML_FILE",
     hub,
-    !env.CHOIR_WEBSITE_URL
-      ? "✗ Website revalidation missing CHOIR_WEBSITE_URL"
-      : website
-        ? "✓ Website revalidation"
-        : `✗ Website revalidation missing ${missingWebsite.join(", ")}`,
+    website ? "✓ Website revalidation" : "✗ Website revalidation disabled (no Service Client)",
     ticketMail
       ? "✓ Ticket mail"
       : !env.TICKET_SUPPORT_EMAIL?.trim()

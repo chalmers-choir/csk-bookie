@@ -1,4 +1,4 @@
-import { createServiceVerifier } from "@chalmers-choir/api";
+import type { applicationApi, createServiceVerifier } from "@chalmers-choir/api";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import {
   createRemoteCommands,
@@ -33,18 +33,16 @@ type VerifierFetch = NonNullable<Parameters<typeof createServiceVerifier>[1]>["f
 
 export function createOpsReceiver(
   runtime: ApplicationRuntime,
-  issuer: string | undefined,
+  api: ReturnType<typeof applicationApi>,
   checks: OpsReceiver["checks"],
   storage?: OpsStorage,
   fetch: VerifierFetch = fetchWithRequestId,
   audit: (event: RemoteCommandAudit) => void = auditMaintenance,
 ): OpsReceiver | undefined {
-  if (runtime.appId !== "csk-bookie" || runtime.mode !== "deployed" || !issuer) return undefined;
+  if (runtime.appId !== "csk-bookie" || runtime.mode !== "deployed") return undefined;
 
-  // The issuer has already been validated by the Hub sign-in configuration. The receiver uses
-  // the exact environment's public origin and Hub-granted scope, never a browser cookie.
-  const verifier = (scope: string) =>
-    createServiceVerifier({ issuer, resource: runtime.origin, scope }, { fetch });
+  // Verification needs no Login or Service Client credential.
+  const verifier = (scope: string) => api.verifier(scope, { fetch });
   const publicRuntime = {
     appId: runtime.appId,
     environment: runtime.environment,
