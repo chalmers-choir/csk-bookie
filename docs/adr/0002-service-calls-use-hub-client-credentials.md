@@ -2,7 +2,7 @@
 
 When one CSK app calls a protected endpoint on another, the caller gets an access token from CSK Hub with the `client_credentials` grant, scoped to an `api:` scope. The receiver verifies the token's issuer, audience, expiry and scope against Hub. The first such call is Bookie asking the Choir website to revalidate its concerts, under a scope such as `api:website.revalidate`.
 
-Hub already issues each app its OIDC client and supports this grant. Using it means apps share no secrets with each other, Hub Admins can grant or revoke a caller in one place, and the next integration reuses the same pattern.
+Hub issues a dedicated Service Client, separate from a Login Client, with the required API scope. The shared API package requests, caches and presents those tokens. Using it means apps share no secrets with each other, Hub Admins can grant or revoke a caller in one place, and the next integration reuses the same pattern.
 
 ## Considered options
 

@@ -14,7 +14,7 @@ test("disabled integrations explain dependencies without printing settings", () 
     hub: "✗ Hub sign-in disabled",
     website: false,
   }).join("\n");
-  expect(report).toContain("needs Hub sign-in");
+  expect(report).toContain("OIDC_ISSUER, API_CLIENT_ID, API_CLIENT_SECRET");
   expect(report).toContain("TICKET_SUPPORT_EMAIL");
   expect(report).toContain("MOLLIE_RETURN_ORIGIN");
   expect(report).not.toContain("private");

@@ -54,11 +54,14 @@ The Bookie Organizer session lasts four hours. Hub checks current eligibility ag
 
 The Choir website reads its concerts from the public feed at `/api/website/concerts`. The feed needs no setup. Its image and booking links use `APP_ORIGIN`.
 
-After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts` so that the website refreshes its cache. The call is best effort: Bookie retries briefly and logs a failure, and the website still picks up changes when its cache expires. Bookie authenticates with a CSK Hub access token from the `client_credentials` grant, requested with the scope `api:website.revalidate` and `resource=${CHOIR_WEBSITE_URL}` ([ADR 0002](../docs/adr/0002-service-calls-use-hub-client-credentials.md)).
+After an Organizer change that the website shows, Bookie calls `POST ${CHOIR_WEBSITE_URL}/api/revalidate/concerts/`. The call uses the shared API client and is best effort: Bookie retries a website 5xx at most twice, never an authorization or configuration failure, and logs only a safe status or reason, and the website's cache still expires normally. The public feed remains independent.
 
-1. Set up Hub sign-in as above. The call uses the same Hub client.
-2. Check that Hub's own `CHOIR_WEBSITE_URL` is the website's origin. Then, in Hub under **Admin → OIDC clients**, give Bookie's client the API scope that refreshes the website, `api:website.revalidate`.
-3. Set `CHOIR_WEBSITE_URL` to the website's HTTPS origin without a path, such as `https://chalmerssangkor.se`, exactly as in Hub, and redeploy the stack. Leave it empty to turn the call off.
+1. Keep Organizer sign-in and its existing OIDC Login Client unchanged. Deploy the website's shared service-token verifier first.
+2. In the same-tier Hub, register the website's HTTPS origin as an API resource with the scope `api:website.revalidate`. Create a separate Bookie Service Client with only that scope. Configure `API_CLIENT_ID` and `API_CLIENT_SECRET` in Bookie, not its Login Client settings; the public `OIDC_ISSUER` remains common to both.
+3. Set `CHOIR_WEBSITE_URL` to that exact same-tier website origin, without a path. Configure the dedicated pair in the environment before deploying this version. DEV's idempotent Hub demo seed must provision the matching resource and service grant after database resets.
+4. Verify the revalidation returns 204 and a published synthetic Concert change becomes visible on the website, using correlated logs. Then remove the old Login Client's revalidation grant when the Hub transition permits. Do not roll back to a build requiring that grant after it is revoked.
+
+Leave the target or the credential pair unset to disable notifications. Do not reuse Login Client credentials or send tokens across tiers.
 
 ## Enable online payments
 

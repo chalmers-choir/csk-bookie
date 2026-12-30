@@ -16,6 +16,9 @@ export function featureReport(
       ? `✗ Mollie (${label}) missing ${missing.join(", ")}`
       : `✓ Mollie (${label})`;
   }
+  const missingWebsite = ["OIDC_ISSUER", "API_CLIENT_ID", "API_CLIENT_SECRET"].filter(
+    (name) => !env[name]?.trim(),
+  );
   return [
     "✓ Database",
     images ? "✓ Event images" : "✗ Event images missing Garage settings",
@@ -25,7 +28,7 @@ export function featureReport(
       ? "✗ Website revalidation missing CHOIR_WEBSITE_URL"
       : website
         ? "✓ Website revalidation"
-        : "✗ Website revalidation needs Hub sign-in",
+        : `✗ Website revalidation missing ${missingWebsite.join(", ")}`,
     ticketMail
       ? "✓ Ticket mail"
       : !env.TICKET_SUPPORT_EMAIL?.trim()
