@@ -12,6 +12,12 @@
         "bearerFormat": "JWT",
         "description": "Hub machine access token with api:csk-bookie.diagnostics.read for this Bookie origin."
       },
+      "opsStorageCleanupBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Hub machine access token with api:csk-bookie.maintenance.storage-cleanup.run for this Bookie origin."
+      },
       "staffCookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -4248,6 +4254,594 @@
                   },
                   "required": [
                     "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/maintenance": {
+      "get": {
+        "operationId": "getOpsMaintenance",
+        "summary": "Machine bearer only: list explicitly registered remote maintenance commands",
+        "security": [
+          {
+            "opsServiceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remote command catalogue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "enum": [
+                            "csk-bookie"
+                          ]
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "commands": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "storage-cleanup"
+                            ]
+                          },
+                          "group": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "write"
+                            ]
+                          },
+                          "change": {
+                            "type": "string"
+                          },
+                          "destructive": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "environments": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            }
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 0
+                          },
+                          "metricKeys": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "deleted",
+                                "failed"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "group",
+                          "label",
+                          "effect",
+                          "change",
+                          "destructive",
+                          "environments",
+                          "parameters",
+                          "metricKeys"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "commands"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/maintenance/storage-cleanup": {
+      "post": {
+        "operationId": "runOpsStorageCleanup",
+        "summary": "Machine bearer required with the exact storage-cleanup scope; execute one bounded managed-file cleanup",
+        "security": [
+          {
+            "opsStorageCleanupBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "string"
+                  },
+                  "actorId": {
+                    "type": "string",
+                    "pattern": "^github:[1-9][0-9]{0,19}$"
+                  }
+                },
+                "required": [
+                  "requestId",
+                  "expectedVersion",
+                  "actorId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Command outcome; unknown is not safe to retry automatically",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "runtime": {
+                          "type": "object",
+                          "properties": {
+                            "appId": {
+                              "type": "string",
+                              "enum": [
+                                "csk-bookie"
+                              ]
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "appId",
+                            "environment",
+                            "version"
+                          ]
+                        },
+                        "commandId": {
+                          "type": "string",
+                          "enum": [
+                            "storage-cleanup"
+                          ]
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "startedAt": {
+                          "type": "string"
+                        },
+                        "reportedAt": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "succeeded",
+                            "partial",
+                            "failed"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "properties": {
+                            "deleted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "deleted",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "runtime",
+                        "commandId",
+                        "requestId",
+                        "startedAt",
+                        "reportedAt",
+                        "outcome",
+                        "values"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "runtime": {
+                          "type": "object",
+                          "properties": {
+                            "appId": {
+                              "type": "string",
+                              "enum": [
+                                "csk-bookie"
+                              ]
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "appId",
+                            "environment",
+                            "version"
+                          ]
+                        },
+                        "commandId": {
+                          "type": "string",
+                          "enum": [
+                            "storage-cleanup"
+                          ]
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "startedAt": {
+                          "type": "string"
+                        },
+                        "reportedAt": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "runtime",
+                        "commandId",
+                        "requestId",
+                        "startedAt",
+                        "reportedAt",
+                        "outcome"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Command unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version mismatch, conflict or command busy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid-request",
+                        "not-found",
+                        "version-mismatch",
+                        "request-conflict",
+                        "busy",
+                        "capacity",
+                        "audit-unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification, diagnostics or execution unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid_token",
+                            "insufficient_scope",
+                            "hub_unavailable",
+                            "diagnostics_disabled",
+                            "not_found",
+                            "method_not_allowed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid-request",
+                            "not-found",
+                            "version-mismatch",
+                            "request-conflict",
+                            "busy",
+                            "capacity",
+                            "audit-unavailable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
                   ]
                 }
               }

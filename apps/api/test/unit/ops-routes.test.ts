@@ -1,71 +1,15 @@
 import { expect, test } from "bun:test";
 import { CheckError, createCheckRunner } from "@chalmers-choir/maintenance/checks";
+import type { RemoteCommandAudit } from "@chalmers-choir/maintenance/commands";
 import { diagnosticResult } from "@chalmers-choir/maintenance/diagnostics";
 import { applicationRuntime } from "@chalmers-choir/runtime";
 import { createApp } from "~/app";
 import { createFeatureReader } from "~/feature-checks";
 import type { EventFiles } from "~/features/event-images/storage";
 import { diagnosticReader } from "~/features/ops/diagnostics";
-import { createOpsReceiver } from "~/features/ops/receiver";
+import { createOpsReceiver, storageCleanupScope } from "~/features/ops/receiver";
 
-const resource = "https://staging-bookie.chalmerssangkor.se";
-const issuer = "https://staging-portal.chalmerssangkor.se/api/auth";
-const clientId = "fixture-ops-service";
-const scope = "api:csk-bookie.diagnostics.read";
-const runtime = applicationRuntime("csk-bookie", {
-  NODE_ENV: "production",
-  ENVIRONMENT: "staging",
-  APP_ORIGIN: resource,
-  APP_VERSION: "1.2.3",
-});
-const providerKeys = await crypto.subtle.generateKey(
-  {
-    name: "RSASSA-PKCS1-v1_5",
-    hash: "SHA-256",
-    modulusLength: 2048,
-    publicExponent: new Uint8Array([1, 0, 1]),
-  },
-  true,
-  ["sign", "verify"],
-);
-const jwk = {
-  ...(await crypto.subtle.exportKey("jwk", providerKeys.publicKey)),
-  kid: "fixture",
-  alg: "RS256",
-  use: "sig",
-};
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-async function bearer(changes: Record<string, unknown> = {}) {
-  const iat = Math.floor(Date.now() / 1000);
-  const message =
-    encode({ alg: "RS256", typ: "at+jwt", kid: "fixture" }) +
-    "." +
-    encode({
-      iss: issuer,
-      aud: resource,
-      sub: clientId,
-      client_id: clientId,
-      scope,
-      iat,
-      exp: iat + 300,
-      jti: crypto.randomUUID(),
-      ...changes,
-    });
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    providerKeys.privateKey,
-    new TextEncoder().encode(message),
-  );
-  return "Bearer " + message + "." + Buffer.from(signature).toString("base64url");
-}
-
-async function provider(url: string) {
-  if (url === issuer + "/.well-known/openid-configuration")
-    return Response.json({ issuer, jwks_uri: issuer + "/keys" });
-  if (url === issuer + "/keys") return Response.json({ keys: [jwk] });
-  throw Error("Unexpected fixture URL");
-}
+import { resource, issuer, clientId, runtime, jwk, bearer, provider } from "../support/ops-service";
 
 const database = {
   cutoff: "2026-12-29T00:00:00Z",
@@ -88,11 +32,14 @@ function fixture({
   partial = false,
   unavailable = false,
   fetch = provider,
+  cleanup,
 }: {
   partial?: boolean;
   unavailable?: boolean;
   fetch?: typeof provider;
+  cleanup?: EventFiles["cleanup"];
 } = {}) {
+  const audit: RemoteCommandAudit[] = [];
   let staffAuthCalls = 0;
   let scanCalls = 0;
   let countCalls = 0;
@@ -118,6 +65,7 @@ function fixture({
     issuer,
     checks,
     {
+      cleanup,
       async diagnostics({ scanInventory = false } = {}): Promise<Snapshot> {
         if (!scanInventory) {
           countCalls++;
@@ -135,6 +83,9 @@ function fixture({
       },
     },
     fetch,
+    (event) => {
+      audit.push(event);
+    },
   );
   const app = createApp({
     reserveBooking: async () => {
@@ -146,7 +97,7 @@ function fixture({
       return { id: "fixture", role: "organizer" };
     },
   });
-  return { app, calls: () => ({ staffAuthCalls, scanCalls, countCalls, checkCalls }) };
+  return { app, audit, calls: () => ({ staffAuthCalls, scanCalls, countCalls, checkCalls }) };
 }
 
 async function read(
@@ -201,6 +152,7 @@ test("verifies the machine bearer for every endpoint, not a browser cookie or de
     "diagnostics",
     "diagnostics/storage",
     "diagnostics/storage-inventory",
+    "maintenance",
   ]) {
     expect(
       (
@@ -450,4 +402,198 @@ test("the production machine endpoint preserves only the safe website waiting cl
   });
   expect(JSON.stringify(body)).not.toContain("http_404");
   expect(JSON.stringify(body)).not.toContain("http_403");
+});
+
+const newCommandRequest = () => ({
+  requestId: crypto.randomUUID(),
+  expectedVersion: runtime.version,
+  actorId: "github:1234",
+});
+async function executeCleanup(
+  app: ReturnType<typeof createApp>,
+  authorization?: string,
+  input: unknown = newCommandRequest(),
+) {
+  return read(app, "maintenance/storage-cleanup", authorization, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+test("lists only enabled cleanup without executing it; diagnostics scope cannot execute", async () => {
+  let count = 0;
+  const { app, audit } = fixture({
+    cleanup: async () => {
+      count++;
+      return { deleted: 1, failed: 0 };
+    },
+  });
+  const authorization = await bearer();
+  expect(await read(app, "maintenance", authorization)).toMatchObject({
+    status: 200,
+    body: {
+      runtime: runtime.public,
+      commands: [
+        {
+          id: "storage-cleanup",
+          effect: "write",
+          destructive: true,
+          environments: ["development", "staging", "production"],
+          parameters: [],
+          metricKeys: ["deleted", "failed"],
+        },
+      ],
+    },
+  });
+  expect(await executeCleanup(app, authorization)).toEqual({
+    status: 403,
+    body: { code: "insufficient_scope" },
+  });
+  expect(await executeCleanup(app)).toMatchObject({ status: 401, body: { code: "invalid_token" } });
+  expect(
+    await executeCleanup(
+      app,
+      await bearer({
+        scope: storageCleanupScope,
+        sub: "member",
+        act: { sub: clientId },
+        sid: "session",
+      }),
+    ),
+  ).toMatchObject({ status: 401 });
+  expect(
+    await executeCleanup(
+      app,
+      await bearer({
+        scope: storageCleanupScope,
+        aud: "https://bookie.chalmerssangkor.se",
+      }),
+    ),
+  ).toMatchObject({ status: 401 });
+  expect(
+    await executeCleanup(app, await bearer({ scope: storageCleanupScope + ".extra" })),
+  ).toMatchObject({ status: 403 });
+  expect(count).toBe(0);
+  expect(audit).toEqual([]);
+  const disabled = fixture();
+  expect(await read(disabled.app, "maintenance", authorization)).toEqual({
+    status: 200,
+    body: { runtime: runtime.public, commands: [] },
+  });
+  expect(await executeCleanup(disabled.app, await bearer({ scope: storageCleanupScope }))).toEqual({
+    status: 404,
+    body: { code: "not-found" },
+  });
+});
+
+test("a bounded valid request executes once and audits the verified service separately from the asserted actor", async () => {
+  let count = 0;
+  const { app, audit } = fixture({
+    cleanup: async () => {
+      count++;
+      return { deleted: 3, failed: 1 };
+    },
+  });
+  const service = await bearer({ scope: storageCleanupScope });
+  expect(await read(app, "maintenance", service)).toMatchObject({ status: 403 });
+  const input = newCommandRequest();
+  const result = await executeCleanup(app, service, input);
+  expect(result).toMatchObject({
+    status: 200,
+    body: {
+      runtime: runtime.public,
+      commandId: "storage-cleanup",
+      requestId: input.requestId,
+      outcome: "partial",
+      startedAt: expect.any(String),
+      reportedAt: expect.any(String),
+      values: { deleted: 3, failed: 1 },
+    },
+  });
+  expect(await executeCleanup(app, service, input)).toEqual(result);
+  expect(count).toBe(1);
+  expect(audit).toMatchObject([
+    {
+      phase: "started",
+      verifiedServiceId: clientId,
+      assertedActorId: input.actorId,
+      requestId: input.requestId,
+    },
+    {
+      phase: "reported",
+      verifiedServiceId: clientId,
+      assertedActorId: input.actorId,
+      requestId: input.requestId,
+      outcome: "partial",
+    },
+  ]);
+  expect(await executeCleanup(app, service, { ...input, actorId: "github:999" })).toMatchObject({
+    status: 409,
+    body: { code: "request-conflict" },
+  });
+  expect(
+    await executeCleanup(app, service, { ...newCommandRequest(), expectedVersion: "0.0.0" }),
+  ).toMatchObject({
+    status: 409,
+    body: { code: "version-mismatch" },
+  });
+  expect(
+    await executeCleanup(app, service, { ...newCommandRequest(), path: "/tmp/secret" }),
+  ).toMatchObject({
+    status: 400,
+    body: { code: "invalid-request" },
+  });
+  expect(
+    await executeCleanup(app, service, { ...newCommandRequest(), actorId: "a-user" }),
+  ).toMatchObject({
+    status: 400,
+    body: { code: "invalid-request" },
+  });
+  expect(
+    await executeCleanup(app, service, { ...newCommandRequest(), actorId: "x".repeat(3000) }),
+  ).toMatchObject({
+    status: 400,
+    body: { code: "invalid-request" },
+  });
+  expect(
+    await read(app, "maintenance/storage-cleanup", service, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(input),
+    }),
+  ).toMatchObject({ status: 400, body: { code: "invalid-request" } });
+  expect(
+    await read(app, "maintenance/auth-cleanup", service, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  ).toMatchObject({ status: 405 });
+  expect(count).toBe(1);
+  expect(audit).toHaveLength(2);
+});
+
+test("rejects conflicting cleanup while an earlier operation is still running", async () => {
+  let count = 0;
+  const started = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<{ deleted: number; failed: number }>();
+  const { app } = fixture({
+    cleanup: () => {
+      count++;
+      started.resolve();
+      return pending.promise;
+    },
+  });
+  const service = await bearer({ scope: storageCleanupScope });
+  const input = newCommandRequest();
+  const first = executeCleanup(app, service, input);
+  await started.promise;
+  expect(await executeCleanup(app, service)).toMatchObject({ status: 409, body: { code: "busy" } });
+  pending.resolve({ deleted: 0, failed: 1 });
+  expect(await first).toMatchObject({
+    status: 200,
+    body: { outcome: "failed", values: { deleted: 0, failed: 1 } },
+  });
+  expect(count).toBe(1);
 });

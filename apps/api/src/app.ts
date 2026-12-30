@@ -106,7 +106,7 @@ interface AppDependencies {
   /** Bookie's public origin, for absolute links in responses read by other apps. */
   publicOrigin?: string;
   bookingFinance?: BookingFinance;
-  /** Read-only machine diagnostics, separate from staff access. */
+  /** Scoped machine diagnostics and explicitly registered maintenance, separate from staff access. */
   ops?: OpsReceiver;
   /** Rate limits for public booking routes. Off unless given. */
   publicLimits?: PublicLimits;
