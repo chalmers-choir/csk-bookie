@@ -3797,7 +3797,7 @@
             }
           },
           "403": {
-            "description": "Missing diagnostics scope",
+            "description": "Missing required API scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -3980,7 +3980,7 @@
             }
           },
           "403": {
-            "description": "Missing diagnostics scope",
+            "description": "Missing required API scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -4182,7 +4182,7 @@
             }
           },
           "403": {
-            "description": "Missing diagnostics scope",
+            "description": "Missing required API scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -4416,7 +4416,7 @@
             }
           },
           "403": {
-            "description": "Missing diagnostics scope",
+            "description": "Missing required API scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -4718,7 +4718,7 @@
             }
           },
           "403": {
-            "description": "Missing diagnostics scope",
+            "description": "Missing required API scope",
             "content": {
               "application/json": {
                 "schema": {

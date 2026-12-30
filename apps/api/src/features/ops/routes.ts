@@ -8,9 +8,15 @@ import {
   readRemoteCommandRequest,
   RemoteCommandRejection,
 } from "@chalmers-choir/maintenance/commands";
-import { storageCleanupId, storageCleanupScope, type OpsReceiver } from "./receiver";
+import {
+  cleanupMetrics,
+  diagnosticsScope,
+  opsEnvironments as environments,
+  storageCleanupId,
+  storageCleanupScope,
+  type OpsReceiver,
+} from "./receiver";
 
-const environments = ["development", "staging", "production"] as const;
 const descriptors = [
   {
     id: "storage",
@@ -54,6 +60,7 @@ const checkSchema = z.union([
     reason: z.literal("http_4xx"),
   }),
 ]);
+const noParameters = z.array(z.string()).max(0);
 const diagnosticsSchema = z.array(
   z.object({
     id: z.string(),
@@ -61,7 +68,7 @@ const diagnosticsSchema = z.array(
     description: z.string(),
     effect: z.literal("read"),
     environments: z.array(z.enum(environments)),
-    parameters: z.array(z.string()).max(0),
+    parameters: noParameters,
   }),
 );
 const resultSchema = z.union([
@@ -83,8 +90,8 @@ const commandCatalogSchema = z.object({
       change: z.string(),
       destructive: z.literal(true),
       environments: z.array(z.enum(environments)),
-      parameters: z.array(z.string()).max(0),
-      metricKeys: z.array(z.enum(["deleted", "failed"])),
+      parameters: noParameters,
+      metricKeys: z.array(z.enum(cleanupMetrics)),
     }),
   ),
 });
@@ -137,7 +144,7 @@ const response = <T extends z.ZodType>(description: string, schema: T) => ({
 });
 const failures = {
   401: response("Missing or invalid service bearer token", errorSchema),
-  403: response("Missing diagnostics scope", errorSchema),
+  403: response("Missing required API scope", errorSchema),
   503: response("Hub verification or diagnostics unavailable", errorSchema),
 };
 const security = [{ opsServiceBearer: [] }];
@@ -189,7 +196,7 @@ const maintenance = createRoute({
     ...failures,
   },
 });
-const cleanupPath = "/maintenance/storage-cleanup";
+const cleanupPath = `/maintenance/${storageCleanupId}` as const;
 const storageCleanup = createRoute({
   method: "post",
   path: cleanupPath,
@@ -215,30 +222,28 @@ const storageCleanup = createRoute({
 
 export function opsRoutes(receiver?: OpsReceiver) {
   const routes = new OpenAPIHono<{ Variables: { receiver: OpsReceiver; serviceId: string } }>();
-  routes.openAPIRegistry.registerComponent("securitySchemes", "opsServiceBearer", {
-    type: "http",
-    scheme: "bearer",
-    bearerFormat: "JWT",
-    description:
-      "Hub machine access token with api:csk-bookie.diagnostics.read for this Bookie origin.",
-  });
-  routes.openAPIRegistry.registerComponent("securitySchemes", "opsStorageCleanupBearer", {
-    type: "http",
-    scheme: "bearer",
-    bearerFormat: "JWT",
-    description: `Hub machine access token with ${storageCleanupScope} for this Bookie origin.`,
-  });
+  for (const [name, scope] of [
+    ["opsServiceBearer", diagnosticsScope],
+    ["opsStorageCleanupBearer", storageCleanupScope],
+  ] as const) {
+    routes.openAPIRegistry.registerComponent("securitySchemes", name, {
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT",
+      description: `Hub machine access token with ${scope} for this Bookie origin.`,
+    });
+  }
   routes.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
     if (!receiver) return c.json({ code: "diagnostics_disabled" }, 503);
-    const cleanup = c.req.path === "/api/ops" + cleanupPath;
-    if (c.req.method !== "GET" && !(cleanup && c.req.method === "POST")) {
-      c.header("Allow", cleanup ? "POST" : "GET");
+    const isCleanupPath = c.req.path === "/api/ops" + cleanupPath;
+    const isWrite = c.req.method !== "GET";
+    if (isWrite && !(isCleanupPath && c.req.method === "POST")) {
+      c.header("Allow", isCleanupPath ? "POST" : "GET");
       return c.json({ code: "method_not_allowed" }, 405);
     }
     try {
-      const verify =
-        cleanup && c.req.method === "POST" ? receiver.verifyStorageCleanup : receiver.verify;
+      const verify = isWrite ? receiver.verifyStorageCleanup : receiver.verify;
       const { clientId } = await verify(c.req.header("Authorization") ?? null);
       c.set("serviceId", clientId);
     } catch (error) {

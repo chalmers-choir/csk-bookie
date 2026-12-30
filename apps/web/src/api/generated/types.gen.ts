@@ -1178,7 +1178,7 @@ export type GetOpsFeatureHealthErrors = {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
     };
     /**
-     * Missing diagnostics scope
+     * Missing required API scope
      */
     403: {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
@@ -1249,7 +1249,7 @@ export type GetOpsDiagnosticsErrors = {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
     };
     /**
-     * Missing diagnostics scope
+     * Missing required API scope
      */
     403: {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
@@ -1304,7 +1304,7 @@ export type GetOpsDiagnosticErrors = {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
     };
     /**
-     * Missing diagnostics scope
+     * Missing required API scope
      */
     403: {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
@@ -1365,7 +1365,7 @@ export type GetOpsMaintenanceErrors = {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
     };
     /**
-     * Missing diagnostics scope
+     * Missing required API scope
      */
     403: {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
@@ -1431,7 +1431,7 @@ export type RunOpsStorageCleanupErrors = {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
     };
     /**
-     * Missing diagnostics scope
+     * Missing required API scope
      */
     403: {
         code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
