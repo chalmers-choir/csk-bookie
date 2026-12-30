@@ -1,0 +1,24 @@
+{
+  "version": "0.7.0",
+  "date": "2026-12-30",
+  "locales": {
+    "en": {
+      "summary": "Improved storage maintenance.",
+      "changes": [
+        {
+          "title": "Image storage",
+          "description": "Adds support for authorized cleanup of expired image files from CSK Ops. Current images and booking workflows are unchanged."
+        }
+      ]
+    },
+    "sv": {
+      "summary": "Förbättrat underhåll av bildlagring.",
+      "changes": [
+        {
+          "title": "Bildlagring",
+          "description": "Stöd för behörig rensning av utgångna bildfiler via CSK Ops. Aktuella bilder och bokningsflöden är oförändrade."
+        }
+      ]
+    }
+  }
+}
