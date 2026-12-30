@@ -1,80 +1,58 @@
-import { fetchWithRequestId } from "@chalmers-choir/logging";
+import type { createServiceClient } from "@chalmers-choir/api";
 import { log } from "~/log";
-import type { MachineToken } from "~/auth/hub-machine-token";
-import type { HubConfig } from "@chalmers-choir/auth";
 
 /** The CSK Hub scope that lets Bookie ask the Choir website to revalidate its concerts. */
 export const websiteRevalidateScope = "api:website.revalidate";
 
-const receiverPath = "/api/revalidate/concerts";
+// Website uses canonical trailing-slash URLs; the shared client never follows redirects.
+const receiverPath = "/api/revalidate/concerts/";
 const requestTimeoutMs = 10 * 1000;
-
-/**
- * Where to tell the Choir website that its concerts changed. Undefined without
- * `CHOIR_WEBSITE_URL`, which turns the call off. The call needs Bookie's CSK Hub client, and is
- * off without one.
- */
-export function readWebsiteConfig(env: NodeJS.ProcessEnv, hub: HubConfig | undefined) {
-  const { CHOIR_WEBSITE_URL } = env;
-  if (!CHOIR_WEBSITE_URL) return undefined;
-  const url = new URL(CHOIR_WEBSITE_URL);
-  const localWebsite =
-    env.NODE_ENV === "development" &&
-    url.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if ((url.protocol !== "https:" && !localWebsite) || url.href !== `${url.origin}/`) {
-    throw new Error("CHOIR_WEBSITE_URL must be an HTTPS origin without a path");
-  }
-  if (!hub) return undefined;
-  return { receiver: new URL(receiverPath, url).href, resource: url.origin, hub };
-}
-
-export type WebsiteConfig = NonNullable<ReturnType<typeof readWebsiteConfig>>;
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
- * Tells the Choir website to revalidate its concerts after a change it shows has committed. The
- * call is best effort: it runs outside the Organizer's request through `schedule`, retries a
- * few times and logs a final failure. The website's cache expires on its own if every try fails.
+ * Notify after an Organizer change commits. Use the shared token client and keep failures outside
+ * the Organizer request. The website's own cache expires if all attempts fail.
  */
 export function createWebsiteRevalidation(
-  website: WebsiteConfig,
+  client: ReturnType<typeof createServiceClient>,
   {
-    token,
-    fetch = fetchWithRequestId,
     schedule = (task) => void task,
     retryDelaysMs = [1000, 5000],
   }: {
-    token: MachineToken;
-    fetch?: (url: string, init: RequestInit) => Promise<Response>;
     schedule?: (task: Promise<unknown>) => void;
     retryDelaysMs?: number[];
-  },
+  } = {},
 ) {
-  async function call() {
-    const response = await fetch(website.receiver, {
-      method: "POST",
-      headers: { authorization: `Bearer ${await token.get()}` },
-      signal: AbortSignal.timeout(requestTimeoutMs),
-    });
-    if (!response.ok) throw new Error(`The Choir website answered ${response.status}`);
-  }
-
   async function revalidate() {
     for (let attempt = 0; ; attempt++) {
+      let status: number | undefined;
       try {
-        return await call();
-      } catch (error) {
-        const delay = retryDelaysMs[attempt];
-        if (delay === undefined) {
-          log.error("website.revalidation_failed", { err: error });
-          return;
-        }
-        await wait(delay);
+        const response = await client.request(receiverPath, {
+          method: "POST",
+          signal: AbortSignal.timeout(requestTimeoutMs),
+        });
+        if (response.status === 204) return;
+        status = response.status;
+        void response.body?.cancel().catch(() => {});
+      } catch {
+        // OAuth/transport errors can contain private provider details; log only safe categories.
       }
+      // Only an explicit server-side failure can be retried: revalidation is idempotent.
+      // The shared client does not retry. Auth/config errors and ambiguous token acquisition
+      // failures are not retried here; a later committed change can make a fresh call.
+      const delay = retryDelaysMs[attempt];
+      if (status !== undefined && status >= 500 && delay !== undefined) {
+        await wait(delay);
+        continue;
+      }
+      log.error("website.revalidation_failed", {
+        reason: status === undefined ? "request_failed" : "unexpected_status",
+        ...(status === undefined ? {} : { status }),
+      });
+      return;
     }
   }
 

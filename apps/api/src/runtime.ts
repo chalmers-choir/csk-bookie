@@ -1,11 +1,12 @@
-import { applicationRuntime } from "@chalmers-choir/runtime";
+import { applicationApi } from "@chalmers-choir/api";
+import { fetchWithRequestId } from "@chalmers-choir/logging";
+import { applicationOrigin, applicationRuntime } from "@chalmers-choir/runtime";
 import { applicationStorage } from "@chalmers-choir/storage";
 import { initializeRuntimeLogger } from "./log";
 import { sql } from "drizzle-orm";
 import { createPaymentAdmin } from "./features/payments/payment-admin";
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, openApiConfig } from "./app";
-import { createHubMachineToken } from "./auth/hub-machine-token";
 import { createHubSignIn, readBookieAuth } from "./auth/hub-sign-in";
 import { createLocalSignIn, localStaffEnabled } from "./auth/local-staff";
 import { createStaffResolver } from "./auth/sessions";
@@ -37,11 +38,7 @@ import { createTicketDeliveries } from "./features/ticket-delivery/staff-service
 import { createTicketDeliveryWorker } from "./features/ticket-delivery/worker";
 import { createVenues } from "./features/venues/service";
 import { createWebsiteConcerts } from "./features/website/service";
-import {
-  createWebsiteRevalidation,
-  readWebsiteConfig,
-  websiteRevalidateScope,
-} from "./features/website/revalidation";
+import { createWebsiteRevalidation, websiteRevalidateScope } from "./features/website/revalidation";
 
 export function createRuntime(
   env: NodeJS.ProcessEnv,
@@ -65,7 +62,11 @@ export function createRuntime(
   const enableStaff = enableLocalStaff || Boolean(auth.config);
   const mailConfig = enableTicketDelivery ? readTicketMailConfig(env) : undefined;
   const mollie = readMollieConfig(env);
-  const website = readWebsiteConfig(env, auth.config);
+  const api = applicationApi(settings, { env, local: {} });
+  const website = api.client(
+    { target: "chalmers-sangkor", scope: websiteRevalidateScope },
+    { fetch: fetchWithRequestId },
+  );
   const objects = applicationStorage("csk-bookie", env, { runtime: settings, local: "optional" });
   if (initializeLogging) initializeRuntimeLogger(settings.public, env);
   const { db, close } = connectDatabase(databaseUrl);
@@ -82,14 +83,7 @@ export function createRuntime(
     : null;
   const wakeDeliveryWorker = () => deliveryWorker?.wake();
   const reserveBooking = createPublicBooking(db);
-  const revalidation = website
-    ? createWebsiteRevalidation(website, {
-        token: createHubMachineToken(website.hub, {
-          scope: websiteRevalidateScope,
-          resource: website.resource,
-        }),
-      })
-    : undefined;
+  const revalidation = website ? createWebsiteRevalidation(website) : undefined;
   const onWebsiteChange = revalidation?.notify;
   const organizerEvents = createOrganizerEvents(db, { onWebsiteChange });
 
@@ -132,12 +126,15 @@ export function createRuntime(
     hub: auth.config,
     verifyMail: mailConfig?.verify,
     mollie,
-    website,
+    websiteOrigin:
+      website && settings.mode === "deployed"
+        ? applicationOrigin("chalmers-sangkor", settings.environment)
+        : undefined,
   });
   const observeFeatureChecks = createFeatureReader(featureChecks, {
     production: settings.public.environment === "production",
   });
-  const ops = createOpsReceiver(settings, auth.config?.expectedIssuer, observeFeatureChecks, files);
+  const ops = createOpsReceiver(settings, api, observeFeatureChecks, files);
   const app = createApp({
     ops,
     checkDatabase,

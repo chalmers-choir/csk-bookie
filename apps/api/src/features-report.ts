@@ -21,11 +21,7 @@ export function featureReport(
     images ? "✓ Event images" : "✗ Event images missing Garage settings",
     web ? "✓ Public pages" : "✗ Public pages missing WEB_HTML_FILE",
     hub,
-    !env.CHOIR_WEBSITE_URL
-      ? "✗ Website revalidation missing CHOIR_WEBSITE_URL"
-      : website
-        ? "✓ Website revalidation"
-        : "✗ Website revalidation needs Hub sign-in",
+    website ? "✓ Website revalidation" : "✗ Website revalidation disabled (no Service Client)",
     ticketMail
       ? "✓ Ticket mail"
       : !env.TICKET_SUPPORT_EMAIL?.trim()

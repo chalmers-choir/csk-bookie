@@ -63,7 +63,7 @@ beforeAll(async () => {
     APP_VERSION: "fixture",
     ENVIRONMENT: "production",
     APP_ORIGIN: origin,
-    OIDC_ISSUER: issuer,
+    HUB_ISSUER: issuer,
     OIDC_CLIENT_ID: clientId,
     OIDC_CLIENT_SECRET: clientSecret,
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
@@ -344,13 +344,20 @@ test("the runtime keeps public APIs available when Hub is entirely unconfigured"
     const runtime = createRuntime(env);
     try {
       expect(runtime.features).toContain("✗ Hub sign-in disabled");
+      expect(runtime.features).toContain("✗ Website revalidation disabled (no Service Client)");
       expect(await (await runtime.app.request("/api/staff/hub")).json()).toEqual({
         enabled: false,
       });
       expect((await runtime.app.request("/api/events")).status).toBe(200);
+      // Even without human sign-in credentials, deployed diagnostics verify machine tokens.
+      expect((await runtime.app.request("/api/ops/feature-health")).status).toBe(
+        env.NODE_ENV === "production" ? 401 : 503,
+      );
     } finally {
       await runtime.close();
     }
   }
-  expect(() => createRuntime({ ...staging, OIDC_CLIENT_ID: "partial" })).toThrow("OIDC_ISSUER");
+  expect(() => createRuntime({ ...staging, OIDC_CLIENT_ID: "partial" })).toThrow(
+    "OIDC_CLIENT_SECRET",
+  );
 });

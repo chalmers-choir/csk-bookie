@@ -4,7 +4,6 @@ import { readMollieConfig } from "~/features/payments/mollie";
 
 test("disabled integrations explain dependencies without printing settings", () => {
   const env = {
-    CHOIR_WEBSITE_URL: "https://site.example",
     MOLLIE_TEST_API_KEY: "test_private",
   };
   const report = featureReport(env, {
@@ -14,7 +13,7 @@ test("disabled integrations explain dependencies without printing settings", () 
     hub: "✗ Hub sign-in disabled",
     website: false,
   }).join("\n");
-  expect(report).toContain("needs Hub sign-in");
+  expect(report).toContain("Website revalidation disabled (no Service Client)");
   expect(report).toContain("TICKET_SUPPORT_EMAIL");
   expect(report).toContain("MOLLIE_RETURN_ORIGIN");
   expect(report).not.toContain("private");

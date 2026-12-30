@@ -14,12 +14,12 @@
     "apps/api": {
       "name": "@csk-bookie/api",
       "dependencies": {
-        "@chalmers-choir/api": "0.3.0",
-        "@chalmers-choir/auth": "0.3.1",
+        "@chalmers-choir/api": "0.4.0",
+        "@chalmers-choir/auth": "0.4.0",
         "@chalmers-choir/logging": "0.3.1",
         "@chalmers-choir/mail": "0.1.0",
         "@chalmers-choir/maintenance": "0.5.0",
-        "@chalmers-choir/runtime": "0.1.0",
+        "@chalmers-choir/runtime": "0.2.0",
         "@chalmers-choir/storage": "0.4.0",
         "@hono/zod-openapi": "1.7.0",
         "@js-temporal/polyfill": "^0.5.1",
@@ -89,9 +89,9 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.6.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ=="],
 
-    "@chalmers-choir/api": ["@chalmers-choir/api@0.3.0", "", { "dependencies": { "jose": "6.3.1", "openid-client": "6.9.1" } }, "sha512-iPLD5YXiV4LTcJfx8GldeoZNC9Td+Tqx0Onjm2MKH5fAjxaqjC/ns9I11ANllIOwXlzYBVRVe31Rby7hjzOCrQ=="],
+    "@chalmers-choir/api": ["@chalmers-choir/api@0.4.0", "", { "dependencies": { "@chalmers-choir/runtime": "0.2.0", "jose": "6.3.1", "openid-client": "6.9.1" } }, "sha512-DTfOmGtEIDEvm0PQS1e15V+lZUBFUnKyIkGpFm0KlwefU3yU1+WlilY0lr0WUYb8HqO85xFJLc0BaTz2AUqiAA=="],
 
-    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.3.1", "", { "dependencies": { "@chalmers-choir/runtime": "0.1.0", "jose": "6.3.1", "openid-client": "6.9.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-8lrXljIz9Rwy4aw/MBJ3evSEUClRJRBHtm8WbDrsoG7adGNcX3bk0ethg5Uhbr/1qIpUlzt2zlCzSvIG5rXaQg=="],
+    "@chalmers-choir/auth": ["@chalmers-choir/auth@0.4.0", "", { "dependencies": { "@chalmers-choir/runtime": "0.2.0", "jose": "6.3.1", "openid-client": "6.9.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-rYMDQ/bgOcgWcnO0sxSVHsmGYtz+MhdGxS+8Zt7QKqmqK8MGpvDVVPBES8cQgnkdRwjk34R/bWzoY5uKTuB3Vw=="],
 
     "@chalmers-choir/logging": ["@chalmers-choir/logging@0.3.1", "", { "dependencies": { "pino": "10.4.0" }, "peerDependencies": { "hono": ">=4.13" }, "optionalPeers": ["hono"] }, "sha512-dmdyCMuG+n2b4Yp2UEezR9LOf7mg5I+wVBEj3A6V/hx/V7pjKCVBtXdk9xV7+uLdGZMHYagQu6oGuWxdFlKv0Q=="],
 
@@ -101,7 +101,7 @@
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 
-    "@chalmers-choir/runtime": ["@chalmers-choir/runtime@0.1.0", "", {}, "sha512-LEm8AbvVbwLepjb2vW7JfeZv9l77tGXxYnJYt9cHAvgCom3L//Af79s6zIqtG8UbU1OzDyCrwglEE0qaYrzuWg=="],
+    "@chalmers-choir/runtime": ["@chalmers-choir/runtime@0.2.0", "", {}, "sha512-lq1xeulDfnlDo0xAt9uxm5NOr3m18Ug/m//EybzIpwvzG5YxY1Ks9ke+42xaD8M+dwgxcVGKlLhJxvZvAKy/0A=="],
 
     "@chalmers-choir/storage": ["@chalmers-choir/storage@0.4.0", "", { "dependencies": { "@chalmers-choir/runtime": "0.1.0" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-iCtWYeHJcR+ALCah1yFEmWYSiOxg7PpGkkncfoswneQ8H9fzVQgF4+GSB4MZIB2tuvvD2KoDfBYNUFB8R1XUlg=="],
 
@@ -678,6 +678,8 @@
     "yargs-parser": ["yargs-parser@18.1.3", "", { "dependencies": { "camelcase": "^5.0.0", "decamelize": "^1.2.0" } }, "sha512-o50j0JeToy/4K6OZcaQmW6lyXXKhq7csREXcDwk2omFPJEwUNOVtJKvmDr9EI1fAJZUyZcRF7kxGBWmRXudrCQ=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@chalmers-choir/storage/@chalmers-choir/runtime": ["@chalmers-choir/runtime@0.1.0", "", {}, "sha512-LEm8AbvVbwLepjb2vW7JfeZv9l77tGXxYnJYt9cHAvgCom3L//Af79s6zIqtG8UbU1OzDyCrwglEE0qaYrzuWg=="],
 
     "@scalar/types/nanoid": ["nanoid@6.0.2", "", { "bin": { "nanoid": "bin/nanoid.js" } }, "sha512-hIvVOb9Qr1p/9CNNLOe0OlWvgx/ziTsVwKN/GDSsuArN2K0wDiafP3s0SWmsm7o2BdnyS8Z9Z64NFBUbn6ziBg=="],
 

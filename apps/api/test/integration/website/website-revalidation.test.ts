@@ -1,8 +1,8 @@
 import { testImageStorage } from "../../support/image-storage";
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
+import { applicationApi } from "@chalmers-choir/api";
+import { applicationRuntime } from "@chalmers-choir/runtime";
 import { createApp } from "~/app";
-import { createHubMachineToken } from "~/auth/hub-machine-token";
-import { readBookieAuth } from "~/auth/hub-sign-in";
 import { createLocalSignIn, seedLocalStaff } from "~/auth/local-staff";
 import { createStaffResolver } from "~/auth/sessions";
 import { createPublicBooking } from "~/features/bookings/public-service";
@@ -11,40 +11,34 @@ import { createEventImages } from "~/features/event-images/service";
 import { eventFiles } from "~/features/event-images/storage";
 import { organizerEvent, organizerPerformance } from "~/features/events/organizer-contracts";
 import { createOrganizerEvents } from "~/features/events/organizer-service";
-import {
-  createWebsiteRevalidation,
-  readWebsiteConfig,
-  websiteRevalidateScope,
-} from "~/features/website/revalidation";
+import { createWebsiteRevalidation, websiteRevalidateScope } from "~/features/website/revalidation";
 import { log } from "~/log";
+import { createWebsiteConcerts } from "~/features/website/service";
+import { websiteConcert, type WebsiteConcert } from "~/features/website/contracts";
 import { insertEvent } from "../../support/fixtures";
 import { ordinaryPrice } from "../../support/pricing-fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
-const issuer = "https://hub.example/api/auth";
+const issuer = "https://staging-portal.chalmerssangkor.se/api/auth";
 const tokenEndpoint = `${issuer}/oauth2/token`;
-const clientId = "bookie";
-const clientSecret = "test-client-secret";
-const websiteUrl = "https://website.example";
-const receiver = `${websiteUrl}/api/revalidate/concerts`;
+const clientId = "bookie-service";
+const clientSecret = "fixture-service-secret";
+const websiteUrl = "https://staging.chalmerssangkor.se";
+const receiver = `${websiteUrl}/api/revalidate/concerts/`;
 const staffEvents = "/api/staff/events";
 const now = new Date("2027-04-01T12:00:00Z");
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
 let organizerAuth: Record<string, string>;
-let tokenClock = Date.now();
 let issuedTokens = 0;
 const tokenRequests: Array<{ authorization: string | null; form: URLSearchParams }> = [];
 const revalidations: Array<{ method: string; authorization: string | null; body: string }> = [];
+const observedConcerts: WebsiteConcert[][] = [];
 /** What the stubbed CSK Hub and website answer next; each answer is used once. */
 const hubAnswers: Array<() => Response> = [];
 const websiteAnswers: Array<() => Response> = [];
 const scheduled: Promise<unknown>[] = [];
-
-function readWebsite(env: NodeJS.ProcessEnv) {
-  return readWebsiteConfig(env, readBookieAuth(env).config);
-}
 
 async function stubFetch(
   href: string,
@@ -73,7 +67,14 @@ async function stubFetch(
       authorization: new Headers(options.headers).get("authorization"),
       body: options.body ? String(options.body) : "",
     });
-    return websiteAnswers.shift()?.() ?? new Response(null, { status: 204 });
+    const answer = websiteAnswers.shift()?.() ?? new Response(null, { status: 204 });
+    if (answer.status === 204) {
+      // Read the real public feed on the simulated receiver's successful refresh.
+      const feed = await app.request("/api/website/concerts");
+      if (!feed.ok) throw Error("Public feed unavailable");
+      observedConcerts.push(websiteConcert.array().parse(await feed.json()));
+    }
+    return answer;
   }
   throw new Error(`Unexpected request to ${href}`);
 }
@@ -84,24 +85,21 @@ beforeAll(async () => {
   await insertEvent(db, { slug: "winter-concert", title: "Winter concert", venue: "Hall" });
   await seedLocalStaff(db);
   const env = {
-    NODE_ENV: "test",
-    ENVIRONMENT: "test",
-    APP_ORIGIN: "http://127.0.0.1:5174",
-    OIDC_ISSUER: issuer,
-    OIDC_CLIENT_ID: clientId,
-    OIDC_CLIENT_SECRET: clientSecret,
+    NODE_ENV: "production",
+    ENVIRONMENT: "staging",
+    APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
+    APP_VERSION: "0.7.0",
+    OIDC_CLIENT_ID: "bookie-login",
+    OIDC_CLIENT_SECRET: "fixture-login-secret",
+    API_CLIENT_ID: clientId,
+    API_CLIENT_SECRET: clientSecret,
     COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-    CHOIR_WEBSITE_URL: websiteUrl,
   };
-  const hub = readBookieAuth(env).config!;
-  const website = readWebsiteConfig(env, hub)!;
+  const website = applicationApi(applicationRuntime("csk-bookie", env), { env }).client(
+    { target: "chalmers-sangkor", scope: websiteRevalidateScope },
+    { fetch: stubFetch },
+  )!;
   const revalidation = createWebsiteRevalidation(website, {
-    token: createHubMachineToken(
-      hub,
-      { scope: websiteRevalidateScope, resource: website.resource },
-      { fetch: stubFetch, now: () => tokenClock },
-    ),
-    fetch: stubFetch,
     schedule: (task) => scheduled.push(task),
     retryDelaysMs: [0, 0],
   });
@@ -110,6 +108,7 @@ beforeAll(async () => {
   app = createApp({
     reserveBooking: createPublicBooking(db, () => now),
     organizerEvents,
+    websiteConcerts: createWebsiteConcerts(db),
     eventImages: createEventImages(db, eventFiles(db, testImageStorage()), { onWebsiteChange }),
     discounts: createDiscounts(db),
     resolveStaffActor: createStaffResolver(db),
@@ -219,10 +218,16 @@ test("each change the website shows calls it once, after the change commits", as
     await write(() => send("POST", `/api/staff/performances/${performance.id}/publish`))
   ).calls;
   expect(call).toEqual({ method: "POST", authorization: expect.any(String), body: "" });
+  expect(observedConcerts.at(-1)?.find(({ slug }) => slug === event.slug)).toMatchObject({
+    title: event.title,
+  });
 
   await expectRevalidations(1, () =>
     send("PATCH", `${staffEvents}/${event.id}`, { summary: "Ny sammanfattning." }),
   );
+  expect(observedConcerts.at(-1)?.find(({ slug }) => slug === event.slug)).toMatchObject({
+    summary: "Ny sammanfattning.",
+  });
   await expectRevalidations(1, () =>
     send("PATCH", `/api/staff/performances/${performance.id}`, {
       locationOverride: { venue: "Kårhuset", address: "Chalmersplatsen 1, Göteborg" },
@@ -292,8 +297,7 @@ test("a refused change doesn't call the website", async () => {
   expect(refused.calls).toEqual([]);
 });
 
-test("Bookie asks CSK Hub for a website token and reuses it until shortly before it expires", async () => {
-  tokenClock = Date.now();
+test("Bookie reuses the dedicated website token; a 401 is not retried and a later write obtains a new token", async () => {
   const { performance } = await newShow();
   const requestsBefore = tokenRequests.length;
   const publish = await write(() =>
@@ -310,11 +314,18 @@ test("Bookie asks CSK Hub for a website token and reuses it until shortly before
   expect(token).toStartWith("Bearer website-token-");
   expect(unpublish.calls[0]?.authorization).toBe(token!);
 
-  tokenClock += 250 * 1000;
+  // The shared client clears its token after an authenticated POST receives 401.
+  websiteAnswers.push(() => new Response(null, { status: 401 }));
   const republish = await write(() =>
     send("POST", `/api/staff/performances/${performance.id}/publish`),
   );
-  expect(republish.calls[0]?.authorization).not.toBe(token!);
+  expect(republish.calls).toHaveLength(1);
+  expect(republish.calls[0]?.authorization).toBe(token!);
+  const refresh = await write(() =>
+    send("POST", `/api/staff/performances/${performance.id}/unpublish`),
+  );
+  expect(refresh.calls).toHaveLength(1);
+  expect(refresh.calls[0]?.authorization).not.toBe(token!);
 
   const [request] = tokenRequests.slice(requestsBefore);
   const credentials = Buffer.from(request!.authorization!.replace(/^Basic /, ""), "base64");
@@ -348,39 +359,33 @@ test("a failing website or CSK Hub never fails the Organizer's write", async () 
     expect(failed.calls).toHaveLength(3);
     expect(errors).toHaveBeenCalledTimes(1);
 
-    tokenClock += 3600 * 1000;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      hubAnswers.push(() => Response.json({ error: "invalid_scope" }, { status: 400 }));
-    }
-    const hubDown = await write(() =>
+    // Invalidate the cached service token. A 401 is not retried, and the next write attempts
+    // one new grant; even a refused grant does not fail the Organizer's transaction.
+    websiteAnswers.push(() => new Response(null, { status: 401 }));
+    const denied = await write(() =>
       send("PATCH", `${staffEvents}/${event.id}`, { title: "Annan titel" }),
     );
-    expect(hubDown.status).toBe(200);
-    expect(hubDown.calls).toEqual([]);
+    expect(denied.status).toBe(200);
+    expect(denied.calls).toHaveLength(1);
     expect(errors).toHaveBeenCalledTimes(2);
+    expect(errors).toHaveBeenLastCalledWith("website.revalidation_failed", {
+      reason: "unexpected_status",
+      status: 401,
+    });
+
+    const requestsBefore = tokenRequests.length;
+    hubAnswers.push(() => Response.json({ error: "invalid_scope" }, { status: 400 }));
+    const hubDown = await write(() =>
+      send("PATCH", `${staffEvents}/${event.id}`, { title: "Ny annan titel" }),
+    );
+    expect(hubDown.status).toBe(200);
+    expect(hubDown.calls).toHaveLength(0);
+    expect(tokenRequests.length - requestsBefore).toBe(1);
+    expect(errors).toHaveBeenCalledTimes(3);
+    expect(errors).toHaveBeenLastCalledWith("website.revalidation_failed", {
+      reason: "request_failed",
+    });
   } finally {
     errors.mockRestore();
   }
-});
-
-test("without CHOIR_WEBSITE_URL or Hub sign-in the website call is turned off", () => {
-  expect(readWebsite({ NODE_ENV: "test" })).toBeUndefined();
-  // Without Bookie's Hub client there is no token to call with, so the call is off.
-  expect(readWebsite({ NODE_ENV: "test", CHOIR_WEBSITE_URL: websiteUrl })).toBeUndefined();
-  expect(
-    readWebsite({
-      CHOIR_WEBSITE_URL: "https://website.example/",
-      OIDC_ISSUER: issuer,
-      OIDC_CLIENT_ID: clientId,
-      OIDC_CLIENT_SECRET: clientSecret,
-      COOKIE_SECRET: "unit-test-cookie-secret".repeat(2),
-      NODE_ENV: "test",
-      ENVIRONMENT: "test",
-      APP_ORIGIN: "http://127.0.0.1:5174",
-    }),
-  ).toEqual({
-    receiver,
-    resource: websiteUrl,
-    hub: expect.objectContaining({ expectedIssuer: issuer }),
-  });
 });

@@ -1,6 +1,5 @@
 import {
   applicationAuth,
-  createHubDiscovery as sharedDiscovery,
   sessionToken,
   type HubConfig,
   type HubIdentity,
@@ -32,14 +31,6 @@ export function readBookieAuth(
 }
 
 type EnabledAuth = Extract<ReturnType<typeof readBookieAuth>, { config: HubConfig }>;
-
-/** Shared verified provider discovery, also used for Bookie's machine token flow. */
-export function createHubDiscovery(
-  settings: HubConfig,
-  fetchHub = fetchWithRequestId as oidc.CustomFetch,
-) {
-  return sharedDiscovery(settings, fetchHub);
-}
 
 export function createHubSignIn(
   db: Database,
