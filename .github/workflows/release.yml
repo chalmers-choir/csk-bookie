@@ -16,7 +16,7 @@ jobs:
     needs: checks
     if: >-
       !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success')
-    uses: chalmers-choir/.github/.github/workflows/app-release.yml@ab9e6ef47cc9f4ab265808d965f6282abbb09c8d # v2.4.0
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@b4579b08cde8b33e9de1fbe410fda0d46f1eca44 # v2.5.0
     permissions:
       contents: write
       pull-requests: write
