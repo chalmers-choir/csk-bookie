@@ -1,4 +1,5 @@
-import { ordinaryPrice, ordinaryLine } from "../../support/pricing-fixtures";
+import { ordinaryPrice, ordinaryLine, ordinaryQuote } from "../../support/pricing-fixtures";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { createApp } from "~/app";
@@ -19,6 +20,9 @@ import {
 import { createOrganizerEvents } from "~/features/events/organizer-service";
 import { lockPerformance } from "~/features/events/reservations";
 import { findPublicEvent, listPublicEvents } from "~/features/events/service";
+import { createOnlineCheckout } from "~/features/payments/online-checkout";
+import { onlineCheckouts } from "~/features/payments/tables";
+import { ticketDeliveries } from "~/features/ticket-delivery/tables";
 import { insertEvent } from "../../support/fixtures";
 import { createTestDatabase } from "../../support/test-db";
 
@@ -72,6 +76,24 @@ beforeAll(async () => {
       get: (slug, origin) => findPublicEvent(db, { slug }, { origin, now }),
     },
     reserveBooking: createPublicBooking(db, () => now),
+    onlineCheckout: createOnlineCheckout(db, {
+      returnOrigin: "https://bookie.example",
+      webhookOrigin: "https://bookie.example",
+      provider: {
+        create: async () => {
+          throw new Error("Unexpected provider call");
+        },
+        get: async () => {
+          throw new Error("Unexpected provider call");
+        },
+        refund: async () => {
+          throw new Error("Unexpected provider call");
+        },
+        listRefunds: async () => {
+          throw new Error("Unexpected provider call");
+        },
+      },
+    }),
     organizerEvents: createOrganizerEvents(db, { clock: () => now }),
     resolveStaffActor: createStaffResolver(db),
     localSignIn: createLocalSignIn(db),
@@ -536,10 +558,98 @@ test("resume respects the inclusive opening and exclusive closing and start", as
       "PERFORMANCE_ALREADY_STARTED",
     );
     await updated(await action(show.id, "unpublish"));
-    await expectError(await action(show.id, "publish"), 409, "PERFORMANCE_ALREADY_STARTED");
+    expect(await updated(await action(show.id, "publish"))).toMatchObject({
+      status: "published",
+      started: true,
+      bookingState: "closed",
+    });
   } finally {
     now = new Date(currentTime);
   }
+});
+
+test("publishes and corrects a historical Event without issuing Tickets or taking new payments", async () => {
+  const { db } = database;
+  const previousTickets = await db.select().from(tickets);
+  const previousDeliveries = await db.select().from(ticketDeliveries);
+  const pastSchedule = {
+    ...performanceInput.schedule,
+    startsAtLocal: "2000-05-17T19:00",
+  };
+  const { event, performance: historical } = await newShow(
+    { slug: "historical-concert", allowOnline: true },
+    { schedule: pastSchedule },
+  );
+  expect(historical).toMatchObject({ status: "draft", started: true, bookingState: "closed" });
+  await expectError(await app.request("/api/events/historical-concert"), 404, "EVENT_NOT_FOUND");
+
+  expect(await updated(await action(historical.id, "publish"))).toMatchObject({
+    status: "published",
+    started: true,
+    bookingState: "closed",
+  });
+  expect(await (await app.request("/api/events/historical-concert")).json()).toMatchObject({
+    performances: [{ id: historical.id, started: true, bookingState: "closed" }],
+  });
+  expect(await (await app.request("/api/events")).json()).toContainEqual(
+    expect.objectContaining({ slug: event.slug, upcomingCount: 0 }),
+  );
+
+  // Historical copy and a recorded time can be corrected without exposing booking.
+  await updatedEvent(await editEvent(event.id, { title: "Historical concert, corrected" }));
+  expect(
+    await updated(
+      await editPerformance(historical.id, {
+        schedule: { ...pastSchedule, startsAtLocal: "2000-05-18T19:00" },
+        locationOverride: { venue: "Old Hall", address: "Göteborg" },
+      }),
+    ),
+  ).toMatchObject({ venue: "Old Hall", bookingState: "closed", started: true });
+
+  const request = async (endpoint: "bookings" | "checkout", payment: "door" | "online") =>
+    app.request(`/api/performances/${historical.id}/${endpoint}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": randomUUID() },
+      body: JSON.stringify({
+        name: "Test Booking contact",
+        email: "guest@example.test",
+        quote: ordinaryQuote(),
+        payment,
+        deliveryLocale: "en",
+      }),
+    });
+  await expectError(await request("bookings", "door"), 409, "BOOKING_CLOSED");
+  await expectError(await request("bookings", "online"), 409, "BOOKING_CLOSED");
+  await expectError(await request("checkout", "online"), 409, "BOOKING_CLOSED");
+
+  expect(await db.select().from(bookings).where(eq(bookings.performanceId, historical.id))).toEqual(
+    [],
+  );
+  expect(
+    await db.select().from(onlineCheckouts).where(eq(onlineCheckouts.performanceId, historical.id)),
+  ).toEqual([]);
+  expect(await db.select().from(tickets)).toEqual(previousTickets);
+  expect(await db.select().from(ticketDeliveries)).toEqual(previousDeliveries);
+
+  // Batch publication works for a past Performance alongside a future Performance.
+  const past = organizerPerformance.parse(
+    await (
+      await addPerformance(event.id, {
+        schedule: { ...pastSchedule, startsAtLocal: "2000-05-19T19:00" },
+      })
+    ).json(),
+  );
+  const future = organizerPerformance.parse(await (await addPerformance(event.id)).json());
+  const published = await updatedEvent(
+    await send("POST", `${staffEvents}/${event.id}/publish`, {
+      performanceIds: [past.id, future.id],
+    }),
+  );
+  expect(published.performances).toMatchObject([
+    { id: historical.id, status: "published", bookingState: "closed", started: true },
+    { id: past.id, status: "published", bookingState: "closed", started: true },
+    { id: future.id, status: "published", bookingState: "open", started: false },
+  ]);
 });
 
 test("a capacity edit waits for the Performance lock and counts a newly committed Ticket", async () => {

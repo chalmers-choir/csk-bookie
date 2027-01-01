@@ -8,6 +8,8 @@ An Event is a concert: title, texts, image, poster, Location, Subchoirs, Price c
 
 Organizers keep a shared list of Venues and can fill in a Location from it. The values are copied: changing or deleting a Venue never changes an Event. Directions belong to the Location they were written for, so a Performance with its own Location doesn't show the Event's directions.
 
+Organizers can publish past Performances for the concert history. Publication does not reopen booking: every Performance closes at its start, and recording a past Event issues no Tickets or email. Historical details can be corrected under the same rules as other Events.
+
 After a Performance's first Booking, its time and Location are fixed and it cannot be unpublished. Its directions can still change. Capacity can never go below what is reserved.
 
 ## Reserving places
