@@ -12,8 +12,8 @@
   },
   "overrides": {
     "@hey-api/shared/semver": "7.8.6",
-    "cross-spawn": "7.1.1",
-    "esbuild": "0.28.1",
+    "cross-spawn": "7.1.2",
+    "esbuild": "0.28.2",
     "js-yaml": "4.3.3"
   },
   "packageManager": "bun@1.5.0"
