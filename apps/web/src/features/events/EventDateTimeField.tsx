@@ -114,7 +114,7 @@ export function EventDateTimeField({
                 captionLayout="dropdown"
                 selected={selected}
                 defaultMonth={selected}
-                startMonth={new Date(Math.min(thisYear, selected?.getFullYear() ?? thisYear), 0)}
+                startMonth={new Date(Math.min(1800, selected?.getFullYear() ?? thisYear), 0)}
                 endMonth={new Date(thisYear + 5, 11)}
                 onSelect={(day) => {
                   if (!day) return;
