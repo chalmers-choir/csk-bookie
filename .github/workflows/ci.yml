@@ -7,10 +7,11 @@ permissions:
   contents: read
 jobs:
   ci:
-    uses: chalmers-choir/.github/.github/workflows/app-ci.yml@ab9e6ef47cc9f4ab265808d965f6282abbb09c8d # v2.4.0
+    uses: chalmers-choir/.github/.github/workflows/app-ci.yml@709be2e17a62fe4d5a5eb34e02b925d20217c7ed # v2.6.0
     with:
       integration: true
       e2e: true
+      e2e-shards: 2
       audit: true
       playwright-directory: apps/web
 

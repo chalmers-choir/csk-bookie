@@ -7,6 +7,7 @@ interface DraftDetails {
   slug: string;
   title: string;
   capacity?: number;
+  year?: number;
 }
 
 async function signInAsOrganizer(page: Page) {
@@ -16,15 +17,21 @@ async function signInAsOrganizer(page: Page) {
 }
 
 /** Picks a day in the Performance-local calendar for the named date-time field. */
-async function pickDate(page: Page, label: string, month: number, day: number) {
+async function pickDate(
+  page: Page,
+  label: string,
+  month: number,
+  day: number,
+  year = performanceYear,
+) {
   await page.getByRole("button", { name: new RegExp(`^${label} date`) }).click();
   const calendar = page.getByRole("dialog");
-  await calendar.getByRole("combobox", { name: /year/i }).selectOption(String(performanceYear));
+  await calendar.getByRole("combobox", { name: /year/i }).selectOption(String(year));
   await calendar
     .getByRole("combobox", { name: /month/i })
     .selectOption({ label: months[month - 1] });
   const monthName = new Date(2000, month - 1).toLocaleString("en-US", { month: "long" });
-  await calendar.getByRole("button", { name: `, ${day} ${monthName} ${performanceYear}` }).click();
+  await calendar.getByRole("button", { name: `, ${day} ${monthName} ${year}` }).click();
   await expect(calendar).toHaveCount(0);
 }
 
@@ -37,7 +44,10 @@ function performances(page: Page) {
  * Creates a draft Event with one draft Performance on 17 May next year at 19:00 in Stockholm,
  * and leaves the Organizer on the Event's Performances tab.
  */
-async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDetails) {
+async function createDraft(
+  page: Page,
+  { slug, title, capacity = 40, year = performanceYear }: DraftDetails,
+) {
   await page.goto("/staff");
   await page.getByRole("link", { name: "New Event" }).click();
   await expect(page.getByRole("heading", { name: "New Event" })).toBeVisible();
@@ -61,7 +71,7 @@ async function createDraft(page: Page, { slug, title, capacity = 40 }: DraftDeta
   await expect(page.getByRole("heading", { name: "Add the first performance" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Different location" })).not.toBeChecked();
   await expect(page.getByLabel("Time zone")).toHaveCount(0);
-  await pickDate(page, "Starts", 5, 17);
+  await pickDate(page, "Starts", 5, 17, year);
   await page.getByLabel("Starts time").fill("19:00");
   await page.getByLabel("Seats").fill(String(capacity));
   await page.getByRole("button", { name: "Add performance" }).click();
@@ -152,6 +162,40 @@ test("Organizer previews a private draft, then publishes and shares its stable l
   await page.goto("/staff");
   const row = page.getByRole("listitem").filter({ hasText: "Preview concert" });
   await expect(row).toContainText("0 of 40 reserved");
+});
+
+test("Organizer publishes a historical Event and guests see no booking controls", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signInAsOrganizer(page);
+  await createDraft(page, {
+    slug: "org-historical-concert",
+    title: "Historical concert",
+    year: 2000,
+  });
+  await performances(page).first().getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Bookings remain closed.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(performances(page).first()).toContainText("Started");
+  await expect(
+    performances(page).first().getByRole("button", { name: "Resume bookings" }),
+  ).toHaveCount(0);
+
+  const guest = await guestPage(browser, baseURL, "org-historical-concert");
+  await expect(guest.getByRole("heading", { name: "Historical concert" })).toBeVisible();
+  await expect(guest.getByText("Evenemanget har ägt rum")).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Boka biljetter" })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: "Fortsätt till kassan" })).toHaveCount(0);
+
+  await edit(page);
+  await pickDate(page, "Starts", 5, 18, 2000);
+  await page.getByRole("button", { name: "Save performance" }).click();
+  await expect(page.getByText("Changes saved.").first()).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText("Evenemanget har ägt rum")).toBeVisible();
 });
 
 test("unpublish and republish before a Booking keep the same link", async ({
@@ -245,7 +289,10 @@ test("rejects a booking window that closes after the performance starts", async 
   await signInAsOrganizer(page);
   await createDraft(page, { slug: "org-window-concert", title: "Window concert" });
   await edit(page);
-  const opensWarning = page.getByText("Guests can book as soon as you publish.", { exact: true });
+  const opensWarning = page.getByText(
+    "Upcoming performances can be booked as soon as you publish.",
+    { exact: true },
+  );
   const closesHint = page.getByText("Booking closes when the performance starts.", { exact: true });
   await expect(opensWarning).toBeVisible();
   await expect(closesHint).toBeVisible();

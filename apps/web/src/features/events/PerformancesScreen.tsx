@@ -135,7 +135,7 @@ export function PerformancesScreen({ eventId }: { eventId: string }) {
     requestAnimationFrame(() => addHeading.current?.focus());
   }
 
-  const drafts = event.performances.filter((show) => show.status === "draft" && !show.started);
+  const drafts = event.performances.filter((show) => show.status === "draft");
   const empty = event.performances.length === 0;
 
   return (
@@ -335,18 +335,17 @@ function PerformanceRow({
   const panelId = useId();
   const published = show.status === "published";
   const draft = show.status === "draft";
-  const primary: { action: PerformanceAction; label: string; icon: typeof SendIcon } | null =
-    draft && !show.started
-      ? {
-          action: "publish",
-          label: show.hasBeenPublished ? t("Performances.republish") : t("Performances.publish"),
-          icon: SendIcon,
-        }
-      : published && !show.started && show.bookingsPaused
-        ? { action: "resume", label: t("Performances.resume"), icon: PlayIcon }
-        : published && !show.started
-          ? { action: "pause", label: t("Performances.pause"), icon: PauseIcon }
-          : null;
+  const primary: { action: PerformanceAction; label: string; icon: typeof SendIcon } | null = draft
+    ? {
+        action: "publish",
+        label: show.hasBeenPublished ? t("Performances.republish") : t("Performances.publish"),
+        icon: SendIcon,
+      }
+    : published && !show.started && show.bookingsPaused
+      ? { action: "resume", label: t("Performances.resume"), icon: PlayIcon }
+      : published && !show.started
+        ? { action: "pause", label: t("Performances.pause"), icon: PauseIcon }
+        : null;
 
   return (
     <li
@@ -500,7 +499,12 @@ function ConfirmCopy({ request, event }: { request: Confirmable; event: Organize
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Performances.confirm.publish", { date })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("Performances.confirm.publishBody", { link })}
+            {t(
+              request.show.started
+                ? "Performances.confirm.publishPastBody"
+                : "Performances.confirm.publishBody",
+              { link },
+            )}
             {locking}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -518,6 +522,9 @@ function ConfirmCopy({ request, event }: { request: Confirmable; event: Organize
                 .join(", "),
               link,
             })}
+            {request.shows.some(({ started }) => started) && (
+              <> {t("Performances.confirm.pastBookingsClosed")}</>
+            )}
             {locking}
           </AlertDialogDescription>
         </AlertDialogHeader>

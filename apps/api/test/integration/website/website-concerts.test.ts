@@ -251,7 +251,9 @@ test("the feed shows a Free-entry Event without prices or a booking link", async
 
 test("the feed keeps past Events and leaves out Events with only draft Performances", async () => {
   const past = await createEvent("varkonsert-2027");
-  await publish((await addPerformance(past.id, "2027-04-01T19:00")).id);
+  // Record a concert after it happened; its public feed entry must be indistinguishable
+  // from one published before the date.
+  await publish((await addPerformance(past.id, "2027-03-01T19:00")).id);
   const draft = await createEvent("hostkonsert-2027");
   await addPerformance(draft.id, "2027-10-01T19:00");
   now = new Date("2027-05-01T12:00:00Z");

@@ -8,15 +8,23 @@ on:
 permissions:
   contents: read
 jobs:
-  checks:
+  preflight:
     if: github.event_name == 'push'
+    uses: chalmers-choir/.github/.github/workflows/app-release-preflight.yml@47a686420ba117aad3cb8e70db361e02b619eeae # v2.7.0
+
+  checks:
+    needs: preflight
+    if: github.event_name == 'push' && needs.preflight.outputs.checks-required != 'false'
     uses: ./.github/workflows/ci.yml
 
   release:
-    needs: checks
+    needs: [preflight, checks]
     if: >-
-      !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success')
-    uses: chalmers-choir/.github/.github/workflows/app-release.yml@b4579b08cde8b33e9de1fbe410fda0d46f1eca44 # v2.5.0
+      !cancelled() && (github.event_name == 'pull_request' ||
+      (needs.preflight.result == 'success' &&
+      (needs.checks.result == 'success' ||
+      (needs.preflight.outputs.checks-required == 'false' && needs.checks.result == 'skipped'))))
+    uses: chalmers-choir/.github/.github/workflows/app-release.yml@47a686420ba117aad3cb8e70db361e02b619eeae # v2.7.0
     permissions:
       contents: write
       pull-requests: write
@@ -24,6 +32,7 @@ jobs:
     secrets:
       CSK_INFRA_TOKEN: ${{ secrets.CSK_INFRA_TOKEN }}
     with:
+      allow-publish: ${{ needs.checks.result == 'success' }}
       migrations: apps/api/drizzle
       images: |
         [

@@ -267,7 +267,6 @@ function decideTransition(
     case "publish": {
       const blocker = publishBlocker(event);
       if (blocker) return blocker;
-      if (performance.startsAt <= now) return conflict("PERFORMANCE_ALREADY_STARTED");
       return {
         changes: {
           status: "published" as const,
@@ -628,7 +627,7 @@ export function createOrganizerEvents(
           const ids = Array.from(new Set(performanceIds));
           const selection = and(eq(performances.eventId, eventId), inArray(performances.id, ids));
           const selected = await tx
-            .select({ startsAt: performances.startsAt, status: performances.status })
+            .select({ status: performances.status })
             .from(performances)
             .where(selection)
             .for("update");
@@ -636,9 +635,6 @@ export function createOrganizerEvents(
           const blocker = publishBlocker(event);
           if (blocker) return blocker;
           const now = clock();
-          if (selected.some(({ startsAt }) => startsAt <= now)) {
-            return conflict("PERFORMANCE_ALREADY_STARTED");
-          }
           await tx
             .update(events)
             .set({ firstPublishedAt: event.firstPublishedAt ?? now })
