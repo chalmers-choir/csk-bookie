@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { client } from "~/api/client";
+import { ApiRequestFailed, client } from "~/api/client";
 import {
   createOrganizerEvent,
   createPerformance,
@@ -40,7 +40,7 @@ export const doorEventsQuery = queryOptions({
   retry: false,
   queryFn: async ({ signal }) => {
     const result = await listDoorPerformances({ client, signal });
-    if (!result.data) throw new Error("Could not load door Performances");
+    if (!result.data) throw new ApiRequestFailed("Could not load door Performances");
     return result.data;
   },
 });

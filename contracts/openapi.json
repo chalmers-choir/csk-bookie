@@ -3499,6 +3499,108 @@
     "parameters": {}
   },
   "paths": {
+    "/api/browser-errors": {
+      "post": {
+        "operationId": "reportBrowserError",
+        "description": "Anonymous, same-origin sanitized browser exception report. No message, stack or user data.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "Error",
+                          "TypeError",
+                          "ReferenceError",
+                          "RangeError",
+                          "SyntaxError",
+                          "EvalError",
+                          "URIError",
+                          "AggregateError"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "Error",
+                          "TypeError",
+                          "ReferenceError",
+                          "RangeError",
+                          "SyntaxError",
+                          "EvalError",
+                          "URIError",
+                          "AggregateError"
+                        ]
+                      },
+                      "asset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4294967295
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      },
+                      "column": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "asset",
+                      "line",
+                      "column"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Malformed report"
+          },
+          "403": {
+            "description": "Origin refused"
+          },
+          "408": {
+            "description": "Request timed out"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "415": {
+            "description": "Content type refused"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "getHealth",

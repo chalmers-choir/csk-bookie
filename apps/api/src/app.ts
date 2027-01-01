@@ -1,4 +1,5 @@
-import { requestLogger } from "@chalmers-choir/logging/hono";
+import { browserErrorReporter, requestLogger } from "@chalmers-choir/logging/hono";
+import { browserErrorRoute } from "./browser-error-route";
 import type { PublicRuntime } from "@chalmers-choir/runtime";
 import { log } from "./log";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
@@ -151,6 +152,13 @@ export function createApp({
     c.header("X-Frame-Options", "DENY");
     await next();
   });
+  // Public even before sign-in. The shared handler validates the exact configured origin and reads its own bounded body.
+  app.openAPIRegistry.registerPath(browserErrorRoute);
+  app.post(
+    browserErrorRoute.getRoutingPath(),
+    browserErrorReporter({ logger: log, origin: publicOrigin }),
+  );
+
   const smallBody = bodyLimit({
     maxSize: 32 * 1024,
     onError: (c) => c.json({ code: "REQUEST_TOO_LARGE" }, 413),

@@ -1130,6 +1130,56 @@ export type UndoStaleCheckIn = {
     ticket: DoorTicket;
 };
 
+export type ReportBrowserErrorData = {
+    body: {
+        kind: 'Error' | 'TypeError' | 'ReferenceError' | 'RangeError' | 'SyntaxError' | 'EvalError' | 'URIError' | 'AggregateError';
+    } | {
+        kind: 'Error' | 'TypeError' | 'ReferenceError' | 'RangeError' | 'SyntaxError' | 'EvalError' | 'URIError' | 'AggregateError';
+        asset: number;
+        line: number;
+        column: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/browser-errors';
+};
+
+export type ReportBrowserErrorErrors = {
+    /**
+     * Malformed report
+     */
+    400: unknown;
+    /**
+     * Origin refused
+     */
+    403: unknown;
+    /**
+     * Request timed out
+     */
+    408: unknown;
+    /**
+     * Request too large
+     */
+    413: unknown;
+    /**
+     * Content type refused
+     */
+    415: unknown;
+    /**
+     * Rate limited
+     */
+    429: unknown;
+};
+
+export type ReportBrowserErrorResponses = {
+    /**
+     * Accepted
+     */
+    204: void;
+};
+
+export type ReportBrowserErrorResponse = ReportBrowserErrorResponses[keyof ReportBrowserErrorResponses];
+
 export type GetHealthData = {
     body?: never;
     path?: never;
