@@ -27,7 +27,7 @@
         "drizzle-orm": "1.0.0-rc.6",
         "hono": "5.0.6",
         "hono-rate-limiter": "0.5.5",
-        "mollie-api-typescript": "1.13.11",
+        "mollie-api-typescript": "1.13.12",
         "openid-client": "6.9.1",
         "pdf-lib": "1.17.1",
         "postgres": "4.4.0",
@@ -521,7 +521,7 @@
 
     "minimist": ["minimist@1.2.8", "", {}, "sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA=="],
 
-    "mollie-api-typescript": ["mollie-api-typescript@1.13.11", "", { "dependencies": { "zod": "^3.25.0 || ^4.6.6" } }, "sha512-PuQPXpccMvikveUHepnFBPsCAQjUwVtTWlc0i043zUAh5HRUQqB91FfCYcRyHafArVNAMeh6jFgBT9ecmDaWIg=="],
+    "mollie-api-typescript": ["mollie-api-typescript@1.13.12", "", { "dependencies": { "zod": "^3.25.0 || ^4.6.6" } }, "sha512-/vjLfJuLWFQUHpWJKdI8FG0QMW1jZ5hB2EnyUp/AgagIxWAZnpXALzD9XJwW7EDtjId5i1bI4JFbh+Ryj3hf2g=="],
 
     "motion": ["motion@15.0.3", "", { "dependencies": { "framer-motion": "15.0.3" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0", "remix": "^3.1.0" }, "optionalPeers": ["react", "react-dom", "remix"] }, "sha512-TNEN/ALprlMM/uhPSZyTnf3volbuE383YZ2U54Vs46KMahPt6nUu6uE5/d/S3IkGgkFiF4Eo/x4bbgjP/8JBgQ=="],
 
