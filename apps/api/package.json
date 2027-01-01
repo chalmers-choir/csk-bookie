@@ -24,7 +24,7 @@
     "@chalmers-choir/maintenance": "0.5.0",
     "@chalmers-choir/runtime": "0.2.0",
     "@chalmers-choir/storage": "0.4.0",
-    "@hono/zod-openapi": "1.7.2",
+    "@hono/zod-openapi": "1.7.3",
     "@js-temporal/polyfill": "0.5.1",
     "@scalar/hono-api-reference": "0.12.34",
     "drizzle-orm": "1.0.0-rc.6",
