@@ -53,7 +53,9 @@ Each feature under [apps/api/src/features](../apps/api/src/features/) owns its r
 
 - Handlers read validated input and translate outcomes to HTTP. Services own database access and transactions. A write that spans features has one service that owns its transaction and takes the locks in a fixed order: the Performance, then the Booking, then the Ticket.
 - The web app owns navigation, presentation, local state and the server-data cache. Feature folders own their screens, queries and mutations. Shared UI supplies primitives such as buttons and alerts.
-- The browser and native app cross the API boundary only through the generated clients.
+- The browser and native app cross the API boundary through the generated clients. The shared browser-exception reporter uses its own fixed same-origin transport to
+  `POST /api/browser-errors`. It sends only the sanitized error category and optional numeric bundle location, with no cookies,
+  messages, raw stacks, page URL or guest data. These public reports are diagnostic `browser.error` logs, not audit events.
 - Logs are one JSON object per line on stdout, written through [log.ts](../apps/api/src/log.ts). [Operations](operations.md#alerts) lists the events worth alerting on.
 
 ## Trace the public Event read

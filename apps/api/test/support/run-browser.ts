@@ -59,6 +59,7 @@ type Site = { origin: string; stop(): Promise<void> };
 /** Bookie on a database of its own with the browser fixtures. */
 async function startSite(template: string): Promise<Site> {
   const database = await createTestDatabase();
+  let server: ReturnType<typeof Bun.serve> | undefined;
   try {
     await insertEvent(database.db, { ...browserEvent, status: "published" });
     await insertEvent(database.db, {
@@ -78,7 +79,16 @@ async function startSite(template: string): Promise<Site> {
       pollIntervalMs: 500,
     });
     const reserveBooking = createPublicBooking(database.db);
-    const app = createApp({
+    // Allocate the loopback port before configuring the same-origin browser reporter.
+    let app: ReturnType<typeof createApp>;
+    const listener = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: (request) => app.fetch(request),
+    });
+    server = listener;
+    app = createApp({
+      publicOrigin: listener.url.origin,
       web: { template, origin: "https://tickets.example.test" },
       events: {
         list: () => listPublicEvents(database.db),
@@ -101,14 +111,14 @@ async function startSite(template: string): Promise<Site> {
       volunteerAccess: createVolunteerAccess(database.db),
     });
     app.get("*", serveStatic({ root: webBuild }));
-    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+
     deliveryWorker.start();
 
     return {
-      origin: server.url.origin,
+      origin: listener.url.origin,
       async stop() {
         try {
-          await server.stop(true);
+          await listener.stop(true);
           await deliveryWorker.stop();
         } finally {
           await database.close();
@@ -116,6 +126,7 @@ async function startSite(template: string): Promise<Site> {
       },
     };
   } catch (error) {
+    await server?.stop(true);
     await database.close();
     throw error;
   }
